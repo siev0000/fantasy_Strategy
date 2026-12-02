@@ -77,12 +77,13 @@ export function resolveV39SettlementImageScale(definition) {
     ? MAP_ENTITY_SIZE_RULES.base.castleImageScale : 1;
 }
 
-export function resolveV39UnitImageScale(unit) {
+export function resolveV39UnitImageScale(unit,{smoothLargeTransition=false}={}) {
   const raw=unit?.status?.SIZ??unit?.SIZ;
   if(raw==null||raw===''||!Number.isFinite(Number(raw)))return 1;
   const siz=Math.max(0,Number(raw));
-  const largePoints=MAP_ENTITY_SIZE_RULES.unit.largeSizScalePoints;
-  const points=siz>=largePoints[0].siz?largePoints:MAP_ENTITY_SIZE_RULES.unit.sizScalePoints;
+  const {sizScalePoints,largeSizScalePoints}=MAP_ENTITY_SIZE_RULES.unit;
+  const points=smoothLargeTransition?[...sizScalePoints,...largeSizScalePoints]
+    :siz>=largeSizScalePoints[0].siz?largeSizScalePoints:sizScalePoints;
   for(let i=1;i<points.length;i++){
     if(siz>points[i].siz)continue;
     const low=points[i-1],high=points[i];
@@ -90,6 +91,10 @@ export function resolveV39UnitImageScale(unit) {
       low.scale+(high.scale-low.scale)*(siz-low.siz)/(high.siz-low.siz));
   }
   return points.at(-1).scale;
+}
+
+export function resolveV39GachaFighterImageSize(unit) {
+  return resolveV39UnitImageScale(unit,{smoothLargeTransition:true})*MAP_ENTITY_SIZE_RULES.unit.imageFill;
 }
 
 export function mapTileReferencePx() {

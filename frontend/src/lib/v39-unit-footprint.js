@@ -33,6 +33,10 @@ export function getV39UnitFootprint(unit,map,state,anchor=unit) {
   return v39FootprintForSiz(anchor,resolveV39TransformedUnitSiz(unit,state),map);
 }
 
+export function getV39AttackFootprint(unit,map,state) {
+  return map?.attackFromAnchor?[{x:unit.x,y:unit.y}]:getV39UnitFootprint(unit,map,state);
+}
+
 export function v39UnitOccupiesTile(unit,tile,map,state) {
   return getV39UnitFootprint(unit,map,state).some(point=>point.x===tile.x&&point.y===tile.y);
 }
@@ -47,9 +51,9 @@ export function getV39UnitFootprintDistance(a,b,map,state) {
   return distance;
 }
 
-export function v39FootprintAreaScale(unit,area,map,state) {
+export function v39FootprintAreaScale(unit,area,map,state,tiles=getV39AttackFootprint(unit,map,state)) {
   let scale;
-  for(const point of getV39UnitFootprint(unit,map,state)){
+  for(const point of tiles){
     const key=v39FootprintKey(point);
     const candidate=area.blockedUnitKeys?.has(key)?undefined:area.get(key);
     if(candidate!==undefined&&(scale===undefined||candidate>scale))scale=candidate;

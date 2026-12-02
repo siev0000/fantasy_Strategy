@@ -14,15 +14,20 @@ const defaultSounds = {
     cancel: "se-cancel.mp3",
     open: "se-open.mp3",
     change: "se-change.mp3",
-    namedWeapon: "se-confirm.mp3"
+    namedWeapon: "se-confirm.mp3",
+    damage: "se-damage.wav",
+    gachaReveal: "se-gacha-reveal.wav",
+    gachaRare: "se-gacha-rare.wav",
+    fusionGather: "",
+    fusionSuccess: ""
   }
 };
 
-const seLabels = {"se-confirm.mp3":"決定音","se-cancel.mp3":"戻る音","se-open.mp3":"開く音","se-change.mp3":"切り替え音"};
+const seLabels = {"se-confirm.mp3":"決定音","se-cancel.mp3":"戻る音","se-open.mp3":"開く音","se-change.mp3":"切り替え音","se-damage.wav":"ダメージ音","se-gacha-reveal.wav":"ガチャ通常音","se-gacha-rare.wav":"ガチャ大当たり音"};
 const audioCatalog = Object.fromEntries(Object.entries(audioFiles).map(([kind, files]) => [
   kind, files.map(id => ({
     id, src:buildAudioPath(kind,id),
-    label:seLabels[id] ?? id.match(/【(.+?)】/)?.[1] ?? id.replace(/\.mp3$/i,"")
+    label:seLabels[id] ?? id.match(/【(.+?)】/)?.[1] ?? id.split("/").at(-1).replace(/\.(mp3|wav|ogg|flac)$/i,"")
   }))
 ]));
 const soundUrls = Object.fromEntries(Object.entries(audioCatalog).map(([kind, files]) => [
@@ -44,6 +49,7 @@ class GameAudioController {
     this.activeSe = new Set();
     this.explicitSeCount = 0;
     this.sounds = {bgm:{...defaultSounds.bgm},se:{...defaultSounds.se}};
+    this.soundNotes = new Map();
     this.masterVolume = 0.5;
     this.bgmVolume = 0.15;
     this.seVolume = 0.5;
@@ -83,6 +89,9 @@ class GameAudioController {
           if (id === "" || soundUrls[kind].has(id)) entries[key] = id;
         }
       }
+      for (const [key,note] of Object.entries(parsed?.soundNotes ?? {})) {
+        if (typeof note === "string" && note.trim()) this.soundNotes.set(key,note);
+      }
     } catch {
       // no-op
     }
@@ -95,7 +104,8 @@ class GameAudioController {
         bgmVolume: this.bgmVolume,
         seVolume: this.seVolume,
         muted: this.muted,
-        sounds: this.sounds
+        sounds: this.sounds,
+        soundNotes: Object.fromEntries(this.soundNotes)
       }));
     } catch {
       // no-op
@@ -194,6 +204,18 @@ class GameAudioController {
     this.sounds[kind][key] = id;
     this.saveVolumeSettings();
     if (kind === "bgm" && key === this.bgmScene) this.refreshBgm();
+  }
+
+  getSoundNote(kind,id) {
+    return this.soundNotes.get(`${kind}:${id}`) ?? "";
+  }
+
+  setSoundNote(kind,id,note) {
+    if (!soundUrls[kind]?.has(id)) return;
+    const key = `${kind}:${id}`;
+    if (note.trim()) this.soundNotes.set(key,note);
+    else this.soundNotes.delete(key);
+    this.saveVolumeSettings();
   }
 
   async previewSound(kind,id) {

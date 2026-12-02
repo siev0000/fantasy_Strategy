@@ -20,6 +20,10 @@ function readAction(node,renderIcon){
   return {node,section,label,meta,icon,key:keyOf(node)};
 }
 
+export function renderV39BasicActionOption({key,label,meta,icon},{disabled=false,pressed=null}={}) {
+  return `<button type="button" class="v39-basic-action-option" data-basic-action-option="${escape(key)}"${disabled?' disabled':''}${pressed===null?'':' aria-pressed="'+pressed+'"'}>${icon?`<span class="v39-basic-action-option-icon" aria-hidden="true">${icon}</span>`:''}<b>${escape(label)}</b>${meta?`<small>${escape(meta)}</small>`:''}<span aria-hidden="true">›</span></button>`;
+}
+
 export function createV39BasicActionNavigation({panel,list,options,heading,renderIcon=()=>'',onBack=()=>{},onChange=()=>{}}){
   let selectedKey='';
   let optionsMarkup='';
@@ -37,7 +41,7 @@ export function createV39BasicActionNavigation({panel,list,options,heading,rende
     if(list.hidden!==!selected)list.hidden=!selected;
     if(selected?.section)selected.section.open=true;
     if(!selected){
-      const next=rows.map(({key,label,meta,icon})=>`<button type="button" class="v39-basic-action-option" data-basic-action-option="${escape(key)}">${icon?`<span class="v39-basic-action-option-icon" aria-hidden="true">${icon}</span>`:''}<b>${escape(label)}</b>${meta?`<small>${escape(meta)}</small>`:''}<span aria-hidden="true">›</span></button>`).join('');
+      const next=rows.map(row=>renderV39BasicActionOption(row)).join('');
       if(next!==optionsMarkup){options.innerHTML=next;optionsMarkup=next;}
     }
     return selected;

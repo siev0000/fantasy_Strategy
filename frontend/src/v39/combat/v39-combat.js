@@ -1,3 +1,4 @@
+import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
 import {selectV39BaseGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {isV39SelfTargetSkill,resolveV39GuardAssignments} from '../../lib/v39-unit-guarding.js';
@@ -16,7 +17,7 @@ import {resolveV39TransformationSpec,replaceV39TransformationEffect,resolveV39Tr
 import {cancelV39SustainedEffect,isV39SustainedSkill,isV39SustainedTornado,moveV39SustainedTornado,v39TornadoTiles} from '../../lib/v39-sustained-effects.js';
 import {applyV39ForcedMovement} from '../../lib/v39-forced-movement.js';
 import {resolveV39SkillForcedMovement} from '../../lib/v39-skill-forced-movement.js';
-import {getV39UnitFootprint,getV39UnitFootprintDistance,isV39FootprintOnMap,v39FootprintAreaScale,v39UnitOccupiesTile,v39FootprintForSiz,v39MapHexDistance} from '../../lib/v39-unit-footprint.js';
+import {getV39AttackFootprint,getV39UnitFootprint,getV39UnitFootprintDistance,isV39FootprintOnMap,v39FootprintAreaScale,v39UnitOccupiesTile,v39FootprintForSiz,v39MapHexDistance} from '../../lib/v39-unit-footprint.js';
 import {collectV39MovementOccupancy} from '../../lib/v39-movement-occupancy-rules.js';
 import {canUnitEnterV39Tile,resolveV39FootprintStepCost} from '../../lib/v39-terrain-traversal.js';
 import {
@@ -50,6 +51,7 @@ import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
 import {
   computeAttackDamage,
   applyV39GuardToDamage,
+  formatV39CombatHit,
   canTriggerMeleeCounter,
   isV39SupportSkill,
   isV39TimedWeaponEnhancement,
@@ -59,6 +61,7 @@ import {
   resolveAttackPower,
   resolveAttackRange as readV39AttackRange,
   resolveAttackRangeScale,
+  resolveAttackRawRange,
   resolveActionSkillRows,
   hasV39SkillWeapon,
   resolveV39CounterPassives,
@@ -71,7 +74,6 @@ import {
   resolveSplashSpec,
   resolveV39RevivalSpec
 } from "../../lib/v39-combat-engine.js";
-import { applyV39TerrainModifiers } from "../../lib/v39-terrain-modifiers.js";
 import { showV39Feedback } from "../ui/v39-feedback.js";
 import { getHexDistance, getHexNeighborCoords } from "../../lib/hex-grid.js";
 import {
@@ -236,11 +238,11 @@ function guardStatePatch(unit, damage, grantedGuard = 0, turnNumber = currentV39
   return { ...patch, ...v39DefenseDamagePatch(unit, damage), ...pilotPatch };
 }
 
-function resolveAppliedAttackDamage({ attacker, target, skillRow, scale = 1, powerScale = 1, friendly = false, isCounter = false, onlyDamageType = "", hitChanceBonus=0 }) {
+function resolveAppliedAttackDamage({ attacker, target, skillRow, scale = 1, powerScale = 1, friendly = false, isCounter = false, onlyDamageType = "" }) {
   if(Array.isArray(scale)){
     let current=target,merged=null;
     for(const hit of scale){
-      const damage=resolveAppliedAttackDamage({attacker,target:current,skillRow,scale:hit.scale,powerScale,friendly,isCounter,onlyDamageType,hitChanceBonus});
+      const damage=resolveAppliedAttackDamage({attacker,target:current,skillRow,scale:hit.scale,powerScale,friendly,isCounter,onlyDamageType});
       const protectedIds=hit.protectedId?[hit.protectedId]:[];
       if(!merged)merged={...damage,guardProtectedIds:protectedIds};
       else {
@@ -260,7 +262,8 @@ function resolveAppliedAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const state = window.getV39GameState?.({ includeWorlds:false });
   const owner = state?.players?.find(player => player.factionState.units.some(unit => unit.id === target.id))?.id
     || (state?.enemies?.some(unit => unit.id === target.id) ? `nest:${target.nestId || target.id}` : "");
-  const fields = (activeRuntime()?.data?.defenseStructures || []).filter(structure =>
+  const mapData=activeRuntime()?.data??null;
+  const fields = (mapData?.defenseStructures || []).filter(structure =>
     structure.kind === "結界" && structure.ownerId === owner && v39DefenseCovers(structure, target)
     && !v39DefenseCovers(structure, attacker));
   const personalBarrier = Math.max(0, number(target?.barrier?.remaining));
@@ -274,7 +277,8 @@ function resolveAppliedAttackDamage({ attacker, target, skillRow, scale = 1, pow
     scale,
     powerScale,
     onlyDamageType,
-    hitChanceBonus,
+    state,
+    mapData,
     deferRounding:true,
     friendly,
     isCounter
@@ -312,7 +316,7 @@ function resolveAppliedAttackDamage({ attacker, target, skillRow, scale = 1, pow
     if(!onlyDamageType && number(pilot?.hp,pilot?.currentHp)>0 && hasV39SkillEffect(skillRow,'貫通') && damage.hitResults.some(hit=>hit.hit)){
       const pilotTarget=terrainAdjusted({...pilot,x:target.x,y:target.y,worldId:target.worldId});
       const pilotDamage=computeAttackDamage({attacker:adjustedAttacker,target:pilotTarget,skillRow,
-        scale,powerScale,friendly,isCounter,deferRounding:true,landedAttack:damage});
+        scale,powerScale,friendly,isCounter,state,mapData,deferRounding:true,landedAttack:damage});
       damage.boardingPilotDamage={...applyV39GuardToDamage(pilotTarget,pilotDamage),skillName:text(skillRow?.名前)};
     }
     return damage;
@@ -375,7 +379,8 @@ function damagePlacedWalls(map, area, attacker, row, log) {
     if (!scale) continue;
     const rollKey=pairById.get(wall.id)||wall.id;
     let damage = rolls.get(rollKey)||computeAttackDamage({ attacker:terrainAdjusted(attacker),
-      target:{ level:1, status:{ 防御:0, 精神:0, 速度:1 } }, skillRow:row, scale });
+      target:{ level:1, status:{ 防御:0, 精神:0, 速度:1 } }, skillRow:row, scale,
+      state:window.getV39GameState?.({includeWorlds:false}),mapData:map });
     rolls.set(rollKey,damage);
     if (wall.kind==="結界") {
       const power=Math.floor(resolveAttackPower(row,terrainAdjusted(attacker))*scale);
@@ -448,7 +453,7 @@ function applyChainAttacks(state,patch,map,attacker,skillRow,combatLog,{depth,at
   runV39ChainAttacks({depth,entries:combatLog,targets,
     canSpread(origin,target){
       const source=byId.get(origin.targetId??origin.id)||origin;
-      return getV39UnitFootprint(source,map,state).some(from=>getV39UnitFootprint(target,map,state)
+      return getV39AttackFootprint(source,map,state).some(from=>getV39AttackFootprint(target,map,state)
         .some(to=>v39MapHexDistance(map,from,to)===1&&!traceV39AttackRay(map,from,to,targets,{turn,ignoreUnits:true}).reason));
     },
     strike(id,scale,stage,followUp){
@@ -601,35 +606,66 @@ function tilesWithin(data, origin, radius, {ignoreOcclusion=false}={}) {
   return found;
 }
 
+function usesContactRange(data,attacker,row) {
+  return typeof data?.canReachMeleeBody === "function"&&resolveAttackRawRange(row,attacker)<=0
+    &&!isV39CastingMagic(row)&&!isV39SupportSkill(row,attacker);
+}
+
+function attackTargetFootprint(data,attacker,target,row,state) {
+  return usesContactRange(data,attacker,row)
+    ?getV39UnitFootprint(target,data,state)
+    :getV39AttackFootprint(target,data,state);
+}
+
+function meleeBodyTargets(data,attacker,row,state) {
+  if(!data?.canReachMeleeBody||!usesContactRange(data,attacker,row))return [];
+  const targets=[];
+  for(const unit of combatRayUnits(state)){
+    if(unit.id===attacker.id||unit.y!==attacker.y||number(unit.hp,unit.currentHp)<=0||!data.canReachMeleeBody(attacker,unit,state))continue;
+    const towardRight=attacker.x<unit.x;
+    const origin=getV39UnitFootprint(attacker,data,state).at(towardRight?-1:0);
+    const edge=getV39UnitFootprint(unit,data,state).at(towardRight?0:-1);
+    if(v39MapHexDistance(data,origin,edge)<=1)continue;
+    if(!hasV39CaveLineOfSight(data,origin,edge,{ignorePlacedWalls:true,showWall:true}))continue;
+    targets.push({...edge,origin,distance:1,bodyContact:true});
+  }
+  return targets;
+}
+
 function attackRangeTiles(data,unit,row,state) {
-  const range=resolveAttackRange(row,unit,data),arc=hasV39SkillEffect(row,'曲射');
+  const range=resolveAttackRange(row,unit,data,state),arc=hasV39SkillEffect(row,'曲射');
   const deadZone=arc?resolveV39ArcDeadZone(row,range):-1;
   const rangeTiles=new Map();
-  for(const origin of getV39UnitFootprint(unit,data,state)){
+  for(const origin of attackTargetFootprint(data,unit,unit,row,state)){
     for(const [key,tile] of tilesWithin(data,origin,range,{ignoreOcclusion:arc})){
       if(tile.distance<=deadZone)continue;
       if(!rangeTiles.has(key)||tile.distance<rangeTiles.get(key).distance)rangeTiles.set(key,{...tile,origin});
     }
   }
+  if(range>=1&&deadZone<1)for(const tile of meleeBodyTargets(data,unit,row,state)){
+    const key=coordKey(tile.x,tile.y);
+    if(!rangeTiles.has(key))rangeTiles.set(key,tile);
+  }
   return rangeTiles;
 }
 
 function attackTargetTile(data,attacker,target,row,state) {
-  const range=resolveAttackRange(row,attacker,data);
-  return getV39UnitFootprint(target,data,state).map(point=>attackPointInRange(data,attacker,point,row,state,range))
+  const range=resolveAttackRange(row,attacker,data,state);
+  return attackTargetFootprint(data,attacker,target,row,state).map(point=>attackPointInRange(data,attacker,point,row,state,range))
     .filter(Boolean).sort((a,b)=>a.distance-b.distance)[0];
 }
 
 function attackPointInRange(data,attacker,target,row,state,range) {
   const arc=hasV39SkillEffect(row,'曲射'),deadZone=arc?resolveV39ArcDeadZone(row,range):-1;
   let result;
-  for(const origin of getV39UnitFootprint(attacker,data,state)){
+  for(const origin of attackTargetFootprint(data,attacker,attacker,row,state)){
     const distance=v39MapHexDistance(data,origin,target);
     if(distance<=deadZone||distance>range||result&&distance>=result.distance)continue;
     if(!arc&&!hasV39CaveLineOfSight(data,origin,target,{ignorePlacedWalls:true,showWall:true}))continue;
     result={...target,distance,origin};
   }
-  return result;
+  if(result||range<1||deadZone>=1)return result;
+  return meleeBodyTargets(data,attacker,row,state).find(tile=>tile.x===target.x&&tile.y===target.y);
 }
 
 function directionLine(data, from, target, length,ignoreOcclusion=false) {
@@ -683,20 +719,22 @@ function combatRayUnits(state) {
     .filter(unit=>isV39UnitInWorld(unit,state.activeWorldId));
 }
 
-function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0) {
-  const state=window.getV39GameState?.({includeWorlds:false});
-  const attackRange=resolveAttackRange(skillRow,attacker,data);
+function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state = window.getV39GameState?.({includeWorlds:false})) {
+  const attackRange=resolveAttackRange(skillRow,attacker,data,state);
   const radial=['around','all'].includes(resolveAreaType(skillRow));
   const range=radial?attackRangeTiles(data,attacker,skillRow,state):null;
   const targetTile=range?.get(coordKey(target.x,target.y))||attackPointInRange(data,attacker,target,skillRow,state,attackRange);
   if(!targetTile||hasV39SkillEffect(skillRow,'組み付き')&&targetTile.distance!==1)return new Map();
   let origin={...targetTile.origin,id:attacker.id};
+  const rangeDistance=point=>targetTile.bodyContact&&point.x===targetTile.x&&point.y===targetTile.y
+    ?targetTile.distance:v39MapHexDistance(data,origin,point);
+  const rayLength=targetTile.bodyContact?Math.max(attackRange,v39MapHexDistance(data,origin,target)):attackRange;
   const units=new Map(),turn=currentV39TurnNumber(state);
   const owner=state?.players?.find(player=>player.factionState?.units?.some(unit=>unit.id===attacker.id));
   const village=state?.neutralVillages?.find(row=>row.defenseUnits?.some(unit=>unit.id===attacker.id));
   const friendlyIds=new Set((owner?.factionState?.units || village?.defenseUnits || []).map(unit=>unit.id));
   const ignoreFriendly=unit=>friendlyIds.has(unit.id) || (!!attacker.nestId && unit.nestId===attacker.nestId);
-  for (const unit of combatRayUnits(state)) for(const tile of getV39UnitFootprint(unit,data,state)) {
+  for (const unit of combatRayUnits(state)) for(const tile of attackTargetFootprint(data,attacker,unit,skillRow,state)) {
     const key=coordKey(tile.x,tile.y);
     if (!units.has(key)) units.set(key,[]);
     units.get(key).push(unit);
@@ -704,11 +742,11 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0) {
   const support=isV39SupportSkill(skillRow,attacker)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
   const piercing=hasV39SkillEffect(skillRow,"貫通")&&!support;
   const splash=resolveSplashSpec(skillRow).value>0;
-  const arcDeadZone=resolveV39ArcDeadZone(skillRow,resolveAttackRange(skillRow,attacker,data));
+  const arcDeadZone=resolveV39ArcDeadZone(skillRow,resolveAttackRange(skillRow,attacker,data,state));
   const traceOptions={turn,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,ignoreUnits:support||piercing||splash};
-  let ray=traceV39AttackRay(data,origin,target,units,{...traceOptions,length:piercing?attackRange:null});
+  let ray=traceV39AttackRay(data,origin,target,units,{...traceOptions,length:piercing?rayLength:null});
   if(coordKey(ray.impact.x,ray.impact.y)!==coordKey(target.x,target.y)){
-    for(const candidate of getV39UnitFootprint(attacker,data,state)){
+    for(const candidate of attackTargetFootprint(data,attacker,attacker,skillRow,state)){
       if(candidate.x===origin.x&&candidate.y===origin.y)continue;
       const distance=v39MapHexDistance(data,candidate,target);
       if(distance>attackRange||hasV39SkillEffect(skillRow,'曲射')&&distance<=arcDeadZone)continue;
@@ -725,15 +763,15 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0) {
     result=coordKey(ray.impact.x,ray.impact.y)===coordKey(target.x,target.y)
       ? buildUnblockedAreaScaleMap(data,attacker,target,skillRow,facing,origin,range) : new Map();
   } else if (piercing) result=new Map(ray.tiles.map(tile=>[coordKey(tile.x,tile.y),
-    resolveAttackRangeScale(skillRow,attacker,v39MapHexDistance(data,origin,tile),data)]));
+    resolveAttackRangeScale(skillRow,attacker,rangeDistance(tile),data,state)]));
   else {
     result=buildUnblockedAreaScaleMap(data,attacker,ray.impact,skillRow,facing,origin,range);
-    const rangeScale=resolveAttackRangeScale(skillRow,attacker,v39MapHexDistance(data,origin,ray.impact),data);
+    const rangeScale=resolveAttackRangeScale(skillRow,attacker,rangeDistance(ray.impact),data,state);
     for (const [key,scale] of result) result.set(key,scale*rangeScale);
   }
   const blastCenter=piercing && v39MapHexDistance(data,origin,ray.impact)>=v39MapHexDistance(data,origin,target) ? target : ray.impact;
   if (piercing && splash) for (const [key,scale] of buildUnblockedAreaScaleMap(data,attacker,blastCenter,{...skillRow,範囲:"単体"},facing,origin)) {
-    const rangeScale=resolveAttackRangeScale(skillRow,attacker,v39MapHexDistance(data,origin,blastCenter),data);
+    const rangeScale=resolveAttackRangeScale(skillRow,attacker,rangeDistance(blastCenter),data,state);
     result.set(key,Math.max(result.get(key)||0,scale*rangeScale));
   }
   if(hasV39SkillEffect(skillRow,'曲射'))for(const key of [...result.keys()]){
@@ -765,7 +803,9 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0) {
   result.impact=ray.impact;
   result.ray=ray;
   result.origin=origin;
-  result.footprintScale=unit=>v39FootprintAreaScale(unit,result,data,state);
+  const contactRange=usesContactRange(data,attacker,skillRow);
+  result.footprintScale=unit=>v39FootprintAreaScale(unit,result,data,state,
+    contactRange?getV39UnitFootprint(unit,data,state):undefined);
   if(!support)result.guardAssignments=resolveV39GuardAssignments(state,data,result,attacker,resolveAttackRange);
   return result;
 }
@@ -1169,11 +1209,11 @@ function startAttack() {
   if(!releaseCast&&isV39CastingMagic(skillRow)&&castDurationTurns(skillRow)>0){
     return queueCombatCast({unitId:text(unit.id),skillName:text(skillRow.名前),skillRow},unit,state.players.find(p=>p.id===state.activePlayerId),state);
   }
-  const range = resolveAttackRange(skillRow, unit, ctx.data);
+  const range = resolveAttackRange(skillRow, unit, ctx.data,state);
   const rangeTiles = attackRangeTiles(ctx.data,unit,skillRow,state);
   if (!canTargetOwnTile(skillRow,unit,ctx.data))for(const tile of getV39UnitFootprint(unit,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
   const support=isV39SupportSkill(skillRow,unit)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
-  for (const tile of rangeTiles.values()) tile.rangeScale=support ? 1 : resolveAttackRangeScale(skillRow,unit,tile.distance,ctx.data);
+  for (const tile of rangeTiles.values()) tile.rangeScale=support ? 1 : resolveAttackRangeScale(skillRow,unit,tile.distance,ctx.data,state);
   attackSession = { playerId:state.activePlayerId,worldId:state.activeWorldId,turnNumber:state.timeline.turnNumber,
     unitId:text(unit.id), skillName:text(skillRow.名前), skillRow, range, rangeTiles,releaseCast };
   if(isV39SelfTargetSkill(skillRow)){
@@ -1552,7 +1592,7 @@ function strikeSustainedTornado(state,map,ownerId,unitId,effect) {
   const entries=[],hits=[];
   const strike=unit=>{
     if(number(unit.hp,unit.currentHp)<=0||!isV39UnitInWorld(unit,effect.area.worldId)
-      ||!getV39UnitFootprint(unit,map,state).some(tile=>keys.has(coordKey(tile.x,tile.y))))return unit;
+      ||!getV39AttackFootprint(unit,map,state).some(tile=>keys.has(coordKey(tile.x,tile.y))))return unit;
     const damage=resolveAppliedAttackDamage({attacker:caster,target:unit,skillRow:effect.skillRow});
     entries.push({targetId:unit.id,targetName:unit.name,x:unit.x,y:unit.y,beforeHp:number(unit.hp,unit.currentHp),afterHp:Math.max(0,number(unit.hp,unit.currentHp)-damage.total),maxHp:unit.maxHp,...damage});
     if(damage.hitResults?.some(hit=>hit.hit))hits.push(unit.id);
@@ -1650,8 +1690,6 @@ function performAttack(target, session = attackSession, options = {}) {
   }
   const apCost = options.apPaid?0:resolveAttackApCost(session.skillRow, attacker);
   const areaScale = buildAreaScaleMap(ctx.data, attacker, target, session.skillRow, session.defenseFacing || 0);
-  const hitChanceBonus=ctx.data.splashHitChancePerTile&&resolveSplashSpec(session.skillRow).value>0
-    ? areaScale.size*ctx.data.splashHitChancePerTile : 0;
   if (!areaScale.size) {
     showToast("壁・結界・遮断で届きません");
     if (options.clearPending && !session?.releaseCast) clearPendingAction(player.id,text(attacker.id),"cast-target-blocked");
@@ -1719,7 +1757,7 @@ function performAttack(target, session = attackSession, options = {}) {
       const keys=footprint.map(tile=>coordKey(tile.x,tile.y));
       if(!isV39FootprintOnMap(footprint,ctx.data)||footprint.some((tile,i)=>reserved.has(keys[i])||occupied.has(keys[i])||
         !canUnitEnterV39Tile(ctx.data,tile.x,tile.y,unit))){
-        showToast("大型化に必要な3マスが空いていません");
+        showToast("大型化に必要な"+footprint.length+"マスが空いていません");
         return false;
       }
       keys.forEach(key=>reserved.add(key));
@@ -1767,7 +1805,7 @@ function performAttack(target, session = attackSession, options = {}) {
       if (!isV39UnitInWorld(foreignUnit,state.activeWorldId)) continue;
       const scale = unitAreaScale(areaScale, foreignUnit);
       if (scale === undefined || number(foreignUnit?.hp, foreignUnit?.currentHp) <= 0) continue;
-      const damage = resolveAppliedAttackDamage({ attacker, target:foreignUnit, skillRow:session.skillRow, scale, isCounter:!!options.isCounter,hitChanceBonus });
+      const damage = resolveAppliedAttackDamage({ attacker, target:foreignUnit, skillRow:session.skillRow, scale, isCounter:!!options.isCounter });
       foreignDamageById.set(text(foreignUnit.id), damage);
       const beforeHp = Math.max(0, number(foreignUnit?.hp, foreignUnit?.currentHp));
       const afterHp = Math.max(0, beforeHp-damage.total);
@@ -1927,7 +1965,7 @@ function performAttack(target, session = attackSession, options = {}) {
     window.dispatchEvent(new CustomEvent("v39:unit-level-up", { detail:levelUp }));
   }
   const total = combatLog.reduce((sum, entry) => sum + entry.total, 0);
-  const hits = combatLog.flatMap((entry) => (entry.hitResults || []).map(row => row.hit ? row.damage : "Miss"));
+  const hits = combatLog.flatMap((entry) => (entry.hitResults || []).map(row => formatV39CombatHit(entry,row)));
   // 遮断で止められダメージ対象がないときは、Missではなく停止理由を示す。
   const stoppedByUnit = !supportSkill && !combatLog.length
     && ["ユニット","遮断"].includes(areaScale.ray?.reason);
@@ -2165,7 +2203,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   commitV39AttackFacilityDamage(areaScale,window);
   applyV39AttackIgnition(ctx.data,areaScale,attacker,skillRow,currentV39TurnNumber(state));
   const total = combatLog.reduce((sum, entry) => sum+entry.total, 0);
-  const hits = combatLog.flatMap((entry) => (entry.hitResults || []).map(row => row.hit ? row.damage : "Miss"));
+  const hits = combatLog.flatMap((entry) => (entry.hitResults || []).map(row => formatV39CombatHit(entry,row)));
   const summary = `${text(attacker.name)} Lv${integer(attacker.level, 1)}：${text(skillRow?.名前)} / 合計${total+(areaScale.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""} / AP-${apCost}${areaScale.groundSummary||''}`;
   window.dispatchEvent(new CustomEvent("v39:combat-log", { detail:{ summary, attackerName:`${text(attacker.name)} Lv${integer(attacker.level, 1)}`, attackerId:text(attacker.id), skillName:text(skillRow?.名前), apCost, target:{ x:targetUnit.x, y:targetUnit.y }, entries:combatLog, enemyAction:true } }));
   if (!isCounter) window.dispatchEvent(new CustomEvent("v39:attack-resolved", {
@@ -2227,7 +2265,7 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   commitV39AttackFacilityDamage(area);
   applyV39AttackIgnition(ctx.data,area,attacker,skillRow,currentV39TurnNumber(state));
   const total=entries.reduce((sum,entry)=>sum+entry.total,0);
-  const hits = entries.flatMap(entry=>(entry.hitResults || []).map(hit => hit.hit ? hit.damage : "Miss"));
+  const hits = entries.flatMap(entry=>(entry.hitResults || []).map(hit => formatV39CombatHit(entry,hit)));
   window.dispatchEvent(new CustomEvent("v39:combat-log", { detail:{
     summary:`${text(attacker.name)}：${text(skillRow?.名前)} / 合計${total+(area.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""}${area.groundSummary||''}`,
     attackerName:text(attacker.name), attackerId:text(attacker.id), skillName:text(skillRow?.名前), apCost:defenseApCost, target:area.impact, entries, villageAction:true
@@ -2370,6 +2408,15 @@ function pruneCombatRuntime(turnNumber = currentV39TurnNumber()) {
   if (changed) window.setV39GameState({ players }, { reason:"combat-timing-expired" });
 }
 
+function resolveTurnSkillTriggers(turnNumber) {
+  const state=window.getV39GameState?.({includeWorlds:false});
+  if(!state)return null;
+  const result=advanceV39SkillTriggerTurn(state,turnNumber,{map:activeRuntime()?.data});
+  if(result.changed)window.setV39GameState({players:result.state.players,enemies:result.state.enemies,
+    neutralVillages:result.state.neutralVillages},{reason:'skill-trigger-turn'});
+  return result;
+}
+
 function resolvePendingActions(turnNumber = currentV39TurnNumber()) {
   if (!activeRuntime()) return;
   const state = window.getV39GameState?.({ includeWorlds:false });
@@ -2438,8 +2485,8 @@ function installStyles() {
     }
     #modeBanner [data-v39-defense-facing]:hover{background:#246579}
     #modeBanner [data-v39-defense-facing]:focus-visible{outline:2px solid #ffe09a;outline-offset:2px}
-    #detailTechniqueList .action-technique.unavailable{opacity:.38;filter:saturate(.4);cursor:not-allowed}
-    #detailTechniqueList .action-technique.active{border-color:#e7c466}
+    :is(#detailTechniqueList,.v39-gacha-battle-view) .action-technique.unavailable{opacity:.38;filter:saturate(.4);cursor:not-allowed}
+    :is(#detailTechniqueList,.v39-gacha-battle-view) .action-technique.active{border-color:#e7c466}
     .v39-cast-status{padding:6px;border:1px solid #7ecfdd;border-radius:7px;background:#16303a;color:#c8f5fc}.v39-cast-status>div{display:flex;gap:5px;margin-top:4px}.v39-cast-status button{padding:5px 7px;border:1px solid #7ecfdd;border-radius:5px;background:#1b353e;color:#f0fcff;font:inherit}
   `;
   document.head.appendChild(style);
@@ -2491,15 +2538,13 @@ function install() {
     for(const player of state.players){const pending=player.factionState.combatRuntime?.pendingActionsByUnitId?.[detail.attackerId];if(pending?.aimAfterCast)clearPendingAction(player.id,detail.attackerId,'cast-other-action');}
   });
   techniqueList.addEventListener("click", (event) => {
-    const card = event.target instanceof Element ? event.target.closest("[data-v39-technique-name]") : null;
-    if (!card) return;
-    const button = card.matches("[data-v39-attack-name]") ? card : null;
-    if (!button) {
+    const selection=readV39SkillSelection(event.target,attackSession?.skillName);
+    if(!selection)return;
+    const {card:button,attackName:name,wasSelected}=selection;
+    if(!name){
       cancelAttack("other-action-selected");
       return;
     }
-    const name = text(button.dataset.v39AttackName);
-    const wasSelected = attackSession?.skillName === name;
     cancelAttack(wasSelected ? "attack-command-cancelled" : "skill-changed");
     if (wasSelected) return;
     if (button.classList.contains("unavailable")) {
@@ -2538,9 +2583,8 @@ window.addEventListener("v39:tile-selected", (event) => {
     const turnNumber = Math.max(1, integer(event?.detail?.turnNumber, currentV39TurnNumber()));
     if(event?.detail?.pendingActionsResolved!==true)resolvePendingActions(turnNumber);
     const state=window.getV39GameState?.({includeWorlds:false});
-    if(state){
-      const result=advanceV39SkillTriggerTurn(state,turnNumber,{map:activeRuntime()?.data});
-      if(result.changed)window.setV39GameState({players:result.state.players,enemies:result.state.enemies,neutralVillages:result.state.neutralVillages},{reason:'skill-trigger-turn'});
+    const result=resolveTurnSkillTriggers(turnNumber);
+    if(state&&result){
       for(const log of result.logs){
         if(['bleeding-damage','periodic-damage'].includes(log.kind)&&log.damage>0){
           const unit=[...(result.state.players||[]).flatMap(p=>p.factionState?.units||[]),...(result.state.enemies||[]),...(result.state.neutralVillages||[]).flatMap(v=>v.defenseUnits||[])].find(unit=>unit.id===log.targetId);
@@ -2562,6 +2606,8 @@ window.addEventListener("v39:tile-selected", (event) => {
   window.executeV39AttackAt = (x, y) => executeAttack({ x, y });
   window.previewV39AttackAt = (x, y) => previewAttackArea({ x, y });
   window.computeV39AttackDamage = params => computeAttackDamage({
+    state:window.getV39GameState?.({includeWorlds:false}),
+    mapData:activeRuntime()?.data??null,
     ...(params || {}),
     attacker:terrainAdjusted(params?.attacker),
     target:terrainAdjusted(params?.target)
@@ -2592,7 +2638,16 @@ function targetableTiles(map,unit,row,state) {
   return tiles;
 }
 
-return {install,executeFactionAttack,targetableTiles,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveSustainedTornadoTurn,clearPendingAction,
+function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
+  const turn=currentV39TurnNumber(state);
+  const timing=unitRuntimeState(faction,unit,row,turn);
+  return number(unit.hp,unit.currentHp)>0 && (!timing.pending||releaseCast) && timing.cooldownRemainingTurns<=0
+    && !isV39UnitWaiting(unit,turn) && !getV39ActionBlock(unit,turn,'skill',row) && hasV39SkillWeapon(unit,row)
+    && !getV39SkillCounterBlock(unit,row) && (releaseCast||currentAp(unit)>=resolveAttackApCost(row,unit))
+    && (!isV39SustainedSkill(row)||number(unit.hp,unit.currentHp)>number(row.HP消費));
+}
+
+return {install,executeFactionAttack,targetableTiles,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,
   performEnemyAttack,performAttack,performNeutralVillageGuardAttack,startAttack,runNeutralVillageDefenseTurn,buildAreaScaleMap};
 }
 

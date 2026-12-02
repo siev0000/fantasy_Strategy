@@ -1,7 +1,7 @@
 #v39-audio-settings {
   width: min(560px, calc(100% - 24px));
   max-width: none;
-  max-height: calc(100dvh - 24px);
+  height: min(660px, calc(100dvh - 24px));
   padding: 0;
   border: 1px solid #4c6971;
   border-radius: 10px;
@@ -21,7 +21,7 @@
 #v39-audio-settings h2 { margin: 0; font-size: 18px; }
 #v39-audio-settings header { border-bottom: 1px solid #344c55; }
 #v39-audio-settings footer { border-top: 1px solid #344c55; }
-#v39-audio-settings .v39-audio-settings-body { overflow: auto; min-height: 0; padding: 8px 12px; }
+#v39-audio-settings .v39-audio-settings-body { flex: 1; overflow: auto; min-height: 0; padding: 8px 12px; }
 #v39-audio-settings fieldset {
   min-width: 0;
   margin: 0 0 8px;
@@ -56,4 +56,71 @@
 }
 #v39-audio-settings select { width: 100%; }
 #v39-audio-settings button:disabled { background: #273238; color: #bac7cb; }
-#v39-audio-settings :is(button,select,input):focus-visible { outline: 2px solid #91e0ec; outline-offset: 1px; }
+#v39-audio-settings :is(button,select,input,textarea):focus-visible { outline: 2px solid #91e0ec; outline-offset: 1px; }
+
+#v39-audio-settings .v39-audio-tabs,
+#v39-audio-settings .v39-audio-library-controls {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+#v39-audio-settings button[aria-pressed="true"] {
+  background: #234851;
+  border-color: #8dd6e2;
+  box-shadow: inset 3px 0 #8dd6e2;
+}
+#v39-audio-settings .v39-audio-library {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#v39-audio-settings [hidden] { display: none; }
+#v39-audio-settings .v39-audio-library-controls { grid-template-columns: 5rem minmax(0,1fr); }
+#v39-audio-settings .v39-audio-library-panes {
+  flex: 1;
+  min-height: 0;
+  padding: 0 12px 8px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0,2fr) minmax(0,3fr);
+}
+#v39-audio-settings :is([data-library-list],[data-library-detail]) {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#v39-audio-settings [data-library-list] button {
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+#v39-audio-settings [data-library-detail] {
+  border: 1px solid #344c55;
+  border-radius: 6px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+#v39-audio-settings [data-library-path] { display: block; margin-bottom: 6px; color: #aac0c6; }
+#v39-audio-settings [data-library-detail] > label { display: block; margin: 10px 0; }
+#v39-audio-settings [data-library-assignments] label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+}
+#v39-audio-settings :is([data-library-search],[data-library-note]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #536e79;
+  border-radius: 5px;
+  background: #13282f;
+  color: inherit;
+  font: inherit;
+}
+#v39-audio-settings [data-library-note] { display: block; resize: vertical; }

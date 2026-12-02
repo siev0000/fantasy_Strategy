@@ -39,6 +39,12 @@ export function advanceV39PersonalDefenses(unit, turn) {
   return next;
 }
 
+export function advanceV39FactionPersonalDefenses(players,turn) {
+  return players.map(player=>({...player,factionState:{...player.factionState,
+    units:player.factionState.units.map(unit=>advanceV39PersonalDefenses(unit,turn))
+  }}));
+}
+
 export function v39DefenseDamagePatch(unit, damage) {
   const patch = {};
   if (unit?.shield && Number.isFinite(damage?.shieldRemaining)) patch.shield = {

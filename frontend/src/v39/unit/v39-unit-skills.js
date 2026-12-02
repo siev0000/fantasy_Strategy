@@ -92,9 +92,10 @@ function techniqueDescription(row, source) {
 
 
 export function renderV39UnitSkills(unit, {
-  mapData,state:providedState,expandedName="",interactive=false
+  mapData,state:providedState,expandedName="",interactive=false,fieldActions=interactive,
+  selectedAttackName="",availableAttackNames=null
 } = {}) {
-    const teleportPanel=interactive&&renderV39TeleportPanel(unit,mapData);
+    const teleportPanel=fieldActions&&renderV39TeleportPanel(unit,mapData);
     if(teleportPanel)return teleportPanel;
     const state=providedState===undefined
       ? globalThis.window?.getV39GameState?.({includeWorlds:false})
@@ -145,8 +146,11 @@ export function renderV39UnitSkills(unit, {
           const counterBlock = action === "A" ? getV39SkillCounterBlock(unit,source) : "";
           const detailHtml = `<span class="technique-detail-head"><b>説明</b>${durationLabel ? `<small>${escapeHtml(durationLabel)}</small>` : ""}</span>
             <span class="technique-detail-description">${description ? escapeHtml(description).replaceAll("\n","<br>") : "説明なし"}${unsupported.length ? `<br>未対応: ${escapeHtml(unsupported.join(" / "))}` : ""}</span>`;
-          const attackAttr = interactive && action === "A" && (source.条件 !== "搭乗" || unit.boardingPilot) ? ` data-v39-attack-name="${escapeHtml(name)}" aria-pressed="false"` : "";
-          return `<button type="button" class="technique-card technique-select-card${action === "A" ? " action-technique" : ""}${expanded ? " is-expanded" : ""}" ${interactive ? "data-v39-technique-name" : "data-v39-character-skill"}="${escapeHtml(name)}" aria-expanded="${expanded}"${interactive && action === "A" && !hasV39SkillWeapon(adjustedUnit,source) ? " disabled" : ""}${attackAttr}${interactive && counterBlock ? ' aria-disabled="true"' : ''}>
+          const isAttack=interactive&&action==="A"&&(source.条件!=="搭乗"||unit.boardingPilot);
+          const selectedAttack=isAttack&&name===selectedAttackName;
+          const unavailable=isAttack&&availableAttackNames&&!availableAttackNames.has(name);
+          const attackAttr = isAttack ? ` data-v39-attack-name="${escapeHtml(name)}" aria-pressed="${selectedAttack}"` : "";
+          return `<button type="button" class="technique-card technique-select-card${action === "A" ? " action-technique" : ""}${expanded ? " is-expanded" : ""}${selectedAttack?" active":""}${unavailable?" unavailable":""}" ${interactive ? "data-v39-technique-name" : "data-v39-character-skill"}="${escapeHtml(name)}" aria-expanded="${expanded}"${interactive && action === "A" && !hasV39SkillWeapon(adjustedUnit,source) ? " disabled" : ""}${attackAttr}${interactive && (counterBlock||unavailable) ? ' aria-disabled="true"' : ''}>
             <span class="technique-summary">
               <span class="technique-icon ${iconAccent}" data-attack-category="${escapeHtml(icon.category)}" title="${escapeHtml(icon.category)}">${icon.markup}</span>
               <b class="technique-name">${escapeHtml(name)}</b>
@@ -160,16 +164,18 @@ export function renderV39UnitSkills(unit, {
     const summons=getV39SummonEntries(unit);
     const calls=getV39CallEntries(unit);
     const fusionSkills=getV39FusionSkills(unit);
-    const fusionState=interactive?window.getV39GameState?.({includeWorlds:false}):null;
+    const fusionState=fieldActions?window.getV39GameState?.({includeWorlds:false}):null;
     const fusionFacility=fusionState&&inspectV39FusionAccess(fusionState,fusionState.activePlayerId,unit.id,'facility').reasons.length===0;
     const teleports=getV39TeleportEntries(unit);
-    const cast=getV39UnitCast(null,unit.id),castInfo=describeV39Cast(cast,window.getV39TimelineState?.()?.turnNumber);
-    const castHtml=interactive&&cast?.aimAfterCast?`<section class="v39-cast-status"><strong>${escapeHtml(cast.skillName)} / ${castInfo.label}</strong><div>${castInfo.ready?'<button type="button" data-v39-cast-release title="位置を指定して発動">発動</button>':''}<button type="button" data-v39-cast-cancel title="詠唱解除・AP返還なし">解除</button></div></section>`:'';
+    const owner=state?.players?.find(player=>player.factionState?.units?.some(member=>member.id===unit.id));
+    const cast=providedState===undefined?getV39UnitCast(null,unit.id):owner?.factionState?.combatRuntime?.pendingActionsByUnitId?.[unit.id];
+    const castInfo=describeV39Cast(cast,state?.timeline?.turnNumber??window.getV39TimelineState?.()?.turnNumber);
+    const castHtml=fieldActions&&cast?.aimAfterCast?`<section class="v39-cast-status"><strong>${escapeHtml(cast.skillName)} / ${castInfo.label}</strong><div>${castInfo.ready?'<button type="button" data-v39-cast-release title="位置を指定して発動">発動</button>':''}<button type="button" data-v39-cast-cancel title="詠唱解除・AP返還なし">解除</button></div></section>`:'';
     const activeHtml = castHtml+activeRows.filter(row=>!interactive||(!parseV39TeleportEffect(techniqueSource(row))&&!/^(召喚|呼集)_/.test(String(techniqueSource(row)?.効果 || ''))&&String(techniqueSource(row)?.効果||'')!=='合体')).map(renderTechnique).join("")
-      +(interactive&&teleports.length?`<button type="button" class="technique-card action-technique" data-v39-teleport-open="${escapeHtml(unit.id)}"><span class="technique-summary"><b class="technique-name">転移</b><small>${teleports.length}スキル / 地点を選ぶ</small></span></button>`:'')
-      +(interactive&&(fusionSkills.length||fusionFacility)?`<button type="button" class="technique-card action-technique" data-v39-fusion-open="${escapeHtml(unit.id)}" data-fusion-mode="${fusionSkills.length?'skill':'facility'}"><span class="technique-summary"><b class="technique-name">合体</b><small>${fusionSkills.length?'素材を選ぶ':'魔術工房'}</small></span></button>`:'')
-      +(interactive&&summons.length?`<button type="button" class="technique-card action-technique" data-v39-technique-name="召喚" data-v39-summon-open="${escapeHtml(unit.id)}"><span class="technique-summary"><span class="technique-icon technique-icon-neutral"><span class="technique-icon-glyph">◆</span></span><b class="technique-name">召喚</b><small>候補${summons.length}</small></span></button>`:'')
-      +(interactive&&calls.length?`<button type="button" class="technique-card action-technique" data-v39-technique-name="呼集" data-v39-call-open="${escapeHtml(unit.id)}"><span class="technique-summary"><span class="technique-icon technique-icon-neutral"><span class="technique-icon-glyph">↪</span></span><b class="technique-name">呼集</b><small>自軍の呼び寄せ</small></span></button>`:'');
+      +(fieldActions&&teleports.length?`<button type="button" class="technique-card action-technique" data-v39-teleport-open="${escapeHtml(unit.id)}"><span class="technique-summary"><b class="technique-name">転移</b><small>${teleports.length}スキル / 地点を選ぶ</small></span></button>`:'')
+      +(fieldActions&&(fusionSkills.length||fusionFacility)?`<button type="button" class="technique-card action-technique" data-v39-fusion-open="${escapeHtml(unit.id)}" data-fusion-mode="${fusionSkills.length?'skill':'facility'}"><span class="technique-summary"><b class="technique-name">合体</b><small>${fusionSkills.length?'素材を選ぶ':'魔術工房'}</small></span></button>`:'')
+      +(fieldActions&&summons.length?`<button type="button" class="technique-card action-technique" data-v39-technique-name="召喚" data-v39-summon-open="${escapeHtml(unit.id)}"><span class="technique-summary"><span class="technique-icon technique-icon-neutral"><span class="technique-icon-glyph">◆</span></span><b class="technique-name">召喚</b><small>候補${summons.length}</small></span></button>`:'')
+      +(fieldActions&&calls.length?`<button type="button" class="technique-card action-technique" data-v39-technique-name="呼集" data-v39-call-open="${escapeHtml(unit.id)}"><span class="technique-summary"><span class="technique-icon technique-icon-neutral"><span class="technique-icon-glyph">↪</span></span><b class="technique-name">呼集</b><small>自軍の呼び寄せ</small></span></button>`:'');
     const passiveHtml = passiveRows.length
       ? `<div class="technique-passive-divider">パッシブ</div>${passiveRows.map(renderTechnique).join("")}`
       : "";

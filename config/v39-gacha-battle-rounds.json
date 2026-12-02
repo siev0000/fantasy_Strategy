@@ -1,0 +1,44 @@
+{
+  "rounds": [
+    {
+      "enemies": [
+        {
+          "species": "ウルフ",
+          "level": 10
+        },
+        {
+          "species": "ホーク",
+          "level": 10
+        }
+      ]
+    },
+    {
+      "enemies": [
+        {
+          "species": "ライオン",
+          "level": 12
+        },
+        {
+          "species": "スコーピオン",
+          "level": 12
+        }
+      ]
+    },
+    {
+      "enemies": [
+        {
+          "species": "フレイムエレメンタル",
+          "level": 14
+        },
+        {
+          "species": "ウォーターエレメンタル",
+          "level": 14
+        },
+        {
+          "species": "ベア",
+          "level": 15
+        }
+      ]
+    }
+  ]
+}

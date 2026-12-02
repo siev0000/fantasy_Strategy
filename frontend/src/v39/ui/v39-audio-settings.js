@@ -9,7 +9,9 @@ const volumeFields = [
 const soundFields = [
   ["BGM","bgm",[["title","タイトル"],["field","フィールド"]]],
   ["SE","se",[["open","開く"],["confirm","決定"],["cancel","戻る"],
-    ["change","切り替え"],["namedWeapon","ネームド武器生成"]]]
+    ["change","切り替え"],["namedWeapon","ネームド武器生成"],["damage","ダメージ"],
+    ["gachaReveal","ガチャ・通常"],["gachaRare","ガチャ・大当たり"],
+    ["fusionGather","合体・吸い込み"],["fusionSuccess","合体・成立"]]]
 ];
 
 export function openV39AudioSettings() {
@@ -23,7 +25,11 @@ export function openV39AudioSettings() {
       <h2 id="v39-audio-settings-title">音量設定</h2>
       <button type="button" data-audio-close>閉じる</button>
     </header>
-    <div class="v39-audio-settings-body">
+    <nav class="v39-audio-tabs" aria-label="音量設定の表示">
+      <button type="button" data-audio-tab="settings" aria-pressed="true">音量・割り当て</button>
+      <button type="button" data-audio-tab="library" aria-pressed="false">音源一覧</button>
+    </nav>
+    <div class="v39-audio-settings-body" data-audio-panel="settings">
       <fieldset><legend>音量</legend>
         <label class="v39-audio-mute"><input type="checkbox" data-audio-mute> 全ミュート</label>
         ${volumeFields.map(([key,label])=>`<div class="v39-audio-volume">
@@ -40,6 +46,25 @@ export function openV39AudioSettings() {
         </div>`).join("")}
       </fieldset>`).join("")}
     </div>
+    <div class="v39-audio-library" data-audio-panel="library" hidden>
+      <div class="v39-audio-library-controls">
+        <select aria-label="音源の種類" data-library-kind>
+          <option value="se">SE</option>
+          <option value="bgm">BGM</option>
+        </select>
+        <input type="search" aria-label="音源を検索" placeholder="音源を検索" data-library-search>
+      </div>
+      <div class="v39-audio-library-panes">
+        <div data-library-list role="group" aria-label="音源一覧"></div>
+        <section data-library-detail aria-label="選択した音源" hidden>
+          <strong data-library-name></strong>
+          <small data-library-path></small>
+          <button type="button" data-library-preview data-audio-se="off">試聴</button>
+          <label>用途メモ<textarea data-library-note rows="3"></textarea></label>
+          <fieldset data-library-assignments><legend>ゲーム内の割り当て</legend></fieldset>
+        </section>
+      </div>
+    </div>
     <footer>
       <output data-audio-status role="status"></output>
       <button type="button" data-audio-stop data-audio-se="off">試聴停止</button>
@@ -48,6 +73,15 @@ export function openV39AudioSettings() {
   const volumes = audio.getVolumeSettings();
   const status = dialog.querySelector("[data-audio-status]");
   const mute = dialog.querySelector("[data-audio-mute]");
+  let previewRequest = 0;
+  async function previewSound(kind,id) {
+    const request = ++previewRequest;
+    status.textContent = "";
+    if (!await audio.previewSound(kind,id) && request === previewRequest && dialog.open && !mute.checked) {
+      status.textContent = "音源を試聴できませんでした。";
+    }
+  }
+
   mute.checked = volumes.muted;
   mute.addEventListener("change",()=>{
     audio.setMuted(mute.checked);
@@ -64,6 +98,7 @@ export function openV39AudioSettings() {
     });
   }
 
+  const settingsSelections = {bgm:new Map(),se:new Map()};
   for (const [,kind,entries] of soundFields) {
     for (const [key] of entries) {
       const select = dialog.querySelector(`#v39-audio-${kind}-${key}`);
@@ -73,21 +108,22 @@ export function openV39AudioSettings() {
       select.value = audio.getSoundSelection(kind,key);
       const syncPreview = () => { preview.disabled = mute.checked || !select.value; };
       syncPreview();
+      settingsSelections[kind].set(key,()=>{
+        select.value = audio.getSoundSelection(kind,key);
+        syncPreview();
+      });
       mute.addEventListener("change",syncPreview);
       select.addEventListener("change",()=>{
         audio.setSoundSelection(kind,key,select.value);
-        audio.stopPreview();
         syncPreview();
         status.textContent = "";
+        if (select.value && !mute.checked) void previewSound(kind,select.value);
+        else audio.stopPreview();
       });
-      preview.addEventListener("click",async()=>{
-        status.textContent = "";
-        if (!await audio.previewSound(kind,select.value) && dialog.open && !mute.checked) {
-          status.textContent = "音源を試聴できませんでした。";
-        }
-      });
+      preview.addEventListener("click",()=>previewSound(kind,select.value));
     }
   }
+  bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound);
   dialog.querySelector("[data-audio-stop]").addEventListener("click",()=>{
     audio.stopPreview();
     status.textContent = "";
@@ -100,4 +136,105 @@ export function openV39AudioSettings() {
   },{once:true});
   document.body.append(dialog);
   dialog.showModal();
+}
+
+function bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound) {
+  const tabs = [...dialog.querySelectorAll("[data-audio-tab]")];
+  const panels = [...dialog.querySelectorAll("[data-audio-panel]")];
+  const kindSelect = dialog.querySelector("[data-library-kind]");
+  const search = dialog.querySelector("[data-library-search]");
+  const list = dialog.querySelector("[data-library-list]");
+  const detail = dialog.querySelector("[data-library-detail]");
+  const name = dialog.querySelector("[data-library-name]");
+  const path = dialog.querySelector("[data-library-path]");
+  const preview = dialog.querySelector("[data-library-preview]");
+  const note = dialog.querySelector("[data-library-note]");
+  const assignments = dialog.querySelector("[data-library-assignments]");
+  let selected = null;
+
+  function renderDetail() {
+    detail.hidden = !selected;
+    if (!selected) return;
+    const {id,label} = selected;
+    const kind = kindSelect.value;
+    name.textContent = label;
+    path.textContent = id;
+    note.value = audio.getSoundNote(kind,id);
+    preview.disabled = mute.checked;
+
+    const legend = assignments.firstElementChild;
+    assignments.replaceChildren(legend);
+    const entries = soundFields.find(([,group])=>group === kind)[2];
+    for (const [key,fieldLabel] of entries) {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = audio.getSoundSelection(kind,key) === id;
+      checkbox.addEventListener("change",()=>{
+        audio.stopPreview();
+        audio.setSoundSelection(kind,key,checkbox.checked ? id : "");
+        settingsSelections[kind].get(key)();
+      });
+      label.append(checkbox,fieldLabel);
+      assignments.append(label);
+    }
+  }
+
+  function renderList() {
+    const query = search.value.trim().toLowerCase();
+    const choices = audioCatalog[kindSelect.value].filter(({id,label})=>
+      id.toLowerCase().includes(query) || label.toLowerCase().includes(query)
+    );
+    if (!choices.includes(selected)) selected = choices[0] ?? null;
+    list.replaceChildren();
+    if (!choices.length) list.textContent = "該当する音源がありません。";
+    for (const choice of choices) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = choice.label;
+      button.title = choice.id;
+      button.dataset.audioSe = "off";
+      button.setAttribute("aria-pressed",String(choice === selected));
+      button.addEventListener("click",()=>{
+        if (choice !== selected) {
+          list.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+          selected = choice;
+          button.setAttribute("aria-pressed","true");
+          renderDetail();
+        }
+        if (!mute.checked) void previewSound(kindSelect.value,choice.id);
+      });
+      list.append(button);
+    }
+    renderDetail();
+  }
+
+  for (const tab of tabs) {
+    tab.addEventListener("click",()=>{
+      if (tab.getAttribute("aria-pressed") === "true") return;
+      audio.stopPreview();
+      for (const item of tabs) item.setAttribute("aria-pressed",String(item === tab));
+      for (const panel of panels) panel.hidden = panel.dataset.audioPanel !== tab.dataset.audioTab;
+      if (tab.dataset.audioTab === "library") renderDetail();
+    });
+  }
+  kindSelect.addEventListener("change",()=>{
+    audio.stopPreview();
+    selected = null;
+    list.scrollTop = 0;
+    renderList();
+  });
+  search.addEventListener("input",()=>{
+    audio.stopPreview();
+    list.scrollTop = 0;
+    renderList();
+  });
+  mute.addEventListener("change",()=>{ preview.disabled = mute.checked; });
+  note.addEventListener("input",()=>{
+    if (selected) audio.setSoundNote(kindSelect.value,selected.id,note.value);
+  });
+  preview.addEventListener("click",()=>{
+    if (selected) void previewSound(kindSelect.value,selected.id);
+  });
+  renderList();
 }

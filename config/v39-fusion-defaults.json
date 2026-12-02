@@ -3,7 +3,8 @@
   "materialRadius": 2,
   "materialGroups": {"鳥系": ["ホーク", "オウル"]},
   "territoryWideMaterials": true,
-  "animationMs": 900,
+  "animationGatherMs": 1100,
+  "animationMs": 1950,
   "experienceBaseWeight": 1,
   "experienceAcquiredClassWeight": 1,
   "testRecipe": {

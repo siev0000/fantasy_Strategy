@@ -1,4 +1,4 @@
-import { resolveV39HitTargets } from '../../lib/v39-effect-hit.js';
+import { resolveV39AttackEffectCount,resolveV39HitTargets } from '../../lib/v39-effect-hit.js';
 import { V39AreaEffectPlayer } from "../../lib/v39-area-effect-player.js";
 import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
@@ -248,7 +248,10 @@ export async function playV39MapEffect(request = {}, context) {
     } : null
   });
   const isolatedSource = Number.isInteger(request.previewSequenceIndex) ? sequence[request.previewSequenceIndex] : null;
-  const playbackSequence = isolatedSource ? [isolatedSource] : sequence;
+  const repeatCount = request.skillRow && !isV39SupportSkill(request.skillRow,request.attacker)
+    ? resolveV39AttackEffectCount(request.hitEntries,request.skillRow.攻撃回数) : 1;
+  const hitDurationMs = repeatCount>1 ? Math.max(16,Math.round(effectDurationMs/repeatCount)) : effectDurationMs;
+  const playbackSequence = isolatedSource ? [isolatedSource] : Array.from({length:repeatCount},()=>sequence).flat();
   const presentationKey=request.attacker?.id&&request.skillRow
     ? String(request.attacker.id)+'|'+String(request.skillRow.名前||'') : '';
   if(presentationKey)emit('v39:attack-effect-queued',{key:presentationKey});
@@ -340,7 +343,7 @@ export async function playV39MapEffect(request = {}, context) {
       brightnessPercent:requestValue(request,"brightnessPercent",playbackSettings.brightnessPercent),
       renderStyle:text(request.renderStyle, "soft"),
       showPreviousFrameGhost:request.showPreviousFrameGhost !== false,
-      totalDurationMs:effectDurationMs,
+      totalDurationMs:hitDurationMs,
       sequenceGapMs:number(request.sequenceGapMs, 10),
       depth:number(request.depth, 1000000),
       displayName:"v39-effect-image",
@@ -350,7 +353,7 @@ export async function playV39MapEffect(request = {}, context) {
           startPortrait();
           if(presentationKey){
             emit('v39:attack-effect-started',{key:presentationKey});
-            const delay=Math.round(impactDurationMs*number(playbackSettings.damageMomentPercent,75)/100);
+            const delay=Math.round(impactDurationMs/repeatCount*number(playbackSettings.damageMomentPercent,75)/100);
             impactDueAt=Date.now()+delay;
             impactTimer=setTimeout(markImpactLate,delay);
           }

@@ -1,30 +1,33 @@
+import {getGameAudioController} from "../../lib/audio-player.js";
 import {HEX_TILE_CONFIG} from "../../lib/phaser-map-panel-config.js";
 import {V39AreaEffectPlayer} from "../../lib/v39-area-effect-player.js";
 import {playV39MapEffect} from "./v39-effect-player.js";
 import {showV39CombatEntryPopups,showDelayedHpBar,showOutcomePopup} from "./v39-combat-feedback.js";
 
 // The overlay shares the battlefield camera, with the hex effect origin above the tile row.
-export function projectV39GachaEffectCamera({tileSize,offset,height}) {
-  const zoom=tileSize/HEX_TILE_CONFIG.width;
-  const ground=height-tileSize;
+export function projectV39GachaEffectCamera({tileWidth,tileHeight,offset,height}) {
+  const zoomX=tileWidth/HEX_TILE_CONFIG.width;
+  const zoomY=tileHeight/HEX_TILE_CONFIG.width;
   return {
-    zoom,
-    scrollX:-offset/zoom,
-    scrollY:HEX_TILE_CONFIG.height/2-(ground-tileSize/2)/zoom
+    zoomX,zoomY,
+    scrollX:-offset/zoomX,
+    scrollY:HEX_TILE_CONFIG.height/2-(height-tileHeight*1.5)/zoomY
   };
 }
 
-export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,reactAttack,react=()=>{}}={}) {
+export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,reactAttack,onCombatMessage,react=()=>{}}={}) {
   let view;
   let game;
   let scene;
   let player;
   let ready;
   let finishBoot;
+  let finishAnnouncement;
   let closed=false;
   let queued=0;
   let tail=Promise.resolve();
   const jobsByEntries=new WeakMap();
+  const unlinkedEffects=new Set();
   const scheduledEntries=new WeakSet();
   const tileCenter=({x,y})=>({x:(x+.5)*HEX_TILE_CONFIG.width,y:(y+.5)*HEX_TILE_CONFIG.height});
 
@@ -32,8 +35,8 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,
     if(!view||!scene)return;
     const {width,height}=view;
     if(game.scale.width!==width||game.scale.height!==height)game.scale.resize(width,height);
-    const {zoom,scrollX,scrollY}=projectV39GachaEffectCamera(view);
-    scene.cameras.main.setOrigin(0,0).setZoom(zoom).setScroll(scrollX,scrollY);
+    const {zoomX,zoomY,scrollX,scrollY}=projectV39GachaEffectCamera(view);
+    scene.cameras.main.setOrigin(0,0).setZoom(zoomX,zoomY).setScroll(scrollX,scrollY);
   }
 
   function ensureScene() {
@@ -59,11 +62,25 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,
     return ready;
   }
 
+  function announceAttack({attacker,skillRow}) {
+    if(!onCombatMessage||!attacker?.name||!skillRow?.名前)return;
+    onCombatMessage(attacker.name+'は「'+skillRow.名前+'」を使った！');
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>finishAnnouncement(),350);
+      finishAnnouncement=()=>{
+        clearTimeout(timer);
+        finishAnnouncement=null;
+        resolve();
+      };
+    });
+  }
+
   function enqueue(job) {
     if(closed)return;
     queued++;
     if(queued===1)onBusyChange(true);
     tail=tail.then(async()=>{
+      unlinkedEffects.delete(job);
       const {request,context,detail}=job;
       const entries=detail?.entries??request?.hitEntries??[];
       let released=false;
@@ -72,10 +89,25 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,
         released=true;
         if(!closed&&entries.length)visualHp?.release(entries);
       };
+      let outcomeShown=false;
+      const showOutcome=()=>{
+        if(closed||outcomeShown||!detail?.summary)return;
+        outcomeShown=true;
+        onCombatMessage?.(detail.summary);
+      };
+      let damageSoundPlayed=false;
+      const playDamageSound=()=>{
+        if(closed||damageSoundPlayed||!entries.some(entry=>Number(entry.total??entry.damage)>0))return;
+        damageSoundPlayed=true;
+        getGameAudioController().playSe("damage");
+      };
       try {
         if(closed)return;
-        if(request)reactAttack?.(request);
-        if(!await ensureScene()||closed)return;
+        if(request){
+          await announceAttack(request);
+          if(!closed)await reactAttack?.(request);
+        }
+        if(closed||(!request&&!entries.length&&!detail?.obstruction)||!await ensureScene()||closed)return;
         game.loop.wake();
         const popups=[];
         const waitUntil=promise=>popups.push(promise);
@@ -85,6 +117,8 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,
         const showImpact=()=>{
           if(closed||impactShown)return;
           impactShown=true;
+          showOutcome();
+          playDamageSound();
           for(const {entry,center} of points)showV39CombatEntryPopups(scene,entry,center,waitUntil,react);
           const obstruction=detail?.obstruction;
           if(Number.isFinite(obstruction?.x)&&Number.isFinite(obstruction.y))
@@ -102,7 +136,7 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,
         for(const {entry,center} of points)showDelayedHpBar(scene,entry,center,waitUntil);
         release();
         await Promise.all(popups);
-      }finally{release();}
+      }finally{showOutcome();playDamageSound();release();}
     }).catch(error=>{
       console.warn("[v39 gacha] combat presentation failed",error);
     }).finally(()=>{
@@ -117,6 +151,7 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,
 
   function play(request,context){
     const job={request,context};
+    unlinkedEffects.add(job);
     if(Array.isArray(request.hitEntries)){
       jobsByEntries.set(request.hitEntries,job);
       for(const entry of request.hitEntries)scheduledEntries.add(entry);
@@ -127,21 +162,25 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,
   function presentLog(detail,context){
     const entries=detail.entries??[];
     visualHp?.hold(entries);
-    const job=jobsByEntries.get(entries);
+    const job=jobsByEntries.get(entries)??[...unlinkedEffects].find(({request})=>!entries.length
+      &&detail.attackerId===request.attacker?.id&&detail.skillName===request.skillRow?.名前);
     if(job){
+      unlinkedEffects.delete(job);
       job.detail=detail;
       for(const entry of entries)scheduledEntries.add(entry);
       return;
     }
     const remaining=entries.filter(entry=>!scheduledEntries.has(entry));
-    if(remaining.length||detail.obstruction)enqueue({context,detail:{...detail,entries:remaining}});
+    enqueue({context,detail:{...detail,entries:remaining}});
   }
 
   return {
-    play,presentLog,get busy(){return queued>0;},
+    play,presentLog,get busy(){return queued>0;},waitForIdle:()=>tail,
     setView(next){view=next;applyView();},
     destroy(){
       closed=true;
+      finishAnnouncement?.();
+      unlinkedEffects.clear();
       finishBoot?.(false);
       finishBoot=null;
       player?.destroy();

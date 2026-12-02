@@ -81,7 +81,7 @@ export function formatV39SkillTriggerLog(log){
   return log.skill+'：'+log.event+' / 回復'+(log.healing??0);
 }
 
-function context(state){
+function context(state,map){
   const units=new Map(),turn=Number(state.timeline?.turnNumber)||1;
   const dispelTurns=new Map();
   for(const player of state.players||[])for(const unit of player.factionState?.units||[])units.set(text(unit.id),unit);
@@ -107,7 +107,7 @@ function context(state){
     ...(dispelTurns.size&&state.enemyCombatRuntime?.activeEffectsByEnemyId?{enemyCombatRuntime:{
       ...state.enemyCombatRuntime,activeEffectsByEnemyId:shortenEffects(state.enemyCombatRuntime.activeEffectsByEnemyId)}}:{}),
     neutralVillages:(state.neutralVillages||[]).map(village=>({...village,defenseUnits:(village.defenseUnits||[]).map(unit=>units.get(text(unit.id))||unit)}))});
-  return {units,turn,logs,setHp,finish,state,dispelTurns};
+  return {units,turn,logs,setHp,finish,state,map,dispelTurns};
 }
 
 function applyNumericStatusRecovery(unit,effects,amount){
@@ -132,7 +132,7 @@ function applyNumericStatusRecovery(unit,effects,amount){
 function applyImpactHit(ctx,after,attacker,target,row,entry,knockdown,random,event){
   const id=target.id;
   if(Number(row.怯み)>0){
-    const receiver=resolveV39CurrentUnitAbilities(target,{state:after});
+    const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
     const ap=Math.max(0,Number(target.ap??target.currentAp??100));
     const amount=Math.min(ap,resolveV39StaggerDamage(attacker,receiver,row,random));
     if(amount>0){
@@ -144,7 +144,7 @@ function applyImpactHit(ctx,after,attacker,target,row,entry,knockdown,random,eve
       }
     }
   }
-  if(knockdown&&!target.knockedDown&&resolvesV39Knockdown(attacker,resolveV39CurrentUnitAbilities(target,{state:after}),row,random)){
+  if(knockdown&&!target.knockedDown&&resolvesV39Knockdown(attacker,resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map}),row,random)){
     target={...target,knockedDown:true,guard:0};
     ctx.logs.push({kind:'periodic-state',status:'転倒',targetId:id,amount:1,hitPopupType:'state',hitIndex:entry.hitIndex});
   }
@@ -197,7 +197,7 @@ function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
       }else{
         const action={...triggeredAttack,追加威力:extra?'':row.追加威力,
           ...(extra?{全威力:Math.max(0,resolveSkillBasePower(row))+extra*config.reaction.referenceMultiplier}:{}),AP消費:0};
-        const damage=computeAttackDamage({attacker:actor,target,skillRow:action,isCounter:true,random});
+        const damage=computeAttackDamage({attacker:actor,target,skillRow:action,isCounter:true,random,state:ctx.state,mapData:map});
         const fire=isV39FireSkill(action,actor);
         if(fire)ctx.units.set(text(actor.id),thawV39Unit(actor));
         const damaged=ctx.setHp(target,hp(target)-damage.total,row.名前);
@@ -256,7 +256,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
   const fire=isV39FireSkill(row,attacker),purifies=effects.includes('浄化');
   const canThaw=(fire||purifies)&&all.some(unit=>unit.controlStatuses?.凍結);
   if(!canThaw && !knockdown && !blocksHealing && !controlPowers.length && !numericPowers.length && !dispelPower && !effects.includes('守護') && !abilityDamageTarget(row) && !Number(row.回復) && !String(row.効果||'').includes('呪い回復') && !String(row.効果||'').includes('毒回復') && !resolveV39DrainRate(row) && !effects.includes('吸血') && !effects.includes('燃焼') && !(Number(row.毒)>0) && !(Number(row.燃焼)>0) && !(Number(row.拘束)>0) && !(Number(row.出血)>0) && !(Number(row.怯み)>0) && !all.some(unit=>unit.bleeding || getV39TriggeredSkills(unit).length))return {state:after,logs:[],events:[]};
-  const ctx=context(after),old=context(before).units,events=[];
+  const ctx=context(after,map),old=context(before,map).units,events=[];
   const event=(name,ownerId,sourceId,amount=0,cause='攻撃')=>events.push({name,ownerId,sourceId,amount,cause,...(cause==='攻撃'?{attackerId:attacker.id}:{})});
   const thaw=unit=>{
     const next=thawV39Unit(unit);
@@ -298,7 +298,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       continue;
     }
     for(const [status,base] of entry.forcedMovementCollision?[]:numericPowers){
-      const receiver=resolveV39CurrentUnitAbilities(target,{state:after});
+      const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
       const stat=key=>Number(receiver.skillLevels?.[key]??receiver.status?.[key])||0;
       const defense=status==='盲目'?stat('反応'):status==='幻覚'?stat('精神')+stat('看破'):undefined;
       const amount=resolveV39HarmfulEffectPower(attacker,receiver,row,base,status,{defense});
@@ -343,7 +343,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       storeTarget(target);
     }
     if(blocksHealing&&!entry.forcedMovementCollision){
-      const receiver=resolveV39CurrentUnitAbilities(target,{state:after});
+      const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
       const amount=resolveV39HarmfulEffectPower(attacker,receiver,row,Number(row.呪い),'呪い');
       if(amount>0){
         target=addAbilityDamage(target,'回復阻害',amount,{curse:true});
@@ -352,7 +352,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       }
     }
     for(const [status,base] of entry.forcedMovementCollision?[]:controlPowers){
-      const receiver=resolveV39CurrentUnitAbilities(target,{state:after});
+      const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
       const amount=resolveV39HarmfulEffectPower(attacker,receiver,row,base,status==='睡眠'?'精神攻撃':status);
       if(amount<=0)continue;
       const beforeAp=Number(target.ap??target.currentAp??100);
@@ -388,8 +388,8 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     const otherHold=[...ctx.units.values()].some(unit=>unit.id!==id&&unit.restraint?.grapplerId===attacker.id&&inspectV39Restraint(unit).stage);
     const occupied=target.restraint?.grapplerId&&target.restraint.grapplerId!==attacker.id;
     if(Number(row.拘束)>0&&(!grapple||(!otherHold&&!occupied&&getV39UnitFootprintDistance(attacker,target,map,after)===1))){
-      const source=resolveV39CurrentUnitAbilities(attacker,{state:after});
-      const receiver=resolveV39CurrentUnitAbilities(target,{state:after});
+      const source=resolveV39CurrentUnitAbilities(attacker,{state:after,mapData:ctx.map});
+      const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
       const resistance={...receiver,status:{...receiver.status,防御:Math.max(Number(receiver.status?.攻撃)||0,Number(receiver.status?.防御)||0)}};
       const power=resolveV39StateInfliction(source,resistance,row,'拘束',{judgement:'最大_攻撃_防御'});
       const prior=inspectV39Restraint(target).value;
@@ -460,13 +460,13 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
 }
 
 export function advanceV39SkillTriggerTurn(state,turn,{random=Math.random,map}={}){
-  const ctx=context({...state,timeline:{...state.timeline,turnNumber:turn}}),events=[];
+  const ctx=context({...state,timeline:{...state.timeline,turnNumber:turn}},map),events=[];
   let changed=false;
   for(const [id,unit] of ctx.units){
     if(!alive(unit) || Number(unit.lastSkillTriggerTurn)>=turn || (!unit.controlStatuses?.凍結 && !(unit.controlStatuses?.感電?.expiresAtTurn>turn) && !unit.restraint && !unit.bleeding && !unit.periodicDamage?.length && !getV39TriggeredSkills(unit).some(row=>['ターン開始','ターン終了'].includes(row.発動))))continue;
     changed=true;let next={...unit,lastSkillTriggerTurn:turn};
     events.push({name:'ターン終了',ownerId:id,sourceId:id,cause:'ターン'});
-    next=tickV39Restraint(next,turn,resolveV39CurrentUnitAbilities(unit,{state}).status);
+    next=tickV39Restraint(next,turn,resolveV39CurrentUnitAbilities(unit,{state,mapData:map}).status);
     next=advanceV39ControlStatuses(next,turn);
     const tick=tickV39Bleeding(next,turn);next=tick.unit;
     const periodic=tickV39PeriodicStatus(next,turn);next=periodic.unit;
@@ -486,5 +486,5 @@ export function advanceV39SkillTriggerTurn(state,turn,{random=Math.random,map}={
 }
 
 export function dispatchV39SkillTriggerEvents(state,events,{random=Math.random,map}={}){
-  const ctx=context(state);executeEvents(ctx,events,random,{map});return {state:ctx.finish(),logs:ctx.logs,events};
+  const ctx=context(state,map);executeEvents(ctx,events,random,{map});return {state:ctx.finish(),logs:ctx.logs,events};
 }

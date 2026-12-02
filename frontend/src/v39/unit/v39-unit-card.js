@@ -63,6 +63,17 @@ function portraitMarkup(unit, exp, expTitle, snapshot) {
   return `<span class="v39-card-portrait" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"><span class="v39-card-portrait-image" style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style};--v39-artwork-brightness:${brightness}" data-v39-portrait-file="${escapeHtml(frame?.fileName||art.name)}" data-v39-portrait-slot="${frame?.slotNumber||''}" aria-hidden="true"></span><span class="v39-card-portrait-level" aria-hidden="true">${exp.level}</span></span>`;
 }
 
+export function getV39UnitCardVitals(unit) {
+  return {
+    hp:{current:count(unit.hp ?? unit.currentHp),max:count(unit.maxHp ?? unit.status?.HP)},
+    ap:{current:count(unit.ap ?? unit.currentAp),max:count(resolveV39MaxAp(unit,unit.maxAp ?? unit.apMax ?? 100))}
+  };
+}
+
+export function renderV39CardVital(kind,label,values,overlays=[]) {
+  return `<div class="v39-card-vital ${kind}"><span class="v39-card-vital-label">${label}</span><span class="v39-card-vital-track"><i class="v39-card-vital-fill" style="width:${ratio(values.current,values.max).toFixed(2)}%"></i>${overlays.map(value=>`<i class="v39-card-defense-fill ${value.kind}" style="width:${value.percent.toFixed(2)}%" aria-hidden="true"></i>`).join("")}<b class="v39-card-vital-value">${values.current}/${values.max}</b></span></div>`;
+}
+
 // 部隊一覧と自キャラ画面が同じカードを描く。クリック先だけ呼出し側で指定する。
 export function renderV39UnitCard(unit, options={}) {
   if(!options.snapshot)unit=visualV39CombatUnit(unit);
@@ -70,14 +81,16 @@ export function renderV39UnitCard(unit, options={}) {
   const id = options.id ?? unit.id;
   const name = getV39UnitDisplayName(unit,options.name ?? unit.name ?? id);
   const exp = resolveV39UnitExpDisplay(unit);
-  const hp = options.hp ?? {current:count(unit.hp ?? unit.currentHp),max:count(unit.maxHp ?? unit.status?.HP)};
-  const ap = options.ap ?? {current:count(unit.ap ?? unit.currentAp),max:count(resolveV39MaxAp(unit,unit.maxAp ?? unit.apMax ?? 100))};
+  const vitals=getV39UnitCardVitals(unit);
+  const hp=options.hp??vitals.hp, ap=options.ap??vitals.ap;
   const defenses = options.defenses ?? [["shield","盾"],["barrier","障壁"]].flatMap(([kind,label]) => {
     const value = unit[kind];
     return value?.maximum > 0 && (kind !== "barrier" || value.remaining > 0)
       ? [{kind,label,remaining:count(value.remaining),percent:ratio(count(value.remaining),value.maximum)}] : [];
   });
-  const gauge = (kind,label,values,overlays=[]) => `<div class="v39-card-vital ${kind}"><span class="v39-card-vital-label">${label}</span><span class="v39-card-vital-track"><i class="v39-card-vital-fill" style="width:${ratio(values.current,values.max).toFixed(2)}%"></i>${overlays.map(value=>`<i class="v39-card-defense-fill ${value.kind}" style="width:${value.percent.toFixed(2)}%" aria-hidden="true"></i>`).join("")}<b class="v39-card-vital-value">${values.current}/${values.max}</b></span></div>`;
+  const guard = options.showGuard && hp.current > 0
+    ? Math.round(count(unit.guard) * 10) / 10 : null;
+  const guardLabel = guard === null ? "" : ` <span class="v39-defense-value guard" title="残りガード ${guard}" aria-label="残りガード ${guard}">🛡 ${guard}</span>`;
   const position = options.position ?? `(${unit.x ?? "-"},${unit.y ?? "-"})`;
   const recoveryIcon=Number(unit.recoveryWaitTargetPercent)>0?` <span class="v39-auto-operation-icon" title="HP${Number(unit.recoveryWaitTargetPercent)}%まで回復待機" aria-label="回復待機中">◷</span>`:'';
   const positionLabel = escapeHtml(position) + recoveryIcon + (unit.animalArmy?.members ? ` / ${unit.animalArmy.members.length}体` : '') + automaticOperationIcon(unit)
@@ -90,5 +103,5 @@ export function renderV39UnitCard(unit, options={}) {
   const interactive = options.interactive !== false;
   const element = interactive ? "button" : "div";
   const action = interactive ? ` ${attribute}="${escapeHtml(id)}"` : "";
-  return `<${element} class="squad-card${waited ? " v39-unit-waited" : ""}${options.selected ? " selected" : ""}${options.character ? " v39-char-unit-row" : ""}${options.dead && hp.current<=0 ? " dead" : ""}${options.collapseUnselected !== false ? " v39-card-collapse-unselected" : ""}"${action} style="--v39-waited-brightness:${V39_WAITED_UNIT_BRIGHTNESS}" title="${escapeHtml(name)} Lv${exp.level}${waited ? " / 待機済み" : ""}"><div class="squad-card-top"><div class="squad-main">${badge}${cast ? `<span class="v39-cast-card-mark${cast.ready?' is-ready':''}" title="${escapeHtml(cast.label)}" aria-label="${escapeHtml(cast.label)}">${renderV39CastSymbol(cast.ready)}</span>` : ""}<div class="squad-name-wrap"><b class="squad-name" title="${escapeHtml(name)}">${escapeHtml(name)}</b><small class="squad-pos">${positionLabel}${cast ? ` <span class="v39-cast-state">${cast.label}</span>` : ""}${unit.movementHold ? " ⏸" : ""}${defenses.map(value=>` <span class="v39-defense-value ${value.kind}">${value.label}${value.remaining}</span>`).join("")}</small></div></div></div>${options.showVitals===false?"":`<div class="squad-bars" data-v39-gauge="1">${gauge("hp","HP",hp,defenses)}${gauge("ap","AP",ap)}</div>`}</${element}>`;
+  return `<${element} class="squad-card${waited ? " v39-unit-waited" : ""}${options.selected ? " selected" : ""}${options.character ? " v39-char-unit-row" : ""}${options.dead && hp.current<=0 ? " dead" : ""}${options.collapseUnselected !== false ? " v39-card-collapse-unselected" : ""}"${action} style="--v39-waited-brightness:${V39_WAITED_UNIT_BRIGHTNESS}" title="${escapeHtml(name)} Lv${exp.level}${waited ? " / 待機済み" : ""}"><div class="squad-card-top"><div class="squad-main">${badge}${cast ? `<span class="v39-cast-card-mark${cast.ready?' is-ready':''}" title="${escapeHtml(cast.label)}" aria-label="${escapeHtml(cast.label)}">${renderV39CastSymbol(cast.ready)}</span>` : ""}<div class="squad-name-wrap"><b class="squad-name" title="${escapeHtml(name)}">${escapeHtml(name)}</b><small class="squad-pos">${positionLabel}${cast ? ` <span class="v39-cast-state">${cast.label}</span>` : ""}${unit.movementHold ? " ⏸" : ""}${guardLabel}${defenses.map(value=>` <span class="v39-defense-value ${value.kind}">${value.label}${value.remaining}</span>`).join("")}</small></div></div></div>${options.showVitals===false?"":`<div class="squad-bars" data-v39-gauge="1">${renderV39CardVital("hp","HP",hp,defenses)}${renderV39CardVital("ap","AP",ap)}</div>`}</${element}>`;
 }

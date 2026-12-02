@@ -13,7 +13,7 @@ export function resolveV39GuardAssignments(state,map,area,attacker,rangeResolver
   const byId=new Map(units.map(unit=>[unit.id,unit])),result=new Map(units.map(unit=>[unit.id,[]]));
   const turn=Number(state?.timeline?.turnNumber)||1;
   for(const unit of units){
-    const scale=v39FootprintAreaScale(unit,area,map,state);
+    const scale=area.footprintScale?area.footprintScale(unit):v39FootprintAreaScale(unit,area,map,state);
     if(scale===undefined||!alive(unit)||(unit.worldId||'surface')!==(state.activeWorldId||'surface'))continue;
     const link=unit.guardedBy,guardian=byId.get(link?.guardianId);
     const valid=alive(guardian)&&guardian.id!==unit.id&&owners.get(guardian.id)===owners.get(unit.id)

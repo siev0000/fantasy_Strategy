@@ -1,3 +1,4 @@
+import {resolveV39HitOutcome} from "../../lib/v39-combat-engine.js";
 import {V39_COMBAT_POPUPS,resolveV39CombatPopup} from '../../lib/v39-combat-popup-rules.js';
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import { addV39FieldSymbol } from "../map/v39-field-symbols.js";
@@ -155,23 +156,28 @@ function showNamedUnitReaction(entry, {dodged = false, guarded = false, damage =
 }
 
 function showDamagePopups(scene, entry, center, waitUntil, react=showNamedUnitReaction) {
-  if (number(entry?.missCount) > 0 && number(entry?.missCount) >= (Array.isArray(entry?.hits) ? entry.hits.length : 1)) {
-    react(entry,{dodged:true});
-    showOutcomePopup(scene, center, "Miss", waitUntil);
+  const hits = (Array.isArray(entry?.hits) ? entry.hits : []).map((value) => Math.max(0, Math.floor(number(value))));
+  const allMiss = number(entry?.missCount) > 0 && number(entry.missCount) >= Math.max(1,hits.length);
+  if (!hits.length) {
+    if (allMiss) {
+      react(entry,{dodged:true});
+      showOutcomePopup(scene,center,"Miss",waitUntil);
+    }
     return;
   }
-  const hits = (Array.isArray(entry?.hits) ? entry.hits : []).map((value) => Math.max(0, Math.floor(number(value))));
-  if (!hits.length) return;
-  if(number(entry?.detail?.power)===0&&hits.every(hit=>hit===0))return;
+  if(!allMiss&&entry?.detail?.power===0&&hits.every(hit=>hit===0)&&!entry.hitResults?.some(hit=>hit.hit===false))return;
   const offset=popupOffset(entry.targetId);
   let cumulative = 0,critical=false;
-  const guardedIndex = number(entry.guardAbsorbed) > 0
-    ? hits.findIndex((_,index) => entry.hitResults?.[index]?.hit !== false) : -1;
-  hits.forEach((hit, index) => {
+  (allMiss ? hits.slice(0,1) : hits).forEach((hit, index) => {
+    const result = entry.hitResults?.[index];
+    const dodged = allMiss || result?.hit === false;
+    const guarded = number(result?.guardAbsorbed) > 0;
+    const outcome = dodged ? "回避" : resolveV39HitOutcome(result,entry.detail);
     cumulative += hit;
-    critical ||= entry.hitResults?.[index]?.critical===true;
+    critical ||= result?.critical===true;
     const display=resolveV39CombatPopup(critical?'critical':'hpDamage',cumulative);
-    const label = scene.add.text(center.x, center.y - 24-offset, display.text, {
+    const labelText = hit > 0 ? display.text : outcome || display.text;
+    const label = scene.add.text(center.x, center.y - 24-offset, labelText, {
       fontFamily:"Noto Sans JP, Meiryo, sans-serif",
       fontSize:display.fontSize+"px",
       fontStyle:"bold",
@@ -188,7 +194,7 @@ function showDamagePopups(scene, entry, center, waitUntil, react=showNamedUnitRe
       duration:220,
       hold:1250,
       yoyo:true,
-      onStart:() => react(entry,{dodged:entry.hitResults?.[index]?.hit === false,guarded:index === guardedIndex,damage:hit})
+      onStart:() => react(entry,{dodged,guarded,damage:hit})
     }, () => label.destroy(), waitUntil);
   });
 }

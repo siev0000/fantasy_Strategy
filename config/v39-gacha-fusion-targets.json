@@ -1,20 +1,21 @@
 {
   "schemaVersion": 1,
-  "status": "approved-design-not-integrated",
+  "status": "partially-integrated",
   "scope": "gacha-only",
   "aptitudeMaster": "v39-gacha-fusion-aptitudes.json",
   "legacyRecipeMaster": "v39-gacha-fusion-recipes.json",
   "notes": [
     "合体先が保有する素養と合体に必要な条件は別管理。条件は素材枠ごとに評価する。",
-    "現行の追加レシピ閲覧・通常合体には未接続。旧レシピは閲覧互換のため維持し、supersedesLegacyRecipeIds は将来接続時の重複防止用。",
+    "追加レシピ一覧に表示する。旧レシピは閲覧互換のため維持し、supersedesLegacyRecipeIds で重複を除く。",
     "素材枠の条件は all/any による組み合わせ。葉は type と name（tier の場合は value）を持つ。未対応条件は実行不可とする。",
     "各素材枠の count は異なる個体の必要数。全枠で同一個体を重複使用しない。",
-    "粘体の基礎クラス置換・Lv配分・画像確認は未確定/未確認。実行処理には接続しない。"
+    "execution に replaceBaseClass を指定した確定レシピは、メインとサブ各1体の基礎クラス置換として実行する。"
   ],
   "recipes": [
     {
       "id": "slime-poison",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "ポイズンスライム"
@@ -47,16 +48,12 @@
       ],
       "supersedesLegacyRecipeIds": [
         "slime-poison"
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-lava",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "ラヴァスライム"
@@ -89,16 +86,12 @@
       ],
       "supersedesLegacyRecipeIds": [
         "slime-lava"
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-crystal",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "クリスタルスライム"
@@ -131,16 +124,12 @@
       ],
       "supersedesLegacyRecipeIds": [
         "slime-crystal"
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-ice",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "アイススライム"
@@ -173,16 +162,12 @@
       ],
       "supersedesLegacyRecipeIds": [
         "slime-ice"
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-morph",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "モーフスライム"
@@ -215,11 +200,6 @@
       ],
       "supersedesLegacyRecipeIds": [
         "slime-morph"
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
@@ -500,6 +480,246 @@
         "slimeClassReplacement",
         "levelAllocation",
         "artworkVerification"
+      ]
+    },
+    {
+      "id": "golem-clay",
+      "status": "confirmed",
+      "execution": "replaceBaseClass",
+      "result": {
+        "type": "class",
+        "name": "クレイゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "スライム"
+          }
+        }
+      ],
+      "supersedesLegacyRecipeIds": [
+        "golem-clay"
+      ]
+    },
+    {
+      "id": "golem-ice",
+      "status": "confirmed",
+      "execution": "replaceBaseClass",
+      "result": {
+        "type": "class",
+        "name": "アイスゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "フロストエレメンタル"
+          }
+        }
+      ],
+      "supersedesLegacyRecipeIds": [
+        "golem-ice"
+      ]
+    },
+    {
+      "id": "golem-magma",
+      "status": "confirmed",
+      "execution": "replaceBaseClass",
+      "result": {
+        "type": "class",
+        "name": "マグマゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "フレイムエレメンタル"
+          }
+        }
+      ],
+      "supersedesLegacyRecipeIds": [
+        "golem-magma"
+      ]
+    },
+    {
+      "id": "golem-sand",
+      "status": "confirmed",
+      "execution": "replaceBaseClass",
+      "result": {
+        "type": "class",
+        "name": "サンドゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "エアエレメンタル"
+          }
+        }
+      ],
+      "supersedesLegacyRecipeIds": [
+        "golem-sand"
+      ]
+    },
+    {
+      "id": "golem-mud",
+      "status": "confirmed",
+      "execution": "replaceBaseClass",
+      "result": {
+        "type": "class",
+        "name": "マッドゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ウォーターエレメンタル"
+          }
+        }
+      ],
+      "supersedesLegacyRecipeIds": [
+        "golem-mud"
+      ]
+    },
+    {
+      "id": "golem-flesh",
+      "status": "confirmed",
+      "execution": "replaceBaseClass",
+      "result": {
+        "type": "class",
+        "name": "フレッシュゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ゾンビ"
+          }
+        }
+      ],
+      "supersedesLegacyRecipeIds": [
+        "golem-flesh"
+      ]
+    },
+    {
+      "id": "golem-bone",
+      "status": "confirmed",
+      "execution": "replaceBaseClass",
+      "result": {
+        "type": "class",
+        "name": "ボーンゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "スケルトン"
+          }
+        }
+      ],
+      "supersedesLegacyRecipeIds": [
+        "golem-bone"
+      ]
+    },
+    {
+      "id": "golem-crystal",
+      "status": "confirmed",
+      "execution": "replaceBaseClass",
+      "result": {
+        "type": "class",
+        "name": "クリスタルゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "クリスタルスライム"
+          }
+        }
+      ],
+      "supersedesLegacyRecipeIds": [
+        "golem-crystal"
       ]
     }
   ]

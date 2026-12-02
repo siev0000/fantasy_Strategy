@@ -1,0 +1,199 @@
+{
+  "name": "SpritePilot Sound Effects Pack: Magic",
+  "license": "CC0-1.0",
+  "source": "https://spritepilot.com/free-game-assets/sound-effects/magic",
+  "sounds": [
+    {
+      "id": "spell-cast",
+      "name": "Spell cast",
+      "group": "magic",
+      "seconds": 1.32,
+      "loop": false,
+      "files": [
+        "wav/magic/spell-cast.wav",
+        "ogg/magic/spell-cast.ogg",
+        "mp3/magic/spell-cast.mp3"
+      ]
+    },
+    {
+      "id": "fireball",
+      "name": "Fireball",
+      "group": "magic",
+      "seconds": 1.47,
+      "loop": false,
+      "files": [
+        "wav/magic/fireball.wav",
+        "ogg/magic/fireball.ogg",
+        "mp3/magic/fireball.mp3"
+      ]
+    },
+    {
+      "id": "ice",
+      "name": "Ice",
+      "group": "magic",
+      "seconds": 1.48,
+      "loop": false,
+      "files": [
+        "wav/magic/ice.wav",
+        "ogg/magic/ice.ogg",
+        "mp3/magic/ice.mp3"
+      ]
+    },
+    {
+      "id": "lightning",
+      "name": "Lightning",
+      "group": "magic",
+      "seconds": 2.5,
+      "loop": false,
+      "files": [
+        "wav/magic/lightning.wav",
+        "ogg/magic/lightning.ogg",
+        "mp3/magic/lightning.mp3"
+      ]
+    },
+    {
+      "id": "heal",
+      "name": "Heal",
+      "group": "magic",
+      "seconds": 1.9,
+      "loop": false,
+      "files": [
+        "wav/magic/heal.wav",
+        "ogg/magic/heal.ogg",
+        "mp3/magic/heal.mp3"
+      ]
+    },
+    {
+      "id": "teleport",
+      "name": "Teleport",
+      "group": "magic",
+      "seconds": 1.37,
+      "loop": false,
+      "files": [
+        "wav/magic/teleport.wav",
+        "ogg/magic/teleport.ogg",
+        "mp3/magic/teleport.mp3"
+      ]
+    },
+    {
+      "id": "potion",
+      "name": "Potion",
+      "group": "magic",
+      "seconds": 1.94,
+      "loop": false,
+      "files": [
+        "wav/magic/potion.wav",
+        "ogg/magic/potion.ogg",
+        "mp3/magic/potion.mp3"
+      ]
+    },
+    {
+      "id": "portal",
+      "name": "Portal",
+      "group": "magic",
+      "seconds": 3.53,
+      "loop": true,
+      "files": [
+        "wav/magic/portal.wav",
+        "ogg/magic/portal.ogg",
+        "mp3/magic/portal.mp3"
+      ]
+    },
+    {
+      "id": "poison",
+      "name": "Poison",
+      "group": "magic",
+      "seconds": 1.87,
+      "loop": false,
+      "files": [
+        "wav/magic/poison.wav",
+        "ogg/magic/poison.ogg",
+        "mp3/magic/poison.mp3"
+      ]
+    },
+    {
+      "id": "wind-spell",
+      "name": "Wind spell",
+      "group": "magic",
+      "seconds": 1.49,
+      "loop": false,
+      "files": [
+        "wav/magic/wind-spell.wav",
+        "ogg/magic/wind-spell.ogg",
+        "mp3/magic/wind-spell.mp3"
+      ]
+    },
+    {
+      "id": "earth-spell",
+      "name": "Earth spell",
+      "group": "magic",
+      "seconds": 1.52,
+      "loop": false,
+      "files": [
+        "wav/magic/earth-spell.wav",
+        "ogg/magic/earth-spell.ogg",
+        "mp3/magic/earth-spell.mp3"
+      ]
+    },
+    {
+      "id": "buff",
+      "name": "Buff",
+      "group": "magic",
+      "seconds": 1.49,
+      "loop": false,
+      "files": [
+        "wav/magic/buff.wav",
+        "ogg/magic/buff.ogg",
+        "mp3/magic/buff.mp3"
+      ]
+    },
+    {
+      "id": "debuff",
+      "name": "Debuff",
+      "group": "magic",
+      "seconds": 1.5,
+      "loop": false,
+      "files": [
+        "wav/magic/debuff.wav",
+        "ogg/magic/debuff.ogg",
+        "mp3/magic/debuff.mp3"
+      ]
+    },
+    {
+      "id": "curse",
+      "name": "Curse",
+      "group": "magic",
+      "seconds": 2.47,
+      "loop": false,
+      "files": [
+        "wav/magic/curse.wav",
+        "ogg/magic/curse.ogg",
+        "mp3/magic/curse.mp3"
+      ]
+    },
+    {
+      "id": "summon",
+      "name": "Summon",
+      "group": "magic",
+      "seconds": 1.93,
+      "loop": false,
+      "files": [
+        "wav/magic/summon.wav",
+        "ogg/magic/summon.ogg",
+        "mp3/magic/summon.mp3"
+      ]
+    },
+    {
+      "id": "magic-shield",
+      "name": "Magic shield",
+      "group": "magic",
+      "seconds": 1.86,
+      "loop": false,
+      "files": [
+        "wav/magic/magic-shield.wav",
+        "ogg/magic/magic-shield.ogg",
+        "mp3/magic/magic-shield.mp3"
+      ]
+    }
+  ]
+}

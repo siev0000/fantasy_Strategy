@@ -94,20 +94,42 @@ function hasDistinctTargetMaterials(slots,materials) {
   return fill(0);
 }
 
+function indexTargetMaterial(unit,classes,fusionResults) {
+  const race=resolveV39RaceDefinition(unit.race);
+  const species=new Set([unit.race,race?.name,race?.className].filter(Boolean));
+  const levels=collectV39FusionClassLevels(unit)||{};
+  const ownedClasses=new Set(Object.keys(levels).filter(name=>levels[name]>0&&classes.has(name)));
+  const result=fusionResults.has(unit.fusionGrowth?.recipeName)?unit.fusionGrowth.recipeName:'';
+  const aptitudes=new Set([...species,...ownedClasses,result].flatMap(name=>aptitudeConfig.unitNameAptitudes[name]??[]));
+  return {id:unit.id,species,classes:ownedClasses,result,aptitudes};
+}
+
+export function getV39GachaBaseClassOutcomes(main,sub) {
+  if(!main?.raceOnly||!sub||main.id===sub.id||aptitudeConfig.schemaVersion!==2
+    ||targetConfig.schemaVersion!==1||targetConfig.scope!=='gacha-only')return [];
+  const supported=targetConfig.recipes.filter(recipe=>recipe.execution==='replaceBaseClass'&&recipe.status==='confirmed'
+    &&recipe.result.type==='class'&&!recipe.pending?.length&&recipe.materials.length===2&&recipe.materials.every(slot=>slot.count===1));
+  if(!supported.length)return [];
+  const classes=new Set(getGameDataRows('クラス').map(row=>row.名前));
+  const fusionResults=new Set(getGameDataRows('モンスター合成').map(row=>row.合成結果));
+  const mainMaterial=indexTargetMaterial(main,classes,fusionResults);
+  const subMaterial=indexTargetMaterial(sub,classes,fusionResults);
+  return supported.filter(recipe=>{
+    const requiredMain=recipe.materials.find(slot=>slot.role==='main');
+    const requiredSub=recipe.materials.find(slot=>slot.role==='sub');
+    return classes.has(recipe.result.name)&&recipe.result.name!==main.className
+      &&requiredMain&&requiredSub
+      &&describeTargetCondition(requiredMain.conditions,classes,fusionResults)&&describeTargetCondition(requiredSub.conditions,classes,fusionResults)
+      &&matchesTargetCondition(mainMaterial,requiredMain.conditions)&&matchesTargetCondition(subMaterial,requiredSub.conditions);
+  }).map(({id,result})=>({id:`target:${id}`,label:result.name,className:result.name,replaceBaseClass:true}));
+}
+
 export function getV39GachaTargetCatalog(roster=[]) {
   if(aptitudeConfig.schemaVersion!==2||targetConfig.schemaVersion!==1||targetConfig.scope!=='gacha-only')return [];
   const classes=new Set(getGameDataRows('クラス').map(row=>row.名前));
   const fusionResults=new Set(getGameDataRows('モンスター合成').map(row=>row.合成結果));
   for(const {result} of targetConfig.recipes)if(result.type==='class'&&classes.has(result.name))fusionResults.add(result.name);
-  const materials=roster.filter(unit=>unit?.id).map(unit=>{
-    const race=resolveV39RaceDefinition(unit.race);
-    const species=new Set([unit.race,race?.name,race?.className].filter(Boolean));
-    const levels=collectV39FusionClassLevels(unit)||{};
-    const ownedClasses=new Set(Object.keys(levels).filter(name=>levels[name]>0&&classes.has(name)));
-    const result=fusionResults.has(unit.fusionGrowth?.recipeName)?unit.fusionGrowth.recipeName:'';
-    const aptitudes=new Set([...species,...ownedClasses,result].flatMap(name=>aptitudeConfig.unitNameAptitudes[name]??[]));
-    return {id:unit.id,species,classes:ownedClasses,result,aptitudes};
-  });
+  const materials=roster.filter(unit=>unit?.id).map(unit=>indexTargetMaterial(unit,classes,fusionResults));
   return targetConfig.recipes.filter(row=>row.status==='confirmed').map(recipe=>{
     const descriptions=recipe.materials.map(({conditions})=>describeTargetCondition(conditions,classes,fusionResults));
     const slotsValid=recipe.materials.length>0&&recipe.materials.every(({role,count})=>['main','sub'].includes(role)&&Number.isInteger(count)&&count>0);
@@ -119,7 +141,7 @@ export function getV39GachaTargetCatalog(roster=[]) {
     const issues=[];
     if(!resultKnown)issues.push('合成結果のクラス未登録');
     if(!conditionKnown)issues.push('未対応または未登録の素材条件');
-    if(conditionKnown&&resultKnown)issues.push(enoughMaterials?'手持ちで素材条件を満たしています':'必要素材が不足');
+    if(conditionKnown&&resultKnown)issues.push(enoughMaterials?(recipe.execution==='replaceBaseClass'&&!recipe.pending?.length?'メインを選び、強化先から合成できます':'手持ちで素材条件を満たしています'):'必要素材が不足');
     if(recipe.pending?.length)issues.push('合成の確定処理は準備中');
     return {...recipe,materialLabels:recipe.materials.map(({count},i)=>`${descriptions[i]||'未対応条件'} ×${count}`),issues,enoughMaterials};
   });

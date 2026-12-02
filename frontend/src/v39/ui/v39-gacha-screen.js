@@ -1,4 +1,5 @@
-import {drawV39GachaUnits,V39_GACHA_DRAW_COUNT,V39_GACHA_UNIT_LEVEL} from "../../lib/v39-gacha-rules.js";
+import {getGameAudioController} from "../../lib/audio-player.js";
+import {buildV39GachaBattleRounds,carryV39GachaRoster,drawV39GachaUnits,V39_GACHA_DRAW_COUNT,V39_GACHA_UNIT_LEVEL} from "../../lib/v39-gacha-rules.js";
 import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
@@ -17,7 +18,6 @@ const rareRevealDuration = 2000;
 
 let screen=null;
 let units=[];
-let opponentPool=[];
 let selectedId="";
 
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,char=>({
@@ -38,7 +38,7 @@ function renderResultCard(unit) {
   ]);
   const classLabel=escapeHtml([...classes].filter(Boolean).join(" / ")||"-");
   const name=escapeHtml(unit.name);
-  return `<button type="button" class="v39-gacha-result-card" data-v39-gacha-unit="${escapeHtml(unit.id)}" aria-pressed="${unit.id===selectedId}">
+  return `<button type="button" class="v39-gacha-result-card" data-v39-gacha-unit="${escapeHtml(unit.id)}" data-rarity="${escapeHtml(unit.gachaRarity??"")}" aria-pressed="${unit.id===selectedId}">
     <span class="v39-gacha-result-art" aria-hidden="true"${art?.src?` style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style}"`:""}>${art?.src?"":"◆"}</span>
     <span class="v39-gacha-result-rarity">${unit.gachaRarity==null?"合体":`★${escapeHtml(unit.gachaRarity)}`}</span>
     <span class="v39-gacha-result-level">Lv${escapeHtml(unit.level)}</span>
@@ -155,6 +155,7 @@ async function revealRareUnit(host, unit, skip, signal) {
   try {
     host.appendChild(dialog);
     dialog.showModal();
+    getGameAudioController().playSe("gachaRare");
     void revealSlot(stage,unit.gachaRarity,sprite.signal).catch(error=>{
       if(!sprite.signal.aborted)console.warn("[v39 gacha] rare sprite failed",error);
     });
@@ -220,7 +221,6 @@ export function openV39GachaScreen() {
       return;
     }
     units=drawn;
-    opponentPool=drawn;
     selectedId="";
     status.textContent="";
     const current=new AbortController();
@@ -230,17 +230,19 @@ export function openV39GachaScreen() {
     const slots=[...result.children];
     try {
       for(const [index,slot] of slots.entries()){
+        const unit=drawn[index];
+        if(current.signal.aborted)return;
         const slotBounds=slot.getBoundingClientRect();
         const resultBounds=result.getBoundingClientRect();
         const topOffset=slotBounds.top-resultBounds.top;
         const bottomOffset=slotBounds.bottom-resultBounds.bottom;
         if(topOffset<0)result.scrollTop+=topOffset;
         else if(bottomOffset>0)result.scrollTop+=Math.min(topOffset,bottomOffset);
-        const unit=drawn[index];
-        if(unit.gachaRarity>=3)await revealRareUnit(screen,unit,finishReveal,current.signal);
-        else await revealSlot(slot,unit.gachaRarity,current.signal);
+        await revealSlot(slot,unit.gachaRarity,current.signal);
         if(current.signal.aborted)return;
         slot.removeAttribute("data-pending");
+        if(unit.gachaRarity>=3)await revealRareUnit(screen,unit,finishReveal,current.signal);
+        else getGameAudioController().playSe("gachaReveal");
         if(unit.gachaRarity===1){
           const fade=slot.firstElementChild.animate([{opacity:0},{opacity:1}],{duration:180,easing:"ease-out"});
           await waitForRevealAnimation(fade,current.signal);
@@ -272,16 +274,28 @@ export function openV39GachaScreen() {
     try{
       const {createV39GachaBattlePreview}=await import('./v39-gacha-battle-preview.js');
       if(screen!==host||setup.hidden||reveal||units!==roster)return;
-      const enemy=opponentPool.find(row=>row.id!==selectedId)||opponentPool[0];
-      if(!enemy||!units.some(row=>row.id===selectedId))return;
-      const preview=createV39GachaBattlePreview(units,selectedId,{...enemy,id:`enemy-${enemy.id}`},()=>{
-        preview.remove();
-        setup.hidden=false;
-        battleButton.focus({preventScroll:true});
-      });
-      setup.hidden=true;
-      screen.appendChild(preview);
-      preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
+      if(!units.some(row=>row.id===selectedId))return;
+      const rounds=buildV39GachaBattleRounds();
+      function openRound(index,members,initialId){
+        const last=index===rounds.length-1;
+        const preview=createV39GachaBattlePreview(members,initialId,rounds[index],()=>{
+          preview.remove();
+          setup.hidden=false;
+          battleButton.focus({preventScroll:true});
+        },{
+          round:index+1,totalRounds:rounds.length,enemyAi:true,
+          onNext:last?null:(battleUnits,lastActiveId)=>{
+            const survivors=carryV39GachaRoster(members,battleUnits);
+            const next=survivors.find(unit=>unit.id===lastActiveId&&unit.hp>0)??survivors.find(unit=>unit.hp>0);
+            preview.remove();
+            openRound(index+1,survivors,next.id);
+          }
+        });
+        setup.hidden=true;
+        screen.appendChild(preview);
+        preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
+      }
+      openRound(0,roster,selectedId);
     }catch(error){
       console.error('[v39 gacha] battle setup failed',error);
       status.textContent='バトル画面を開けませんでした。';

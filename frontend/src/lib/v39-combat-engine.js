@@ -379,13 +379,14 @@ export function applyV39GuardToDamage(target, damage) {
   let shieldRemaining = Math.max(0, number(target?.shield?.remaining));
   const shieldBefore = shieldRemaining;
   const hitsBeforeGuard = Array.isArray(damage?.hits) ? damage.hits.map(value => Math.max(0,number(value))) : [];
-  const hits = hitsBeforeGuard.map(value => {
+  const appliedHits = hitsBeforeGuard.map(value => {
     const shieldAbsorbed = Math.min(shieldRemaining, value);
     shieldRemaining -= shieldAbsorbed;
-    const absorbed = Math.min(remaining, value - shieldAbsorbed);
-    remaining -= absorbed;
-    return Math.round(Math.max(0,value-shieldAbsorbed-absorbed));
+    const guardAbsorbed = Math.min(remaining, value - shieldAbsorbed);
+    remaining -= guardAbsorbed;
+    return {damage:Math.round(Math.max(0,value-shieldAbsorbed-guardAbsorbed)),shieldAbsorbed,guardAbsorbed};
   });
+  const hits = appliedHits.map(hit=>hit.damage);
   return {
     ...damage,
     total:hits.reduce((sum, value) => sum + value, 0),
@@ -396,8 +397,27 @@ export function applyV39GuardToDamage(target, damage) {
     guardRemaining:remaining,
     shieldRemaining,
     shieldAbsorbed:shieldBefore - shieldRemaining,
-    hitResults:(damage.hitResults || []).map((row, index) => ({ ...row, damage:hits[index] ?? row.damage }))
+    hitResults:(damage.hitResults || []).map((row, index) => ({ ...row, ...appliedHits[index] }))
   };
+}
+
+export function resolveV39HitOutcome(hit,detail) {
+  if (!hit) return "";
+  if (hit.hit === false) return "回避";
+  const absorbed = [
+    [hit.guardAbsorbed,"ガード"], [hit.shieldAbsorbed,"盾"], [hit.barrierAbsorbed,"障壁"]
+  ].filter(([amount])=>amount>0).map(([,label])=>label);
+  if (absorbed.length) return absorbed.join("・");
+  if (hit.damage > 0) return "";
+  if (detail?.power === 0) return "威力0";
+  if (detail?.levelReduction > 0 || detail?.resistanceRate > 0) return "耐性軽減";
+  return "命中";
+}
+
+export function formatV39CombatHit(entry,hit) {
+  const label = resolveV39HitOutcome(hit,entry.detail);
+  if (hit.hit === false) return label;
+  return label ? `${hit.damage}（${label}）` : String(hit.damage);
 }
 
 function primaryWeaponRow(unit) {
@@ -427,17 +447,18 @@ function skillRangeBonus(row) {
 function effectiveRangeValue(skillRow, unit, mapData, state) {
   const raw=resolveAttackRawRange(skillRow,unit);
   if(raw<=0)return raw;
-  const caveRange=mapData?.isUnderground?raw*V39_CAVE_BALANCE.attackRangeMultiplier:raw;
+  const rangeMultiplier=mapData?.attackRangeMultiplier
+    ?? (mapData?.isUnderground?V39_CAVE_BALANCE.attackRangeMultiplier:1);
   const currentState = state === undefined ? globalThis.window?.getV39GameState?.({includeWorlds:false}) : state;
-  return caveRange*(resolveV39SpatialDistortionPercent(unit,currentState)??100)/100;
+  return raw*rangeMultiplier*(resolveV39SpatialDistortionPercent(unit,currentState)??100)/100;
 }
 
 export function resolveAttackRange(skillRow, unit, mapData = null, state) {
   return resolveV39RangeTiles(effectiveRangeValue(skillRow,unit,mapData,state),1);
 }
 
-export function resolveAttackRangeScale(skillRow, unit, distance, mapData = null) {
-  const raw=effectiveRangeValue(skillRow,unit,mapData);
+export function resolveAttackRangeScale(skillRow, unit, distance, mapData = null, state) {
+  const raw=effectiveRangeValue(skillRow,unit,mapData,state);
   if (raw <= 0) return distance <= 1 ? 1 : 0;
   const maximum=resolveV39RangeTiles(raw,1);
   if (distance > maximum) return 0;
@@ -599,26 +620,27 @@ export function resolveV39StateInfliction(attacker,target,row,stateKey,options={
   return SKILL_STATE_KEYS.includes(key)?resolveV39HarmfulEffectPower(attacker,target,row,number(base),key,options):0;
 }
 
-export function computeAttackDamage({ attacker, target, skillRow, scale = 1, powerScale = 1, friendly = false, random = Math.random, isCounter = false, damageType = '', onlyDamageType = '', gameSettings, deferRounding = false, landedAttack, hitChanceBonus=0 }) {
+export function computeAttackDamage({ attacker, target, skillRow, scale = 1, powerScale = 1, friendly = false, random = Math.random, isCounter = false, damageType = '', onlyDamageType = '', gameSettings, state, mapData, deferRounding = false, landedAttack }) {
   if (onlyDamageType) damageType = onlyDamageType;
-  const damageMultiplier=resolveV39DamageMultiplier(gameSettings);
+  const settings = gameSettings ?? (state === undefined ? undefined : state?.gameSettings ?? {});
+  if(state===undefined)state=globalThis.window?.getV39GameState?.({includeWorlds:false});
+  const fieldMap=mapData===undefined?globalThis.window?.__v39FieldRuntime?.mapData:mapData;
+  const damageMultiplier=resolveV39DamageMultiplier(settings);
   if(hasV39CityAuraSources()||attacker?.cityAuraSkillNames?.length||target?.cityAuraSkillNames?.length){
-    attacker=applyV39TerrainModifiers(attacker);target=applyV39TerrainModifiers(target);
+    attacker=applyV39TerrainModifiers(attacker,fieldMap,state);
+    target=applyV39TerrainModifiers(target,fieldMap,state);
   }
   const periodicOnly=!damageType&&(Number(skillRow?.毒)>0||Number(skillRow?.燃焼)>0)&&resolveSkillBasePower({...skillRow,毒:0})<=0;
   if(!damageType&&Number(skillRow?.毒)>0)skillRow={...skillRow,毒:0};
-  const state=globalThis.window?.getV39GameState?.({includeWorlds:false});
   const attackerDiseaseScale=diseaseCombatScale(attacker,state),targetDiseaseScale=diseaseCombatScale(target,state);
   const adjusted = applyV39PassiveCombatSkills(attacker, skillRow, { isCounter });
   adjusted.attacker=applyV39RestraintPenalties(adjusted.attacker,state);
   target=resolveV39PassiveContext(target,passiveActionContext(target,skillRow),{isCounter:false}).unit;
   target=applyV39RestraintPenalties(target,state);
-  const runtime=globalThis.window?.__v39FieldRuntime;
   const attackType=[...DAMAGE_SUM_KEYS,'精神'].includes(damageType)?damageType:strongestDamageType(adjusted.skillRow);
   const forceField=attackType==='力場';
-  const areaScale=runtime?.mapData?.hegemonyInterior?hegemonyLightMultiplier(runtime.mapData,attacker,attackType,globalThis.window?.getV39GameState?.({includeWorlds:false})?.activeWorldId):1;
+  const areaScale=fieldMap?.hegemonyInterior?hegemonyLightMultiplier(fieldMap,attacker,attackType,state?.activeWorldId):1;
   const ranged=attackType==='射撃'||['弓','銃'].includes(text(adjusted.skillRow?.攻撃手段))||number(adjusted.skillRow?.射撃)>0;
-  const fieldMap=globalThis.window?.__v39FieldRuntime?.mapData;
   const stormShotPowerLoss=ranged?resolveV39StormShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const coldWaveShotPowerLoss=ranged?resolveV39ColdWaveShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const basePower=(!onlyDamageType && abilityDamageTarget(adjusted.skillRow))||periodicOnly?0:resolveAttackPower(adjusted.skillRow, { ...adjusted.attacker, techniques:[],timedWeaponEnhancements:[] },{damageType,onlyDamageType,unrounded:true})*areaScale*powerScale;
@@ -650,7 +672,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const accuracy = Math.max(0, number(adjusted.attacker?.status?.[accuracyKey])-(spiritAccuracy?0:resolveV39PerceptionDamage(adjusted.attacker)))*weatherAccuracy*(spiritAccuracy?(adjusted.attacker.restraintAppliedMultiplier||1):1)*attackerDiseaseScale;
   const evasion = Math.max(1, number(target?.status?.速度, 1) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale);
   const guaranteedHit=hasV39SkillEffect(skillRow,"必中");
-  const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75 + hitChanceBonus));
+  const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75));
   const hits = [];
   const hitResults = [];
   let barrierRemaining = Math.max(0, number(target?.barrier?.remaining));

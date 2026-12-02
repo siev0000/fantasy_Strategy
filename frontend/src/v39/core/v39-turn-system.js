@@ -7,7 +7,7 @@ import {usesV39OperationPhases,isV39TerritoryPhase,normalizeV39OperationTimeline
 import {resolveV39TurnPhaseDisplay} from '../ui/v39-turn-phase-display.js';
 import { getV39DiscoveredFeature } from "../../lib/v39-exploration-rules.js";
 import {v39HazardRecoveryFromState} from '../../lib/v39-hazard-zones.js';
-import { advanceV39PersonalDefenses } from "../../lib/v39-defense-rules.js";
+import { advanceV39FactionPersonalDefenses, advanceV39PersonalDefenses } from "../../lib/v39-defense-rules.js";
 import {pruneV39DefenseStructures} from '../../lib/v39-wall-edges.js';
 import {resolveV39GroundCollapses} from '../world/v39-terrain-destruction.js';
 import { advanceV39NaturalFog, advanceV39Fog } from "../../lib/v39-fog-rules.js";
@@ -103,10 +103,24 @@ export function restoreUnitForTurn(unit, applyParalysis=false, state=null, recov
   };
 }
 
-function clearExpiredGuard(unit, turnNumber) {
+export function clearExpiredGuard(unit, turnNumber) {
   unit = advanceV39PersonalDefenses(unit, turnNumber);
   if (number(unit?.guard) <= 0 || number(unit?.guardExpiresAtTurn) > turnNumber) return { ...unit };
   return { ...unit, guard:0, guardExpiresAtTurn:0 };
+}
+
+export function settleV39CombatFactionTurn(faction, turn, gameSettings) {
+  const settled=settleV39CastingActions(faction,turn);
+  const holdTurns=normalizeV39SkillCounterHoldTurns(gameSettings?.skillCounterHoldTurns);
+  const units=settled.units.map(unit=>advanceV39SkillCounters(unit,turn,holdTurns));
+  return units.some((unit,index)=>unit!==settled.units[index])?{...settled,units}:settled;
+}
+
+export function restoreV39CombatUnitForTurn(unit,faction,playerId,state,activeTurn,nextTurn,{reserve=false,counterHoldTurns}={}){
+  if(reserve)return clearExpiredGuard(unit,nextTurn);
+  const recovered=recoverUnitHp(unit,faction,playerId,state,activeTurn);
+  const finished=counterHoldTurns===undefined?recovered:advanceV39SkillCounters(recovered,activeTurn,counterHoldTurns);
+  return restoreUnitForTurn(clearExpiredGuard(finished,nextTurn),true,state,activeTurn,nextTurn);
 }
 
 export function recoverUnitHp(unit, faction, playerId, state, activityTurn, enemySide = false) {
@@ -413,10 +427,7 @@ export async function advanceTurn(options = {}) {
     state=window.getV39GameState();
     const endingPlayer=state.players.find(player=>player.id===currentPlayerId);
     if(endingPlayer){
-      let factionState=settleV39CastingActions(endingPlayer.factionState,before.turnNumber);
-      const holdTurns=normalizeV39SkillCounterHoldTurns(state.gameSettings?.skillCounterHoldTurns);
-      const units=factionState.units.map(unit=>advanceV39SkillCounters(unit,before.turnNumber,holdTurns));
-      if(units.some((unit,index)=>unit!==factionState.units[index]))factionState={...factionState,units};
+      const factionState=settleV39CombatFactionTurn(endingPlayer.factionState,before.turnNumber,state.gameSettings);
       if(factionState!==endingPlayer.factionState){
         const players=state.players.map(player=>player.id===currentPlayerId?{...player,factionState}:player);
         window.setV39GameState({players},{reason:'cast-turn-end',returnState:false});
@@ -520,8 +531,7 @@ export async function advanceTurn(options = {}) {
         const defenseState = window.getV39GameState({includeWorlds:false});
         const holdTurns=normalizeV39SkillCounterHoldTurns(defenseState.gameSettings?.skillCounterHoldTurns);
         window.setV39GameState({
-          players:defenseState.players.map(player => ({ ...player, factionState:{ ...player.factionState,
-            units:player.factionState.units.map(unit => advanceV39PersonalDefenses(unit, nextTurn)) } })),
+          players:advanceV39FactionPersonalDefenses(defenseState.players,nextTurn),
           enemies:defenseState.enemies.map(unit => advanceV39PersonalDefenses(advanceV39SkillCounters(unit,activeTurn,holdTurns), nextTurn)),
           neutralVillages:(defenseState.neutralVillages || []).map(village => ({ ...village,
             defenseUnits:(village.defenseUnits || []).map(unit => advanceV39PersonalDefenses(advanceV39SkillCounters(unit,activeTurn,holdTurns), nextTurn)) }))
@@ -550,9 +560,9 @@ export async function advanceTurn(options = {}) {
             .map(unit => {
               const worldId=unit.worldId||"surface";
               const spatial=worldId===visibleWorldId?resolved:resolved.explorationWorlds?.[worldId]?.spatial;
-              const recovered=recoverUnitHp(unit,worldId==="surface"?player.factionState:null,player.id,spatial||{},activeTurn);
-              const finished=player.isPlayer===false?advanceV39SkillCounters(recovered,activeTurn,counterHoldTurns):recovered;
-              return restoreUnitForTurn(clearExpiredGuard(finished,nextTurn),true,{...spatial,activeWorldId:worldId},activeTurn,nextTurn);
+              return restoreV39CombatUnitForTurn(unit,worldId==="surface"?player.factionState:null,player.id,
+                {...spatial,activeWorldId:worldId},activeTurn,nextTurn,
+                {counterHoldTurns:player.isPlayer===false?counterHoldTurns:undefined});
             })
       };
       return { ...player, factionState:restoreV39SquadMovementForTurn(factionState) };

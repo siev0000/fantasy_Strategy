@@ -92,13 +92,13 @@
 #footSquad .v39-basic-action-heading[hidden]{display:none}
 #footSquad .v39-basic-action-heading:focus-visible{outline:2px solid #efcc79;outline-offset:-2px}
 #footSquad #v39-basic-action-options:not([hidden]){display:grid;align-content:start;grid-auto-rows:max-content;gap:4px}
-#footSquad .v39-basic-action-option{display:flex;align-items:center;gap:6px;width:100%;min-width:0;min-height:34px;padding:4px 6px;border:1px solid #394f59;border-radius:5px;background:#14252d;color:#e4f4f7;font:inherit;font-size:var(--font-compact);text-align:left;cursor:pointer}
-#footSquad .v39-basic-action-option>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#footSquad .v39-basic-action-option>small{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e1c884;font-size:inherit}
-#footSquad .v39-basic-action-option-icon{display:grid;place-items:center;flex:none;width:28px;height:28px}
-#footSquad .v39-basic-action-option-icon>.v39-expedition-tool-icon{margin:0}
-#footSquad .v39-basic-action-option>span:last-child{flex:none;color:#9bbcce}
-#footSquad .v39-basic-action-option:focus-visible{outline:2px solid #efcc79;outline-offset:-2px}
+:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option{display:flex;align-items:center;gap:6px;width:100%;min-width:0;min-height:34px;padding:4px 6px;border:1px solid var(--v39-action-border,#394f59);border-radius:5px;background:var(--v39-action-bg,#14252d);color:var(--v39-action-text,#e4f4f7);font:inherit;font-size:var(--font-compact);text-align:left;cursor:pointer}
+:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option>small{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v39-action-meta,#e1c884);font-size:inherit}
+:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option-icon{display:grid;place-items:center;flex:none;width:28px;height:28px}
+:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option-icon>.v39-expedition-tool-icon{margin:0}
+:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option>span:last-child{flex:none;color:var(--v39-action-arrow,#9bbcce)}
+:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option:focus-visible{outline:2px solid #efcc79;outline-offset:-2px}
 #footSquad #detailBasicList[data-basic-action]:not([data-basic-action=""])>:not(.v39-basic-action-selected){display:none!important}
 #footSquad #detailBasicList>.v39-basic-action-selected{width:100%;box-sizing:border-box}
 #footSquad #detailBasicList .v39-basic-action-selected .technique-detail{display:grid!important}

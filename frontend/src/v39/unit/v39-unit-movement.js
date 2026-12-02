@@ -1,3 +1,4 @@
+import {formatV39MoveSummary} from "./v39-move-confirmation.js";
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import {getV39ActionBlock} from '../../lib/v39-control-status.js';
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
@@ -508,7 +509,7 @@ function previewTarget(tile) {
   moveSession.target = { x, y, cost };
   moveSession.path = path;
   drawPath(path);
-  setMoveConfirm(true, `距離 ${path.length - 1} / 消費AP ${cost} / 残AP ${remaining}`);
+  setMoveConfirm(true,formatV39MoveSummary(path.length-1,cost,remaining));
   setBanner(assigned || key === coordKey(tile?.x, tile?.y)
     ? "経路を確認してください"
     : "目的地へ到達できないため、表示位置で停止します");

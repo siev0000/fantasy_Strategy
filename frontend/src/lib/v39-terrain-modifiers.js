@@ -25,7 +25,7 @@ export function getV39TerrainModifiers(mapData, x, y) {
   return { terrainName, modifiers, source:row };
 }
 
-export function applyV39TerrainModifiers(unit, mapData = globalThis.window?.__v39FieldRuntime?.mapData) {
+export function applyV39TerrainModifiers(unit, mapData = globalThis.window?.__v39FieldRuntime?.mapData, state) {
   if (!unit || typeof unit !== "object") return unit;
   unit=applyV39SquadSupport(unit);
   const terrain = getV39TerrainModifiers(mapData, unit.x, unit.y);
@@ -38,7 +38,7 @@ export function applyV39TerrainModifiers(unit, mapData = globalThis.window?.__v3
       if (base[bucket][key]===0 && unit.terrainAdjustmentAddedKeys?.[bucket]?.includes(key)) delete base[bucket][key];
     }
   }
-  base=applyV39CityAura(base,undefined,terrain.terrainName);
+  base=applyV39CityAura(base,state,terrain.terrainName);
   const status = { ...base.status };
   const skillLevels = { ...base.skillLevels };
   for (const [key, value] of Object.entries(terrain.modifiers)) {

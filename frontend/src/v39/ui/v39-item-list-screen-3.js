@@ -8,12 +8,12 @@ function dataAttribute(name, value = "") {
   return /^data-[a-z][a-z0-9-]*$/.test(name) ? ` ${name}="${escapeHtml(value)}"` : "";
 }
 
-function actionButton({attribute, label, ariaLabel, disabled = false}) {
-  return `<button type="button"${dataAttribute(attribute)}${ariaLabel ? ` aria-label="${escapeHtml(ariaLabel)}"` : ""}${disabled ? " disabled" : ""}>${escapeHtml(label)}</button>`;
+function actionButton({attribute, label, ariaLabel, pressed, disabled = false}) {
+  return `<button type="button"${dataAttribute(attribute)}${ariaLabel ? ` aria-label="${escapeHtml(ariaLabel)}"` : ""}${pressed === undefined ? "" : ` aria-pressed="${Boolean(pressed)}"`}${disabled ? " disabled" : ""}>${escapeHtml(label)}</button>`;
 }
 
 export function renderV39ItemListScreen3({
-  title, titleId, closeAction, caption, recipes, recipeAttribute, preview = "", controls = "", slots = [],
+  title, titleId, closeAction, headerAction, caption, recipes, recipeAttribute, preview = "", controls = "", slots = [],
   slotAttribute, candidates = [], candidateAttribute, candidateHeading, candidateScope, emptyText, detail = "",
   status, actions = []
 }) {
@@ -36,7 +36,7 @@ export function renderV39ItemListScreen3({
     ${row.content}${row.reason ? `<small>${escapeHtml(row.reason)}</small>` : ""}
   </div>` : row.content).join("");
   return `<section class="v39-item-list-screen-3" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
-    <header><h3 id="${headingId}">${escapeHtml(title)}</h3><span>${escapeHtml(caption)}</span>${actionButton(closeAction)}</header>
+    <header><h3 id="${headingId}">${escapeHtml(title)}</h3><span>${escapeHtml(caption)}</span>${headerAction ? actionButton(headerAction) : ""}${actionButton(closeAction)}</header>
     ${preview}<div class="fusion-workspace">${controls}${slotBar}
       <div class="fusion-panes"><div class="fusion-material-pane">
         <div class="fusion-list-heading">${escapeHtml(candidateHeading)}<small>${escapeHtml(candidateScope)}</small></div>

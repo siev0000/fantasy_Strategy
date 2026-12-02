@@ -103,6 +103,7 @@
     }
     .v39-card-defense-fill.shield{background:#65d4ff;bottom:2px}
     .v39-card-defense-fill.barrier{background:#c998ff}
+    .v39-defense-value.guard{color:#f2d383;white-space:nowrap;font-variant-numeric:tabular-nums}
     .v39-defense-value.shield{color:#65d4ff}
     .v39-defense-value.barrier{color:#c998ff}
     .squad-card .v39-card-vital-value{

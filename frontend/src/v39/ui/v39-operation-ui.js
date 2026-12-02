@@ -1,3 +1,4 @@
+import {renderV39MoveConfirmation} from "../unit/v39-move-confirmation.js";
 import { renderV39UnitAbility, renderV39DetailTabs } from "../unit/v39-unit-detail.js";
 import {renderV39ScreenIcon} from "./v39-screen-icons.js";
 import { V39_TEST_GAME_STATE } from "../dev/v39-test-data.js";
@@ -182,14 +183,7 @@ import {V39_SCREEN_HELP_COPY} from './v39-screen-help-copy.js';
                 </section>
                 <section class="squad-detail-tab-panel" data-squad-detail-panel="basic" role="tabpanel" hidden aria-hidden="true">
                   <button type="button" id="v39-basic-action-heading" class="v39-basic-action-heading" hidden aria-label="行動一覧へ戻る" aria-controls="v39-basic-action-options">↩</button>
-                  <div class="v39-move-confirm" id="moveConfirm" hidden role="region" aria-label="移動確認">
-                    <p id="moveInstruction" aria-live="polite"></p>
-                    <p id="moveText" hidden></p>
-                    <div class="v39-move-confirm-actions">
-                      <button type="button" id="moveCancel">取消</button>
-                      <button type="button" class="primary" id="moveOk" disabled>移動確定</button>
-                    </div>
-                  </div>
+                  ${renderV39MoveConfirmation({fieldIds:true,hidden:true})}
                   <div id="v39-basic-action-options"></div>
                   <div class="technique-list" id="detailBasicList" hidden>
                     <div id="v39-golem-boarding-actions" data-basic-action-group data-basic-inspection></div>
