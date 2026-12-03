@@ -49,6 +49,26 @@ class DesignPowerTests(unittest.TestCase):
         self.assertEqual(result['打撃'], 70)
         self.assertTrue(audit['warnings'])
 
+    def test_dec03_range_and_breath(self):
+        cases = [
+            ("攻撃タイプ:独立 Tier:2 打撃+100 射程:20", None, "打撃", 40),
+            ("攻撃タイプ:牽制 Tier:1 攻撃手段:吐息 炎+100 射程:10 範囲:単体 CT:3t", 30, "炎", 20),
+            ("攻撃タイプ:独立 Tier:2 攻撃手段:吐息 炎+100 射程:20 範囲:放射 CT:3t", 60, "炎", 47),
+            ("攻撃タイプ:独立 Tier:3 攻撃手段:吐息 炎+100 射程:30 範囲:放射 CT:3t", 80, "炎", 64),
+            ("攻撃タイプ:独立 Tier:3 攻撃手段:吐息 炎+100 射程:40 範囲:直線 CT:3t 効果:貫通", 80, "炎", 78),
+        ]
+        for detail, ap, key, expected in cases:
+            with self.subTest(detail=detail):
+                parsed, _, _ = parse_data_field(detail)
+                result, _, audit = calculate_design_power(parsed, detail, '', {'貫通': 0.8}, ap=ap)
+                self.assertEqual(result[key], expected)
+                self.assertEqual(audit['warnings'], [])
+        detail = "攻撃タイプ:独立 Tier:3 打撃+100 CT:3t"
+        parsed, _, _ = parse_data_field(detail)
+        result, _, audit = calculate_design_power(parsed, detail, '', {})
+        self.assertEqual(result['打撃'], 70)
+        self.assertTrue(audit['warnings'])
+
     def test_blast_geometry(self):
         self.assertEqual(design_blast_multiplier('三角形', 1), Decimal('0.95'))
         self.assertEqual(design_blast_multiplier('周囲', 1), Decimal('0.90'))

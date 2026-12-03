@@ -466,7 +466,7 @@ def design_blast_multiplier(shape, radius):
     return rate
 
 
-def calculate_design_power(parsed, detail, effect_name, effect_rates):
+def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None):
     """Return staging fields and calculation audit. Never infer a missing Tier or Rank."""
     from decimal import Decimal, ROUND_HALF_UP
     out = dict(parsed)
@@ -507,19 +507,46 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates):
         raise ValueError(f"allocation must total 100: {parts!r}")
     if len(parts) > 5:
         warn("six or more power components require review")
+    # 2026-12-03: only weapon-independent attacks use the half range deduction.
+    independent_range = mode == "独立" or (
+        mode == "牽制" and out.get("攻撃手段") in ("吐息", "念動", "音波", "眼")
+    )
+    if mode == "牽制" and not out.get("攻撃手段"):
+        warn("牽制 attack requires explicit attack method for range deduction")
     distance = Decimal(0)
     for key in ("射程", "射程補正"):
         value = out.get(key)
         if value is None:
             continue
         if type(value) in (int, float) and value >= 0:
-            if key != "射程" or mode not in ("加算", "牽制"):
+            if key != "射程" or mode not in ("加算", "牽制") or independent_range:
                 distance += Decimal(str(value))
         else:
             warn(f"unsupported range notation {key}:{value}")
-    if mode in ("加算", "牽制") and "射程" in out:
+    if mode in ("加算", "牽制") and not independent_range and "射程" in out:
         warn("absolute range on equipment-dependent attack requires review")
+    if independent_range:
+        distance /= 2
     total = max(Decimal(0), Decimal(base) - distance)
+    # The four approved common breath forms have explicit AP/range/area/CT.
+    # Do not generalize their AP or CT bonus to other skills.
+    breath_forms = {
+        ("牽制", 1, 10, "単体", 30): ("1", "1"),
+        ("独立", 2, 20, "放射", 60): ("0.9", "1"),
+        ("独立", 3, 30, "放射", 80): ("0.75", "1.2"),
+        ("独立", 3, 40, "直線", 80): ("1", "1.2"),
+    }
+    breath = None
+    if out.get("攻撃手段") == "吐息" and str(out.get("CT", "")).lower() == "3t":
+        breath = breath_forms.get((mode, tier, out.get("射程"), out.get("範囲"), ap))
+        if breath is None:
+            warn("breath CT3 form does not match an approved AP/range/area combination")
+        else:
+            factor("吐息CT3", "1.30")
+            factor("吐息範囲", breath[0])
+            factor("吐息AP", breath[1])
+    elif out.get("CT"):
+        warn("CT design multiplier requires individual review")
     factor("複合", Decimal(1) + Decimal("0.1") * (len(parts) - 1))
     if out.get("追加威力"):
         factor("追加威力", Decimal(1) - Decimal("0.08") * tier)
@@ -568,6 +595,9 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates):
         else:
             warn("blast shape/radius correction needs review: attack area differs")
     for name, multiplier in design_condition_factors(out.get("条件"), out.get("使用制約"), warn):
+        if breath and name == "使用制約":
+            warn("breath CT3 already includes restriction; separate restriction requires review")
+            continue
         factor(name, multiplier)
     if out.get("使用条件"):
         warn("explicit use condition notation needs review")
@@ -576,6 +606,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates):
     component_factors = {}
     effects = list(dict.fromkeys(e for e in re.split(r"[/／]", str(out.get("効果", ""))) + [effect_name] if e))
     for effect in effects:
+        if breath and out.get("範囲") == "直線" and effect == "貫通":
+            continue  # already included in the approved straight-breath design
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
             warn("curve and accuracy penalty overlap; no extra curve modifier")
@@ -636,7 +668,7 @@ def row_to_skill(
         if design_effects is None:
             raise ValueError(f"CS row {row_no}: design allocation requires --design-preview")
         try:
-            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects)
+            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects, ap=_json_scalar(row.get(7)))
         except ValueError as exc:
             raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
         if action != "A":
