@@ -798,6 +798,15 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                                       "message": f"{required_keys[0]}を入力してください"})
             result.skipped_missing_key_rows += 1
             continue
+        if sheet_name == "クラス" and "素養" in record:
+            raw = record["素養"]
+            if isinstance(raw, str) and raw.startswith("[") and raw.endswith("]"):
+                raw = [part.strip() for part in raw[1:-1].split(",")] if raw[1:-1].strip() else []
+            if not isinstance(raw, list) or any(not isinstance(v, str) or not v.strip() or any(c in v for c in '[],"') for v in raw):
+                result.errors.append({"type": "invalid_class_aptitudes", "row": row_no,
+                                      "message": "素養は [炎,金属] 形式の文字列リストで指定してください"})
+            else:
+                record["素養"] = list(dict.fromkeys(v.strip() for v in raw))
         if sheet_name == "命名辞書":
             required_name_fields = ("種族", "語", "意味", "区分", "性別傾向", "使用可", "出典区分")
             missing_fields = [key for key in required_name_fields if is_blank(record.get(key))]
