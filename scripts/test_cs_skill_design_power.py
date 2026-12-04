@@ -49,11 +49,89 @@ class DesignPowerTests(unittest.TestCase):
         self.assertEqual(result['打撃'], 70)
         self.assertTrue(audit['warnings'])
 
+    def test_dec03_range_and_breath(self):
+        cases = [
+            ("攻撃タイプ:独立 Tier:2 打撃+100 射程:20", None, "打撃", 40),
+            ("攻撃タイプ:牽制 Tier:1 攻撃手段:吐息 炎+100 射程:10 範囲:単体 CT:3t", 30, "炎", 20),
+            ("攻撃タイプ:独立 Tier:2 攻撃手段:吐息 炎+100 射程:20 範囲:放射 CT:3t", 60, "炎", 47),
+            ("攻撃タイプ:独立 Tier:3 攻撃手段:吐息 炎+100 射程:30 範囲:放射 CT:3t", 80, "炎", 64),
+            ("攻撃タイプ:独立 Tier:3 攻撃手段:吐息 炎+100 射程:40 範囲:直線 CT:3t 効果:貫通", 80, "炎", 78),
+        ]
+        for detail, ap, key, expected in cases:
+            with self.subTest(detail=detail):
+                parsed, _, _ = parse_data_field(detail)
+                result, _, audit = calculate_design_power(parsed, detail, '', {'貫通': 0.8}, ap=ap)
+                self.assertEqual(result[key], expected)
+                self.assertEqual(audit['warnings'], [])
+        detail = "攻撃タイプ:独立 Tier:3 打撃+100 CT:3t"
+        parsed, _, _ = parse_data_field(detail)
+        result, _, audit = calculate_design_power(parsed, detail, '', {})
+        self.assertEqual(result['打撃'], 70)
+        self.assertTrue(audit['warnings'])
+
     def test_blast_geometry(self):
         self.assertEqual(design_blast_multiplier('三角形', 1), Decimal('0.95'))
         self.assertEqual(design_blast_multiplier('周囲', 1), Decimal('0.90'))
         with self.assertRaises(ValueError):
             design_blast_multiplier('周囲', 10)
+
+
+class DesignPowerTableTests(unittest.TestCase):
+    class Table:
+        sheet_targets = {'ティア威力表': 'fixture'}
+
+        def __init__(self):
+            self.rows = {1: dict(zip((1, 2, 3, 4, 6, 7, 8), ('Tier', '独立', '加算', '牽制', 'Rank', '対応Tier', '魔法')))}
+            for i, (a, b) in enumerate(zip((40, 50, 70, 90), (20, 25, 35, 45)), 1):
+                self.rows[i + 1] = {1: i, 2: a, 3: b, 4: b}
+            for i, (tier, base) in enumerate(zip((1, 2, 2, 3, 3, 4, 4), (50, 75, 85, 100, 110, 125, 135)), 1):
+                self.rows.setdefault(i + 1, {}).update({6: i, 7: tier, 8: base})
+
+        def sheet_rows(self, name):
+            return self.rows.items()
+
+    def test_all_default_keys_match(self):
+        from cs_skill_json_converter import load_design_power_table
+        table = load_design_power_table(self.Table())
+        for mode, key, count in [('独立', 'Tier', 4), ('加算', 'Tier', 4), ('牽制', 'Tier', 4), ('魔法', 'Rank', 7)]:
+            for i in range(1, count + 1):
+                detail = f'攻撃タイプ:{mode} {key}:{i} 打撃+100'
+                parsed, _, _ = parse_data_field(detail)
+                self.assertEqual(calculate_design_power(parsed, detail, '', {}, power_table=table),
+                                 calculate_design_power(parsed, detail, '', {}))
+
+    def test_only_selected_base_changes(self):
+        from cs_skill_json_converter import load_design_power_table, row_to_skill
+        xlsx = self.Table()
+        before = load_design_power_table(xlsx)
+        xlsx.rows[3][2] = 60
+        after = load_design_power_table(xlsx)
+        for detail, expected in [('攻撃タイプ:独立 Tier:2 打撃+100 射程:20', (40, 50)),
+                                 ('攻撃タイプ:独立 Tier:1 打撃+100', (40, 40)),
+                                 ('攻撃タイプ:加算 Tier:2 打撃+100', (25, 25)),
+                                 ('攻撃タイプ:魔法 Rank:2 打撃+100', (75, 75)),
+                                 ('Tier:2 打撃+17', (17, 17))]:
+            row = {2: 'test', 5: 'A', 8: detail}
+            a, _ = row_to_skill(4, row, {}, {}, before)
+            b, _ = row_to_skill(4, row, {}, {}, after)
+            self.assertEqual((a['打撃'], b['打撃']), expected)
+        with self.assertRaises(ValueError):
+            row_to_skill(4, {2: 'test', 5: 'A', 8: '攻撃タイプ:独立 Tier:2 打撃+100'}, {})
+
+    def test_reject_invalid_table(self):
+        from cs_skill_json_converter import load_design_power_table
+        for row, col, value in [(1, 2, 'wrong'), (3, 1, 1), (3, 6, 1), (3, 2, None),
+                                (3, 2, 0), (3, 2, -5), (3, 2, 1.5), (3, 2, True),
+                                (3, 2, '50'), (3, 7, 5), (6, 1, 5), (9, 6, 8)]:
+            with self.subTest(row=row, col=col, value=value):
+                xlsx = self.Table()
+                xlsx.rows.setdefault(row, {})[col] = value
+                with self.assertRaises(ValueError):
+                    load_design_power_table(xlsx)
+        xlsx = self.Table()
+        xlsx.sheet_targets = {}
+        with self.assertRaises(ValueError):
+            load_design_power_table(xlsx)
 
 
 if __name__ == '__main__':

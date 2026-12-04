@@ -417,6 +417,46 @@ MAGIC_TIER = (1, 2, 2, 3, 3, 4, 4)
 HIT_PERCENT = (100, 60, 45, 35, 30, 25, 22, 20)
 
 
+def load_design_power_table(xlsx):
+    """Read the editing-source table once; never fall back for XLSX previews."""
+    name = "ティア威力表"
+    if name not in xlsx.sheet_targets:
+        raise ValueError(f"シート '{name}' がありません（--design-preview に必須）")
+    rows = dict(xlsx.sheet_rows(name))
+    header = rows.get(1, {})
+    expected = {1: "Tier", 2: "独立", 3: "加算", 4: "牽制",
+                6: "Rank", 7: "対応Tier", 8: "魔法"}
+    if any(_clean_text(header.get(c)) != v for c, v in expected.items()):
+        raise ValueError(f"{name}: A1:D1/F1:H1 のヘッダーが不正です")
+
+    def read_int(row, col, low=1, high=None):
+        v = rows.get(row, {}).get(col)
+        if type(v) is not int or v < low or (high is not None and v > high):
+            raise ValueError(f"{name}: row {row}, column {col}: 整数値が不正です: {v!r}")
+        return v
+
+    normal = {}
+    magic = {}
+    for row in range(2, 6):
+        tier = read_int(row, 1, high=4)
+        if tier in normal:
+            raise ValueError(f"{name}: Tier {tier} が重複しています")
+        normal[tier] = tuple(read_int(row, c) for c in (2, 3, 4))
+    for row in range(2, 9):
+        rank = read_int(row, 6, high=7)
+        if rank in magic:
+            raise ValueError(f"{name}: Rank {rank} が重複しています")
+        magic[rank] = (read_int(row, 7, high=4), read_int(row, 8))
+    # Rows 6..10 in A:D and 9..10 in F:H must not contain extra table entries.
+    for start, cols in ((6, range(1, 5)), (9, range(6, 9))):
+        if any(_clean_text(rows.get(r, {}).get(c)) for r in range(start, 11) for c in cols):
+            raise ValueError(f"{name}: 基準表の範囲外にデータがあります")
+    return {**{mode: tuple(normal[t][i] for t in range(1, 5))
+               for i, mode in enumerate(("独立", "加算", "牽制"))},
+            "魔法": tuple(magic[r][1] for r in range(1, 8)),
+            "対応Tier": tuple(magic[r][0] for r in range(1, 8))}
+
+
 def load_design_effects(xlsx):
     if "用語辞書" not in xlsx.sheet_targets:
         return {}
@@ -466,7 +506,7 @@ def design_blast_multiplier(shape, radius):
     return rate
 
 
-def calculate_design_power(parsed, detail, effect_name, effect_rates):
+def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None, power_table=None):
     """Return staging fields and calculation audit. Never infer a missing Tier or Rank."""
     from decimal import Decimal, ROUND_HALF_UP
     out = dict(parsed)
@@ -483,17 +523,20 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates):
         if isinstance(v, bool) or not isinstance(v, int) or not low <= v <= high:
             raise ValueError(f"{key} must be an integer in {low}..{high}: {v!r}")
         return v
+    # Direct calculation callers retain the legacy defaults for regression tests.
+    # XLSX design previews always pass a validated table explicitly.
+    table = power_table if power_table is not None else {**DESIGN_BASE, "魔法": MAGIC_BASE, "対応Tier": MAGIC_TIER}
     if mode == "魔法":
         rank = integer("Rank", 1, 7)
-        tier = MAGIC_TIER[rank - 1]
+        tier = table["対応Tier"][rank - 1]
         if "Tier" in out and out["Tier"] != tier:
             raise ValueError("Rank and Tier conflict")
-        base = MAGIC_BASE[rank - 1]
+        base = table["魔法"][rank - 1]
     elif mode in DESIGN_BASE:
         tier = integer("Tier", 1, 4)
         if "Rank" in out:
             raise ValueError("non-magic attack has Rank")
-        base = DESIGN_BASE[mode][tier - 1]
+        base = table[mode][tier - 1]
     else:
         raise ValueError(f"unknown attack type: {mode!r}")
     # Recovery on drain skills is a separate fixed value, not an attack allocation.
@@ -507,19 +550,46 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates):
         raise ValueError(f"allocation must total 100: {parts!r}")
     if len(parts) > 5:
         warn("six or more power components require review")
+    # 2026-12-03: only weapon-independent attacks use the half range deduction.
+    independent_range = mode == "独立" or (
+        mode == "牽制" and out.get("攻撃手段") in ("吐息", "念動", "音波", "眼")
+    )
+    if mode == "牽制" and not out.get("攻撃手段"):
+        warn("牽制 attack requires explicit attack method for range deduction")
     distance = Decimal(0)
     for key in ("射程", "射程補正"):
         value = out.get(key)
         if value is None:
             continue
         if type(value) in (int, float) and value >= 0:
-            if key != "射程" or mode not in ("加算", "牽制"):
+            if key != "射程" or mode not in ("加算", "牽制") or independent_range:
                 distance += Decimal(str(value))
         else:
             warn(f"unsupported range notation {key}:{value}")
-    if mode in ("加算", "牽制") and "射程" in out:
+    if mode in ("加算", "牽制") and not independent_range and "射程" in out:
         warn("absolute range on equipment-dependent attack requires review")
+    if independent_range:
+        distance /= 2
     total = max(Decimal(0), Decimal(base) - distance)
+    # The four approved common breath forms have explicit AP/range/area/CT.
+    # Do not generalize their AP or CT bonus to other skills.
+    breath_forms = {
+        ("牽制", 1, 10, "単体", 30): ("1", "1"),
+        ("独立", 2, 20, "放射", 60): ("0.9", "1"),
+        ("独立", 3, 30, "放射", 80): ("0.75", "1.2"),
+        ("独立", 3, 40, "直線", 80): ("1", "1.2"),
+    }
+    breath = None
+    if out.get("攻撃手段") == "吐息" and str(out.get("CT", "")).lower() == "3t":
+        breath = breath_forms.get((mode, tier, out.get("射程"), out.get("範囲"), ap))
+        if breath is None:
+            warn("breath CT3 form does not match an approved AP/range/area combination")
+        else:
+            factor("吐息CT3", "1.30")
+            factor("吐息範囲", breath[0])
+            factor("吐息AP", breath[1])
+    elif out.get("CT"):
+        warn("CT design multiplier requires individual review")
     factor("複合", Decimal(1) + Decimal("0.1") * (len(parts) - 1))
     if out.get("追加威力"):
         factor("追加威力", Decimal(1) - Decimal("0.08") * tier)
@@ -568,6 +638,9 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates):
         else:
             warn("blast shape/radius correction needs review: attack area differs")
     for name, multiplier in design_condition_factors(out.get("条件"), out.get("使用制約"), warn):
+        if breath and name == "使用制約":
+            warn("breath CT3 already includes restriction; separate restriction requires review")
+            continue
         factor(name, multiplier)
     if out.get("使用条件"):
         warn("explicit use condition notation needs review")
@@ -576,6 +649,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates):
     component_factors = {}
     effects = list(dict.fromkeys(e for e in re.split(r"[/／]", str(out.get("効果", ""))) + [effect_name] if e))
     for effect in effects:
+        if breath and out.get("範囲") == "直線" and effect == "貫通":
+            continue  # already included in the approved straight-breath design
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
             warn("curve and accuracy penalty overlap; no extra curve modifier")
@@ -616,6 +691,7 @@ def row_to_skill(
     row: Dict[int, Any],
     effect_descriptions: Dict[str, str],
     design_effects: Optional[Dict[str, Any]] = None,
+    power_table: Optional[Dict[str, Tuple[int, ...]]] = None,
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     # CS: A Lv / B スキル名 / C ルビ / D 系統 / E 行動 / F HP / G AP /
     #     H データ / I 効果 / J 効果説明 / K 取得条件 / N アニメ
@@ -636,7 +712,7 @@ def row_to_skill(
         if design_effects is None:
             raise ValueError(f"CS row {row_no}: design allocation requires --design-preview")
         try:
-            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects)
+            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects, ap=_json_scalar(row.get(7)), power_table=power_table)
         except ValueError as exc:
             raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
         if action != "A":
@@ -710,6 +786,7 @@ def convert(
     with XlsxReader(input_path) as xlsx:
         effects = load_effect_descriptions(xlsx, effect_sheet)
         design_effects = load_design_effects(xlsx) if design_preview else None
+        power_table = load_design_power_table(xlsx) if design_preview else None
         output_check_header_row, output_check_col = _find_header_column(
             xlsx, cs_sheet, "出力確認"
         )
@@ -735,7 +812,7 @@ def convert(
                 })
                 continue
 
-            rec, info = row_to_skill(row_no, project_cs_row(row, headers), effects, design_effects)
+            rec, info = row_to_skill(row_no, project_cs_row(row, headers), effects, design_effects, power_table)
             if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
                 rec["発動"] = _clean_text(row.get(trigger_col))
             infos.append(info)
@@ -813,6 +890,8 @@ def convert(
         },
         "rows": infos,
     }
+    if design_preview:
+        report["design_power_table"] = power_table
     report_path = output_path.with_suffix(".report.json")
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",

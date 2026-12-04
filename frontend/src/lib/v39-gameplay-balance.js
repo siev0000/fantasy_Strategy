@@ -1,7 +1,7 @@
 import {normalizeV39DamageMultiplier} from './v39-combat-settings.js';
 export const V39_CLASS_SKILL_UNLOCK_LEVELS = Object.freeze({
-  army: Object.freeze([1, 4, 7, 10]),
-  hero: Object.freeze([1, 3, 4, 5, 7, 9, 10]),
+  army: Object.freeze([1, 3, 7, 9]),
+  hero: Object.freeze([1, 3, 4, 6, 7, 9, 10]),
   named: Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 });
 
