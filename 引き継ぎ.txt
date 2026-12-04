@@ -1,4 +1,4 @@
-最終更新：2026-12-03 JST
+最終更新：2026-12-04 JST
 対象リポジトリ：siev0000/fantasy_Strategy
 ブランチ：ui/mobile-responsive-port-20260912
 変更前コミット：4b3981bff224d548976e36fa39dcc0f5cb40b76d
@@ -9,6 +9,8 @@
 - バックアップ：[全28シートのコピー](https://docs.google.com/spreadsheets/d/1Ss5RBrhZv1Kx9vBMel4oR82etHP-xz4_SkqK_O2-B2Y/edit)、GitHub `backup/power-allocation-before-20261203`（4b3981bff224d548976e36fa39dcc0f5cb40b76d）。
 - 最新原本ベースの[威力移行作業用・確認表](https://docs.google.com/spreadsheets/d/155lfiibpXMVTHYjFoTrsE0ng-iWxhR4L1-pueRjHmFM/edit#gid=2026120302) を作成。旧[11/28移行用コピー](https://docs.google.com/spreadsheets/d/17ncyPq4nx_AzUf5iBXa7Qz72-VO-YYFFh2_U7WP2xyY/edit) の承認・候補を名前、行動、旧J、現行J、最新Tier/身体武器仕様と照合。全出力対象名行1,316件を記録（空効果236件含む）。最新コピーCSのJに旧案再利用179攻撃、共通吐息40攻撃、P318件のTier/Rankを反映・読戻し確認（537行）。他は配分候補135、個別分類49、通常攻撃別処理5、P固定数値391（上記318含む）、補助/固定等281、空欄236。候補・旧案の再利用も最終計算の承認・実行確認とは別。旧作業用シート、正式CS/クラス、生成JSONは変更なし。
 - `scripts/cs_skill_json_converter.py` の検証モードで独立型と明示的な武器非依存牽制（吐息/念動/音波/眼）の射程減算を半分にし、共通吐息4形態のTier・タイプ・AP・射程・範囲・CT3が一致する場合に既決の補正を適用。直進の貫通補正の二重適用を防ぎ、別CT/不一致・追加制約は警告。その他の牽制分類・範囲・効果・個別補正・不正な配分等は個別確認。通常本番出力へのガードは維持。既存5試験と新規1試験（射程・共通4形態・非吐息CT）計6件合格。作業用全XLSXの変換・差分検証とランタイム接続は未実施。Codex未push変更は未確認。
+
+**2026-12-04 ユーザー承認・移行作業用反映：熊の強打、連続鎌、百足連撃の調整。** [最新移行作業用CS](https://docs.google.com/spreadsheets/d/155lfiibpXMVTHYjFoTrsE0ng-iWxhR4L1-pueRjHmFM/edit#gid=1829342689) のCS1646/1829/1881のスキル分APを各40（旧60/50/60）へ変更。爪の基礎AP50を加えた設計合計90。熊の強打は `攻撃タイプ:加算 Tier:1 攻撃手段:爪 怯み+100 判定:攻撃` へ変更し、スキル分の物理威力を廃止して怯みに特化。連続鎌・百足連撃は爪限定、切断100、2/3Hit維持。威力移行確認698/734/743のAP・候補・根拠および移行作業用スキル調整案48の熊の強打の候補を同期し、クラスのLv7配置・出力確認・他のクラス案の承認状態は維持。最新XLSXをGitHub一致blob `7483aa7dfb2ff8e0eb04803f7ccc701794ea69a4` の変換器で --design-preview により再変換：1,151件・重複0・警告21行。対象3技の出力はAP40、熊の強打=怯み20、連続鎌=切断20/全威力-40%、百足連撃=切断20/全威力-55%を確認。威力不足の技には意味のある使用条件・制約を検討する（既決13.2倍率、攻撃手段限定だけでは加算しない）。3技に追加条件は設定しない。他の技への条件追加は個別設計・確認。正式原本・生成JSON・ランタイム未変更、爪本体威力/AP/多段の実行接続未完。Codex未push変更未確認。
 
 【次の作業】
 1. AGENTS.md、docs/README.md、CLASS_SKILL_RULES 11/13、SPREADSHEET_DATA_WORKFLOW、戦闘・効果文書とHEAD確認。
