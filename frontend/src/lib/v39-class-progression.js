@@ -65,6 +65,15 @@ export function acquireV39UpperClass(state,playerId,unitId,className,context={})
     promotionGrowthStart:{level:check.derived.baseLevel,raceLevels:check.derived.raceLevels,classLevels:check.surplus},
     classGrowthStart:null,undeadGrowthStart:null,reincarnationGrowthStart:null,classPromotionHistory:[...(unit.classPromotionHistory || []),{from:unit.className,to:className,level:unit.level,transferredLevels:check.surplus}]});
   const hp=Math.max(1,Math.floor(updated.maxHp*ratio));updated={...updated,hp,currentHp:hp};
-  return {ok:true,state:{...state,players:state.players.map(row=>row.id===playerId?{...row,factionState:{...row.factionState,
+  const previousSkills = new Set(check.derived.acquiredSkillNames);
+  const acquisition = {
+    unitId,
+    previousClassName:unit.className,
+    previousClassLevel:check.retainedLevels,
+    className,
+    classLevel:updated.derivedCharacter.classLevels,
+    newSkills:(updated.derivedCharacter.acquiredSkillNames || []).filter(name=>!previousSkills.has(name))
+  };
+  return {ok:true,acquisition,state:{...state,players:state.players.map(row=>row.id===playerId?{...row,factionState:{...row.factionState,
     units:row.factionState.units.map(member=>member.id===unitId?updated:member)}}:row)},message:`${className}を取得 / ${unit.className}Lv${check.retainedLevels}＋${className}Lv${check.surplus}`};
 }

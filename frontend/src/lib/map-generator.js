@@ -1,3 +1,4 @@
+import { smoothLand, erodeLand } from "./island-coastline.js";
 import { generateIsland as generateRealisticIsland } from "./realistic-island.js";
 import {generateV39HazardZones} from './v39-hazard-zones.js';
 import { HEX_TILE_CONFIG } from "./phaser-map-panel-config.js";
@@ -408,16 +409,6 @@ function randomInt(min, max) {
   return Math.floor(Math.random() * (hi - lo + 1)) + lo;
 }
 
-function normalizeIntRange(minValue, maxValue, hardMin, hardMax, fallbackMin, fallbackMax) {
-  const rawMin = Number.isFinite(minValue) ? minValue : Number(minValue);
-  const rawMax = Number.isFinite(maxValue) ? maxValue : Number(maxValue);
-  const min = Number.isFinite(rawMin) ? Math.floor(rawMin) : fallbackMin;
-  const max = Number.isFinite(rawMax) ? Math.floor(rawMax) : fallbackMax;
-  const clampedMin = Math.max(hardMin, Math.min(hardMax, Math.min(min, max)));
-  const clampedMax = Math.max(clampedMin, Math.min(hardMax, Math.max(min, max)));
-  return { min: clampedMin, max: clampedMax };
-}
-
 function coordKey(x, y) {
   return `${x},${y}`;
 }
@@ -481,11 +472,6 @@ function resolveTerrainRatioProfileByKey(key) {
     name: profile.name || key,
     比率: ratio
   };
-}
-
-function resolveTerrainRatioProfile() {
-  const key = randomFrom(getTerrainRatioCandidateKeys()) || "balanced";
-  return resolveTerrainRatioProfileByKey(key);
 }
 
 function buildIslandTerrainRatioProfiles(components) {
@@ -689,22 +675,6 @@ function buildPatternSeeds(patternId, w, h, seedCount) {
 
   while (seeds.length < seedCount) seeds.push(randomInteriorCell(w, h));
   return uniqueCoords(seeds, w, h);
-}
-
-function smoothLand(grid, w, h, passCount) {
-  for (let pass = 0; pass < passCount; pass += 1) {
-    const next = grid.map(r => [...r]);
-    for (let y = 1; y < h - 1; y += 1) {
-      for (let x = 1; x < w - 1; x += 1) {
-        if (grid[y][x] !== "海") continue;
-        const landNear = getHexNeighbors(grid, x, y).filter(v => v !== "海").length;
-        if (landNear >= 4) next[y][x] = "平地";
-      }
-    }
-    for (let y = 0; y < h; y += 1) {
-      for (let x = 0; x < w; x += 1) grid[y][x] = next[y][x];
-    }
-  }
 }
 
 function applyNorthSnowBand(grid, w, h, rowCount = 2) {
@@ -1410,17 +1380,6 @@ function smoothLandKeepingIslandSeparation(grid, w, h, islandIdMap, passCount, s
   }
 }
 
-function erodeLand(grid, w, h, erosionChance) {
-  if (erosionChance <= 0) return;
-  for (let y = 1; y < h - 1; y += 1) {
-    for (let x = 1; x < w - 1; x += 1) {
-      if (grid[y][x] === "海") continue;
-      const landNear = getHexNeighbors(grid, x, y).filter(v => v !== "海").length;
-      if (landNear <= 1 && Math.random() < erosionChance) grid[y][x] = "海";
-    }
-  }
-}
-
 function shuffledCopy(arr) {
   return [...arr].sort(() => Math.random() - 0.5);
 }
@@ -2078,15 +2037,6 @@ function listCoordsByTerrain(grid, key) {
     }
   }
   return result;
-}
-
-function minDistanceToTargets(x, y, targets) {
-  let best = Number.POSITIVE_INFINITY;
-  for (const t of targets) {
-    const d = Math.abs(t.x - x) + Math.abs(t.y - y);
-    if (d < best) best = d;
-  }
-  return best;
 }
 
 function listLandCoords(grid) {

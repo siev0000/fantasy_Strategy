@@ -1,15 +1,12 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
+import { firstFieldScene as activeScene } from "../map/v39-field-scene.js";
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import {deferV39CombatVisualHpRefresh,holdV39CombatVisualHp,releaseV39CombatVisualHp} from '../../lib/v39-combat-visual-state.js';
 import { isAliveEnemyAiUnit } from "../../lib/v39-enemy-ai-planner.js";
 import { V39_ENEMY_TURN_PRESENTATION_CONFIG } from "../../lib/v39-enemy-ai-config.js";
 import { V39_MOVEMENT_PRESENTATION_BALANCE } from "../../lib/v39-gameplay-balance.js";
 
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const delay = ms => new Promise(resolve => window.setTimeout(resolve, ms));
-
-function activeScene() {
-  return window.__v39FieldRuntime?.game?.scene?.getScenes?.(true)?.[0] || null;
-}
 
 function tileCenter(tile) {
   const width = number(HEX_TILE_CONFIG?.width, 40);

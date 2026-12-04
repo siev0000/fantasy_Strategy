@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { resolveUnitCreateMode } from "../composables/militaryUnitUtils.js";
 import { getVillageScaleDefinitions } from "../composables/villageCoreUtils.js";
 import { FOOD_RESOURCE_KEYS, MATERIAL_RESOURCE_KEYS, NORMAL_FOOD_RESOURCE_KEYS } from "./v39-economy-rules.js";
@@ -10,7 +11,6 @@ import { canUnitEnterV39Tile } from "./v39-terrain-traversal.js";
 import { getV39UnitCreationCost } from "./v39-unit-creation-rules.js";
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const round1 = value => Math.round(number(value) * 10) / 10;
 const keyOf = value => `${integer(value?.x)},${integer(value?.y)}`;

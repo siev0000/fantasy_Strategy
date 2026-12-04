@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { getGameDataRows } from "./game-data-registry.js";
 import { V39_SURVEY_BALANCE } from "./v39-gameplay-balance.js";
 import { isV39UnitWaiting } from "./v39-unit-action-rules.js";
@@ -13,7 +14,6 @@ import { grantV39ActionExperience, resolveV39SurveyExpReward } from "./v39-unit-
 import {canV39ClaimHegemony} from './v39-hegemony-land-rules.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const RESOURCE_ROWS = getGameDataRows("都市基本データ")
   .filter(row => text(row?.データ分類) && text(row?.分類));
 const resourceKeysFor = categories => Object.freeze([...new Set(RESOURCE_ROWS

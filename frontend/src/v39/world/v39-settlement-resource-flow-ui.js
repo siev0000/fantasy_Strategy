@@ -1,8 +1,8 @@
+import { escapeHtml as escape } from "../../lib/escape-html.js";
 import {renderV39ResourceIcon} from "../ui/v39-resource-item-icon.js";
 import {resolveV39ResourceIcon} from '../../lib/resource-icon-glyphs.js';
 import './v39-settlement-resource-flow.css';
 
-const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const n=value=>Number(value)||0,format=value=>n(value).toLocaleString('ja-JP',{maximumFractionDigits:1});
 export function renderV39SettlementResourceFlow(base,flow,mode='forecast',{metrics,facilityEffects=[],readOnly=false,stocksKnown=true,breakdownOpen=false}={}){
   const stock={...base.foodStockByType,...base.materialStockByType};

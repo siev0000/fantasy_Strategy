@@ -1,3 +1,4 @@
+import { escapeHtml } from "../../lib/escape-html.js";
 import { renderV39UnitSkills } from "./v39-unit-skills.js";
 import {canV39ChangeUnitEquipmentSlot} from "../../lib/v39-equipment-rules.js";
 import {renderV39EquipmentDisplayRow} from "../ui/v39-equipment-display.js";
@@ -85,15 +86,6 @@ function defenseDisplay(unit) {
 
 function movementValue(unit) {
   return unit?.movement ?? unit?.status?.移動 ?? unit?.move ?? unit?.moveRange ?? unit?.移動 ?? "-";
-}
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
 }
 
 function setExpandedTechnique(name = "") {

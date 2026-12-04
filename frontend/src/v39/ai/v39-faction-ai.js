@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {getV39NpcGarrisonIds,getV39NpcGarrisons,prepareV39NpcGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
 import {getV39ActionBlock,standUpV39Unit} from '../../lib/v39-control-status.js';
 import defenseBalance from '../../../../config/v39-npc-defense.json';
@@ -29,7 +30,6 @@ import { isV39SupportSkill, resolveAttackApCost, resolveAttackRange, resolveAtta
 import { selectV39NpcResourceObjective, executeV39NpcResourceObjective, isV39NpcResourceReturnComplete } from '../../lib/v39-npc-resource-policy.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const alive = unit => number(unit?.hp ?? unit?.currentHp) > 0 && text(unit?.state) !== "死亡";
 const unitId = unit => text(unit?.id ?? unit?.unitId ?? unit?.characterId);
 const coordKey = (x, y) => `${Math.floor(number(x))},${Math.floor(number(y))}`;

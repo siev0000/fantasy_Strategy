@@ -196,15 +196,15 @@ function inheritedLevels(weights,required,budget){
   let remaining=budget-rows.reduce((sum,row)=>sum+row.level,0);
   if(remaining<0)return fail('完成Lvでは、条件・獲得クラスをすべてLv1以上で保持できません');
   const total=rows.reduce((sum,row)=>sum+row.weight,0);
-  if(!total)return fail('素材の種族・クラスLvを取得できません');
-  for(const row of rows){const share=remaining*row.weight/total;row.level+=Math.floor(share);row.remainder=share-Math.floor(share);}
+  if(remaining&&!total)return fail('素材の種族・クラスLvを取得できません');
+  for(const row of rows){const share=remaining?remaining*row.weight/total:0;row.level+=Math.floor(share);row.remainder=share-Math.floor(share);}
   const extra=budget-rows.reduce((sum,row)=>sum+row.level,0);
   const ranked=[...rows].sort((a,b)=>b.remainder-a.remainder||a.index-b.index);
   for(let i=0;i<extra;i++)ranked[i].level++;
   return {ok:true,levels:Object.fromEntries(rows.filter(row=>row.level>0).map(row=>[row.name,row.level]))};
 }
 
-export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[],acquiredClasses=[],levelCap=120}={}){
+export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[],acquiredClasses=[],levelCap=120,gachaLevelGain=null,catalogLevels=null}={}){
   if(materials.length<2)return fail('合体には異なる素材ユニットが2体以上必要です');
   const ids=materials.map(unit=>text(unit.id));
   if(ids.some(id=>!id)||new Set(ids).size!==ids.length)return fail('同じ素材ユニットを重複して使用できません');
@@ -222,9 +222,15 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
   for(const name of required)if(!(weights[name]>0))return fail(`素材に必要クラスがありません: ${name}`);
   for(const name of acquired)if(!(name in weights))weights[name]=0;
   const highestLevel=Math.max(...materials.map(unit=>unit.level));
-  const targetValue=highestLevel+(sourceLevel-highestLevel)/5;
+  const targetValue=gachaLevelGain===null?highestLevel+(sourceLevel-highestLevel)/5
+    :Math.min(levelCap,highestLevel+gachaLevelGain*(materials.length-1));
   if(targetValue>levelCap)return fail(`合体後のLvが上限${levelCap}を超えます`);
-  const base=inheritedLevels(weights,new Set([...required,...acquired]),Math.floor(targetValue));
+  const catalogEntries=Object.entries(catalogLevels||{});
+  const catalogTotal=catalogEntries.reduce((sum,[,lv])=>sum+lv,0);
+  const base=catalogTotal?inheritedLevels(
+    Object.fromEntries(catalogEntries.map(([name,lv])=>[name,Math.max(0,lv*targetValue/catalogTotal-1)])),
+    new Set(Object.keys(catalogLevels)),targetValue
+  ):inheritedLevels(weights,new Set([...required,...acquired]),Math.floor(targetValue));
   if(!base.ok)return base;
   const levelsByClass={...base.levels};
   const acquiredPool=acquired.reduce((sum,name)=>sum+levelsByClass[name],0);

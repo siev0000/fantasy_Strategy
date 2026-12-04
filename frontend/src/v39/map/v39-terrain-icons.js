@@ -1,3 +1,4 @@
+import { activeFieldScene as activeScene } from "./v39-field-scene.js";
 import {tileCenter, tileMetrics} from "./v39-tile-geometry.js";
 import {hegemonyZoneAt} from '../../lib/v39-hegemony-areas.js';
 import { getIconSrcByName, hasIconName } from "../../lib/icon-library.js";
@@ -33,12 +34,6 @@ let renderRequestId = 0;
 let lastTerrainIconSignature = null;
 let terrainIconArtworkVersion = 0;
 const imageTextureState = new WeakMap();
-
-function activeScene() {
-  const game = window.__v39FieldRuntime?.game;
-  const scenes = game?.scene?.getScenes?.(true) || [];
-  return scenes.find(scene => scene?.sys?.isActive?.() !== false) || scenes[0] || null;
-}
 
 function removeLegacySpecialLabels(scene) {
   for (const child of [...(scene?.children?.list || [])]) {

@@ -1,8 +1,10 @@
+import { tileCenter } from "./v39-combat-tile-center.js";
+import { firstFieldScene as activeScene } from "../map/v39-field-scene.js";
 import { resolveV39AttackEffectCount,resolveV39HitTargets } from '../../lib/v39-effect-hit.js';
 import { V39AreaEffectPlayer } from "../../lib/v39-area-effect-player.js";
 import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
-import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
+import magicSheetManifest from "../../../../assets/effect/manifest.json";
 import { resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
 import { normalizeV39EffectTransform, resolveV39EffectTransform, resolveV39EffectBeam, V39_EFFECT_BASE_SCALE_PERCENT } from "../../lib/v39-effect-transform.js";
 import { getV39EffectCategories, getV39EffectCategory } from "../../lib/v39-effect-category-settings.js";
@@ -23,7 +25,6 @@ import {skillData} from "../../lib/game-data-registry.js";
 import {setV39MagicEffectSkillCatalog} from "../../lib/v39-magic-effect-settings.js";
 
 const sources = new Map();
-setV39MagicEffectSkillCatalog(skillData);
 const EFFECT_TOTAL_DURATION_MS = 1500;
 
 function assetUrl(folder, name) {
@@ -36,7 +37,7 @@ function registerSources(folder, names, sourceScaleMultiplier) {
   for (const rawName of Array.isArray(names) ? names : []) {
     const name = String(rawName || "").trim();
     if (!name || sources.has(name)) continue;
-    sources.set(name, { src:assetUrl(folder, name), sourceScaleMultiplier });
+    sources.set(name, { src:assetUrl(folder, name), sourceScaleMultiplier, folder });
   }
 }
 
@@ -48,8 +49,26 @@ for (const [path, src] of Object.entries(extraImages)) {
   const name = path.split("/").at(-1).replace(/\.webp$/i, "");
   let key=name,index=1;
   while(sources.has(key))key=name+(index++===1?'（追記）':`（追記${index-1}）`);
-  sources.set(key, { src, sourceScaleMultiplier:1 });
+  sources.set(key, { src, sourceScaleMultiplier:1, folder:"アニメーション追記" });
 }
+const magicSheetImages = import.meta.glob("../../../../assets/effect/*.webp", { eager:true, query:"?url", import:"default" });
+const magicSheetsByFile = new Map(magicSheetManifest.items.map(item=>[item.file.split("/").at(-1),item]));
+const spellEffects = new Map();
+const ambiguousSpellEffects = new Set();
+for (const [path,src] of Object.entries(magicSheetImages)) {
+  const file = path.split("/").at(-1);
+  const id = file.replace(/\.webp$/i,"");
+  const item = magicSheetsByFile.get(file);
+  const name = item?.name ? `${item.name} [${id}]` : id;
+  sources.set(name,{src,sourceScaleMultiplier:1,folder:"effect直下"});
+  if (!/^magic-cs-\d+$/.test(id) || !item?.name || !["single","activation"].includes(item.variant)) continue;
+  if (spellEffects.has(item.name)) {
+    spellEffects.delete(item.name);
+    ambiguousSpellEffects.add(item.name);
+  }
+  if (!ambiguousSpellEffects.has(item.name)) spellEffects.set(item.name,name);
+}
+setV39MagicEffectSkillCatalog(skillData,spellEffects);
 sources.set(tornado.effectName,{...sources.get(tornado.sourceEffect),frameStart:tornado.firstFrame-1,frameEnd:tornado.lastFrame-1});
 setV39EffectSettingsCatalog([...sources.keys()]);
 
@@ -67,21 +86,6 @@ function text(value, fallback = "") {
 function number(value, fallback = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function activeScene() {
-  return window.__v39FieldRuntime?.game?.scene?.getScenes?.(true)?.[0] || null;
-}
-
-function tileCenter(x, y) {
-  const width = number(HEX_TILE_CONFIG?.width, 40);
-  const height = number(HEX_TILE_CONFIG?.height, 48);
-  const rowStep = number(HEX_TILE_CONFIG?.rowStep, 36);
-  const oddRowOffsetX = number(HEX_TILE_CONFIG?.oddRowOffsetX, width / 2);
-  return {
-    x:(Math.floor(number(x)) * width) + (Math.floor(number(y)) % 2 ? oddRowOffsetX : 0) + width / 2,
-    y:(Math.floor(number(y)) * rowStep) + height / 2
-  };
 }
 
 function effectPlayer() {

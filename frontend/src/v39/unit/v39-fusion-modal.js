@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 import {getV39FusionRecipes,getV39FusionSkills,inspectV39MonsterFusion,inspectV39FusionMaterial,executeV39MonsterFusion,isV39FusionTerritoryScope,resolveV39FusionMaterialRadius,getV39FusionMaterials} from '../../lib/v39-monster-fusion.js';
 import {getV39AvailableGachaFusionRecipes,getV39AvailableGachaMutationTargets,matchV39FusionMaterialRequirement,V39_GACHA_EXP_FUSION_ID} from '../../lib/v39-monster-fusion.js';
@@ -14,7 +15,6 @@ import {updateV39RetainedMarkup} from '../ui/v39-retained-markup.js';
 import defaults from '../../../../config/v39-fusion-defaults.json';
 import {getV39GachaAdditionalFusionRecipes,getV39GachaTargetCatalog} from '../../lib/v39-gacha-fusion-recipes.js';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let session=null,lock=null,timer=null;
 let fusionInversionEnabled=true;
 const fusionConvergeMs=defaults.animationGatherMs;
@@ -59,6 +59,10 @@ function renderFusionVortex(materials){
 function candidateReasons(state,check,unit){
   const reasons=inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode);
   if(session.materialIds.some((id,index)=>index!==session.activeSlot&&id===unit.id))reasons.push('別の素材枠で選択済み');
+  if(session.mutationRecipe?.distinctSubSpecies&&session.activeSlot>0){
+    const other=check.materials[session.activeSlot===1?2:1];
+    if(other&&other.id!==unit.id&&other.race===unit.race)reasons.push('別の属性を選んでください');
+  }
   return reasons;
 }
 function detail(unit,check){
@@ -67,7 +71,7 @@ function detail(unit,check){
   const content=session.detailTab==='skills'?`<div class="technique-list">${renderV39UnitSkills(unit,{...display,expandedName:session.expandedSkillName})}</div>`
     :session.detailTab==='equipment'?renderV39UnitEquipment(unit)
     :session.detailTab==='growth'?renderV39UnitGrowth(unit):renderV39UnitAbility(unit,display);
-  const allocation=session.detailSource==='result'&&check.growth?.ok?`<details><summary>合成Lvの計算</summary><p>最高Lv${check.growth.highestLevel} ＋ 残りLv${check.growth.sourceLevel-check.growth.highestLevel} × 20% ＝ ${check.growth.targetValue}</p><p>条件・獲得クラスは最低Lv1。残りは元のLv比率で配分。</p><p>端数EXP ${check.growth.baseProgress.exp.toFixed(1)}</p></details>`:'';
+  const allocation=session.detailSource==='result'&&check.growth?.ok&&!session.source?`<details><summary>合成Lvの計算</summary><p>最高Lv${check.growth.highestLevel} ＋ 残りLv${check.growth.sourceLevel-check.growth.highestLevel} × 20% ＝ ${check.growth.targetValue}</p><p>条件・獲得クラスは最低Lv1。残りは元のLv比率で配分。</p><p>端数EXP ${check.growth.baseProgress.exp.toFixed(1)}</p></details>`:'';
   const rewards=(session.detailSource==='result'||session.created)&&unit.fusionGrowth?.acquiredSkillNames?.length
     ? `<p data-fusion-acquired-skills>獲得スキル: ${unit.fusionGrowth.acquiredSkillNames.map(esc).join('、')}</p>` : '';
   return `<div class="squad-detail-header">${renderV39UnitHeading(unit)}${unit.soulStored?'<span>魂</span>':''}</div>
@@ -75,8 +79,9 @@ function detail(unit,check){
     <div class="squad-detail-tab-content"><div class="squad-detail-tab-panel" data-fusion-detail-scroll>${rewards}${content}${allocation}</div></div>`;
 }
 function recipeOutline(recipe){
-  return {name:recipe?.合成結果,race:recipe?.requirements?.[0]?.name,
-    fusionGrowth:{recipeName:recipe?.合成結果},
+  return {name:recipe?.合成結果,race:recipe?.composition?.race||recipe?.requirements?.[0]?.name,
+    className:recipe?.composition?.className,
+    fusionGrowth:{recipeName:recipe?.合成結果,gachaCatalogName:recipe?.catalog?.名称},
     fusionAppearanceClass:recipe?.requirements?.find(row=>['エンジェル','デヴィル'].includes(row?.name))?.name};
 }
 
@@ -155,7 +160,7 @@ function renderMutationOutcomePicker(host,state){
     .map(unit=>[unit.id,unit]));
   const rows=(target?.outcomes||[]).map(outcome=>({
     id:`gacha-outcome:${outcome.id}`,label:outcome.label,preview:portrait(outcome.preview),
-    notes:[outcome.subIdsBySlot?outcome.subIdsBySlot.map(ids=>materials.get(ids[0])?.race).join(" ＋ "):outcome.subIds.length===1
+    notes:[outcome.distinctSubSpecies?'異なる属性のスライムを2体選ぶ':outcome.subIdsBySlot?outcome.subIdsBySlot.map(ids=>materials.get(ids[0])?.race).join(" ＋ "):outcome.subIds.length===1
       ?`素材 ${materials.get(outcome.subIds[0])?.name} Lv${materials.get(outcome.subIds[0])?.level}`
       :`選べる素材 ${outcome.subIds.length}体`]
   }));
@@ -361,7 +366,7 @@ document.addEventListener('click',event=>{
       ?Object.entries(growth?.levelsByClass??{}).filter(([name,level])=>level>0&&!originalClasses?.[name]).map(([name])=>name)
       :Object.keys(growth?.classExp??{});
     session.created=result.created;session.animating=true;session.detailSource='result';
-    if(session.source)session.source.commit(result.state);
+    if(session.source)session.source.commit(result.state,materials);
     else{
       window.setV39GameState({players:result.state.players},{reason:'monster-fusion-created'});
       window.refreshV39SquadDerivedUI?.();window.refreshV39MapEntities?.();

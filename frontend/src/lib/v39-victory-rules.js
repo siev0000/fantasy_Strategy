@@ -1,8 +1,8 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { V39_VICTORY_CONDITION_BALANCE } from "./v39-gameplay-balance.js";
 import {canV39FactionAttack} from './v39-diplomacy-rules.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 
 function landmarkKeys(state) {

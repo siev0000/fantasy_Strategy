@@ -1,4 +1,5 @@
 import "./v39-equipment-display.css";
+import {DAMAGE_TYPE_FIELDS} from "../../constants/unitCommon.js";
 import "./v39-resource-item-icon.css";
 import {getV39EquipmentEnhancementDisplay,getV39EquipmentRarity, getV39EquipmentSlotCandidates} from "../../lib/v39-equipment-rules.js";
 import {normalizeV39IconColor,renderV39IconAssignment,resolveV39IconAssignment} from "../../lib/v39-icon-assignment.js";
@@ -44,6 +45,8 @@ export function getV39EquipmentDisplayStats(item) {
     ...(physical&&V39_WEAPON_PHYSICAL_TYPES.slice(1).some(type=>physical[type])
       ?V39_WEAPON_PHYSICAL_TYPES:V39_WEAPON_PHYSICAL_TYPES.slice(1))
       .map(type=>[type,physical?.[type]??item.source?.[type]]),
+    ...DAMAGE_TYPE_FIELDS.filter(type=>!V39_WEAPON_PHYSICAL_TYPES.includes(type))
+      .map(type=>[type,item.enchantAttackFields?.[type]]),
     ["魔力", item.statusBonus?.魔力], ["ガード", item.guard],
     ["攻撃AP", item.attackAp], ["魔法AP", item.magicAp], ["射撃", item.shot], ["射程", item.range],
     ["Cr率", item.criticalRate, "%"], ["Cr威力", item.criticalPower, "%"], ["ペナルティ", item.penalty]

@@ -31,6 +31,17 @@
 - Web Worker は `frontend/src/workers/` に置く。
 - Excelから生成する `data/source/export/json/*.json` は生成物であり、コード整理の都合で項目を追加・変更しない。
 
+### 共通処理の参照先
+
+| 対象 | 実装先 |
+| --- | --- |
+| 数値変換 | [finite-number.js](../../frontend/src/lib/finite-number.js) の `toFiniteNumber`。JavaScriptの変換結果が有限なら採用し、変換できない入力には呼び出し元指定の値を返す（省略時は0）。空文字と `null` は0。 |
+| 表示文字列のHTMLエスケープ | [escape-html.js](../../frontend/src/lib/escape-html.js) |
+| ユニット・モンスター・マップ画像名の照合 | [artwork-path.js](../../frontend/src/lib/artwork-path.js) |
+| 六角形の大きさ・中心・頂点 | [field-tile-geometry.js](../../frontend/src/lib/field-tile-geometry.js) |
+| 戦闘演出の表示位置とフィールドシーンの取得 | [v39-combat-tile-center.js](../../frontend/src/v39/combat/v39-combat-tile-center.js)、[v39-field-scene.js](../../frontend/src/v39/map/v39-field-scene.js) |
+| 地形生成の海岸平滑化と侵食 | [island-coastline.js](../../frontend/src/lib/island-coastline.js) |
+
 ## 4. 依存の基本方針
 
 - `bootstrap/` は各機能ディレクトリを読み込むだけにし、ゲームロジックを持たせない。

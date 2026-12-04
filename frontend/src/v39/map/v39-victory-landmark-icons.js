@@ -1,3 +1,4 @@
+import { activeFieldScene as activeScene } from "./v39-field-scene.js";
 import {
   HEX_TILE_CONFIG
 } from "../../lib/phaser-map-panel-config.js";
@@ -38,12 +39,6 @@ function tileHexPoints(x, y) {
     { x:left, y:top + rowStep },
     { x:left, y:top + upperY }
   ];
-}
-
-function activeScene() {
-  const game = window.__v39FieldRuntime?.game;
-  const scenes = game?.scene?.getScenes?.(true) || [];
-  return scenes.find(scene => scene?.sys?.isActive?.() !== false) || scenes[0] || null;
 }
 
 function visibleMarkers(state) {

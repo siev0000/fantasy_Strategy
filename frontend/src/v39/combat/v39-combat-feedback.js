@@ -1,6 +1,7 @@
+import { tileCenter } from "./v39-combat-tile-center.js";
+import { firstFieldScene as activeScene } from "../map/v39-field-scene.js";
 import {resolveV39HitOutcome} from "../../lib/v39-combat-engine.js";
 import {V39_COMBAT_POPUPS,resolveV39CombatPopup} from '../../lib/v39-combat-popup-rules.js';
-import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import { addV39FieldSymbol } from "../map/v39-field-symbols.js";
 import {holdV39CombatVisualHp,releaseV39CombatVisualHp} from '../../lib/v39-combat-visual-state.js';
 import {beginV39NamedUnitPose,resolveV39NamedUnitSpecialPose,V39_NAMED_UNIT_POSE} from '../../lib/v39-named-unit-artwork.js';
@@ -15,21 +16,6 @@ let pendingHazardFeedback = [];
 function number(value, fallback = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function activeScene() {
-  return window.__v39FieldRuntime?.game?.scene?.getScenes?.(true)?.[0] || null;
-}
-
-function tileCenter(x, y) {
-  const width = number(HEX_TILE_CONFIG?.width, 40);
-  const height = number(HEX_TILE_CONFIG?.height, 48);
-  const rowStep = number(HEX_TILE_CONFIG?.rowStep, 36);
-  const oddRowOffsetX = number(HEX_TILE_CONFIG?.oddRowOffsetX, width / 2);
-  return {
-    x:(Math.floor(number(x)) * width) + (Math.floor(number(y)) % 2 ? oddRowOffsetX : 0) + width / 2,
-    y:(Math.floor(number(y)) * rowStep) + height / 2
-  };
 }
 
 function flashMarker(targetId) {

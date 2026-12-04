@@ -1,10 +1,10 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {getV39TeleportEntries,getV39TeleportTargets,inspectV39Teleport,registerV39TeleportLocation,beginV39Teleport,
   isV39ForcedTeleport,getV39TeleportVictims,v39TeleportCastTurns,v39TeleportGateDuration,
   getV39TeleportGates,inspectV39TeleportGateUse,useV39TeleportGate} from '../../lib/v39-teleport-rules.js';
 import './v39-teleport-ui.css';
 import balance from '../../../../config/v39-teleport.json';
 
-const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 let view=null;
 let gateMode='self';
 export function renderV39TeleportGateActions(unit,map){

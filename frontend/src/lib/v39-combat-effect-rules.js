@@ -2,14 +2,22 @@ import { normalizeV39EffectTransform } from './v39-effect-transform.js';
 import { resolveV39EffectSequence } from './v39-effect-sequence.js';
 import weaponTypes from "../../../config/v39-weapon-effect-types.json";
 import { resolveV39DefenseKind } from "./v39-defense-rules.js";
-import { resolveV39MagicEffectOverride } from "./v39-magic-effect-settings.js";
+import { resolveV39BundledMagicEffect, resolveV39MagicEffectOverride } from "./v39-magic-effect-settings.js";
 
 const DAMAGE_CATEGORIES = { 切断:"slash", 貫通:"thrust", 打撃:"strike" };
 const text = value => String(value ?? "").trim();
 
 // 設定を変更せず、今回の攻撃だけに使う形状と色を決定する。
 export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false} = {}) {
-  const fallback = resolveAutomaticEffect(skillRow,attacker,categories,attributes);
+  const automaticEffect = resolveAutomaticEffect(skillRow,attacker,categories,attributes);
+  const bundledEffect = !text(skillRow.アニメ) && resolveV39BundledMagicEffect(skillRow);
+  const fallback = bundledEffect ? {
+    ...automaticEffect,effectName:bundledEffect,reason:"同梱の魔法エフェクト",attributeName:"",
+    settings:{
+      ...automaticEffect.settings,tint:"",gradientEnabled:false,grayscaleBase:false,brightnessPercent:100,
+      sequenceName:bundledEffect,sequenceSteps:resolveV39EffectSequence({baseEffect:bundledEffect})
+    }
+  } : automaticEffect;
   const spell = automatic ? null : resolveV39MagicEffectOverride(skillRow);
   if (!spell) return fallback;
   return {

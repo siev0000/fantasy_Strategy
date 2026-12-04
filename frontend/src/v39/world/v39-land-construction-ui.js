@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {renderV39ResourceIcon} from "../ui/v39-resource-item-icon.js";
 import {getV39ConstructionPlans,renderV39ConstructionMaterialTotals,renderV39OperationPlans} from './v39-operation-plan-ui.js';
 import {usesV39OperationPhases,isV39TerritoryPhase} from '../../lib/v39-operation-phases.js';
@@ -16,7 +17,6 @@ import {renderV39ScreenHelp,renderV39ScreenHelpContent} from '../ui/v39-screen-h
 import {V39_SCREEN_HELP_COPY} from '../ui/v39-screen-help-copy.js';
 import './v39-land-construction-ui.css';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let session=null;
 let category='すべて';
 let placementGuides;

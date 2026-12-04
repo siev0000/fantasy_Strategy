@@ -1,3 +1,4 @@
+import { text, pathStem, lookupKey } from "./artwork-path.js";
 import {
   FACTION_UNIT_ARTWORK_SHEET_COLUMNS,
   FACTION_UNIT_ARTWORK_SHEET_ROWS,
@@ -36,28 +37,6 @@ const rawUnitSheetModules = import.meta.glob(
     import:"default"
   }
 );
-
-function text(value) {
-  return String(value ?? "").trim();
-}
-
-function normalizedPath(value) {
-  return text(value).replace(/\\/g, "/");
-}
-
-function pathStem(value) {
-  const path = normalizedPath(value);
-  const fileName = path.split("/").pop() || "";
-  const dot = fileName.lastIndexOf(".");
-  return dot > 0 ? fileName.slice(0, dot) : fileName;
-}
-
-function lookupKey(value) {
-  return text(value)
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\s　_\-・=./\\]+/g, "");
-}
 
 const unitSheetRows = Object.entries(rawUnitSheetModules).map(([path, src]) => ({
   path,

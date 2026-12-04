@@ -1,3 +1,4 @@
+import { activeFieldScene as activeScene } from "./v39-field-scene.js";
 import {tileCenter, tileMetrics} from "./v39-tile-geometry.js";
 import { V39_PROVISIONAL_DISASTER_BALANCE } from "../../lib/v39-gameplay-balance.js";
 import {resolveV39DisasterIcon} from '../../lib/disaster-icon-artwork.js';
@@ -43,12 +44,6 @@ function ensureFrame(scene,artwork){
 
 const text = value => String(value ?? "").trim();
 const integer = value => Math.floor(Number(value) || 0);
-
-function activeScene() {
-  const game = window.__v39FieldRuntime?.game;
-  const scenes = game?.scene?.getScenes?.(true) || [];
-  return scenes.find(scene => scene?.sys?.isActive?.() !== false) || scenes[0] || null;
-}
 
 function currentTurn(state) {
   return Math.max(1, integer(state?.timeline?.turnNumber));

@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from "../../lib/escape-html.js";
 import fixture from '../../../../config/v39-village-incident-test.json';
 import {buildV39UnitEntity} from '../../lib/v39-unit-creation-rules.js';
 import {replaceFactionSettlement} from '../../lib/settlement-state.js';
@@ -6,8 +7,6 @@ import {restAtIncidentVillage,startVillageIncidentBattle,finishVillageIncidentBa
   replaceIncidentVillage,villageIncidentMode,releaseVillageCaptives} from '../../lib/v39-village-incidents.js';
 
 const testVillage=state=>state?.neutralVillages?.find(row=>row.incidentTest);
-const alive=unit=>Number(unit.hp??unit.currentHp)>0&&unit.state!=='死亡';
-const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 let message='村の支援依頼・人口報酬の交渉・部隊休息を試せます。';
 let scheduled=false;
 

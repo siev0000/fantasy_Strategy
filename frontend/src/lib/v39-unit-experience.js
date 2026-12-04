@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { classData, factionData } from "./game-data-registry.js";
 import { V39_UNIT_EXP_BALANCE, V39_UNIT_INITIAL_LEVEL_BALANCE } from "./v39-gameplay-balance.js";
 import { applyV39DerivedCharacterData } from "../v39/unit/v39-character-derived-rules.js";
@@ -30,7 +31,6 @@ export function resolveV39UnitLevelCap(unit) {
 }
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const classByName = new Map((Array.isArray(classData) ? classData : []).map(row => [text(row?.名前), row]).filter(([name]) => name));
 
 export function resolveV39UnitRaceCategory(unit = {}) {

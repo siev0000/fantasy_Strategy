@@ -6,7 +6,6 @@ import {resolveV39StormPower} from './v39-storm-effects.js';
 import {resolveV39ClimateDisasterPower} from './v39-disaster-power.js';
 import {resolveV39GravityPower} from './v39-gravity-effects.js';
 
-const key=p=>`${p.x},${p.y}`;
 const height=(map,p)=>Number(map.heightLevelMap?.[p.y]?.[p.x])||0;
 const inside=(map,p)=>p.x>=0&&p.y>=0&&p.x<map.w&&p.y<map.h;
 const water=(map,p)=>/海|湖/.test(String(map.grid?.[p.y]?.[p.x]));

@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {isV39VillageContactUnit,resolveV39MapContact} from '../../lib/v39-village-contacts.js';
 import {describeV39VillagePlan} from '../../lib/v39-village-plans.js';
 import {hasV39VillageContact,recordV39VillageContact} from '../../lib/v39-village-contacts.js';
@@ -79,7 +80,6 @@ window.closeV39VillageMenu=closeVillageMenu;
 window.restV39VillageParty=restVillage;
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const keyOf = (x, y) => `${Math.floor(number(x))},${Math.floor(number(y))}`;
 const normalizedRaceName = normalizeV39RaceName;
 

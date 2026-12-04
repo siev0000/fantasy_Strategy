@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import { getHexNeighborCoords } from "../../lib/hex-grid.js";
 import { createV39EventEnemy, getV39EnemySpawnDefinitions } from "../ai/v39-enemy-spawn.js";
 import {classData,enemySpawnData} from '../../lib/game-data-registry.js';
@@ -6,7 +7,6 @@ import {parseV39SpawnTerrains} from '../../lib/v39-spawn-terrain-list.js';
 import {prepareV39HegemonyWorlds} from '../../lib/v39-hegemony-land-rules.js';
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const keyOf = (x, y) => `${integer(x)},${integer(y)}`;
 const living = unit => number(unit?.hp ?? unit?.currentHp) > 0 && text(unit?.state) !== "死亡";

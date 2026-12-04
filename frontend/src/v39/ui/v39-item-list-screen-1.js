@@ -1,3 +1,4 @@
+import { escapeHtml } from "../../lib/escape-html.js";
 import "./v39-item-list-screen-1.css";
 import {renderV39ScreenHelpContent} from "./v39-screen-help.js";
 import "../unit/v39-enchantment-options.css";
@@ -10,10 +11,6 @@ import {renderV39EquipmentDisplayRow} from "./v39-equipment-display.js";
 import {renderV39ResourceItemSprite} from "./v39-resource-item-icon.js";
 
 if (typeof document !== "undefined") installV39ItemListPortraitPreview();
-
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character => ({
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-}[character]));
 
 const dataAttribute = (name, value = "") => /^data-[a-z][a-z0-9-]*$/.test(name)
   ? ` ${name}="${escapeHtml(value)}"` : "";

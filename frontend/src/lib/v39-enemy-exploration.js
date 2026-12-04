@@ -1,5 +1,5 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const uniqueTexts = value => [...new Set((Array.isArray(value) ? value : []).map(text).filter(Boolean))];
 

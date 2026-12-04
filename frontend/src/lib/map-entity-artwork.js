@@ -1,3 +1,4 @@
+import { text, normalizedPath, pathStem, lookupKey } from "./artwork-path.js";
 import {
   DEFAULT_ICON_NAME,
   DEFAULT_ICON_SRC,
@@ -24,33 +25,11 @@ export function getV39UnitArtworkBrightness(unit) {
   return unit?.golemBuild?.craftedByGolemCrafter===true ? 1.1 : 1;
 }
 
-function text(value) {
-  return String(value ?? "").trim();
-}
-
-function normalizedPath(value) {
-  return text(value).replace(/\\/g, "/");
-}
-
-function pathStem(value) {
-  const path = normalizedPath(value);
-  const fileName = path.split("/").pop() || "";
-  const dot = fileName.lastIndexOf(".");
-  return dot > 0 ? fileName.slice(0, dot) : fileName;
-}
-
 function pathWithoutExtension(value) {
   const path = normalizedPath(value);
   const slash = path.lastIndexOf("/");
   const folder = slash >= 0 ? path.slice(0, slash + 1) : "";
   return `${folder}${pathStem(path)}`;
-}
-
-function lookupKey(value) {
-  return text(value)
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\s　_\-・=./\\]+/g, "");
 }
 
 function unique(values) {

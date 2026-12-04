@@ -1,8 +1,5 @@
+import { escapeHtml } from "../../lib/escape-html.js";
 import './v39-screen-help.css';
-
-const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({
-  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-}[char]));
 
 export function renderV39ScreenHelp(title, entries){
   return renderV39ScreenHelpContent(title, `<dl>${entries.map(([label,description])=>

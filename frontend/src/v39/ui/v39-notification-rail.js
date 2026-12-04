@@ -1,3 +1,4 @@
+import { escapeHtml } from "../../lib/escape-html.js";
 import { V39_LOG_PREVIEW_BALANCE } from "../../lib/v39-gameplay-balance.js";
 import {buildV39EnvironmentDamageLogs,mergeV39EnvironmentDamageLogs} from '../../lib/v39-environment-damage-log.js';
 import {resolveV39LogActor,resolveV39LogActorColor,stripV39LogActorPrefix} from '../../lib/v39-log-actor.js';
@@ -61,12 +62,6 @@ function combatVisibility(detail) {
     Number.isFinite(point?.x) && Number.isFinite(point?.y)
       && window.isV39TileInCurrentVision?.(point.x, point.y) === true);
   return { playerId:state?.activePlayerId, worldId:state?.activeWorldId || "surface", observed };
-}
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
-  }[char]));
 }
 
 function multilineHtml(value) {

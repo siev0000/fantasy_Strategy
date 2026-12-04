@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {openV39EnchantmentColorSettings} from "./v39-enchantment-color-settings.js";
 import {getV39EquipmentDisplayStats,renderV39EquipmentDisplayRow,renderV39EquipmentTile,renderV39EquipmentIcon} from "../ui/v39-equipment-display.js";
 import {V39_EQUIPMENT_CATEGORIES, V39_EQUIPMENT_SORT_OPTIONS, filterV39EquipmentList, getV39EquipmentListTypes, getV39EquipmentSortStat, sortV39EquipmentList} from "../ui/v39-equipment-list-options.js";
@@ -10,6 +11,7 @@ import {
   createV39EquipmentEntry,
   previewV39EquipmentEnchantment,
   getV39EquipmentCatalog,
+  getV39EquipmentCraftSettlement,
   getV39EquipmentCategory,
   inspectV39EquipmentCraftPlan,
   getV39CraftEnchantmentOptions,
@@ -50,7 +52,6 @@ let statusText = "";
 let craftRequest = {name:"", rarity:V39_EQUIPMENT_RARITIES[0]?.key, count:1};
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const escapeHtml = value => text(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const stat = (label, value, suffix = "") => number(value) === 0 ? "" : `<div class="v39-equip-stat"><span>${label}</span><b>${escapeHtml(value)}${suffix}</b></div>`;
 
@@ -228,12 +229,17 @@ function openCraftItemPicker() {
   dialog.showModal();
 }
 
-function craftPanel() {
+function craftPanel(current) {
+  const item = createV39EquipmentEntry(craftRequest.name, craftRequest.rarity);
+  const village = getV39EquipmentCraftSettlement(current,craftRequest.settlementId);
   return `<div class="v39-equip-craft-layout">
+    <div class="v39-equip-craft-selection">
+      <button type="button" data-v39-craft-picker>${item ? `<span class="v39-equip-icon" aria-hidden="true">${renderV39EquipmentIcon(item)}</span><span>${escapeHtml(item.name)}</span><small>装備を変更</small>` : "装備を選ぶ"}</button>
+      ${village?.name ? `<span>生成拠点 ${escapeHtml(village.name)}</span>` : ""}
+    </div>
     <div id="v39-equip-craft-preview" class="v39-equip-detail" aria-label="生成予定の装備"></div>
     <div class="v39-equip-craft">
     <div class="v39-equip-craft-controls"><div class="v39-equip-actions">
-      <button type="button" data-v39-craft-picker>装備を選ぶ</button>
       <button type="button" id="v39-equip-craft-enchant"${craftRequest.name ? "" : " disabled"}>付与${craftEnchantments.size ? `（${craftEnchantments.size}件）` : ""}</button>
     </div>
     <div class="v39-equip-craft-fields">
@@ -265,7 +271,7 @@ function enchantPanel(current) {
   const turn = state?.timeline?.turnNumber;
   const options=crafting ? getV39CraftEnchantmentOptions(current,craftRequest,turn)
     : selected ? getV39EnchantmentOptions(current,selected.key,turn) : [];
-  const capacity=selected&&getV39EquipmentEnchantCapacityForPlayer(current,selected.item);
+  const capacity=selected&&getV39EquipmentEnchantCapacityForPlayer(current,selected.item,crafting?craftRequest.settlementId:undefined);
   const queuedByFamily=new Map([...plannedEnchantments].map(([family,name])=>[family,options.find(option=>option.name===name)]));
   const queued=[...queuedByFamily.values()];
   const plannedLevel=queued.reduce((total,option)=>total+number(option?.cost.level),0);
@@ -285,7 +291,7 @@ function enchantPanel(current) {
     selectedEnchantmentName=null;
   }
   const family=selectedEnchantmentFamily;
-  const settlement=getSelectedSettlement(current?.factionState);
+  const settlement=crafting ? getV39EquipmentCraftSettlement(current,craftRequest.settlementId) : getSelectedSettlement(current?.factionState);
   const craftCost=crafting ? inspectV39EquipmentCraftPlan(current,craftRequest,turn).cost : null;
   const stagesByFamily=new Map([...families].map(([name,entries])=>{
     const currentPlan=queuedByFamily.get(name);
@@ -304,7 +310,8 @@ function enchantPanel(current) {
       }
     }
     for(const {usage} of otherPlans)usageByKey.set(usage.key,number(usageByKey.get(usage.key))+usage.cost);
-    const stages=entries.filter(stage=>capacity?.total==null||capacity.used+otherLevel+stage.cost.level<=capacity.total);
+    const stages=entries.filter(stage=>(crafting&&stage===currentPlan)
+      ||capacity?.total==null||capacity.used+otherLevel+stage.cost.level<=capacity.total);
     return [name,stages.map(stage=>{
       const missing=getV39MissingEquipmentResources({materialStockByType,foodStockByType},stage.cost);
       const remaining=Math.max(0,stage.usage.remaining-number(usageByKey.get(stage.usage.key)));
@@ -318,7 +325,7 @@ function enchantPanel(current) {
   const currentPlan=queuedByFamily.get(family);
   const stages=stagesByFamily.get(family)??[];
   if(selectedEnchantmentName!==""&&!stages.some(stage=>stage.name===selectedEnchantmentName))
-    selectedEnchantmentName=stages.find(stage=>stage.name===currentPlan?.name)?.name??stages.find(stage=>!stage.reason)?.name??stages[0]?.name??null;
+    selectedEnchantmentName=stages.find(stage=>stage.name===currentPlan?.name)?.name??(crafting?"":stages.find(stage=>!stage.reason)?.name??stages[0]?.name??null);
   const option=stages.find(stage=>stage.name===selectedEnchantmentName);
   const stageIndex=stages.indexOf(option)+1;
   const previewOptions=queued.filter(Boolean).map(entry=>entry===currentPlan&&option?option:entry);
@@ -378,11 +385,11 @@ function enchantPanel(current) {
       levelIndex:stageIndex,
       stageNames:stages.length?["",...stages.map(stage=>stage.name)]:[],
       warning:option?.reason||(!stages.length?"追加できる付与Lvの余裕がありません。":""),
-      action:{id:"add-enhancement",value:option?.name,label:option
+      action:crafting ? null : {id:"add-enhancement",value:option?.name,label:option
         ? (currentPlan ? `${family}を Lv${option.cost.level} に変更` : `${family} Lv${option.cost.level} を追加`)
         : `${family}を${currentPlan?"変更":"追加"}`,
         disabled:!option||Boolean(option.reason)||option.name===currentPlan?.name},
-      remove:plannedEnchantments.has(family)?{id:"remove-enhancement",value:family,label:"取り消す"}:null
+      remove:!crafting&&plannedEnchantments.has(family)?{id:"remove-enhancement",value:family,label:"取り消す"}:null
     } : null,
     preview,
     detailMaterials:pointTotals.size?{amounts,points:[...pointTotals],
@@ -391,7 +398,8 @@ function enchantPanel(current) {
     statusIsError:!statusText&&!check?.ok,
     actions:[
       {id:"back", attribute:"data-v39-enchant-back", destination:enchantReturnTab, label:"戻る"},
-      {id:"apply", attribute:"data-v39-enchant-apply", label:crafting ? "付与を反映" : "付与を確定", disabled:crafting ? !selected : !check?.ok}
+      crafting ? {id:"reserve-craft",label:"生成を予約",disabled:!check?.ok}
+        : {id:"apply",attribute:"data-v39-enchant-apply",label:"付与を確定",disabled:!check?.ok}
     ]
   });
 }
@@ -399,7 +407,7 @@ function enchantPanel(current) {
 function updateCraftQueue(current,state) {
   const queue = document.getElementById("v39-equip-craft-queue");
   if (!queue) return;
-  const village = getSelectedSettlement(current?.factionState);
+  const village = getV39EquipmentCraftSettlement(current,craftRequest.settlementId);
   const jobs = [...(village?.equipmentProductionQueue ?? [])].sort((a,b)=>number(a.workOrder)-number(b.workOrder));
   if (!jobs.length) {
     queue.innerHTML = "<p>予約済みの装備はありません</p>";
@@ -419,7 +427,7 @@ function updateCraftCost(refreshQueue = false) {
   const output = document.getElementById("v39-equip-craft-cost");
   if (!output) return;
   craftRequest = {
-    name:craftRequest.name,
+    ...craftRequest,
     rarity:document.getElementById("v39-equip-craft-rarity").value,
     count:document.getElementById("v39-equip-craft-count").value
   };
@@ -462,7 +470,7 @@ function render({resetInventoryList = false, resetInventoryTypes = false} = {}) 
   const listScrollTop = resetInventoryList ? 0 : body.querySelector(".v39-equip-list")?.scrollTop || 0;
   const typesScrollTop = resetInventoryTypes ? 0 : body.querySelector(".v39-equip-inventory-types")?.scrollTop || 0;
   const craftScrollTop = body.querySelector(".v39-equip-craft-controls")?.scrollTop || 0;
-  const markup = `<nav class="v39-equipment-tabs" aria-label="装備メニュー">${tabs.map(([key, label]) => `<button type="button" aria-pressed="${key === activeTab}" data-v39-equipment-tab="${key}">${label}</button>`).join("")}</nav><div class="v39-equipment-content">${activeTab === "inventory" ? inventoryPanel(current) : activeTab === "unit" ? unitPanel(current) : activeTab === "craft" ? craftPanel() : enchantPanel(current)}</div>${activeTab === "enchant" ? "" : `<output class="v39-equip-status" aria-live="polite">${escapeHtml(statusText)}</output>`}`;
+  const markup = `<nav class="v39-equipment-tabs" aria-label="装備メニュー">${tabs.map(([key, label]) => `<button type="button" aria-pressed="${key === activeTab}" data-v39-equipment-tab="${key}">${label}</button>`).join("")}</nav><div class="v39-equipment-content">${activeTab === "inventory" ? inventoryPanel(current) : activeTab === "unit" ? unitPanel(current) : activeTab === "craft" ? craftPanel(current) : enchantPanel(current)}</div>${activeTab === "enchant" ? "" : `<output class="v39-equip-status" aria-live="polite">${escapeHtml(statusText)}</output>`}`;
   if (activeTab === "enchant") updateV39RetainedMarkup(body, markup);
   else body.innerHTML = markup;
   body.querySelector(".v39-equipment-content").scrollTop = scrollTop;
@@ -515,9 +523,20 @@ function install() {
     event.preventDefault();
     event.stopImmediatePropagation();
     statusText = "";
+    delete craftRequest.settlementId;
     document.getElementById("equipmentModal")?.classList.add("open");
     render();
   }, true);
+  document.addEventListener("click",event=>{
+    const button=event.target.closest?.("[data-v39-forge-craft]");
+    if(!button || !getV39EquipmentCraftSettlement(player(),button.dataset.v39ForgeCraft))return;
+    craftRequest.settlementId=button.dataset.v39ForgeCraft;
+    activeTab="craft";
+    statusText="";
+    document.getElementById("equipmentModal")?.classList.add("open");
+    render();
+    document.querySelector("#equipmentModal [data-v39-craft-picker]")?.focus();
+  });
   document.getElementById("equipmentModal")?.addEventListener("click", event => {
     const element = event.target instanceof Element ? event.target : null;
     if (element?.closest("[data-v39-enchantment-color-open]")) {
@@ -554,6 +573,7 @@ function install() {
     }
     const enchantAction = activeTab === "enchant" ? readV39ItemListAction(element) : null;
     if (enchantAction?.id === "back") {
+      if(enchantReturnTab==="craft")craftEnchantments = new Map(plannedEnchantments);
       activeTab = enchantAction.destination;
       statusText = "";
       render();
@@ -578,9 +598,14 @@ function install() {
       commit(rerollV39MobEquipment(state, current?.id, { unitId:selectedUnitId, rarity }), "固定装備のレア度を一新しました");
       return;
     }
-    if (element?.closest("#v39-equip-craft")) {
+    if (element?.closest("#v39-equip-craft") || enchantAction?.id === "reserve-craft") {
       const state = window.getV39GameState?.();
-      const result = reserveV39EquipmentCraft(state, player()?.id, {...craftRequest,enchantmentNames:[...craftEnchantments.values()]});
+      const enchantments = activeTab === "enchant" ? plannedEnchantments : craftEnchantments;
+      const result = reserveV39EquipmentCraft(state, player()?.id, {...craftRequest,enchantmentNames:[...enchantments.values()]});
+      if(result.ok&&activeTab==="enchant"){
+        craftEnchantments = new Map(plannedEnchantments);
+        activeTab = "craft";
+      }
       commit(result, "装備生成を予約しました");
       return;
     }
@@ -605,14 +630,6 @@ function install() {
       render();return;
     }
     if (enchantAction?.id === "apply") {
-      if (enchantReturnTab === "craft") {
-        craftEnchantments = new Map(plannedEnchantments);
-        activeTab = "craft";
-        statusText = "";
-        render();
-        document.getElementById("v39-equip-craft-enchant")?.focus();
-        return;
-      }
       const current = player();
       const result=applyV39EquipmentEnchantments(window.getV39GameState?.(),current?.id,{
         inventoryKey:enchantTargetKey,enchantmentNames:[...plannedEnchantments.values()]
@@ -636,7 +653,14 @@ function install() {
       return;
     }
     if (element?.id === "v39-equip-unit") { selectedUnitId = element.value; render(); return; }
-    if (element?.closest(".v39-equip-craft")) updateCraftCost();
+    if (element?.id === "v39-equip-craft-rarity") {
+      craftRequest.rarity = element.value;
+      const turn = window.getV39GameState?.({includeWorlds:false})?.timeline?.turnNumber;
+      const allowed = new Set(getV39CraftEnchantmentOptions(player(),craftRequest,turn).map(option=>option.name));
+      for(const [family,name] of craftEnchantments)if(!allowed.has(name))craftEnchantments.delete(family);
+      render();
+      document.getElementById(element.id)?.focus({preventScroll:true});
+    } else if (element?.closest(".v39-equip-craft")) updateCraftCost();
   });
   document.getElementById("equipmentModal")?.addEventListener("input", event => {
     const input=event.target;
@@ -644,7 +668,15 @@ function install() {
     if(activeTab==="enchant"&&input instanceof HTMLInputElement&&input.dataset.enchantmentStages){
       const stages=JSON.parse(input.dataset.enchantmentStages);
       const name=stages[input.valueAsNumber];
-      if(name!==undefined&&name!==selectedEnchantmentName){selectedEnchantmentName=name;render();}
+      if(name===undefined||name===selectedEnchantmentName)return;
+      selectedEnchantmentName=name;
+      if(enchantReturnTab==="craft"){
+        if(name)plannedEnchantments.set(selectedEnchantmentFamily,name);
+        else plannedEnchantments.delete(selectedEnchantmentFamily);
+        craftEnchantments = new Map(plannedEnchantments);
+        statusText="";
+      }
+      render();
     }
   });
   window.addEventListener("v39:game-state-changed", () => {

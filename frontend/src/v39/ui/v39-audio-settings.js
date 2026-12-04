@@ -8,7 +8,7 @@ const volumeFields = [
 ];
 const soundFields = [
   ["BGM","bgm",[["title","タイトル"],["field","フィールド"]]],
-  ["SE","se",[["open","開く"],["confirm","決定"],["cancel","戻る"],
+  ["SE","se",[["open","開く"],["confirm","決定"],["cancel","戻る・閉じる"],["actionCancel","操作のキャンセル"],["equipmentChange","装備変更"],
     ["change","切り替え"],["namedWeapon","ネームド武器生成"],["damage","ダメージ"],
     ["gachaReveal","ガチャ・通常"],["gachaRare","ガチャ・大当たり"],
     ["fusionGather","合体・吸い込み"],["fusionSuccess","合体・成立"]]]
@@ -44,6 +44,7 @@ export function openV39AudioSettings() {
           <select id="v39-audio-${kind}-${key}"></select>
           <button type="button" data-audio-se="off" aria-label="${label}の音を試聴">試聴</button>
         </div>`).join("")}
+        ${kind === "se" ? '<button type="button" data-audio-export-se data-audio-se="off">SE設定を書き出す</button> <button type="button" data-audio-reset-se data-audio-se="off">SEを共通設定に戻す</button>' : ""}
       </fieldset>`).join("")}
     </div>
     <div class="v39-audio-library" data-audio-panel="library" hidden>
@@ -124,6 +125,24 @@ export function openV39AudioSettings() {
     }
   }
   bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound);
+  dialog.querySelector("[data-audio-reset-se]").addEventListener("click",()=>{
+    audio.stopPreview();
+    audio.resetSeAssignments();
+    for (const sync of settingsSelections.se.values()) sync();
+    status.textContent = "SEを現在の共通設定に戻しました。";
+  });
+  dialog.querySelector("[data-audio-export-se]").addEventListener("click",()=>{
+    const json = JSON.stringify(audio.getSeAssignmentSnapshot(),null,2) + "\n";
+    const url = URL.createObjectURL(new Blob([json],{type:"application/json;charset=utf-8"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "v39-se-defaults.json";
+    dialog.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status.textContent = "SEの割り当てを書き出しました。";
+  });
   dialog.querySelector("[data-audio-stop]").addEventListener("click",()=>{
     audio.stopPreview();
     status.textContent = "";

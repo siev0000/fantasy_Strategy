@@ -205,6 +205,7 @@
     {
       "id": "slime-grey",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "グレイウーズ"
@@ -234,16 +235,12 @@
             ]
           }
         }
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-thunder",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "サンダースライム"
@@ -273,16 +270,12 @@
             ]
           }
         }
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-metal",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "メタルスライム"
@@ -316,16 +309,12 @@
             ]
           }
         }
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-luminous",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "ルミナスウーズ"
@@ -355,16 +344,12 @@
             ]
           }
         }
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-blood",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "ブラッドウーズ"
@@ -394,16 +379,12 @@
             ]
           }
         }
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "slime-emotion",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "エモーションウーズ"
@@ -433,16 +414,12 @@
             ]
           }
         }
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {
       "id": "shoggoth",
       "status": "confirmed",
+      "execution": "replaceBaseClass",
       "result": {
         "type": "class",
         "name": "ショゴス"
@@ -475,11 +452,6 @@
       ],
       "supersedesLegacyRecipeIds": [
         "shoggoth"
-      ],
-      "pending": [
-        "slimeClassReplacement",
-        "levelAllocation",
-        "artworkVerification"
       ]
     },
     {

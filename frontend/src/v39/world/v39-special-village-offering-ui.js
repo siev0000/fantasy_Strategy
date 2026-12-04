@@ -1,6 +1,5 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {getV39OfferingPopulationSources,inspectV39SpecialVillageOffering,inspectV39SpecialVillageReincarnation} from '../../lib/v39-special-villages.js';
-
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function specialVillageReincarnationMarkup(state,village,actor,draft){
   const player=state.players.find(p=>p.id===state.activePlayerId),sources=getV39OfferingPopulationSources(player);

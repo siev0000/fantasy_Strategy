@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {tickV39HegemonyArea} from '../../lib/v39-hegemony-area-effects.js';
 import {collectV39LightningStrikes} from '../../lib/v39-lightning-display.js';
 import {formatV39EnvironmentDamageEntry} from '../../lib/v39-environment-damage-log.js';
@@ -35,7 +36,6 @@ import {scheduleV39CaveEarthquake} from '../../lib/v39-cave-earthquake.js';
 import {advanceV39DiseaseConditions,applyV39DiseasePopulation,applyV39FixedDisasterPopulation} from '../../lib/v39-disease-events.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const tileKey = (x, y) => `${integer(x)},${integer(y)}`;
 const isLiving = unit => number(unit?.hp ?? unit?.currentHp) > 0 && text(unit?.state) !== "死亡";

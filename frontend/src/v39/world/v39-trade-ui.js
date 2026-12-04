@@ -1,7 +1,8 @@
+import { escapeHtml as html } from "../../lib/escape-html.js";
 import {isV39VillageContactUnit} from '../../lib/v39-village-contacts.js';
 import {updateV39RetainedMarkup} from '../ui/v39-retained-markup.js';
 import {V39_TRADE_CONFIG as config,V39_TRADE_RESOURCES,listV39Trades,proposeV39Trade,acceptV39Trade,stopV39Trade,resumeV39Trade,
-  tradeBank,tradeBankAmount,tradeMembers,tradeCapacity,tradeTurn,tradeAlive,divertV39TradeIncome,updateTradeBank,updateV39Trade,getTradeCargo,reserveV39TradeFromStock,tradeSpeed,tradeCourierIndex} from '../../lib/v39-trade-state.js';
+  tradeBank,tradeBankAmount,tradeCapacity,tradeTurn,tradeAlive,divertV39TradeIncome,updateTradeBank,updateV39Trade,getTradeCargo,reserveV39TradeFromStock,tradeSpeed,tradeCourierIndex} from '../../lib/v39-trade-state.js';
 import {advanceV39TradeLogistics} from '../../lib/v39-trade-logistics.js';
 import {inspectV39NeutralVillageEconomy,collectV39TerritoryIncome,FOOD_RESOURCE_KEYS} from '../../lib/v39-economy-rules.js';
 import {buildV39PopulationMaintenanceStock} from '../../lib/v39-population-economy.js';
@@ -15,7 +16,6 @@ import {renderV39TradePicker,closeV39TradePicker} from './v39-trade-picker.js';
 import {installTradeLayout} from './v39-trade-layout.js';
 import {v39SpecialtyDefinitions,getV39SpecialtyAccess} from '../../lib/v39-specialty-rules.js';
 import './v39-trade-items.css';
-const html=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const n=value=>Number(value)||0;
 let draft=null,message='',picking=-1,scheduled=false,tab='new';
 let embedded=null;

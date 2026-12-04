@@ -1,8 +1,5 @@
+import { escapeHtml } from "../../lib/escape-html.js";
 import "../unit/v39-fusion-modal.css";
-
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character => ({
-  "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
-}[character]));
 
 function dataAttribute(name, value = "") {
   return /^data-[a-z][a-z0-9-]*$/.test(name) ? ` ${name}="${escapeHtml(value)}"` : "";

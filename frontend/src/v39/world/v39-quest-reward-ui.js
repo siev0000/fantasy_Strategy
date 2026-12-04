@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {renderV39ResourceIcon} from "../ui/v39-resource-item-icon.js";
 import {renderV39ScreenIcon} from "../ui/v39-screen-icons.js";
 import {getV39AgreedQuestReward,getV39QuestRewardItems,getV39QuestRelationReward,getV39QuestRewardResources,describeV39QuestReward,requestV39QuestRewardChange} from '../../lib/v39-quest-rewards.js';
@@ -13,7 +14,6 @@ import './v39-trade-items.css';
 import './v39-quest-reward-ui.css';
 
 const drafts=new Map(),messages=new Map();
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function rewardBadge(name,amount,label){
   const icon=resolveV39ResourceIcon(name);
   return `<span class="v39-quest-reward-item" data-reward-icon="${esc(name)}" title="${esc(label)}" aria-label="${esc(label)}"><i aria-hidden="true"${icon.color?` style="color:${esc(icon.color)}"`:''}>${(name === "人口" ? renderV39ScreenIcon(name) : "") || renderV39ResourceIcon(name)}</i><strong>${esc(amount)}</strong></span>`;

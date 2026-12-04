@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import {normalizeV39ReductionKey,readV39ReductionField} from './v39-reduction-keys.js';
 import { cityData } from "./game-data-registry.js";
 import { V39_CITY_SPECIALIZATION_BALANCE } from "./v39-gameplay-balance.js";
@@ -10,7 +11,6 @@ import {DAMAGE_TYPE_FIELDS} from '../constants/unitCommon.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 export const V39_CITY_SKILL_FIELDS=Object.freeze(['農業','林業','漁業','工業','魔術','交渉']);
 const effectColumns={浄化:'purification',穢れ:'impurity',回復:'recoveryPercent',研究EXP補正:'researchExpPercent',訓練EXP補正:'trainingExpPercent',軍隊:'armyLimit',ヒーロー:'heroLimit',道路発展数:'roadDevelopment',環境安定度:'environmentStability',運搬容量補正:'cargoCapacityPercent',召喚Lv補正:'summonLevel'};
 

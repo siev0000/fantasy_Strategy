@@ -91,15 +91,28 @@ function classSkillUnlockLevels(unit) {
   return isArmy ? V39_CLASS_SKILL_UNLOCK_LEVELS.army : V39_CLASS_SKILL_UNLOCK_LEVELS.hero;
 }
 
-function collectSkills(row, levels, unlockLevels = null) {
-  const out = [];
-  const count = Math.max(0, Math.round(number(levels, 0)));
+function skillSchedule(row, count, unlockLevels) {
+  const skills = [];
   for (let level = 1; level <= count; level += 1) {
     if (unlockLevels && !unlockLevels.includes(level)) continue;
     const name = skillNameAt(row, level);
-    if (name) out.push(name);
+    if (name) skills.push({name, level});
   }
-  return out;
+  return skills;
+}
+
+function collectSkills(row, levels, unlockLevels = null) {
+  return skillSchedule(row, Math.max(0, Math.round(number(levels, 0))), unlockLevels).map(skill => skill.name);
+}
+
+export function getV39GrowthSkillSchedule(unit, name, {race = false, level = 0} = {}) {
+  const allowTest = unit.testOnly === true || isV39TestSkillModeEnabled();
+  const row = race ? resolveRaceRow(name) : classByName.get(name) || (allowTest ? testClassByName.get(name) : null);
+  if (race && unit.golemBuild) {
+    return skillSchedule(row, golemSkillUnlockLevels.length)
+      .map(skill => ({...skill, level:golemSkillUnlockLevels[skill.level - 1]}));
+  }
+  return skillSchedule(row, Math.max(10, level), race ? null : classSkillUnlockLevels(unit));
 }
 
 function techniqueFromName(name, { allowTest = false, golemAddition = false } = {}) {

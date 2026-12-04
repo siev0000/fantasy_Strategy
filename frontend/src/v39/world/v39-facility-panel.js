@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {readV39ItemListAction,renderV39ItemListScreen1} from '../ui/v39-item-list-screen-1.js';
 import {V39_SCREEN_HELP_COPY} from '../ui/v39-screen-help-copy.js';
 import {applyV39DerivedCharacterData} from '../unit/v39-character-derived-rules.js';
@@ -16,7 +17,6 @@ import {getV39DeathProtectionStatus} from '../../lib/v39-death-purification.js';
 import {renderV39FacilityStorageButtons} from '../unit/v39-facility-storage-ui.js';
 import './v39-facility-panel.css';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function getV39SettlementFacilities(state,playerId,base){
   if(!base)return [];
   const worldId=base.worldId||'surface';
@@ -311,6 +311,8 @@ export function renderV39FacilityOperations(state,playerId,facility,intel){
   const upkeep=active.length?{...resolveV39FacilitySummonCosts(active[0]),goldCost:active.reduce((sum,unit)=>sum+resolveV39FacilitySummonCosts(unit).goldCost,0),
     materials:active.reduce((bag,unit)=>{for(const [name,amount] of Object.entries(unit.summon.upkeepMaterials||{}))bag[name]=(bag[name]||0)+amount;return bag;},{}),
     next:Math.min(...active.map(unit=>unit.summon.nextUpkeepTurn).filter(value=>value!=null))}:null;
+  const forge=owned&&name==='鍛冶場'&&(!health||health.hp>0)
+    ? `<button type="button" class="settlement-chip" data-v39-forge-craft="${esc(base.settlementId||base.id)}">装備生成</button>` : '';
   const storage=owned?renderV39FacilityStorageButtons(state,playerId,base,{tileKey,name}):'';
   const protection=!intel&&name==='墓地'?getV39DeathProtectionStatus(window.__v39FieldRuntime?.mapData,state,playerId,base.settlementId||base.id):null;
   const queue=(base.constructionQueue||[]).filter(item=>item.tileKey===tileKey&&tileKey);
@@ -326,7 +328,7 @@ export function renderV39FacilityOperations(state,playerId,facility,intel){
     ${queue.map(item=>`<p>改築中: ${esc(item.facilityName)} · ${formatV39FacilityProductionProgress(item)}</p>`).join('')}
     ${protection?.capacity?`<p data-v39-cemetery-quota>死亡時の浄化保護 残り${protection.remaining}/${protection.capacity}件（このターン）</p>`:''}
     ${intel?(row?.格納種別==='生体'? `<button type="button" class="settlement-chip" data-surveyed-storage="${esc(facility.id)}">格納ユニット一覧（${intel.storedUnits.filter(unit=>unit.tileKey===tileKey&&unit.facilityName===name).length}）</button>`:''):
-      `<div class="settlement-chip-list">${summon}${storage}${owned?golemWorkshopMarkup(state,playerId,base,tileKey,name):''}</div>`}
+      `<div class="settlement-chip-list">${summon}${storage}${forge}${owned?golemWorkshopMarkup(state,playerId,base,tileKey,name):''}</div>`}
     ${upkeep?`<p>召喚維持 ${upkeep.goldCost}金${formatV39SummonMaterials(upkeep.materials)?` ＋ ${esc(formatV39SummonMaterials(upkeep.materials))}`:''} / ${upkeep.upkeepIntervalTurns}Tごと${Number.isFinite(upkeep.next)?` / 次回T${upkeep.next}`:''}</p>`:''}
     ${row?.詳細?`<details class="v39-facility-description"><summary>施設効果</summary><p>${esc(row.詳細)}</p></details>`:''}
     ${intel?'':!currentWorld?'<p>施設のあるマップで操作してください</p>':!tileKey?'<p>配置情報なし</p>':!owned?'<p>自軍の領土ではありません</p>':''}

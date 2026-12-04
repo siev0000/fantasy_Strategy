@@ -1,3 +1,4 @@
+import { tileMetrics, tileCenter, flatHexPoints as hexPoints } from "../../lib/field-tile-geometry.js";
 import {captureV39PointerTap} from '../../lib/v39-pointer-tap-selection.js';
 import {V39_MAP_FRAME_ALPHA} from '../../lib/map-entity-size-rules.js';
 import {v39UnitOccupiesTile} from '../../lib/v39-unit-footprint.js';
@@ -9,7 +10,7 @@ import {hegemonyZoneAt} from '../../lib/v39-hegemony-areas.js';
 import { visibleV39CaveTerrainLabel } from "../../lib/v39-cave-entrance-rules.js";
 import { createTerrainMapData, terrainDefinitions } from "../../lib/map-generator.js";
 import { V39_NEUTRAL_VILLAGE_BALANCE } from "../../lib/v39-gameplay-balance.js";
-import { HEX_TILE_CONFIG, V39_FIELD_FOG_STYLE, FIELD_TERRAIN_OVERLAY_STYLE } from "../../lib/phaser-map-panel-config.js";
+import { V39_FIELD_FOG_STYLE, FIELD_TERRAIN_OVERLAY_STYLE } from "../../lib/phaser-map-panel-config.js";
 import { runWithSeededRandom } from "../../lib/seeded-random.js";
 import { cacheStaticGraphicsLayer } from "./v39-static-graphics-cache.js";
 import { installV39IdleRender } from "./v39-idle-render.js";
@@ -108,14 +109,6 @@ function ensureSnowStateMaps(data) {
   return data;
 }
 
-function tileMetrics() {
-  const width = Number(HEX_TILE_CONFIG?.width) || 40;
-  const height = Number(HEX_TILE_CONFIG?.height) || 48;
-  const rowStep = Number(HEX_TILE_CONFIG?.rowStep) || 36;
-  const oddRowOffsetX = Number(HEX_TILE_CONFIG?.oddRowOffsetX) || width / 2;
-  return { width, height, rowStep, oddRowOffsetX };
-}
-
 function worldSize(data = currentData) {
   const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
   const w = Math.max(1, Number(data?.w) || 1);
@@ -123,31 +116,6 @@ function worldSize(data = currentData) {
   return {
     width: (w * width) + oddRowOffsetX + 2,
     height: ((h - 1) * rowStep) + height + 2
-  };
-}
-
-function hexPoints(x, y) {
-  const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
-  const halfW = width / 2;
-  const upperY = height - rowStep;
-  const lowerY = rowStep;
-  const left = (x * width) + (y % 2 === 1 ? oddRowOffsetX : 0);
-  const top = y * rowStep;
-  return [
-    left + halfW, top,
-    left + width, top + upperY,
-    left + width, top + lowerY,
-    left + halfW, top + height,
-    left, top + lowerY,
-    left, top + upperY
-  ];
-}
-
-function tileCenter(x, y) {
-  const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
-  return {
-    x: (x * width) + (y % 2 === 1 ? oddRowOffsetX : 0) + width / 2,
-    y: (y * rowStep) + height / 2
   };
 }
 

@@ -1,5 +1,5 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 
 const originalPlayV39MapEffect = window.__v39OriginalPlayV39MapEffect

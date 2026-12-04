@@ -1,3 +1,6 @@
+import {getV39GrowthSkillSchedule} from "./v39-character-derived-rules.js";
+import {normalizeV39RaceName} from "../../lib/v39-race-definitions.js";
+import { escapeHtml } from "../../lib/escape-html.js";
 import {inspectV39Restraint,getV39RestraintPenalty,resolveV39RestraintRecovery} from '../../lib/v39-restraint.js';
 import {V39_NUMERIC_STATUSES,readV39NumericStatus,resolveV39FatigueApLoss} from '../../lib/v39-control-status.js';
 import {getV39UnitFootprintDistance} from '../../lib/v39-unit-footprint.js';
@@ -21,9 +24,6 @@ import {normalizeV39SkillCounterHoldTurns} from '../../lib/v39-combat-settings.j
 import {getGameDataRows} from '../../lib/game-data-registry.js';
 import {getV39TestSkillRows} from '../../lib/v39-test-skill-rules.js';
 import {parseV39TurnCount,remainingV39Turns} from '../../lib/v39-turn-timing.js';
-
-const escapeHtml = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
-  .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
 // 項目・表示名・順序はフィールドと自キャラ画面で共有する。
 const STATUS_FIELDS = [
@@ -65,20 +65,43 @@ export function renderV39UnitEquipment(unit,{readOnly=true,disabled=false}={}){
   }).join('')}</div>`;
 }
 
+let growthListId = 0;
 export function renderV39UnitGrowth(unit){
-  const derived=unit?.derivedCharacter||{},number=value=>Math.max(0,Math.floor(Number(value)||0));
-  const rows=[['総合Lv',Math.max(1,number(unit?.level))],
-    [`${unit?.race||'種族'} Lv`,derived.growthCaps?.raceLevels>0?`${number(derived.raceLevels)} / ${derived.growthCaps.raceLevels}`:number(derived.raceLevels)],
-    [`${unit?.className||'クラス'} Lv`,derived.growthCaps?`${number(derived.classLevels)} / ${derived.growthCaps.classLevels}`:number(derived.classLevels)]];
-  for(const [name,levels] of Object.entries(derived.prerequisiteClassLevels||{}))rows.push([`${name} Lv`,levels]);
-  const second=derived.secondClassName||unit?.secondClassName||unit?.subClassName;
-  if(second)rows.push([`${second} Lv`,1]);
-  if(derived.strongAnimalClassName)rows.push([`${derived.strongAnimalClassName} Lv`,derived.strongAnimalClassLevel]);
-  if(unit?.fusionGrowth){
-    rows.push(['合体・基礎EXP',`${Number(unit.fusionGrowth.baseExp||0).toFixed(1)} / ${unit.fusionGrowth.baseNeed}`]);
-    for(const [name,exp] of Object.entries(unit.fusionGrowth.classExp||{}))rows.push([`${name} EXP`,Number(exp).toFixed(1)]);
+  const derived = unit?.derivedCharacter || {};
+  const levelOf = value => Math.max(0, Math.floor(Number(value) || 0));
+  const race = unit?.race || derived.race;
+  const className = unit?.className || derived.className;
+  const sameRaceClass = race && className && normalizeV39RaceName(race) === normalizeV39RaceName(className);
+  const caps = derived.growthCaps;
+  const branches = new Map();
+  function addBranch(name, level, cap, isRace = false) {
+    if (!name || branches.has(name)) return;
+    branches.set(name, {name, level:levelOf(level), cap, isRace});
   }
-  return `<div class="v39-char-growth-list">${rows.map(([label,value])=>`<div class="v39-char-growth-row"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join('')}</div>`;
+  addBranch(race, levelOf(derived.raceLevels) + (sameRaceClass ? levelOf(derived.classLevels) : 0),
+    sameRaceClass && caps ? caps.raceLevels + caps.classLevels : caps?.raceLevels || undefined, true);
+  if (!sameRaceClass) addBranch(className, derived.classLevels, caps?.classLevels);
+  for (const [name, level] of Object.entries(derived.prerequisiteClassLevels || {})) addBranch(name, level);
+  addBranch(derived.secondClassName || unit?.secondClassName || unit?.subClassName, 1);
+  addBranch(derived.strongAnimalClassName, derived.strongAnimalClassLevel);
+
+  const group = `v39-growth-${++growthListId}`;
+  const row = (label, value) => `<div class="v39-char-growth-row"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`;
+  const totalLevel = Math.max(1, levelOf(unit?.level));
+  const rows = [row('総合Lv', totalLevel)];
+  for (const branch of branches.values()) {
+    const {name, level, cap, isRace} = branch;
+    const schedule = getV39GrowthSkillSchedule(unit, name, {race:isRace, level});
+    const currentLevel = isRace && unit.golemBuild ? totalLevel : level;
+    const skills = schedule.map(skill => `<li><span>Lv${skill.level} ${escapeHtml(skill.name)}</span><small>${currentLevel >= skill.level ? '到達済み' : '未到達'}</small></li>`).join('');
+    const value = Number.isFinite(cap) ? `${level} / ${cap}` : level;
+    rows.push(`<details class="v39-growth-branch" name="${group}"><summary class="v39-char-growth-row"><span>${escapeHtml(name)}</span><b>Lv${escapeHtml(value)}</b></summary><div class="v39-growth-skills">${skills ? `<ul>${skills}</ul>` : '習得スキルなし'}</div></details>`);
+  }
+  if (unit?.fusionGrowth) {
+    rows.push(row('合体・基礎EXP', `${Number(unit.fusionGrowth.baseExp || 0).toFixed(1)} / ${unit.fusionGrowth.baseNeed}`));
+    for (const [name, exp] of Object.entries(unit.fusionGrowth.classExp || {})) rows.push(row(`${name} EXP`, Number(exp).toFixed(1)));
+  }
+  return `<div class="v39-char-growth-list">${rows.join('')}</div>`;
 }
 
 export function renderV39UnitAchievements(unit){

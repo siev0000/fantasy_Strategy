@@ -105,6 +105,15 @@
 .v39-gacha-rare-reveal strong { font-size:var(--font-heading,18px); }
 .v39-gacha-rare-details { margin:0; }
 .v39-gacha-rare-reveal button { min-height:44px; max-width:100%; padding:6px 16px; }
+.v39-gacha-reward-choice[open] {
+  box-sizing:border-box; display:grid; gap:8px; width:min(24rem,calc(100% - 24px)); max-height:calc(100dvh - 24px);
+  padding:16px; overflow:auto; border:1px solid #435158; border-radius:10px;
+  background:var(--panel); color:var(--text);
+}
+.v39-gacha-reward-choice::backdrop { background:#060912c9; }
+.v39-gacha-reward-choice h2 { margin:0 0 4px; font-size:var(--font-heading); }
+.v39-gacha-reward-choice button { min-height:44px; }
+.v39-gacha-reward-choice small { display:block; margin-top:4px; color:var(--muted); }
 .v39-gacha-controls {
   display:flex; flex-direction:column; align-items:flex-start; gap:8px;
   min-width:0; max-height:50dvh; overflow:hidden auto;
@@ -114,11 +123,11 @@
 .v39-gacha-actions [data-v39-gacha-battle] { grid-column:1/-1; }
 .v39-gacha-actions [data-v39-gacha-skip][hidden] { display:none; }
 .v39-gacha-results [aria-pressed="true"] { outline:2px solid #73d7e7; outline-offset:-2px; }
-.v39-gacha-controls button {
+.v39-gacha-controls button,.v39-gacha-reward-choice button {
   min-width:0; min-height:44px; max-width:100%; padding:6px 10px;
   white-space:normal; overflow-wrap:anywhere;
 }
-.v39-gacha-controls button:disabled { opacity:.55; cursor:not-allowed; }
+.v39-gacha-controls button:disabled,.v39-gacha-reward-choice button:disabled { opacity:.55; cursor:not-allowed; }
 .v39-gacha-controls [data-v39-gacha-back] { margin-top:auto; }
 .v39-gacha-controls output:empty { display:none; }
 .v39-gacha-battle-header { display:flex; align-items:center; justify-content:space-between; gap:8px; }

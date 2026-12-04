@@ -3,7 +3,6 @@ import { getHexNeighborCoords } from "./hex-grid.js";
 import { getFactionSettlementById, replaceFactionSettlement, territorySettlementId, normalizeTerritoryStateRecord } from "./settlement-state.js";
 import { resolveV39TileTerrainName } from "./v39-terrain-traversal.js";
 
-const text = value => String(value ?? "").trim();
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const keyOf = tile => `${tile.x},${tile.y}`;
 const alive = unit => number(unit.hp ?? unit.currentHp) > 0 && unit.state !== "死亡";

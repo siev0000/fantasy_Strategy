@@ -1,4 +1,5 @@
 import audioFiles from "../../../config/v39-audio-catalog.json";
+import officialSeDefaults from "../../../config/v39-se-defaults.json";
 
 function buildAudioPath(folder, filename) {
   return `${import.meta.env?.BASE_URL || "/"}assets/audio/${folder}/${filename.split("/").map(encodeURIComponent).join("/")}`;
@@ -12,6 +13,8 @@ const defaultSounds = {
   se: {
     confirm: "se-confirm.mp3",
     cancel: "se-cancel.mp3",
+    actionCancel: "se-cancel.mp3",
+    equipmentChange: "se-change.mp3",
     open: "se-open.mp3",
     change: "se-change.mp3",
     namedWeapon: "se-confirm.mp3",
@@ -33,6 +36,10 @@ const audioCatalog = Object.fromEntries(Object.entries(audioFiles).map(([kind, f
 const soundUrls = Object.fromEntries(Object.entries(audioCatalog).map(([kind, files]) => [
   kind, new Map(files.map(file => [file.id,file.src]))
 ]));
+for (const key of Object.keys(defaultSounds.se)) {
+  const id = officialSeDefaults.se?.[key];
+  if (id === "" || soundUrls.se.has(id)) defaultSounds.se[key] = id;
+}
 const audioAssetMap = Object.fromEntries(Object.entries(defaultSounds).map(([kind, entries]) => [
   kind, Object.fromEntries(Object.entries(entries).map(([key,id]) => [key,soundUrls[kind].get(id)]))
 ]));
@@ -49,6 +56,7 @@ class GameAudioController {
     this.activeSe = new Set();
     this.explicitSeCount = 0;
     this.sounds = {bgm:{...defaultSounds.bgm},se:{...defaultSounds.se}};
+    this.soundOverrides = {bgm:{},se:{}};
     this.soundNotes = new Map();
     this.masterVolume = 0.5;
     this.bgmVolume = 0.15;
@@ -86,7 +94,10 @@ class GameAudioController {
       for (const [kind, entries] of Object.entries(this.sounds)) {
         for (const key of Object.keys(entries)) {
           const id = parsed?.sounds?.[kind]?.[key];
-          if (id === "" || soundUrls[kind].has(id)) entries[key] = id;
+          if (id === "" || soundUrls[kind].has(id)) {
+            entries[key] = id;
+            this.soundOverrides[kind][key] = id;
+          }
         }
       }
       for (const [key,note] of Object.entries(parsed?.soundNotes ?? {})) {
@@ -104,7 +115,7 @@ class GameAudioController {
         bgmVolume: this.bgmVolume,
         seVolume: this.seVolume,
         muted: this.muted,
-        sounds: this.sounds,
+        sounds: this.soundOverrides,
         soundNotes: Object.fromEntries(this.soundNotes)
       }));
     } catch {
@@ -198,10 +209,21 @@ class GameAudioController {
     return this.sounds[kind]?.[key] ?? "";
   }
 
+  getSeAssignmentSnapshot() {
+    return {se:{...this.sounds.se}};
+  }
+
+  resetSeAssignments() {
+    this.sounds.se = {...defaultSounds.se};
+    this.soundOverrides.se = {};
+    this.saveVolumeSettings();
+  }
+
   setSoundSelection(kind,key,id) {
     if (!Object.hasOwn(this.sounds,kind) || !Object.hasOwn(this.sounds[kind],key)
       || id !== "" && !soundUrls[kind].has(id) || this.sounds[kind][key] === id) return;
     this.sounds[kind][key] = id;
+    this.soundOverrides[kind][key] = id;
     this.saveVolumeSettings();
     if (kind === "bgm" && key === this.bgmScene) this.refreshBgm();
   }
@@ -299,9 +321,10 @@ function getButtonSound(button) {
   if (Object.hasOwn(audioAssetMap.se, assigned)) return assigned;
   const label = (button.getAttribute("aria-label") || button.textContent).trim();
   const action = button.dataset.v39ItemListAction;
+  if (action === "cancel" || /^(?:キャンセル|取消|取り消し|取り消す)/.test(label)) return "actionCancel";
   if (button.matches(".close,[data-close],[data-summon-close]") ||
-      /^(戻る|閉じる|キャンセル|取り消す|一覧に戻る|[×✕]$)/.test(label) ||
-      ["back", "close", "cancel"].includes(action)) return "cancel";
+      /^(戻る|閉じる|一覧に戻る|[×✕]$)/.test(label) ||
+      ["back", "close"].includes(action)) return "cancel";
   if (button.hasAttribute("aria-haspopup") || action === "open" || /(?:を開く|を見る)$/.test(label)) return "open";
   if (button.matches('[role="tab"],[aria-pressed]') || /切り替え/.test(label)) return "change";
   return "confirm";

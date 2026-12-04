@@ -1,5 +1,8 @@
+import { escapeHtml } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
-import {buildV39GachaBattleRounds,carryV39GachaRoster,drawV39GachaUnits,V39_GACHA_DRAW_COUNT,V39_GACHA_UNIT_LEVEL} from "../../lib/v39-gacha-rules.js";
+import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
+  carryV39GachaRoster,collectV39GachaMixedFusionSpecies,drawV39GachaUnits,getV39GachaClearRewardChoices,
+  V39_GACHA_DRAW_COUNT,V39_GACHA_UNIT_LEVEL} from "../../lib/v39-gacha-rules.js";
 import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
@@ -19,10 +22,7 @@ const rareRevealDuration = 2000;
 let screen=null;
 let units=[];
 let selectedId="";
-
-const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,char=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-}[char]));
+let mixedFusionSpecies=new Set();
 
 function renderResultCard(unit) {
   const unitArt=resolveUnitArtwork(unit);
@@ -40,7 +40,7 @@ function renderResultCard(unit) {
   const name=escapeHtml(unit.name);
   return `<button type="button" class="v39-gacha-result-card" data-v39-gacha-unit="${escapeHtml(unit.id)}" data-rarity="${escapeHtml(unit.gachaRarity??"")}" aria-pressed="${unit.id===selectedId}">
     <span class="v39-gacha-result-art" aria-hidden="true"${art?.src?` style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style}"`:""}>${art?.src?"":"◆"}</span>
-    <span class="v39-gacha-result-rarity">${unit.gachaRarity==null?"合体":`★${escapeHtml(unit.gachaRarity)}`}</span>
+    <span class="v39-gacha-result-rarity">${unit.gachaClearReward?"報酬":unit.gachaRarity==null?"合体":`★${escapeHtml(unit.gachaRarity)}`}</span>
     <span class="v39-gacha-result-level">Lv${escapeHtml(unit.level)}</span>
     <strong class="v39-gacha-result-name" title="${name}">${name}</strong>
     <span class="v39-gacha-result-classes" title="${classLabel}">${classLabel}</span>
@@ -170,6 +170,38 @@ async function revealRareUnit(host, unit, skip, signal) {
   }
 }
 
+function chooseClearReward(host,claim) {
+  const dialog=document.createElement("dialog");
+  dialog.className="v39-gacha-reward-choice";
+  dialog.setAttribute("aria-labelledby","v39-gacha-reward-choice-title");
+  dialog.innerHTML='<h2 id="v39-gacha-reward-choice-title">追加報酬を選ぶ</h2>';
+  const choices=getV39GachaClearRewardChoices(mixedFusionSpecies.size);
+  for(const choice of choices){
+    const button=document.createElement("button");
+    button.type="button";
+    button.disabled=!choice.available;
+    button.textContent=choice.species+(choice.count>1?` ×${choice.count}`:"");
+    if(!choice.available){
+      const condition=document.createElement("small");
+      condition.textContent=`異種族合体に使った種族 ${mixedFusionSpecies.size}/${choice.mixedSpeciesRequired}`;
+      button.append(condition);
+    }else{
+      button.addEventListener("click",()=>{
+        if(!dialog.open)return;
+        const rewards=buildV39GachaClearRewardChoice(units,choice.id,mixedFusionSpecies.size);
+        if(!rewards.length)return;
+        dialog.close();
+        dialog.remove();
+        claim(rewards);
+      });
+    }
+    dialog.append(button);
+  }
+  dialog.addEventListener("cancel",event=>event.preventDefault());
+  host.append(dialog);
+  dialog.showModal();
+}
+
 export function openV39GachaScreen() {
   if(screen)return true;
   const app=document.querySelector(".app");
@@ -278,12 +310,26 @@ export function openV39GachaScreen() {
       const rounds=buildV39GachaBattleRounds();
       function openRound(index,members,initialId){
         const last=index===rounds.length-1;
+        let clearReward;
         const preview=createV39GachaBattlePreview(members,initialId,rounds[index],()=>{
           preview.remove();
           setup.hidden=false;
-          battleButton.focus({preventScroll:true});
+          if(clearReward){
+            chooseClearReward(host,rewards=>{
+              units=[...units,...rewards];
+              render();
+              const extra=rewards[0].name+(rewards.length>1?` ×${rewards.length}`:"");
+              status.textContent=`${clearReward.name}、${extra}が加入しました。`;
+              battleButton.focus({preventScroll:true});
+            });
+          }else battleButton.focus({preventScroll:true});
         },{
           round:index+1,totalRounds:rounds.length,enemyAi:true,
+          onClear:last?()=>{
+            clearReward??=buildV39GachaClearReward(units);
+            if(!units.some(unit=>unit.id===clearReward.id))units=[...units,clearReward];
+            return clearReward.name;
+          }:null,
           onNext:last?null:(battleUnits,lastActiveId)=>{
             const survivors=carryV39GachaRoster(members,battleUnits);
             const next=survivors.find(unit=>unit.id===lastActiveId&&unit.hp>0)??survivors.find(unit=>unit.hp>0);
@@ -310,7 +356,8 @@ export function openV39GachaScreen() {
       openV39PrebattleFusion({
         getState:()=>({gachaPreparation:true,activePlayerId:'gacha-player',activeWorldId:'surface',timeline:{phase:'player',turnNumber:1},
           players:[{id:'gacha-player',factionState:{units:units.map((unit,x)=>({...unit,x,y:0,worldId:'surface'}))}}]}),
-        commit:state=>{
+        commit:(state,materials)=>{
+          mixedFusionSpecies=collectV39GachaMixedFusionSpecies(mixedFusionSpecies,materials);
           units=state.players[0].factionState.units.map(unit=>unit.id===state.players[0].factionState.selectedUnitId
             ? {...unit,gachaRarity:unit.gachaRarity??null,ap:unit.maxAp,currentAp:unit.maxAp}:unit);
           if(!units.some(unit=>unit.id===selectedId))selectedId='';

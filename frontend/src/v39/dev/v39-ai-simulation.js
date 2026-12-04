@@ -1,10 +1,10 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {createSeededRandom} from '../../lib/seeded-random.js';
 import {simulationActors,compareSimulationActors} from './v39-ai-simulation-records.js';
 import './v39-ai-simulation.css';
 import {applyV39InitialSovereignProfile} from '../core/v39-initial-sovereign.js';
 import {describeV39ResourceDelta} from '../../lib/v39-resource-delta-view.js';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const round=value=>Math.round(Number(value)*10)/10;
 const session={frames:[],issues:[],running:false,paused:false,completed:0,target:50,seed:'ai-long-test',status:'現在のゲームを初期状態として記録してください',initial:null,errorSave:null,selected:'',view:'summary',category:'全て',turn:'latest'};
 let root=null,pauseRequested=false,events=[],runtimeError=null;

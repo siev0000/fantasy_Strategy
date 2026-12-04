@@ -19,10 +19,7 @@
     "pending": [
       "dedicatedFusionBaseLevel",
       "classResultLevelAllocation",
-      "roundingAndClassCaps",
-      "jobFamilyMembers",
-      "attributeSlimeMembers",
-      "attributeComparison"
+      "roundingAndClassCaps"
     ],
     "notes": "ガチャ専用の追加定義。シート管理のモンスター合成.jsonとは別。既存クラス・召喚カタログを再利用し、新規能力を作らない。statusは仕様の承認状態で実装済みを意味しない。pendingのある条件は詳細確定まで実行対象にしない。翼は装備・付与・バフ等を除いた基礎値。既存バイコーンは選択候補として残し、ヘルハウンドの重複表示を防ぐ。ガチャでは既存ドレイク＋ホーク→ワイバーンを新レシピに置き換える。 特殊属性の4件は専用レシピで種族を置換するものではなく、既存の属性変異処理への入力条件。画像対応表を複製しない。"
   },
@@ -223,20 +220,17 @@
           "count": 1
         },
         {
-          "type": "jobFamily",
-          "name": "ウィザード系",
+          "type": "class",
+          "name": "ウィザード",
           "count": 1
         }
       ],
       "result": {
         "type": "summonCatalog",
-        "name": "カッシシアン"
+        "name": "カッシシアン",
+        "classOverride": "クレリック"
       },
-      "status": "confirmed",
-      "pending": [
-        "jobFamilyMembers"
-      ],
-      "notes": "具体的な対象職業は未決。別個体を要求する。"
+      "status": "confirmed"
     },
     {
       "id": "kuribu",
@@ -248,8 +242,8 @@
           "count": 1
         },
         {
-          "type": "jobFamily",
-          "name": "アーチャー系",
+          "type": "class",
+          "name": "アーチャー",
           "count": 1
         }
       ],
@@ -257,11 +251,7 @@
         "type": "summonCatalog",
         "name": "クルビ"
       },
-      "status": "confirmed",
-      "pending": [
-        "jobFamilyMembers"
-      ],
-      "notes": "具体的な対象職業は未決。別個体を要求する。"
+      "status": "confirmed"
     },
     {
       "id": "golem-clay",
@@ -542,19 +532,21 @@
         },
         {
           "type": "distinctAttributeSlimes",
-          "count": 2
+          "count": 2,
+          "species": [
+            "ポイズンスライム",
+            "ラヴァスライム",
+            "クリスタルスライム",
+            "アイススライム",
+            "サンダースライム"
+          ]
         }
       ],
       "result": {
         "type": "class",
         "name": "アダプティブスライム"
       },
-      "status": "confirmed",
-      "pending": [
-        "attributeSlimeMembers",
-        "attributeComparison"
-      ],
-      "notes": "対象となる属性スライムの範囲・異属性判定の詳細は未決。"
+      "status": "confirmed"
     },
     {
       "id": "shoggoth",

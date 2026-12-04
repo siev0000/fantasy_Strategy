@@ -1,3 +1,4 @@
+import { escapeHtml } from "../../lib/escape-html.js";
 import {renderV39ScreenIcon} from "../ui/v39-screen-icons.js";
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {getV39UnitCast,describeV39Cast} from '../../lib/v39-casting-rules.js';
@@ -33,15 +34,6 @@ function techniqueEntries(unit) {
 
 function techniqueSource(technique) {
   return technique?.source && typeof technique.source === "object" ? technique.source : technique;
-}
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
 }
 
 const BODY_ATTACK_METHODS = new Set(["素手", "蹴り", "角", "牙", "爪", "翼", "尾", "吐息", "針"]);

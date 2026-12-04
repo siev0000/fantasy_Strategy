@@ -5,17 +5,22 @@ const STORAGE_KEY = "v39-magic-effect-settings-v1";
 const text = value => String(value ?? "").trim();
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
+let bundledSpellEffects = new Map();
+const bundledSpellNames = new Set();
+
 function magicKey(row) {
   const name = text(row?.名前);
   if (!name || text(row.行動).toUpperCase() !== "A" ||
-      (!text(row.攻撃手段).includes("魔法") && !text(row.判定).includes("魔"))) return "";
+      (!text(row.攻撃手段).includes("魔法") && !text(row.判定).includes("魔") && !bundledSpellEffects.has(name))) return "";
   const id = text(row.ID);
   return id ? `id:${id}` : JSON.stringify([name,text(row.系統),text(row.攻撃手段),text(row.判定)]);
 }
 
 const spells = new Map();
 const legacySpellKeys = new Map();
-export function setV39MagicEffectSkillCatalog(rows) {
+export function setV39MagicEffectSkillCatalog(rows, bundledEffects = new Map()) {
+  bundledSpellEffects = bundledEffects;
+  bundledSpellNames.clear();
   spells.clear();
   legacySpellKeys.clear();
   const ambiguous = new Set();
@@ -34,7 +39,10 @@ export function setV39MagicEffectSkillCatalog(rows) {
     spells.set(key,{key,name,system:text(row.系統),row});
   }
   for (const {key,name} of spells.values()) {
-    if (nameCounts.get(name) === 1) legacySpellKeys.set(name,key);
+    if (nameCounts.get(name) === 1) {
+      legacySpellKeys.set(name,key);
+      if (bundledEffects.has(name)) bundledSpellNames.add(name);
+    }
   }
   // Earlier releases stored settings by display name. Only carry over unambiguous names.
   const migrated = Object.entries(legacySettings).flatMap(([name,setting])=>{
@@ -152,6 +160,11 @@ export function prepareV39MagicEffectImport(data, {legacy = false} = {}) {
       persist();
     }
   };
+}
+
+export function resolveV39BundledMagicEffect(row) {
+  const name = text(row?.名前);
+  return bundledSpellNames.has(name) && spells.has(magicKey(row)) ? bundledSpellEffects.get(name) : "";
 }
 
 export function resolveV39MagicEffectOverride(row) {

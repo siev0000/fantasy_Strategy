@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import {getV39ActionBlock,standUpV39Unit} from './v39-control-status.js';
 import { isV39SupportSkill, resolveActionSkillRows, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "./v39-combat-engine.js";
 import { getHexDistance, getHexNeighborCoords } from "./hex-grid.js";
@@ -18,7 +19,6 @@ import {isV39Undead} from "./v39-purification-rules.js";
 import {applyV39DisasterMovementDamage} from './v39-disaster-damage.js';
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const distance = getHexDistance;
 

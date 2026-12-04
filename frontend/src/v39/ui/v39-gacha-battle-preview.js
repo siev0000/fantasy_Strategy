@@ -54,7 +54,7 @@ function renderBattleUnit(host,unit) {
   return true;
 }
 
-export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{round,totalRounds,enemyAi=false,onNext=null}={}) {
+export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{round,totalRounds,enemyAi=false,onNext=null,onClear=null}={}) {
   let opponentActing=false;
   let closed=false;
   let selected=0;
@@ -479,6 +479,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{roun
       <div class="squad-detail-tab-content"><section class="squad-detail-tab-panel" role="tabpanel">${content}</section></div>`;
   }
 
+  let clearRewardName="";
   function render() {
     const current=[0,1].map(side=>visualHp.visualUnit(match.active(side)));
     current.forEach((unit,index)=>{
@@ -504,7 +505,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{roun
     const won=match.faction(0).units.some(living)&&!match.faction(1).units.some(living);
     endTurn.hidden=decided;
     nextBattle.hidden=!decided||!won||!onNext;
-    if(decided)result.textContent=won?(round===totalRounds&&round?'勝ち抜き成功':round?`第${round}戦 勝利`:'勝利'):'敗北';
+    const cleared=decided&&won&&round&&round===totalRounds;
+    if(cleared&&onClear&&!clearRewardName)clearRewardName=onClear();
+    if(decided)result.textContent=cleared?(clearRewardName?`勝ち抜き成功 · ${clearRewardName}を獲得`:'勝ち抜き成功')
+      :won?(round?`第${round}戦 勝利`:'勝利'):'敗北';
     showDetail();
     updateStage();
   }

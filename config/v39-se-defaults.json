@@ -1,0 +1,14 @@
+{
+  "se": {
+    "open": "se-open.mp3",
+    "confirm": "se-change.mp3",
+    "cancel": "se-cancel.mp3",
+    "change": "ページをめくる1.mp3",
+    "namedWeapon": "決定ボタンを押す36.mp3",
+    "damage": "se-damage.wav",
+    "gachaReveal": "Chisper Magic Sound Effects/WAV/ice-spell-freeze.wav",
+    "gachaRare": "決定ボタンを押す16.mp3",
+    "fusionGather": "Chisper Magic Sound Effects/WAV/magic-vortex-swirl.wav",
+    "fusionSuccess": "Water Spell Impacts/Water Spell Impact 3.wav"
+  }
+}

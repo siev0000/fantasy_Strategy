@@ -1,3 +1,4 @@
+import { text, pathFileName, pathStem, lookupKey } from "./artwork-path.js";
 import { enemySpawnData, getGameDataRows } from "./game-data-registry.js";
 import { resolveAnimalArtworkReference, getArtworkClassNames } from "./animal-artwork-config.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
@@ -22,10 +23,6 @@ const rawMonsterSheetModules = import.meta.glob(
   }
 );
 
-function text(value) {
-  return String(value ?? "").trim();
-}
-
 function integer(value) {
   const number = Number(value);
   return Number.isInteger(number) ? number : null;
@@ -37,28 +34,6 @@ function levelSizeOffset(levelValue) {
   if (level >= MONSTER_ARTWORK_LEVEL_SIZE_THRESHOLDS.large) return 2;
   if (level >= MONSTER_ARTWORK_LEVEL_SIZE_THRESHOLDS.medium) return 1;
   return 0;
-}
-
-function normalizedPath(value) {
-  return text(value).replace(/\\/g, "/");
-}
-
-function pathFileName(value) {
-  const path = normalizedPath(value);
-  return path.split("/").pop() || "";
-}
-
-function pathStem(value) {
-  const fileName = pathFileName(value);
-  const dot = fileName.lastIndexOf(".");
-  return dot > 0 ? fileName.slice(0, dot) : fileName;
-}
-
-function lookupKey(value) {
-  return text(value)
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\s　_\-・=./\\]+/g, "");
 }
 
 function legacySheetFileName(sheetNumber) {
@@ -151,7 +126,7 @@ const angelSummonSlots=new Map([
 ]);
 
 function resolveReferenceFromEnemy(enemy) {
-  const summonName=text(enemy?.summon?.catalogName||(enemy?.id==='summon-preview'?enemy?.name:''));
+  const summonName=text(enemy?.summon?.catalogName||enemy?.fusionGrowth?.gachaCatalogName||(enemy?.id==='summon-preview'?enemy?.name:''));
   const devilSlot=devilSummonSlots.get(summonName);
   if(devilSlot)return {fileName:'デヴィル_召喚集.webp',slotNumber:devilSlot};
   const angelSlot=angelSummonSlots.get(summonName);
@@ -164,19 +139,20 @@ function resolveReferenceFromEnemy(enemy) {
   const resultNames=[enemy?.strongFusionResultName,enemy?.fusionGrowth?.recipeName,
     enemy?.種族名,enemy?.speciesName,enemy?.enemyName,enemy?.name,enemy?.displayName].map(text).filter(Boolean);
   const baseRace=text(enemy?.race || enemy?.種族 || enemy?.raceName);
+  const fusionName=text(enemy?.fusionGrowth?.recipeName||enemy?.strongFusionResultName);
+  const fusionReference=monsterSheetReferenceByName.get(fusionName);
   // A sheet-defined wolf + ghost beast is not itself a resurrected ghost.
   const namedGhostBeast=!enemy?.undeadOrigin&&baseRace!=='ゴースト'
     &&undead?.fileName==='アンデッド・霊体系_ユニット集.webp'&&undead.slotNumber===6
-    &&getArtworkClassNames(enemy).includes('ゴースト')&&resultNames.some(name=>{
+    &&getArtworkClassNames(enemy).includes('ゴースト')&&(fusionReference?.race===fusionName||resultNames.some(name=>{
       const ref=monsterSheetReferenceByName.get(name);
       return ref?.race===baseRace&&ref?.className==='ゴースト';
-    });
+    }));
   if(undead&&!namedGhostBeast&&!namedYokaiFusion)return undead;
   if(enemy?.fusionGrowth?.gachaAppearance){
     const gachaAppearance=resolveAnimalArtworkReference(enemy);
     if(gachaAppearance)return gachaAppearance;
   }
-  const fusionName=text(enemy?.fusionGrowth?.recipeName||enemy?.strongFusionResultName);
   if(fusionName==='ワイバーン')return {fileName:'ワイバーン_ユニット集.webp',slotNumber:1};
   const beastReference=resolveBeastArtworkReference(enemy);
   if(beastReference)return beastReference;
@@ -258,7 +234,15 @@ function resolveReferenceFromEnemy(enemy) {
     const reference = name ? monsterSheetReferenceByName.get(name) : null;
     if (reference) return reference;
   }
-  return monsterSheetReferenceByRace.get(baseRace) || null;
+  const raceReference = monsterSheetReferenceByRace.get(baseRace);
+  if (raceReference) return raceReference;
+  if (golemSlot && fusionName) {
+    return { fileName:'ゴーレム_ユニット集.webp', slotNumber:golemSlot };
+  }
+  if (baseRace === 'サンダーエレメンタル') {
+    return { fileName: 'エレメンタル_ユニット集1.webp', slotNumber: 9, sizeByLevel: true };
+  }
+  return null;
 }
 
 function resolveReferenceArtwork(reference, enemy = null, grid = null) {

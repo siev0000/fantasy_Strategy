@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
 import {selectV39BaseGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
@@ -193,7 +194,6 @@ let areaGraphics = null;
 let hoverFrame = 0;
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const coordKey = (x, y) => `${integer(x)},${integer(y)}`;
 

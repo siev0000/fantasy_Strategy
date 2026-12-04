@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from "../../lib/escape-html.js";
 import {describeV39VillagePlan} from '../../lib/v39-village-plans.js';
 import fixture from '../../../../config/v39-village-plan-test.json';
 import {getGameDataRows} from '../../lib/game-data-registry.js';
@@ -7,7 +8,6 @@ import {normalizeV39Village,FOOD_RESOURCE_KEYS,MATERIAL_RESOURCE_KEYS} from '../
 import {getHexNeighborCoords} from '../../lib/hex-grid.js';
 import {HEX_TILE_CONFIG as hex} from '../../lib/phaser-map-panel-config.js';
 
-const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const key=tile=>`${tile.x},${tile.y}`;
 const footprint=tile=>[tile,...getHexNeighborCoords(fixture.width,fixture.height,tile.x,tile.y,false)];
 const food=()=>Object.fromEntries(FOOD_RESOURCE_KEYS.map(name=>[name,100000]));

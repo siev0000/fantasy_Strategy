@@ -1,3 +1,4 @@
+import { escapeHtml } from "../../lib/escape-html.js";
 import { getSelectedSettlement,getFactionSettlements,getFactionSettlementById,selectFactionSettlement } from "../../lib/settlement-state.js";
 import { V39_LAND_EXPANSION_BALANCE } from "../../lib/v39-gameplay-balance.js";
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
@@ -9,7 +10,6 @@ import {inspectV39SettlementDevelopment} from '../../lib/v39-economy-rules.js';
 import {renderV39ScreenHelp} from '../ui/v39-screen-help.js';
 import {V39_SCREEN_HELP_COPY} from '../ui/v39-screen-help-copy.js';
 
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 let selection = null;
 let graphics = null;
 let orderLabels=[];

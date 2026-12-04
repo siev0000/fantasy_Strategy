@@ -126,3 +126,12 @@
 .v39-char-status-grid .v39-ability-delta { align-self:flex-start; transform:translateY(-.25em); }
 .v39-ability-delta.is-up{color:var(--v39-ability-increase-color,#68e58a)}
 .v39-ability-delta.is-down{color:var(--v39-ability-decrease-color,#ff6b6b)}
+
+.v39-growth-branch > summary {cursor:pointer}
+.v39-growth-branch > summary::after {content:"\25b8";order:-1}
+.v39-growth-branch[open] > summary::after {content:"\25be"}
+.v39-growth-branch > summary span {flex:1;overflow-wrap:anywhere}
+.v39-growth-skills {padding:4px 8px;color:#dbe9ed}
+.v39-growth-skills ul {list-style:none;padding:0;margin:0}
+.v39-growth-skills li {display:flex;justify-content:space-between;gap:8px;padding:4px 0}
+.v39-growth-skills small {flex:none;color:#a8b8ba}

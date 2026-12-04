@@ -51,3 +51,14 @@ export function getHexDistance(a, b) {
   const bb = cube(b);
   return Math.max(...aa.map((value, index) => Math.abs(value - bb[index])));
 }
+
+export function countAdjacentLand(grid, x, y) {
+  const deltas = y % 2 ? ODD_ROW_DELTAS : EVEN_ROW_DELTAS;
+  let count = 0;
+  for (const [dx, dy] of deltas) {
+    const row = grid[y + dy];
+    const column = x + dx;
+    if (row && column >= 0 && column < row.length && row[column] !== "海") count++;
+  }
+  return count;
+}

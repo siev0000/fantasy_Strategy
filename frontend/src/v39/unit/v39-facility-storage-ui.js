@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {getV39StorageFacilities,getV39FacilityStoredEntries,inspectV39FacilityDeposit,depositV39FacilityUnit,withdrawV39FacilityUnit} from '../../lib/v39-facility-storage.js';
 import {getV39CorpseStorageCandidates,recoverV39CorpseToFacility,releaseV39StoredCorpse} from '../../lib/v39-corpse-storage.js';
 import {renderV39UnitCard} from './v39-unit-card.js';
@@ -5,7 +6,6 @@ import {renderV39UnitAbility} from './v39-unit-detail.js';
 import {updateV39RetainedMarkup} from '../ui/v39-retained-markup.js';
 import './v39-facility-storage-ui.css';
 
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let session=null,lock=null;
 const current=()=>window.getV39GameState({includeWorlds:false});
 export function renderV39FacilityStorageButtons(state,playerId,settlement,selected=null){

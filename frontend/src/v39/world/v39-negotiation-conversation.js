@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {resolveUnitArtwork} from '../../lib/map-entity-artwork.js';
 import {getV39ConversationProfile,selectV39PersonalityLine,formatV39ConversationText,getV39ConversationDataGaps,withV39ConversationPersonality,getV39ConversationPersonalities} from '../../lib/v39-conversation-personality.js';
 import {resolveActionSkillRows,resolveAttackApCost,isV39SupportSkill} from '../../lib/v39-combat-engine.js';
@@ -7,7 +8,6 @@ import './v39-negotiation-conversation.css';
 const sessions=new Map();
 window.getV39NegotiationRules=()=>({resolveV39NegotiationSkill,chargeV39Negotiation,renderV39Conversation,getV39ConversationDataGaps,getV39ConversationProfile,selectV39PersonalityLine,withV39ConversationPersonality,getV39ConversationPersonalities});
 window.addEventListener('v39:field-generated',()=>sessions.clear());
-const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const sessionKey=target=>`${window.getV39ActivePlayerId()}:${target}`;
 function session(target){const key=sessionKey(target);if(!sessions.has(key))sessions.set(key,{reply:null,speech:null,history:[]});return sessions.get(key);}
 export function recordV39Conversation(target,reply,speech,{replyColumn,speechColumn}={}){

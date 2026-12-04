@@ -1,3 +1,5 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
+import { escapeHtml } from "../../lib/escape-html.js";
 import {formatV39EnvironmentDamageEntry} from '../../lib/v39-environment-damage-log.js';
 import {resolveV39LogActor,resolveV39LogActorColor,stripV39LogActorPrefix} from '../../lib/v39-log-actor.js';
 const MAX_LOGS = 300;
@@ -5,9 +7,6 @@ let sequence = 0;
 let selectedLogGroupId = "";
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
-
 function playerIdsForCombat(state, detail) {
   const ids = new Set();
   const actorId = text(detail?.attackerId);

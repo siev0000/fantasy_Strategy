@@ -1,8 +1,8 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { getGameDataRows } from "./game-data-registry.js";
 import { V39_CIVIC_BALANCE } from "./v39-gameplay-balance.js";
 import { resolveV39OccupiedHousing } from "./v39-population-economy.js";
 
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const optionalNumber = value => {
   if (value === null || value === undefined || String(value).trim() === "") return null;
   const parsed = Number(value);

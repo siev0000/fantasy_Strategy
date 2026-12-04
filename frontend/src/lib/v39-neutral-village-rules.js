@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import {isV39VillageContactUnit} from './v39-village-contacts.js';
 import {isV39VillageHostileToPlayer} from './v39-village-hostility.js';
 import {resolveV39SpecialVillage} from './v39-special-villages.js';
@@ -23,7 +24,6 @@ import {advanceV39VillageSupportQuest,inspectV39VillageSupportQuest} from './v39
 import {advanceV39VillageResourceTeams} from './v39-village-resource-teams.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const keyOf = (x, y) => `${integer(x)},${integer(y)}`;
 const clampRelation = value => Math.max(V39_NEUTRAL_VILLAGE_BALANCE.relationMin, Math.min(V39_NEUTRAL_VILLAGE_BALANCE.relationMax, integer(value)));

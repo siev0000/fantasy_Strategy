@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { getHexNeighborCoords } from "./hex-grid.js";
 import { isV39FogVisionAllowed } from "./v39-fog-rules.js";
 import { facilityDefinitions } from "./v39-economy-rules.js";
@@ -12,7 +13,6 @@ import {
 import { BASE_VILLAGE_SCOUT_RANGE } from "./phaser-map-panel-config.js";
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const coordKey = (x, y) => `${Math.floor(number(x))},${Math.floor(number(y))}`;
 
 function livingUnit(unit) {

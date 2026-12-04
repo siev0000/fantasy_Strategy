@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {autoResupplyV39CarriedFood} from '../../lib/v39-carried-food.js';
 import {isV39PreservedFoodUnlocked} from '../../lib/v39-preserved-food-rules.js';
 import {depositV39FactionCargo} from '../../lib/v39-cargo-deposit.js';
@@ -16,7 +17,6 @@ import {
 import { recoverV39GroundLootState } from '../../lib/v39-ground-loot-recovery.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const tileKey = value => `${Math.floor(number(value?.x))},${Math.floor(number(value?.y))}`;
 const foodKeys = new Set(FOOD_RESOURCE_KEYS);
 

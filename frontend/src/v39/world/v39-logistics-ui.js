@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {configureLogisticsRoute,controlLogisticsRoute,advanceLogisticsRoutes,logisticsEndpoints,logisticsGroups,V39_LOGISTICS_RESOURCES} from '../../lib/v39-logistics-routes.js';
 import {getV39TransportCargo,configureV39TransportRoute,setV39UnitTransportAssignment} from '../../lib/v39-transport-rules.js';
 import {tradeBank,getTradeCargo,stopV39Trade} from '../../lib/v39-trade-state.js';
@@ -11,7 +12,6 @@ import display from '../../../../config/v39-logistics-display.json';
 import {resolveV39PlayerColor} from '../../lib/v39-player-colors.js';
 import {getV39VisibleTradeLogistics} from '../../lib/v39-logistics-visibility.js';
 
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let selected='',filter='all',active=false,queued=false,layer=null,modal=null,message='';
 function snapshot(capture=false){
   const s=window.getV39GameState({includeWorlds:false}),id=s.activeWorldId||'surface';

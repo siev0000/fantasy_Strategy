@@ -2,7 +2,7 @@ import battleConfig from "../../../config/v39-gacha-battle-rounds.json";
 import drawConfig from "../../../config/v39-gacha-draw.json";
 import {canV39GachaRaceUseJob} from './v39-gacha-job-rules.js';
 import {classData} from "./game-data-registry.js";
-import {getV39PlayableRaceDefinitions} from "./v39-race-definitions.js";
+import {getV39PlayableRaceDefinitions,normalizeV39RaceName} from "./v39-race-definitions.js";
 import {buildV39UnitEntity,getV39InitialJobClasses} from "./v39-unit-creation-rules.js";
 
 export const V39_GACHA_DRAW_COUNT = 6;
@@ -63,6 +63,43 @@ export function buildV39GachaBattleRounds() {
     if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid gacha battle opponent: ${species}`);
     return unit;
   }));
+}
+
+export function collectV39GachaMixedFusionSpecies(previous,materials) {
+  const species=new Set(materials.map(unit=>normalizeV39RaceName(unit.race)).filter(Boolean));
+  return species.size>=2?new Set([...previous,...species]):previous;
+}
+
+export function getV39GachaClearRewardChoices(mixedSpeciesCount) {
+  return battleConfig.clearRewardChoices.map(({count=1,mixedSpeciesRequired=0,...choice})=>({
+    ...choice,count,mixedSpeciesRequired,available:mixedSpeciesCount>=mixedSpeciesRequired
+  }));
+}
+
+export function buildV39GachaClearReward(roster) {
+  return buildGachaRewardUnit(roster,battleConfig.clearReward);
+}
+
+export function buildV39GachaClearRewardChoice(roster,choiceId,mixedSpeciesCount) {
+  const choice=getV39GachaClearRewardChoices(mixedSpeciesCount).find(row=>row.id===choiceId&&row.available);
+  if(!choice)return [];
+  const rewards=[];
+  for(let index=0;index<choice.count;index++){
+    rewards.push(buildGachaRewardUnit([...roster,...rewards],choice));
+  }
+  return rewards;
+}
+
+function buildGachaRewardUnit(roster,{species,level}) {
+  const ids=new Set(roster.map(unit=>unit.id));
+  let serial=1;
+  while(ids.has(`gacha-clear-reward-${serial}`))serial++;
+  const unit=buildV39UnitEntity({
+    id:`gacha-clear-reward-${serial}`,name:species,race:species,className:species,level,
+    raceOnly:true,unitType:"通常ユニット",isMob:true,isNamed:false
+  });
+  if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid gacha clear reward: ${species}`);
+  return {...unit,gachaClearReward:true};
 }
 
 export function carryV39GachaRoster(roster,battleUnits) {

@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import {usesV39OperationPhases,isV39TerritoryPhase} from './v39-operation-phases.js';
 import {normalizeGameStartSettings} from './game-start-settings.js';
 import {advanceV39ProductionWork,newV39ProductionOrder,v39FacilityProductionProgress,v39ProductionJobComplete} from './v39-production-work.js';
@@ -111,7 +112,6 @@ const FACILITY_NON_EFFECT_FIELDS = new Set([
 ]);
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const round1 = value => Math.round(number(value) * 10) / 10;
 const coordKey = (x, y) => `${Math.floor(number(x))},${Math.floor(number(y))}`;
 const RACE_CLASS_NAME_BY_RACE = Object.freeze(Object.fromEntries(getGameDataRows("種族")

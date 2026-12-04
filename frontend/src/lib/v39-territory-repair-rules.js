@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import {usesV39OperationPhases,isV39TerritoryPhase} from './v39-operation-phases.js';
 import { resolveVillageScaleDefinition } from "../composables/villageCoreUtils.js";
 import { resolveCompletedResearchLevel } from "./research-progress.js";
@@ -10,7 +11,6 @@ export const V39_TERRITORY_FULL_REPAIR_COST = Object.freeze(
 );
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const round1 = value => Math.round(number(value) * 10) / 10;
 
 function activeLavaKeys(state) {

@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {getV39ActionBlock} from '../../lib/v39-control-status.js';
 import { resolveAttackApCost, resolveAttackPower } from "../../lib/v39-combat-engine.js";
 import { canV39FactionAttack } from "../../lib/v39-diplomacy-rules.js";
@@ -5,7 +6,6 @@ import { normalizeTerritoryStateRecord } from "../../lib/settlement-state.js";
 import {resolveV39CityTerritoryDamage} from '../../lib/v39-city-specialization-rules.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const keyFor = unit => `${Math.floor(number(unit?.x))},${Math.floor(number(unit?.y))}`;
 
 // 他勢力への領土攻撃は、敵の略奪と同じ領土HP・略奪状態を使う。所有権の移転は勢力滅亡ルールの確定後に接続する。

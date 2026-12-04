@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import { resolveAttackApCost, resolveAttackPower } from "../../lib/v39-combat-engine.js";
 import { collectV39TerritoryTileIncome, FOOD_RESOURCE_KEYS, NORMAL_FOOD_RESOURCE_KEYS } from "../../lib/v39-economy-rules.js";
 import { resolveV39ConsumableFoodKeys } from "../../lib/v39-population-economy.js";
@@ -5,7 +6,6 @@ import { normalizeTerritoryStateRecord } from "../../lib/settlement-state.js";
 import {resolveV39CityTerritoryDamage} from '../../lib/v39-city-specialization-rules.js';
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const coordKey = value => `${integer(value?.x)},${integer(value?.y)}`;
 

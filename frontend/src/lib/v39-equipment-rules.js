@@ -1,10 +1,11 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import {resolveV39WeaponPhysicalPower,sumV39WeaponPhysicalPower,V39_WEAPON_PHYSICAL_TYPES} from "./v39-weapon-physical-power.js";
 import {getV39GeneratedWeapon} from "./v39-generated-weapon.js";
 import {readV39ReductionField,normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import { getGameDataRows } from "./game-data-registry.js";
 import { MATERIAL_RESOURCE_KEYS, normalizeV39Village } from "./v39-economy-rules.js";
 import { resolveCompletedResearchLevel } from "./research-progress.js";
-import { getFactionSettlements, getSelectedSettlement, replaceFactionSettlement } from "./settlement-state.js";
+import { getFactionSettlementById, getFactionSettlements, getSelectedSettlement, replaceFactionSettlement } from "./settlement-state.js";
 import { EQUIPMENT_SLOT_KEYS, RESISTANCE_FIELDS, SKILL_LEVEL_FIELDS, STATUS_FIELDS } from "../constants/unitCommon.js";
 import { isMobUnit } from "../composables/unitCoreUtils.js";
 import { RESEARCH_CATEGORY_ORDER } from "./research-tree-config.js";
@@ -16,7 +17,6 @@ import {getV39WeaponCraftSpecialists} from "./v39-weapon-craft-specialists.js";
 import {parseV39EquipmentSkillNames} from "./v39-equipment-skill-effects.js";
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const round1 = value => Math.round(number(value) * 10) / 10;
 
 function missingResources(stock, cost) {
@@ -280,16 +280,22 @@ function updateSelectedVillage(player, village, factionPatch = {}) {
   };
 }
 
+export function getV39EquipmentCraftSettlement(player, settlementId) {
+  const faction = player?.factionState;
+  return settlementId ? getFactionSettlementById(faction, settlementId) : getSelectedSettlement(faction);
+}
+
 export function inspectV39EquipmentCraft(player, request = {}) {
   if (!player) return { ok:false, reason:"プレイヤーが見つかりません" };
-  const village = selectedVillage(player);
-  if (!village?.placed) return { ok:false, reason:"装備作成には拠点配置が必要です" };
+  const settlement = getV39EquipmentCraftSettlement(player, request.settlementId);
+  if (!settlement?.placed) return { ok:false, reason:"装備作成には拠点配置が必要です" };
+  const village = normalizeV39Village(settlement, player.race);
   const count = Math.max(1, Math.min(99, Math.floor(number(request.count, 1))));
   const item = createV39EquipmentEntry(request.name, request.rarity);
   if (!item) return { ok:false, reason:"装備データが見つかりません" };
   const cost = getV39EquipmentCraftCost(item.name, item.quality, count);
   if (!cost.ok) return cost;
-  if (researchLevel(player, "鍛冶Lv") < cost.level) return { ok:false, reason:`鍛冶Lv${cost.level}が必要です`, cost };
+  if (researchLevel(player, "鍛冶Lv", village) < cost.level) return { ok:false, reason:`鍛冶Lv${cost.level}が必要です`, cost };
   const missing = missingResources(village.materialStockByType, cost.material);
   if (missing.length) return { ok:false, reason:`素材不足: ${missing.join("・")}`, cost };
   return { ok:true, village, item, count, cost };
@@ -328,7 +334,10 @@ export function reserveV39EquipmentCraft(state, playerId, request = {}) {
     materialStockByType:spendResources(village.materialStockByType,cost.material),
     foodStockByType:spendResources(village.foodStockByType,cost.food??{}),
     equipmentProductionQueue:[...(village.equipmentProductionQueue||[]),order]},player.race);
-  return {ok:true,state:updatePlayer(state,playerId,row=>updateSelectedVillage(row,nextVillage)),item,count,cost,order};
+  return {ok:true,state:updatePlayer(state,playerId,row=>({
+    ...row,
+    factionState:replaceFactionSettlement(row.factionState,nextVillage,{ownerPlayerId:row.id,select:!request.settlementId})
+  })),item,count,cost,order};
 }
 
 export function canV39ChangeUnitEquipmentSlot(unit,slot) {
@@ -610,8 +619,8 @@ function weaponCraftEnchantBonus(player,village,item){
   return Math.max(0,...getV39WeaponCraftSpecialists(player?.factionState,village).map(worker=>worker.enchantCapBonus));
 }
 
-export function getV39EquipmentEnchantCapacityForPlayer(player,item){
-  return getV39EquipmentEnchantCapacity(item,weaponCraftEnchantBonus(player,selectedVillage(player),item));
+export function getV39EquipmentEnchantCapacityForPlayer(player,item,settlementId){
+  return getV39EquipmentEnchantCapacity(item,weaponCraftEnchantBonus(player,getV39EquipmentCraftSettlement(player,settlementId),item));
 }
 
 function enchantCapacity(item, row, enchantCapBonus) {
@@ -675,8 +684,9 @@ export function getV39EnchantmentOptions(player, inventoryKeyValue, turnNumber =
 
 export function getV39CraftEnchantmentOptions(player, request, turnNumber = 1) {
   const item = createV39EquipmentEntry(request.name, request.rarity);
-  const village = selectedVillage(player);
-  if (!item || !village?.placed) return [];
+  const settlement = getV39EquipmentCraftSettlement(player, request.settlementId);
+  if (!item || !settlement?.placed) return [];
+  const village = normalizeV39Village(settlement, player.race);
   const count = Math.max(1, Math.min(99, Math.floor(number(request.count, 1))));
   const cost = getV39EquipmentCraftCost(item.name, item.quality, count);
   const materialStockByType = spendResources(village.materialStockByType, cost.material);

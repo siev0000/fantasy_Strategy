@@ -16,7 +16,45 @@ function materialLabel({type,name,operator,value,count,attribute}){
 
 export function hasV39GachaFusionReplacement(resultName){
   return config.recipes.some(({status,result})=>status==='confirmed'
-    &&result.type==='fusionRecipe'&&result.name===resultName);
+    &&result.name===resultName&&(result.type==='fusionRecipe'
+      || resultName==='ワイバーン'&&result.type==='class'));
+}
+
+export const gachaClassReplacementRecipes=config.recipes.filter(({id,group,status,pending,materials,result})=>
+  (group==='dragon'||group==='shoggoth'&&id!=='shoggoth')&&status==='confirmed'&&!pending?.length&&result.type==='class'
+  &&[2,3].includes(materials.length)&&materials.every(row=>row.count===1)
+  &&materials[0].type==='class'
+  &&materials.slice(1).every(row=>row.type==='class'||row.type==='baseStat'&&row.operator==='>'));
+
+export const gachaAdaptiveSlimeRecipe=config.recipes.find(({id,status,pending})=>
+  id==='slime-adaptive'&&status==='confirmed'&&!pending?.length);
+
+function getGachaSummonComposition(catalog,result){
+  const composition=catalog&&resolveV39SummonCatalogComposition(catalog);
+  const className=result.classOverride;
+  if(!composition||!className||className===composition.className)return composition;
+  if(composition.className===composition.race||Object.hasOwn(composition.levels,className)
+    ||!getGameDataRows('クラス').some(row=>row.名前===className))return null;
+  const levels=Object.fromEntries(Object.entries(composition.levels)
+    .map(([name,level])=>[name===composition.className?className:name,level]));
+  return {...composition,className,levels};
+}
+
+export function getV39GachaDedicatedRecipes(sheetRows){
+  const summonRows=new Map(getGameDataRows('召喚モンスターリスト').map(row=>[row.名称,row]));
+  return config.recipes.flatMap(({id,status,pending,result,materials})=>{
+    if(status!=='confirmed'||pending?.length||materials.some(row=>row.type!=='class'))return [];
+    const recipe={id:`gacha:${id}`,合成結果:result.name,requirements:materials,bonuses:[],acquiredSkills:[]};
+    if(result.type==='fusionRecipe'){
+      const source=sheetRows.find(row=>row.合成結果===result.name);
+      return source?[{...source,...recipe,ボーナスクラス:source.ボーナスクラス,獲得スキル:source.獲得スキル}]:[];
+    }
+    if(result.type!=='summonCatalog')return [];
+    const catalog=summonRows.get(result.name);
+    const composition=getGachaSummonComposition(catalog,result);
+    if(!composition||getV39GachaDisallowedJobs(composition.race,composition.levels).length)return [];
+    return [{...recipe,catalog,composition}];
+  });
 }
 
 export function getV39GachaAdditionalFusionRecipes(){
@@ -33,7 +71,7 @@ export function getV39GachaAdditionalFusionRecipes(){
     if(missingClasses.length)issues.push(`クラスデータ未登録 ${[...new Set(missingClasses)].join('、')}`);
     if(result.type==='summonCatalog'){
       const entry=summons.get(result.name);
-      const composition=entry&&resolveV39SummonCatalogComposition(entry);
+      const composition=getGachaSummonComposition(entry,result);
       if(!entry)issues.push('召喚データ未登録');
       else if(!composition)issues.push('召喚のクラス構成を要確認');
       else{

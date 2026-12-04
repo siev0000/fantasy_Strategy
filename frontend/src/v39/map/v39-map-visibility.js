@@ -1,3 +1,4 @@
+import { hexPoints } from "../../lib/field-tile-geometry.js";
 import { facilityDefinitions } from "../../lib/v39-economy-rules.js";
 import { normalizeFieldVisionBonusTiles } from "../../lib/game-start-settings.js";
 import { isV39FieldVisionPathClear } from "../../lib/v39-field-visibility.js";
@@ -18,7 +19,6 @@ import {
 } from "../../lib/v39-detection-rules.js";
 import {
   BASE_VILLAGE_SCOUT_RANGE,
-  HEX_TILE_CONFIG,
   V39_FIELD_FOG_STYLE,
   MAP_BOUNDARY_DASH_CONFIG
 } from "../../lib/phaser-map-panel-config.js";
@@ -112,31 +112,6 @@ function residentialTileKeys(state, player, faction) {
 
 function coordKey(x, y) {
   return `${x},${y}`;
-}
-
-function tileMetrics() {
-  const width = Number(HEX_TILE_CONFIG?.width) || 40;
-  const height = Number(HEX_TILE_CONFIG?.height) || 48;
-  const rowStep = Number(HEX_TILE_CONFIG?.rowStep) || 36;
-  const oddRowOffsetX = Number(HEX_TILE_CONFIG?.oddRowOffsetX) || width / 2;
-  return { width, height, rowStep, oddRowOffsetX };
-}
-
-function hexPoints(x, y) {
-  const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
-  const halfW = width / 2;
-  const upperY = height - rowStep;
-  const lowerY = rowStep;
-  const left = (x * width) + (y % 2 === 1 ? oddRowOffsetX : 0);
-  const top = y * rowStep;
-  return [
-    { x:left + halfW, y:top },
-    { x:left + width, y:top + upperY },
-    { x:left + width, y:top + lowerY },
-    { x:left + halfW, y:top + height },
-    { x:left, y:top + lowerY },
-    { x:left, y:top + upperY }
-  ];
 }
 
 function activeScene() {

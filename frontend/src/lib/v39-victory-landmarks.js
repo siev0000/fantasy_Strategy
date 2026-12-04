@@ -1,9 +1,9 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { getGameDataRows } from "./game-data-registry.js";
 import { V39_VICTORY_LANDMARK_BALANCE } from "./v39-gameplay-balance.js";
 import { getHexDistance, getHexNeighborCoords } from "./hex-grid.js";
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const coordKey = (x, y) => `${Math.floor(number(x))},${Math.floor(number(y))}`;
 
 function hashText(value) {

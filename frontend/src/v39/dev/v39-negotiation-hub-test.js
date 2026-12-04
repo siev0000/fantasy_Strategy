@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import fixture from '../../../../config/v39-negotiation-hub-test.json';
 import {buildV39UnitEntity} from '../../lib/v39-unit-creation-rules.js';
 import {getGameDataRows} from '../../lib/game-data-registry.js';
@@ -7,7 +8,6 @@ import {advanceV39VillagePlans} from '../../lib/v39-village-plans.js';
 import {getHexNeighborCoords} from '../../lib/hex-grid.js';
 import {HEX_TILE_CONFIG as hex} from '../../lib/phaser-map-panel-config.js';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const footprint=(x,y)=>[{x,y},...getHexNeighborCoords(24,24,x,y)].map(t=>`${t.x},${t.y}`);
 
 export async function startV39NegotiationHubTest(){

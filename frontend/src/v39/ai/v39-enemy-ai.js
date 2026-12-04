@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {
   applyEnemyPlanToSimulation,
   finishEnemyApAction,
@@ -19,7 +20,6 @@ import { applyV39SquadSupport, hasV39SquadSupportSources } from "../../lib/v39-s
 import { canV39UnitEatCorpses } from "../../lib/v39-corpse-eating-rules.js";
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 const MAX_AI_LOGS_PER_FACTION = 200;
 const WORKER_REPLY_TIMEOUT_MS = 120000;

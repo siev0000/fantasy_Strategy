@@ -785,10 +785,6 @@ function collectEnemySpawnPlan(data, settlements, weather) {
   };
 }
 
-function buildEnemies(data, settlements) {
-  return collectEnemySpawnPlan(data, settlements).enemies;
-}
-
 function initialSettlementTargetCount(faction) {
   const plans = Array.isArray(faction?.initialSettlementPlans)
     ? faction.initialSettlementPlans.filter(row => row && typeof row === "object")

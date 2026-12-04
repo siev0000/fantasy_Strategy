@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from "../../lib/escape-html.js";
 import {getV39VillageDialogueEntries} from '../../lib/v39-village-quest-definitions.js';
 export {getV39VillageDialogueEntries};
 import {openV39VillageDialogue,viewV39VillageDialogue,chooseV39VillageDialogue,backV39VillageDialogue} from '../../lib/v39-village-dialogue.js';
@@ -6,7 +7,6 @@ import {buildV39NumberedRewardQuest} from '../../lib/v39-quest-rewards.js';
 import {questRewardSummary,renderV39QuestRewardEditor} from './v39-quest-reward-ui.js';
 
 let current=null,message='';
-const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const map=()=>window.__v39FieldRuntime?.mapData;
 
 export function resetV39VillageDialogue(){current=null;message='';}

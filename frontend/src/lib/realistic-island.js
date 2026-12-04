@@ -1,3 +1,4 @@
+import { smoothLand, erodeLand } from "./island-coastline.js";
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -16,51 +17,6 @@ function fractalNoise2d(x, y, seed) {
   const n2 = noise2d((x * 0.41) + 19, (y * 0.41) + 7, seed + 11);
   const n3 = noise2d((x * 0.83) + 71, (y * 0.83) + 53, seed + 23);
   return (n1 * 0.55) + (n2 * 0.30) + (n3 * 0.15);
-}
-
-function getHexNeighbors(grid, x, y) {
-  const h = grid.length;
-  const w = grid[0].length;
-  const isOddRow = y % 2 === 1;
-  const deltas = isOddRow
-    ? [[-1, 0], [1, 0], [0, -1], [1, -1], [0, 1], [1, 1]]
-    : [[-1, 0], [1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]];
-  const result = [];
-  for (const [dx, dy] of deltas) {
-    const nx = x + dx;
-    const ny = y + dy;
-    if (ny >= 0 && ny < h && nx >= 0 && nx < w) {
-      result.push(grid[ny][nx]);
-    }
-  }
-  return result;
-}
-
-function smoothLand(grid, w, h, passCount) {
-  for (let pass = 0; pass < passCount; pass += 1) {
-    const next = grid.map(r => [...r]);
-    for (let y = 1; y < h - 1; y += 1) {
-      for (let x = 1; x < w - 1; x += 1) {
-        if (grid[y][x] !== "海") continue;
-        const landNear = getHexNeighbors(grid, x, y).filter(v => v !== "海").length;
-        if (landNear >= 4) next[y][x] = "平地";
-      }
-    }
-    for (let y = 0; y < h; y += 1) {
-      for (let x = 0; x < w; x += 1) grid[y][x] = next[y][x];
-    }
-  }
-}
-
-function erodeLand(grid, w, h, erosionChance) {
-  if (erosionChance <= 0) return;
-  for (let y = 1; y < h - 1; y += 1) {
-    for (let x = 1; x < w - 1; x += 1) {
-      if (grid[y][x] === "海") continue;
-      const landNear = getHexNeighbors(grid, x, y).filter(v => v !== "海").length;
-      if (landNear <= 1 && Math.random() < erosionChance) grid[y][x] = "海";
-    }
-  }
 }
 
 export function generateIsland(grid, w, h, targetLand, cfg) {

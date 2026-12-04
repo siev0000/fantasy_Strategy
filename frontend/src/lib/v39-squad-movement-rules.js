@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { V39_SQUAD_MOVEMENT_BALANCE } from "./v39-gameplay-balance.js";
 import {getV39ActionBlock} from './v39-control-status.js';
 import { getV39SquadUnitIds, normalizeV39SquadLogistics,resolveV39CargoLoad } from "./v39-logistics-state.js";
@@ -9,7 +10,6 @@ import {v39SquadMoveMode} from './v39-squad-coordination.js';
 import {applyV39DisasterMovementDamage} from './v39-disaster-damage.js';
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 
 function unitId(unit) {

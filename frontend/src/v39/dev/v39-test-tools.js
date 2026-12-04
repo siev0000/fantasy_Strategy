@@ -1,3 +1,5 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
+import { escapeHtml } from "../../lib/escape-html.js";
 import {startV39SkillTriggerTest,selectV39SkillTriggerTestSide} from './v39-skill-trigger-test.js';
 import {renderV39NpcDiagnostics,handleV39NpcDiagnosticEvent} from './v39-npc-diagnostics.js';
 import {advanceV39GolemOrders} from '../../lib/v39-golem-workshop.js';
@@ -10,7 +12,7 @@ import { FOOD_RESOURCE_KEYS, MATERIAL_RESOURCE_KEYS, inspectV39NeutralVillageEco
 import { buildV39PopulationMaintenanceStock } from "../../lib/v39-population-economy.js";
 import { addResearchExperience } from "../../lib/research-progress.js";
 import { getSelectedSettlement, replaceFactionSettlement } from "../../lib/settlement-state.js";
-import { disasterData, getGameDataTable } from "../../lib/game-data-registry.js";
+import { disasterData } from "../../lib/game-data-registry.js";
 import { getV39TestSkillRows } from "../../lib/v39-test-skill-rules.js";
 import { getHexDistance, getHexNeighborCoords } from "../../lib/hex-grid.js";
 import { canUnitEnterV39Tile } from "../../lib/v39-terrain-traversal.js";
@@ -38,7 +40,6 @@ import {
 const RESOURCE_KEYS = [...new Set([...FOOD_RESOURCE_KEYS, ...MATERIAL_RESOURCE_KEYS])];
 const CITY_LEVEL_KEYS = ["鍛冶Lv", "魔法Lv", "信仰Lv", "軍事Lv", "経済Lv"];
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 let statusMessage = "テスト対象を選択してください";
 let selectedEnemyId = "";
@@ -68,10 +69,6 @@ let restoreScrollFrame = 0;
 let bulkTurnCount = 10;
 let advancingTestTurns = false;
 let stopTestTurns = false;
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
-}
 
 function testModeEnabled() {
   return window.isV39TestMode?.() === true || window.getV39DisplaySettings?.().testMode === true;

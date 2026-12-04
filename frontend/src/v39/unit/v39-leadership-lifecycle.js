@@ -1,5 +1,5 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const alive = unit => number(unit?.hp ?? unit?.currentHp) > 0 && text(unit?.state) !== "死亡";
 const rank = unit => [number(unit?.level), number(unit?.skillLevels?.指揮, unit?.status?.指揮), text(unit?.id)];
 

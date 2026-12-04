@@ -29,7 +29,7 @@ const render=Function('gameState','resolveV39ActiveTransformationArtwork','resol
   'getV39UnitArtworkBrightness','ensureArtworkTexture','ensureArtworkSheetFrame','MAP_ENTITY_SIZE_RULES',
   'fieldUnitImageScale','scaleUnitArtwork','v39FieldUnitAngle','getV39UnitWaitTint','window',`return (${body});`)(
   ()=>null,()=>null,()=>null,()=>({textureKey:'test'}),()=>1,()=>true,()=>null,
-  m.MAP_ENTITY_SIZE_RULES,m.resolveV39UnitImageScale,scaleArtwork,()=>0,()=>0xffffff,{});
+  m.MAP_ENTITY_SIZE_RULES,unit => m.resolveV39UnitImageScale(unit),scaleArtwork,()=>0,()=>0xffffff,{});
 for(const [siz,ratio] of [[85,.5],[170,.75],[500,1],[1050,1.5],[1500,1.75]]){
   render({add:{image:()=>image}},{add(){}},{status:{SIZ:siz},hp:100},62);
   assert.ok(Math.abs(image.scale-62*.95*ratio/200)<1e-10);

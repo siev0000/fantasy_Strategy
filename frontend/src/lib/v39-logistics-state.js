@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { normalizeV39NestExplorationState } from "./v39-enemy-exploration.js";
 import { formatV39NestName, V39_INITIAL_NEST_TERRITORY_RADIUS } from "./v39-nest-rules.js";
 import { V39_SQUAD_MOVEMENT_BALANCE, V39_CORPSE_LIFETIME_BALANCE } from "./v39-gameplay-balance.js";
@@ -6,7 +7,6 @@ import {resolveV39CityUnitModifiers} from './v39-city-specialization-rules.js';
 import {v39CargoResourceDisplayAmount} from './v39-soul-resource-value.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 function cloneRows(value) {
   return Array.isArray(value)

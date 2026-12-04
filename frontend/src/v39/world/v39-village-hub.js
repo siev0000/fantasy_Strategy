@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {renderV39ResourceIcon} from "../ui/v39-resource-item-icon.js";
 import {renderV39ScreenIcon} from "../ui/v39-screen-icons.js";
 import {describeV39VillagePlan,inspectV39VillageDevelopment} from '../../lib/v39-village-plans.js';
@@ -18,7 +19,6 @@ import {getV39ConversationProfile} from '../../lib/v39-conversation-personality.
 import {questRewardSummary,renderV39QuestRewardEditor,closeV39QuestRewardPicker} from './v39-quest-reward-ui.js';
 import './v39-village-hub.css';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function developmentMarkup(state,village){
   const nodes=inspectV39VillageDevelopment(state,village,window.__v39FieldRuntime?.mapData);
   const labels={completed:'完了',active:'進行中',locked:'前提待ち',unavailable:'定義なし'};

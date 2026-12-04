@@ -1,5 +1,5 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 function markUnitActivity(unitIds, field, reason, skillUserId = "") {
   const ids = new Set((Array.isArray(unitIds) ? unitIds : [unitIds]).map(text).filter(Boolean));

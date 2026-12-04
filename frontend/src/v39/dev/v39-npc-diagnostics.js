@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {FOOD_RESOURCE_KEYS,MATERIAL_RESOURCE_KEYS,buildV39ResourceSnapshot} from '../../lib/v39-economy-rules.js';
 import './v39-npc-diagnostics.css';
 import {describeV39NpcObjective} from '../../lib/v39-npc-objective-label.js';
@@ -9,7 +10,6 @@ export const npcDiagnosticSelection={factionId:'',view:'resources'};
 const views=[['resources','資材'],['population','人口'],['construction','施設・建設'],['research','研究・成長'],['actions','行動目標']];
 const n=value=>Number(value)||0;
 const amount=value=>String(Math.round(n(value)*100)/100);
-const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const alive=unit=>n(unit?.hp??unit?.currentHp)>0&&unit.state!=='死亡';
 const card=(title,body,attribute='')=>`<section class="v39-test-base-card" ${attribute}><h4>${esc(title)}</h4>${body}</section>`;
 const reasons=rows=>(rows||[]).length?`<p>${rows.map(esc).join(' / ')}</p>`:'';

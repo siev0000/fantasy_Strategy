@@ -1,10 +1,10 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import { showV39Feedback } from "../ui/v39-feedback.js";
 import { isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import {isV39UnitRecoveryWaiting,normalizeV39RecoveryWaitPercent} from '../../lib/v39-recovery-wait.js';
 import {isV39UnitWaiting,resolveV39UnitWaitUpdate} from '../../lib/v39-unit-action-rules.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 function showMessage(message) {
   showV39Feedback(message, { banner:true });

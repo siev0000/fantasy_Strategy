@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {getV39OfferingPopulationSources,inspectV39SpecialVillageReincarnation,resolveV39SpecialVillage} from '../../lib/v39-special-villages.js';
 import {isV39VillageContactUnit} from '../../lib/v39-village-contacts.js';
 import { renderV39UnitSkills } from "./v39-unit-skills.js";
@@ -26,6 +27,7 @@ let detailTab = "status";
 let pinnedResistanceElement = null;
 let expandedSkillName = "";
 let equipmentMessage = "";
+let classAcquisition = null;
 let pendingRender = 0;
 let rosterView = null;
 const renderedMarkup = new WeakMap();
@@ -92,7 +94,6 @@ function updateList(host, entries) {
 }
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const escapeHtml = (value) => text(value)
   .replaceAll("&", "&amp;")
   .replaceAll("<", "&lt;")
@@ -155,6 +156,17 @@ function equipmentPanel(unit) {
     </section><output class="v39-char-note" aria-live="polite">${escapeHtml(equipmentMessage)}</output>
   </div>`;
 }
+function classAcquisitionSummary(unit) {
+  if (classAcquisition?.unitId !== unit.id) return "";
+  const {previousClassName,previousClassLevel,className,classLevel,newSkills} = classAcquisition;
+  const skills = newSkills.map(name=>`<li>${escapeHtml(name)}</li>`).join("");
+  return `<section class="v39-char-acquisition-result" role="status" aria-atomic="true">
+    <h4>${escapeHtml(className)}を獲得</h4>
+    <p>${escapeHtml(previousClassName)} Lv${previousClassLevel} ＋ ${escapeHtml(className)} Lv${classLevel}</p>
+    ${skills ? `<strong>新しく習得したスキル</strong><ul>${skills}</ul>` : "<p>今回の新規習得スキルなし</p>"}
+  </section>`;
+}
+
 function growthPanel(unit) {
   if(storageOf(unit))return `<div class="v39-char-detail-scroll"><h4>成長</h4>${renderV39UnitGrowth(unit)}<p class="v39-char-note">保管中は閲覧のみです。</p></div>`;
   const state=window.getV39GameState({includeWorlds:false}),options=getV39ClassPromotionOptions(state,state.activePlayerId,unit);
@@ -182,6 +194,7 @@ function growthPanel(unit) {
     ...races.filter(option=>!option.available).map(option=>({name:option.targetRace,reasons:option.reasons}))]
     .map(option=>`<details class="v39-char-promotion"><summary><b>${escapeHtml(option.name)}</b></summary><p>${escapeHtml(option.reasons.join(' / '))}</p></details>`).join('');
   return `<div class="v39-char-detail-scroll">
+    ${classAcquisitionSummary(unit)}
     <button type="button" class="v39-char-promotion-option" data-v39-base-class-acquire ${canAcquireBase?'':'disabled'}>新規獲得</button>
     <h4>獲得可能なクラス・種族</h4>
     ${classRows+raceRows||'<p class="v39-char-note">現在取得できる候補はありません。</p>'}
@@ -339,6 +352,7 @@ function openCharacterModal(options={}) {
     if(settlement)settlement.hidden=true;
   }
   if(options.tab&&['character','squad','create','corpse','dead'].includes(options.tab))activeTab=options.tab;
+  if (!modal.classList.contains("open")) classAcquisition = null;
   modal.classList.add("open");
   render();
   return true;
@@ -360,6 +374,9 @@ function installStyles() {
     #characterModal .v39-char-squad-header{display:flex;justify-content:space-between;align-items:center;gap:6px}
     #characterModal .v39-char-group-heading{font:inherit;min-height:30px;padding:4px 0;border:0;border-bottom:1px solid #40575e;background:transparent;color:#a8dfe5;text-align:left;overflow-wrap:anywhere}
     #characterModal button.v39-char-promotion-option{width:100%;display:grid;gap:3px;text-align:left;padding:7px;margin-bottom:4px;background:#18343c;color:#eef5f3;border:1px solid #53717c;border-radius:6px;cursor:pointer} #characterModal button.v39-char-promotion-option:is(:hover,:focus-visible){background:#25464d;border-color:#8dcfd1}
+    #characterModal .v39-char-acquisition-result{margin-bottom:8px;padding:8px;border:1px solid #78ccc9;border-radius:6px;background:#18343c;color:#eef5f3;overflow-wrap:anywhere}
+    #characterModal .v39-char-acquisition-result p,#characterModal .v39-char-acquisition-result ul{margin:4px 0}
+    #characterModal .v39-char-acquisition-result ul{padding-inline-start:20px}
     #characterModal .v39-char-promotion{border-bottom:1px solid #40575e;padding:5px 0}
     #characterModal .v39-char-promotion summary{cursor:pointer;padding:5px 0;overflow-wrap:anywhere}
     #characterModal .v39-char-promotion summary span{display:block;color:#a9bbbf;font-size:var(--font-secondary)}
@@ -505,9 +522,14 @@ function install() {
           const current=window.getV39GameState();
           if(current.activePlayerId!==playerId||current.timeline?.turnNumber!==turn)return;
           const result=acquireV39UpperClass(current,playerId,unitId,className,{baseAcquisition});
-          equipmentMessage=result.ok?result.message:result.reason;
+          classAcquisition=result.ok?result.acquisition:null;
+          equipmentMessage=result.ok?"":result.reason;
           if(result.ok)window.setV39GameState({players:result.state.players},{reason:'class-promotion'});
           window.refreshV39SquadDerivedUI?.();render();
+          if(result.ok){
+            const panel=document.querySelector("#characterModal .v39-char-acquisition-result")?.parentElement;
+            if(panel)panel.scrollTop=0;
+          }
         }});
       return;
     }

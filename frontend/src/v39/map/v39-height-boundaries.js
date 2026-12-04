@@ -1,41 +1,12 @@
-import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
+import { activeFieldScene as activeScene } from "./v39-field-scene.js";
+import { flatHexPoints as hexPoints } from "../../lib/field-tile-geometry.js";
+
 import { cacheStaticGraphicsLayer, removeStaticGraphicsCache } from "./v39-static-graphics-cache.js";
 
 const LAYER_NAME = "v39-height-boundary-layer";
 const RETRY_MS = 16;
 const RETRY_LIMIT = 180;
 let renderRequestId = 0;
-
-function tileMetrics() {
-  const width = Number(HEX_TILE_CONFIG?.width) || 40;
-  const height = Number(HEX_TILE_CONFIG?.height) || 48;
-  const rowStep = Number(HEX_TILE_CONFIG?.rowStep) || 36;
-  const oddRowOffsetX = Number(HEX_TILE_CONFIG?.oddRowOffsetX) || width / 2;
-  return { width, height, rowStep, oddRowOffsetX };
-}
-
-function hexPoints(x, y) {
-  const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
-  const halfW = width / 2;
-  const upperY = height - rowStep;
-  const lowerY = rowStep;
-  const left = (x * width) + (y % 2 === 1 ? oddRowOffsetX : 0);
-  const top = y * rowStep;
-  return [
-    left + halfW, top,
-    left + width, top + upperY,
-    left + width, top + lowerY,
-    left + halfW, top + height,
-    left, top + lowerY,
-    left, top + upperY
-  ];
-}
-
-function activeScene() {
-  const game = window.__v39FieldRuntime?.game;
-  const scenes = game?.scene?.getScenes?.(true) || [];
-  return scenes.find(scene => scene?.sys?.isActive?.() !== false) || scenes[0] || null;
-}
 
 function destroyOldLayer(scene) {
   for (const child of [...(scene?.children?.list || [])]) {

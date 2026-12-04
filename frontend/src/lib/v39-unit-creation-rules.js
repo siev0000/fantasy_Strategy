@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { getGameDataRows } from "./game-data-registry.js";
 import { resolveCurrentResearchLevel } from "./research-progress.js";
 import { normalizeV39Village, FOOD_RESOURCE_KEYS, MATERIAL_RESOURCE_KEYS } from "./v39-economy-rules.js";
@@ -17,7 +18,6 @@ import {getV39CountryBonuses} from './v39-country-bonuses.js';
 import {resolveV39CitySpecializationModifiers} from './v39-city-specialization-rules.js';
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 export function getV39UnitCreationCost(count = 1) {
   const row = getGameDataRows("消費量").find(item => text(item?.種別) === "ユニット作成" && number(item?.Lv, 1) === 1) || {};

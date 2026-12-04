@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from "../../lib/escape-html.js";
 import {availableSpy,continueSpy,dispatchSpy,publicizeSpy,recallSpy,spyBalance,spyDestinations,spySubjectOptions,spyMissionNames} from "../../lib/v39-spy-operations.js";
 import {readV39ItemListAction,renderV39ItemListScreen1} from "../ui/v39-item-list-screen-1.js";
 import {updateV39RetainedMarkup} from "../ui/v39-retained-markup.js";
@@ -32,7 +33,6 @@ const missionDescriptions={
   軍隊潜入:"対象拠点で新しい軍隊の編成を待ちます。潜入に成功すると、その軍隊に同行しながら所属ユニットの情報を取得できます。"
 };
 const read=()=>window.getV39GameState({includeWorlds:false});
-const escape=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const ap=u=>Number(u.ap??u.currentAp)||0;
 const options=pairs=>pairs.map(([value,label])=>({value,label}));
 const sameLabels=values=>values.map(value=>({value,label:value}));

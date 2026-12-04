@@ -91,6 +91,9 @@
   grid-template-rows: minmax(0, 55fr) minmax(0, 45fr);
 }
 
+#equipmentModal .v39-equip-craft-layout { grid-template-rows: auto minmax(0, 55fr) minmax(0, 45fr); }
+#equipmentModal .v39-equip-craft-selection { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+#equipmentModal .v39-equip-craft-selection button { display:inline-flex; align-items:center; gap:6px; }
 #equipmentModal :is(.v39-equip-inventory, .v39-equip-craft-layout) > * { overscroll-behavior: contain; }
 
 #equipmentModal .v39-equip-inventory-stock {

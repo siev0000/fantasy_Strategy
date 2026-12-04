@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { getGameDataRows } from "./game-data-registry.js";
 import {V39_PRESERVED_FOOD_RULE,isV39PreservedFood,roundV39FoodStock} from './v39-preserved-food-rules.js';
 import {resolveV39RaceDefinition} from './v39-race-definitions.js';
@@ -7,7 +8,6 @@ const POPULATION_GROWTH_COST_SCALE = 0.2;
 export const FOOD_SUBSTITUTE_MULTIPLIER = 1.2;
 
 const text = value => String(value ?? "").trim();
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const round1 = value => Math.round(number(value) * 10) / 10;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 

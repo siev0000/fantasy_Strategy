@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {renderV39ResourceIcon} from "../ui/v39-resource-item-icon.js";
 import {getGameDataRows} from '../../lib/game-data-registry.js';
 import {FOOD_RESOURCE_KEYS,MATERIAL_RESOURCE_KEYS,ECONOMY_GAIN_SCALE,collectV39TerritoryTileIncome,resolveV39FacilityEffectsAtTile} from '../../lib/v39-economy-rules.js';
@@ -7,7 +8,6 @@ import {resolveV39CitySpecializationModifiers} from '../../lib/v39-city-speciali
 import {resolveV39SpecialtyFoodBonuses,v39SpecialtyDefinitions} from '../../lib/v39-specialty-rules.js';
 import {resolveV39ResourceIcon} from '../../lib/resource-icon-glyphs.js';
 
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=value=>Number(value)||0,round=value=>Math.round(n(value)*10)/10;
 const bags=bag=>Object.fromEntries(Object.entries(bag).filter(([,value])=>n(value)>0));
 

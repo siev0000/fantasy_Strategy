@@ -1,3 +1,4 @@
+import {getGameAudioController} from "../../lib/audio-player.js";
 import { getV39EquipmentSlotCandidates, normalizeV39EquipmentItem, canV39ChangeUnitEquipmentSlot } from "../../lib/v39-equipment-rules.js";
 import { isV39SupportSkill, resolveAttackApCost, resolveAttackPower, resolveAttackRange, resolveAttackRows } from "../../lib/v39-combat-engine.js";
 import { resolveV39CurrentUnitAbilities } from "../../lib/v39-current-unit-abilities.js";
@@ -186,8 +187,8 @@ function render(dialog, c) {
           `<button type="button" data-equipment-comparison-tab="${key}">${label}</button>`).join("")}</div>
         <div class="v39-picker-comparison-content"></div>
       </section></div>
-    <output aria-live="polite"></output><footer><button type="button" data-equipment-picker-close>戻る</button>
-      <button type="button" data-equipment-picker-confirm>決定</button></footer>`;
+    <output aria-live="polite"></output><footer><button type="button" data-equipment-picker-close data-audio-se="actionCancel">キャンセル</button>
+      <button type="button" data-equipment-picker-confirm data-audio-se="off">決定</button></footer>`;
   updateComparison(dialog, c);
 }
 
@@ -209,6 +210,7 @@ export function openV39EquipmentPicker(unitId, slot, onChanged, {draft} = {}) {
     dialog.setAttribute("aria-labelledby","v39-equipment-picker-title");
     document.body.appendChild(dialog);
     dialog.addEventListener("keydown", event => { if (event.key === "Escape") event.stopPropagation(); });
+    dialog.addEventListener("cancel", () => { if (selection) getGameAudioController().playSe("actionCancel"); });
     dialog.addEventListener("close", () => { if (!dialog.open) selection = null; });
     dialog.addEventListener("change", event => {
       const target = event.target;
@@ -247,9 +249,13 @@ export function openV39EquipmentPicker(unitId, slot, onChanged, {draft} = {}) {
         const callback = selection.onChanged;
         const draft = selection.draft;
         dialog.close();
-        if (draft) callback?.(row?.key);
+        if (draft) {
+          callback?.(row?.key);
+          getGameAudioController().playSe("confirm");
+        }
         else {
           window.setV39GameState?.({players:result.state.players},{reason:"equipment-updated"});
+          getGameAudioController().playSe("equipmentChange");
           callback?.();
         }
       }

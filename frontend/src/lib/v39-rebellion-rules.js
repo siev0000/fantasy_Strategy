@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "./finite-number.js";
 import { applyV39DerivedCharacterData } from "../v39/unit/v39-character-derived-rules.js";
 import { getGameDataRows } from "./game-data-registry.js";
 import { V39_CIVIC_BALANCE } from "./v39-gameplay-balance.js";
@@ -5,7 +6,6 @@ import {getV39ConditionEventRules,getV39ConditionEffect,matchesV39SettlementCond
 import { rescaleV39PopulationGrowthForPopulationChange } from "./v39-population-economy.js";
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
 
 function rebellionRace(populationByRace = {}) {

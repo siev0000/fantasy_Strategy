@@ -1,5 +1,6 @@
+import { tileMetrics, tileCenter, hexPoints } from "../../lib/field-tile-geometry.js";
 import {formatV39MoveSummary} from "./v39-move-confirmation.js";
-import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
+
 import {getV39ActionBlock} from '../../lib/v39-control-status.js';
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
 import { showV39Feedback } from "../ui/v39-feedback.js";
@@ -35,39 +36,6 @@ function integer(value, fallback = 0) {
 
 function coordKey(x, y) {
   return `${integer(x)},${integer(y)}`;
-}
-
-function tileMetrics() {
-  const width = Number(HEX_TILE_CONFIG?.width) || 40;
-  const height = Number(HEX_TILE_CONFIG?.height) || 48;
-  const rowStep = Number(HEX_TILE_CONFIG?.rowStep) || 36;
-  const oddRowOffsetX = Number(HEX_TILE_CONFIG?.oddRowOffsetX) || width / 2;
-  return { width, height, rowStep, oddRowOffsetX };
-}
-
-function hexPoints(x, y) {
-  const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
-  const halfW = width / 2;
-  const upperY = height - rowStep;
-  const lowerY = rowStep;
-  const left = (x * width) + (y % 2 === 1 ? oddRowOffsetX : 0);
-  const top = y * rowStep;
-  return [
-    { x:left + halfW, y:top },
-    { x:left + width, y:top + upperY },
-    { x:left + width, y:top + lowerY },
-    { x:left + halfW, y:top + height },
-    { x:left, y:top + lowerY },
-    { x:left, y:top + upperY }
-  ];
-}
-
-function tileCenter(x, y) {
-  const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
-  return {
-    x: (x * width) + (y % 2 === 1 ? oddRowOffsetX : 0) + width / 2,
-    y: (y * rowStep) + height / 2
-  };
 }
 
 function activeRuntime() {

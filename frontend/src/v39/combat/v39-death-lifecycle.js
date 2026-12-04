@@ -1,3 +1,4 @@
+import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {releaseV39DestroyedGolemPilots} from '../../lib/v39-golem-boarding.js';
 import { getSelectedSettlement } from "../../lib/settlement-state.js";
 import {isV39Undead,resolveV39CorpseKind} from '../../lib/v39-corpse-types.js';
@@ -28,7 +29,6 @@ import {
 const DEAD_UNIT_FIELD_TIMEOUT_TURNS = DEFAULT_CORPSE_FIELD_TURNS;
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
-const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const coordKey = (unit) => `${Math.floor(number(unit?.x))},${Math.floor(number(unit?.y))}`;
 const isDead = (unit) => text(unit?.state) === "死亡" || number(unit?.hp, unit?.currentHp) <= 0;
 

@@ -1,3 +1,4 @@
+import { escapeHtml as escape } from "../../lib/escape-html.js";
 import { getV39SpecialtyEntries, getV39SpecialtyAccess, isV39HarvestResource, resolveV39SpecialResourceHarvestRule } from "../../lib/v39-specialty-rules.js";
 import {renderV39ScreenIcon} from "./v39-screen-icons.js";
 import {renderV39ResourceItemSprite} from "./v39-resource-item-icon.js";
@@ -6,8 +7,6 @@ import { getSelectedSettlement } from "../../lib/settlement-state.js";
 let opened = false;
 let ownerId = "";
 let selectedTab = "stock";
-const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
-
 function renderPanel() {
   let panel = document.getElementById("v39-specialty-panel");
   if (!panel) {

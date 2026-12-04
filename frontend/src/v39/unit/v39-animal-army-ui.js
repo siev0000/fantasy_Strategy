@@ -1,10 +1,10 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {getV39AnimalArmyEntries,getV39AnimalArmyMemberUnits,inspectV39AnimalArmyUnit,inspectV39AnimalArmyCandidate,editV39AnimalArmy} from '../../lib/v39-animal-army.js';
 import {isV39AnimalArmy,isV39OrdinaryAnimal,V39_ANIMAL_ARMY_SETTINGS as settings} from '../../lib/v39-animal-army-profile.js';
 import {resolveV39AnimalArmyProgress} from '../../lib/v39-unit-experience.js';
 import {renderV39UnitCard} from './v39-unit-card.js';
 import './v39-animal-army-ui.css';
 
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let session=null,lock=null;
 export function renderV39AnimalArmyControls(unit) {
   if(!isV39OrdinaryAnimal(unit))return '';

@@ -1,9 +1,9 @@
+import { escapeHtml as escape } from "../../lib/escape-html.js";
 import {advanceV39SquadRallies,orderV39SquadMovement,v39SquadMoveMode,v39SquadMoveLabel,v39SquadAutomaticDuty} from '../../lib/v39-squad-coordination.js';
 import {getV39GolemBoardingTargets,GOLEM_BOARD_AP,isV39GolemPilot,operateV39GolemBoarding} from '../../lib/v39-golem-boarding.js';
 import {playV39UnitMovementPath} from './v39-unit-movement.js';
 import './v39-squad-coordination-ui.css';
 
-const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 let picking=null;
 window.addEventListener('v39:basic-action-changed',event=>{
   if(event.detail?.key!=='v39-basic-coordination')picking=null;

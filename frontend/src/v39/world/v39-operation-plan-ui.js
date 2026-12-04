@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {isV39TerritoryPhase,usesV39OperationPhases} from '../../lib/v39-operation-phases.js';
 import {editV39OperationPlan} from '../../lib/v39-operation-plans.js';
 import {getFactionSettlements} from '../../lib/settlement-state.js';
@@ -6,7 +7,6 @@ import {resolveV39ConstructionMaterials} from '../../lib/v39-construction-materi
 import {v39WallEdgeKey} from '../../lib/v39-wall-edges.js';
 import {renderV39ResourceIcon} from '../ui/v39-resource-item-icon.js';
 import {V39_SCREEN_HELP_COPY} from '../ui/v39-screen-help-copy.js';
-const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 export const V39_TERRITORY_GUIDE_STEPS=['expansion','construction','units'];
 const guideTitles=['領土拡張','土地開発','ユニット追加'];
 let completedGuideStep='';
