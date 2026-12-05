@@ -8,6 +8,7 @@ import {hasV39MonsterSheetFrame,resolveMonsterSheetArtwork} from './monster-shee
 import {canV39SpeciesBecomeUndead} from './v39-undead-species-rules.js';
 import {V39_CLASS_PROGRESSION_BALANCE} from './v39-gameplay-balance.js';
 import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-rules.js';
+import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
 
 const text=value=>String(value??'').trim();
 const fail=reason=>({ok:false,reason});
@@ -17,6 +18,15 @@ const spiritMutations = {
   ウォーターエレメンタル:'シーアニマル',
   エアエレメンタル:'ウィンドアニマル',
   アースエレメンタル:'ストーンアニマル'
+};
+const aptitudeMutations = {
+  FIRE:'フレイムアニマル',
+  ICE:'フロストアニマル',
+  WATER:'シーアニマル',
+  WIND:'ウィンドアニマル',
+  EARTH:'ストーンアニマル',
+  THUNDER:'スパークアニマル',
+  POISON:'ポイズンアニマル'
 };
 const poisonRecipe=gachaRecipes.recipes.find(({id,status})=>id==='animal-poison'&&status==='confirmed');
 const poisonMaterial=poisonRecipe?.materials.find(({type,count})=>type==='class'&&count===1);
@@ -60,7 +70,7 @@ export function getV39GachaThreeMaterialOutcomes(main,recipe) {
   return attributeOutcomes(race,levels,incoming).map(outcome=>({...outcome,id:recipe.id+':'+outcome.id}));
 }
 
-export function getV39GachaFusionOutcomes(main,sub){
+export function getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes=false}={}){
   const race=speciesClass(main);
   const levels=collectV39FusionClassLevels(main);
   if(!race||!levels)return [];
@@ -84,7 +94,20 @@ export function getV39GachaFusionOutcomes(main,sub){
   const poisonClass=poisonRecipe?.result.name;
   const poisonMatches=poisonMaterial?.name===subRace&&canShowFusionVariant(race,poisonClass);
   const incoming=spiritMutations[subRace]||(poisonMatches?poisonClass:null);
-  if(incoming&&registered.has(incoming))outcomes.push(...attributeOutcomes(race,levels,incoming));
+  const attributes=new Set(incoming?[incoming]:[]);
+  if(useMaterialAptitudes){
+    const classes=Object.entries(collectV39FusionClassLevels(sub)||{}).filter(([,level])=>level>0).map(([name])=>name);
+    for(const id of collectV39FusionAptitudes(classes,sub.fusionGrowth?.recipeName)){
+      const attribute=aptitudeMutations[id];
+      if(attribute)attributes.add(attribute);
+    }
+  }
+  const variants=new Map();
+  for(const attribute of attributes){
+    if(!registered.has(attribute)||(useMaterialAptitudes&&!canShowFusionVariant(race,attribute)))continue;
+    for(const outcome of attributeOutcomes(race,levels,attribute))variants.set(outcome.id,outcome);
+  }
+  outcomes.push(...variants.values());
   if(undeadMutations.includes(subRace)&&registered.has(subRace)){
     const hasUndead=undeadMutations.some(name=>levels[name]>0);
     const hasArtwork=canShowFusionVariant(race,subRace);
@@ -106,12 +129,12 @@ export function getV39GachaFusionAppearanceClasses(main,outcome){
       &&canShowFusionVariant(race,name));
 }
 
-export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass){
+export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{targetLevel,requireArtwork=true}={}){
   const race=speciesClass(main);
   const levels=collectV39FusionClassLevels(main);
   const initialBaseLevel=main.fusionGrowth?.baseLevel??(main.raceOnly?levels[race]:main.level);
   const gachaLevelCap=main.fusionGrowth?.gachaLevelCap??resolveV39UnitLevelCap(main);
-  const level=Math.min(gachaLevelCap,Math.max(main.level,...subs.map(unit=>unit.level))+2*subs.length);
+  const level=Math.min(gachaLevelCap,targetLevel??(Math.max(main.level,...subs.map(unit=>unit.level))+2*subs.length));
   const increase=level-main.level;
   if(increase<=0)return main;
   if(outcome.replaceBaseClass){
@@ -124,11 +147,12 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass){
     const totalExp=resolveV39UnitTotalExpForLevel(level,category)+baseExp;
     const {gachaAppearance,...previousGrowth}=main.fusionGrowth??{};
     const next=applyV39DerivedCharacterData({...main,name:className,race:className,className,level,exp:baseExp,totalExp,
+      ...(targetLevel===undefined?{}:{画像ファイル:undefined,画像番号:undefined,imageFile:undefined,imageIndex:undefined,sheetFile:undefined,sheetNumber:undefined,画像シート:undefined}),
       fusionAppearanceClass:'',strongAnimalClassName:'',strongAnimalClassLevel:0,
       prerequisiteClassLevels:Object.fromEntries(Object.entries(nextLevels).filter(([name])=>name!==className)),
       fusionGrowth:{...previousGrowth,recipeName:className,levelsByClass:nextLevels,gachaLevelCap,baseLevel,baseExp,
         baseNeed:resolveV39UnitExpNeed(baseLevel,category)}});
-    if(!resolveMonsterSheetArtwork(next)?.src)return null;
+    if(requireArtwork&&!resolveMonsterSheetArtwork(next)?.src)return null;
     const hp=Math.max(1,Math.floor(next.maxHp*(main.hp??main.currentHp)/Math.max(1,main.maxHp)));
     return {...next,hp,currentHp:hp,status:{...next.status,exp:baseExp,totalExp}};
   }

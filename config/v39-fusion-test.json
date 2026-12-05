@@ -1,11 +1,12 @@
 {
-  "description": "合体専用テストのみ。固定2体を除くレシピ素材は魔獣研究所へ格納する。",
+  "description": "合体専用テストのみ。フィールド配置分を除くレシピ素材は魔獣研究所へ格納する。",
   "minimumCopies": 2,
   "additionalMaterialSpecies": [
     "ライオン", "ゴート", "オウル", "リザード", "モンキー", "フォックス", "タートル", "ディア",
     "ワーム", "ヴェロキラプトル", "ティラノサウロス", "ステゴサウルス", "アンキロサウルス",
     "スピノサウルス", "トリケラトプス", "ブラキオサウルス", "プテラノドン",
-    "サーベルタイガー", "マンモス", "インペリアルマンモス"
+    "サーベルタイガー", "マンモス", "インペリアルマンモス",
+    "フレイムエレメンタル", "マグマゴーレム"
   ],
   "defaultLevel": 10,
   "attributeMaterialLevel": 3,
@@ -40,5 +41,10 @@
   "fixedMaterials": [
     {"id":"fusion-test-horse","race":"ホース","level":5,"x":2,"y":4,"imageFile":"狼・馬_ユニット集.webp","imageIndex":7},
     {"id":"fusion-test-devil","race":"デヴィル","level":6,"x":3,"y":5,"imageFile":"デヴィル_ユニット集.webp","imageIndex":1}
+  ],
+  "additionalFieldMaterials": [
+    {"id":"fusion-test-goat","race":"ゴート","level":10,"x":3,"y":1},
+    {"id":"fusion-test-lizard","race":"リザード","level":10,"x":4,"y":2},
+    {"id":"fusion-test-lion","race":"ライオン","level":10,"x":4,"y":1}
   ]
 }

@@ -37,7 +37,9 @@ window.startV39FusionTest=()=>{
     return {...unit,worldId:'surface',testOnly:true,fusionTestMaterial:true,fusionTestRequirementName:row.race,
       ...(row.imageFile?{画像ファイル:row.imageFile,画像番号:row.imageIndex}:frame?{画像ファイル:frame.fileName,画像番号:frame.slotNumber}:{})};
   };
-  const units=fixture.fixedMaterials.map(makeUnit);for(const unit of units)occupied.add(`${unit.x},${unit.y}`);
+  const units=fixture.fixedMaterials.map(makeUnit);
+  const additionalFieldMaterials=fixture.additionalFieldMaterials.map(makeUnit);
+  for(const unit of [...units,...additionalFieldMaterials])occupied.add(`${unit.x},${unit.y}`);
   const deploymentTile=getHexOffsetNeighbors(actor.x,actor.y).find(tile=>!occupied.has(`${tile.x},${tile.y}`));
   if(deploymentTile)occupied.add(`${deploymentTile.x},${deploymentTile.y}`);
   const corpseTiles=getHexOffsetNeighbors(actor.x,actor.y).filter(tile=>!occupied.has(`${tile.x},${tile.y}`)).slice(0,2);
@@ -70,7 +72,9 @@ window.startV39FusionTest=()=>{
     hp:0,currentHp:0,ap:0,currentAp:0,actionPoint:0,state:'死亡',deadExpireTurn:state.timeline.turnNumber+30,mausoleumTestCorpse:true},
     reason:'霊廟保管',storedAtTurn:state.timeline.turnNumber,storedAtMs:Date.now(),corpseStorage:{tileKey:fixture.corpseStorageFacility.tileKey,
       facilityName:fixture.corpseStorageFacility.name,worldId:'surface',remainingTurns:30}}));
-  const fixedIds=new Set(fixture.fixedMaterials.map(row=>row.id)),activeMaterials=units.filter(unit=>fixedIds.has(unit.id));
+  units.push(...additionalFieldMaterials);
+  const fixedIds=new Set([...fixture.fixedMaterials,...fixture.additionalFieldMaterials].map(row=>row.id));
+  const activeMaterials=units.filter(unit=>fixedIds.has(unit.id));
   const facilityStorage=units.filter(unit=>!fixedIds.has(unit.id)).map(unit=>{
     return {unit:{...unit,x:storageX,y:storageY,position:[storageX,storageY]},tileKey,facilityName,worldId:'surface',runtimeByKey:{}};
   });

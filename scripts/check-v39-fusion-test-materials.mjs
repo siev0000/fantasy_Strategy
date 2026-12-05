@@ -47,7 +47,7 @@ try{
       recipeCount:recipes.length,normalRecipes:rules.getV39FusionRecipes(normal).map(r=>r.状態),checks};
   });
   assert(result.fixture.ok);assert(result.unitCount>=60);assert(result.speciesCount>=25);
-  assert(result.storedValid&&result.storageSaved,JSON.stringify({valid:result.storedValid,saved:result.storageSaved}));assert.equal(result.fixture.storedMaterialCount,result.unitCount-2);assert.equal(result.fixture.fieldMaterialCount,2);
+  assert(result.storedValid&&result.storageSaved,JSON.stringify({valid:result.storedValid,saved:result.storageSaved}));assert.equal(result.fixture.storedMaterialCount,result.unitCount-5);assert.equal(result.fixture.fieldMaterialCount,5);
   assert.equal(result.baselineTerritory,7,'shared expedition fixture keeps original initial territory');
   assert(result.fixture.territoryCount>80&&result.allInTerritory&&result.foreignPreserved&&result.territorySaved);
   assert(result.positionsUnique&&result.idsUnique&&result.allEligible);

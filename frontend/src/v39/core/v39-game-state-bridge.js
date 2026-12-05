@@ -559,6 +559,7 @@ function resetFactionForNewLocalSession(factionState = {}) {
     unitTrainingQueue:[],
     soulStorage:[],
     facilityStorage:[],
+    discoveredFusionKeys:[],
     recruitInstructorByTile:{},
     recruitInstructorTransfers:{},
     selectedSettlementId:"",

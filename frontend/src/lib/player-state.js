@@ -91,6 +91,7 @@ export function createPlayerFactionState(source = {}, ownerPlayerId = "") {
     deadUnitReserve: Array.isArray(source?.deadUnitReserve)?structuredClone(source.deadUnitReserve):[],
     soulStorage: cloneRows(source?.soulStorage),
     facilityStorage: Array.isArray(source?.facilityStorage)?structuredClone(source.facilityStorage):[],
+    discoveredFusionKeys: Array.isArray(source?.discoveredFusionKeys)?[...new Set(source.discoveredFusionKeys.filter(key=>typeof key==='string'&&key))]:[],
     facilitySummonsBySlot:source?.facilitySummonsBySlot?structuredClone(source.facilitySummonsBySlot):{},
     logisticsRoutes:Array.isArray(source?.logisticsRoutes)?structuredClone(source.logisticsRoutes):[],
     deathHistory: cloneRows(source?.deathHistory),

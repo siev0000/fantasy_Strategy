@@ -17,7 +17,7 @@ export function renderV39ItemListScreen3({
   const headingId = escapeHtml(titleId);
   if (recipes) {
     return `<section class="fusion-recipe-picker v39-item-list-screen-3" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
-      <header><h3 id="${headingId}">${escapeHtml(title)}</h3>${actionButton(closeAction)}</header>
+      <header><h3 id="${headingId}">${escapeHtml(title)}</h3>${actionButton(closeAction)}</header>${controls}
       <div class="fusion-recipe-list">${recipes.map(recipe => {
         const content = `${recipe.preview}<span><strong>${escapeHtml(recipe.label)}</strong>${recipe.notes.map(note => `<small>${escapeHtml(note)}</small>`).join("")}</span>`;
         return recipe.readOnly ? `<div class="fusion-recipe-card">${content}</div>`
