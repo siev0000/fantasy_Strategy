@@ -2,6 +2,7 @@ import { toFiniteNumber as number } from "./finite-number.js";
 import {getV39ActionBlock,standUpV39Unit} from './v39-control-status.js';
 import { isV39SupportSkill, resolveActionSkillRows, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "./v39-combat-engine.js";
 import { getHexDistance, getHexNeighborCoords } from "./hex-grid.js";
+import {resolveV39AttackCooldownDeadline} from "./v39-body-weapon-rules.js";
 import {v39HazardRiskAt} from './v39-hazard-zones.js';
 import { hasV39CaveLineOfSight, isV39UnitInWorld } from "./v39-cave-spatial-rules.js";
 import { isDetectedByScout, resolveDetectionGroupSense, resolveDetectionScoutValue, resolveV39UnitVisionRange } from "./v39-detection-rules.js";
@@ -311,7 +312,7 @@ function rebelTerritoryPlan(state, mapData, enemy, turnNumber) {
   const cooldowns = state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(enemy.id)] || {};
   const skillRows = resolveAttackRows(enemy).filter(skillRow => !isV39SupportSkill(skillRow, enemy)
     && resolveAttackApCost(skillRow, enemy) <= number(enemy?.ap)
-    && remainingV39Turns(cooldowns[text(skillRow?.名前)], turnNumber) <= 0);
+    && remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber) <= 0);
   const skillRow = chooseDeterministically(skillRows, enemy.id, turnNumber);
   return skillRow
     ? { type:"attack-territory", enemyId:text(enemy.id), turnNumber, tileKey:target.key, skillRow, skillName:text(skillRow?.名前), requiresSync:true, enemyPatch:{ fleeState:null, fleeDecisionMade:true } }
@@ -479,7 +480,7 @@ function attackSkillsFor(state, enemy, target, turnNumber, mapData) {
     && resolveAttackRange(skillRow, enemy, mapData) >= targetDistance
     && getV39UnitFootprint(enemy,mapData,state).some(from=>getV39UnitFootprint(target,mapData,state)
       .some(to=>hasV39CaveLineOfSight(mapData,from,to)))
-    && remainingV39Turns(cooldowns[text(skillRow?.名前)], turnNumber) <= 0);
+    && remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber) <= 0);
 }
 
 export function inspectEnemyAiState(state, enemyId, turnNumber, mapData = null) {

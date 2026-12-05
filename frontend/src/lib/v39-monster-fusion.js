@@ -16,7 +16,7 @@ import {resolveV39FusionRequirementNames} from './v39-fusion-material-types.js';
 import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
 import {getV39GachaDisallowedJobs} from './v39-gacha-job-rules.js';
-import {gachaAdaptiveSlimeRecipe,gachaClassReplacementRecipes,getV39GachaBaseClassOutcomes,getV39GachaDedicatedRecipes,hasV39GachaFusionReplacement} from './v39-gacha-fusion-recipes.js';
+import {gachaAdaptiveSlimeRecipe,gachaClassReplacementRecipes,getV39GachaBaseClassOutcomes,getV39GachaDedicatedRecipes,getV39SlimeEvolutionOutcomes,hasV39GachaFusionReplacement} from './v39-gacha-fusion-recipes.js';
 
 export const V39_GACHA_EXP_FUSION_ID = 'gacha-exp-fusion';
 export const V39_EVOLUTION_FUSION_ID = 'evolution-fusion';
@@ -218,7 +218,8 @@ export function getV39EvolutionFusionOutcomes(state,main,sub){
   }).map(recipe=>({id:v39FusionResultKey(recipe.合成結果),label:recipe.合成結果,className:recipe.合成結果,replaceBaseClass:true}));
   const variants=getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes:true}).filter(outcome=>outcome.id!=='base')
     .map(outcome=>({...outcome,key:`variant:${main.race}:${outcome.className}`}));
-  return [...new Map([...variants,...species].map(outcome=>[outcome.id,{...outcome,key:outcome.key||outcome.id,targetLevel}])).values()];
+  const slime=getV39SlimeEvolutionOutcomes(main,sub).map(outcome=>({...outcome,key:v39FusionResultKey(outcome.className)}));
+  return [...new Map([...variants,...species,...slime].map(outcome=>[outcome.id,{...outcome,key:outcome.key||outcome.id,targetLevel}])).values()];
 }
 
 function inspectEvolutionFusion(state,{playerId,actorId,mode,skillName,materialIds,outcomeId}){
@@ -226,7 +227,7 @@ function inspectEvolutionFusion(state,{playerId,actorId,mode,skillName,materialI
   const all=getV39FusionMaterials(access.faction);
   const materials=materialIds.map(id=>all.find(unit=>unit.id===id));
   const [main,sub]=materials;
-  const reasons=[...access.reasons];
+  const reasons=[];
   if(materials.length!==2||!main||!sub)reasons.push('進化させる個体と素材を選んでください');
   if(main?.soulStored||main?.facilityStored)reasons.push('進化させる個体は地上に配置してください');
   if(main&&main.id===sub?.id)reasons.push('同じユニットは選べません');
@@ -239,7 +240,8 @@ function inspectEvolutionFusion(state,{playerId,actorId,mode,skillName,materialI
   if(outcome&&!preview?.derivedCharacter?.ok)reasons.push('進化後の能力を計算できません');
   if(preview)preview={...preview,fusionGrowth:{...preview.fusionGrowth,discoveryKey:outcome.key}};
   return {...access,recipe:{id:V39_EVOLUTION_FUSION_ID,合成結果:outcome?.label},slots:['進化対象','素材'],materials,outcomes,outcome,preview,
-    discoveryKey:outcome?.key,reasons:[...new Set(reasons)],available:!reasons.length};
+    discoveryKey:outcome?.key,accessReasons:access.reasons,reasons:[...new Set([...access.reasons,...reasons])],
+    available:!access.reasons.length&&!reasons.length};
 }
 
 export function getV39AvailableGachaFusionRecipes(state,playerId,roster){

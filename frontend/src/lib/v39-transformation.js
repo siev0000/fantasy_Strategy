@@ -1,4 +1,5 @@
 import {applyV39SizChangeToDerived} from './v39-siz-status-rules.js';
+import {resolveV39BodyType} from './v39-body-types.js';
 
 const text=value=>String(value??'').trim();
 const positive=value=>Number.isFinite(Number(value))&&Number(value)>0?Number(value):null;
@@ -15,7 +16,7 @@ export function resolveV39TransformationSpec(skillRow={}) {
   const fixed=positive(skillRow.変身SIZ);
   const multiplier=positive(skillRow.変身SIZ倍率);
   const sizeSpec=fixed&&multiplier?null:fixed?{mode:'fixed',value:fixed}:multiplier?{mode:'multiplier',value:multiplier}:null;
-  return {form,appearance,sizeSpec};
+  return {form,appearance,sizeSpec,bodyType:resolveV39BodyType(skillRow.変身体分類)};
 }
 
 export function resolveV39TransformedSiz(baseSiz,sizeSpec){

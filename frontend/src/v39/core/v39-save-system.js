@@ -322,6 +322,10 @@ function installSettingsUi() {
       <p>共通式の最終HPダメージに適用します。属性威力による災害被害も対象。初期1.5倍。武器威力や能力成長は変更しません。</p>
       <p id="v39-combat-setting-note"></p>
     </section>
+    <section><h3>通常反撃</h3>
+      <label><input id="v39-normal-counterattacks" type="checkbox"> 有効にする</label>
+      <p>初期OFF。有効にすると、武器反撃・肉体反撃の効果を持つユニットが通常攻撃で反撃できます。</p>
+    </section>
     <section><h3>戦闘カウンター</h3>
       <label>保持ターン <input id="v39-skill-counter-hold" type="number" min="${V39_SKILL_COUNTER_HOLD.最小}" max="${V39_SKILL_COUNTER_HOLD.最大}" step="1"> T</label>
       <p>攻撃した・されたターンを除き、自分のターン終了時に数えます。新しい設定は次のターン終了から適用します。</p>
@@ -359,6 +363,7 @@ function installSettingsUi() {
   const detectionInput=document.getElementById('v39-detection-scout-bonus');
   const damageInput=document.getElementById('v39-combat-damage-multiplier');
   const counterHoldInput=document.getElementById('v39-skill-counter-hold');
+  const normalCounterInput=document.getElementById('v39-normal-counterattacks');
   const syncSoulSettings=()=>{
     const access=window.getV39CombatSettingsAccess?.()||{multiplayer:false,canEdit:true};
     const settings=normalizeV39SoulAppSettings(window.getV39GameSettings?.());
@@ -388,6 +393,8 @@ function installSettingsUi() {
     const access=window.getV39CombatSettingsAccess?.()||{multiplayer:false,canEdit:true};
     damageInput.disabled=!access.canEdit||!!window.isV39MapInputLocked?.();
     counterHoldInput.disabled=damageInput.disabled;
+    normalCounterInput.disabled=damageInput.disabled;
+    normalCounterInput.checked=window.getV39GameSettings?.()?.normalCounterattacksEnabled===true;
     if(document.activeElement!==counterHoldInput||access.multiplayer)counterHoldInput.value=normalizeV39SkillCounterHoldTurns(window.getV39GameSettings?.()?.skillCounterHoldTurns);
     if(document.activeElement!==damageInput||access.multiplayer)damageInput.value=normalizeV39DamageMultiplier(window.getV39GameSettings?.()?.combatDamageMultiplier);
     document.getElementById('v39-combat-setting-note').textContent=access.multiplayer
@@ -407,6 +414,12 @@ function installSettingsUi() {
     if(window.setV39SkillCounterHoldTurns)window.setV39SkillCounterHoldTurns(value);
     else window.setV39GameState({gameSettings:{...window.getV39GameSettings(),skillCounterHoldTurns:value}},{reason:'skill-counter-setting',returnState:false});
     counterHoldInput.value=value;
+  });
+  normalCounterInput.addEventListener('change',()=>{
+    if(normalCounterInput.disabled||window.isV39MapInputLocked?.())return;
+    const normalCounterattacksEnabled=normalCounterInput.checked;
+    if(window.setV39NormalCounterattacksEnabled)window.setV39NormalCounterattacksEnabled(normalCounterattacksEnabled);
+    else window.setV39GameState({gameSettings:{...window.getV39GameSettings(),normalCounterattacksEnabled}},{reason:'normal-counter-setting',returnState:false});
   });
   for(const name of ['v39:game-state-changed','v39:shared-rule-settings-changed','v39:map-input-lock-changed'])window.addEventListener(name,syncCombatSetting);
   syncCombatSetting();

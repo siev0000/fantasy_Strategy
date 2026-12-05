@@ -268,8 +268,10 @@ function syncSharedDetectionSetting(){
     const current=window.getV39GameSettings?.();
     const damage=normalizeV39DamageMultiplier(setup.gameSettings?.combatDamageMultiplier);
     const hold=normalizeV39SkillCounterHoldTurns(setup.gameSettings?.skillCounterHoldTurns);
+    const normalCounterattacksEnabled=setup.gameSettings?.normalCounterattacksEnabled===true;
     const souls=normalizeV39SoulAppSettings(setup.gameSettings);
-    if(current&&(current.detectionScoutBonus!==value||current.combatDamageMultiplier!==damage||current.skillCounterHoldTurns!==hold||Object.keys(souls).some(key=>current[key]!==souls[key])))window.setV39GameState({gameSettings:{...current,...souls,detectionScoutBonus:value,combatDamageMultiplier:damage,skillCounterHoldTurns:hold}},{reason:'multiplayer-rule-settings',returnState:false});
+    const ruleSettings={...souls,detectionScoutBonus:value,combatDamageMultiplier:damage,skillCounterHoldTurns:hold,normalCounterattacksEnabled};
+    if(current&&Object.keys(ruleSettings).some(key=>current[key]!==ruleSettings[key]))window.setV39GameState({gameSettings:{...current,...ruleSettings}},{reason:'multiplayer-rule-settings',returnState:false});
   }
   window.dispatchEvent(new Event('v39:shared-rule-settings-changed'));
 }
@@ -964,6 +966,14 @@ function boot() {
       if(!isHost()||!roomSnapshot.settings?.gameSetup)return false;
       socket?.emit('game:rule-settings',{roomId:roomSnapshot.roomId,detectionScoutBonus:normalizeV39DetectionScoutBonus(value)});
     }else window.setV39GameState({gameSettings:{...window.getV39GameSettings(),detectionScoutBonus:normalizeV39DetectionScoutBonus(value)}},{reason:'detection-setting',returnState:false});
+    return true;
+  };
+  window.setV39NormalCounterattacksEnabled=value=>{
+    const normalCounterattacksEnabled=value===true;
+    if(isConnectedToRoom()){
+      if(!isHost()||!roomSnapshot.settings?.gameSetup)return false;
+      socket?.emit('game:rule-settings',{roomId:roomSnapshot.roomId,normalCounterattacksEnabled});
+    }else window.setV39GameState({gameSettings:{...window.getV39GameSettings(),normalCounterattacksEnabled}},{reason:'normal-counter-setting',returnState:false});
     return true;
   };
   window.setV39SkillCounterHoldTurns=value=>{

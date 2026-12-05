@@ -2,6 +2,7 @@ import {applyV39RestraintPenalties} from './v39-restraint.js';
 import {applyV39ActiveCombatEffects} from './v39-combat-engine.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import {applyV39TransformationPassives} from './v39-passive-rules.js';
+import {resolveV39BodyType,resolveV39UnitBaseBodyType} from './v39-body-types.js';
 const n=value=>Number(value)||0;
 // Shared by combat and ability displays; never writes the stored base values.
 export function resolveV39CurrentUnitAbilities(unit,options={}){
@@ -16,6 +17,7 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
   const active=applyV39ActiveCombatEffects(unit,temporaryEffects?effects.filter(effect=>!effect.expiresAtTurn||effect.expiresAtTurn>turn):[]);
   const transformation=temporaryEffects?effects.find(effect=>effect?.stackGroup==='transformation'&&Number(effect?.expiresAtTurn)>turn):null;
   active.activeTransformationSystem=transformation?.system||'';
+  active.bodyType=resolveV39BodyType(transformation?.bodyType)??resolveV39UnitBaseBodyType(unit);
   active.timedWeaponEnhancements=temporaryEffects?effects.filter(effect=>effect?.skillRow&&(!effect.expiresAtTurn||effect.expiresAtTurn>turn)):[];
   const transformed=temporaryEffects?applyV39TransformationPassives(active):active;
   const penalty=Math.max(0,Math.min(1,n(transformed.starvationPenaltyRate)));

@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "status": "partially-integrated",
   "scope": "gacha-only",
+  "normalSlimeEvolutionRecipeIds": [
+    "slime-poison", "slime-lava", "slime-crystal", "slime-ice", "slime-morph", "slime-grey",
+    "slime-thunder", "slime-metal", "slime-luminous", "slime-blood", "slime-emotion"
+  ],
   "aptitudeMaster": "v39-gacha-fusion-aptitudes.json",
   "legacyRecipeMaster": "v39-gacha-fusion-recipes.json",
   "notes": [

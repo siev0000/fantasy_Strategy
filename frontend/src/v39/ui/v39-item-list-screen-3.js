@@ -12,7 +12,7 @@ function actionButton({attribute, label, ariaLabel, pressed, disabled = false}) 
 export function renderV39ItemListScreen3({
   title, titleId, closeAction, headerAction, caption, recipes, recipeAttribute, preview = "", controls = "", slots = [],
   slotAttribute, candidates = [], candidateAttribute, candidateHeading, candidateScope, emptyText, detail = "",
-  status, actions = []
+  status, actions = [], showCandidates = true
 }) {
   const headingId = escapeHtml(titleId);
   if (recipes) {
@@ -35,10 +35,10 @@ export function renderV39ItemListScreen3({
   return `<section class="v39-item-list-screen-3" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
     <header><h3 id="${headingId}">${escapeHtml(title)}</h3><span>${escapeHtml(caption)}</span>${headerAction ? actionButton(headerAction) : ""}${actionButton(closeAction)}</header>
     ${preview}<div class="fusion-workspace">${controls}${slotBar}
-      <div class="fusion-panes"><div class="fusion-material-pane">
+      <div class="fusion-panes${showCandidates ? "" : " fusion-panes-result"}">${showCandidates ? `<div class="fusion-material-pane">
         <div class="fusion-list-heading">${escapeHtml(candidateHeading)}<small>${escapeHtml(candidateScope)}</small></div>
         <div class="squad-member-list" data-fusion-candidates>${rows || (emptyText ? `<div class="squad-empty">${escapeHtml(emptyText)}</div>` : "")}</div>
-      </div><div class="squad-detail-pane">${detail}</div></div>
+      </div>` : ""}<div class="squad-detail-pane">${detail}</div></div>
     </div>
     <footer><div class="fusion-status" role="status">${escapeHtml(status)}</div>
       <div class="fusion-footer-buttons">${actions.map(actionButton).join("")}</div></footer>

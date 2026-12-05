@@ -6,6 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "check:docs": "node scripts/check-docs.mjs",
+    "check:gacha-save": "node scripts/check-v39-gacha-save.mjs",
     "check:name-generator": "node scripts/check-name-generator.mjs",
     "check:guardian-sheet": "node scripts/check-v39-guardian-sheet.mjs",
     "check:ritual-facilities": "node scripts/check-v39-ritual-facilities.mjs",

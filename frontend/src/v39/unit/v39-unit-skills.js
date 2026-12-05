@@ -8,7 +8,7 @@ import {normalizeV39WeaponGenerationSkill} from "../../lib/v39-generated-weapon.
 import {describeV39SkillCounters,inspectV39SkillCounterRequirements,getV39SkillCounterBlock} from "../../lib/v39-skill-counters.js";
 import {normalizeV39SkillCounterHoldTurns} from "../../lib/v39-combat-settings.js";
 import {resolveV39SpatialDistortionPercent} from '../../lib/v39-spatial-distortion.js';
-import {formatV39SkillCombatValues,resolveSkillBaseState} from '../../lib/skill-power.js';
+import {formatV39SkillCombatValues,resolveSkillBaseGuard,resolveSkillBasePower,resolveSkillBaseState} from '../../lib/skill-power.js';
 import { getV39UnitTestTechniques } from "../../lib/v39-test-skill-rules.js";
 import { inspectV39Passive } from "../../lib/v39-passive-rules.js";
 import {getV39SummonEntries} from "../../lib/v39-summon-rules.js";
@@ -60,13 +60,13 @@ function techniqueIconMarkup(source, iconName) {
   };
 }
 
-function techniqueAccentClass(power, guard, healing) {
+function techniqueAccentClass(power, guard, healing, mixed) {
   const hasPower = Number(power) > 0;
   const hasGuard = Number(guard) > 0;
   const hasHealing = Number(healing) > 0;
-  if (hasPower && hasGuard) return "technique-icon-mixed";
-  if (hasGuard) return "technique-icon-guard";
+  if (mixed) return "technique-icon-mixed";
   if (hasPower) return "technique-icon-power";
+  if (hasGuard) return "technique-icon-guard";
   if (hasHealing) return "technique-icon-heal";
   return "technique-icon-neutral";
 }
@@ -125,7 +125,8 @@ export function renderV39UnitSkills(unit, {
             : Math.max(0, num(source?.回復 ?? row?.healing, 0) || 0);
           const iconName = powerValue > 0 ? "攻撃" : guardValue > 0 ? "防御" : "";
           const icon = techniqueIconMarkup(source, iconName);
-          const iconAccent = techniqueAccentClass(powerValue, guardValue, healingValue);
+          const mixed=action==="A"&&!source.装備攻撃&&resolveSkillBasePower(source)>0&&resolveSkillBaseGuard(source)>0;
+          const iconAccent = techniqueAccentClass(powerValue, guardValue, healingValue, mixed);
           const combatValueText = formatV39SkillCombatValues({
             power:powerValue,guard:guardValue,state:stateValue,healing:healingValue
           });

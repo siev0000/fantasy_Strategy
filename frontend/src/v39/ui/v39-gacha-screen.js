@@ -5,6 +5,7 @@ import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRew
   V39_GACHA_DRAW_COUNT,V39_GACHA_UNIT_LEVEL} from "../../lib/v39-gacha-rules.js";
 import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
+import {readV39GachaSave,writeV39GachaSave} from "../../lib/v39-gacha-save.js";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
 import goldReveal from "../../../../assets/effect/アニメーション追記/ガチャ・金色確定-v1.webp";
 import rainbowReveal from "../../../../assets/effect/アニメーション追記/ガチャ・虹色確定-v1.webp";
@@ -23,6 +24,13 @@ let screen=null;
 let units=[];
 let selectedId="";
 let mixedFusionSpecies=new Set();
+let battle=null;
+let pendingReward="";
+let saveLoaded=false;
+
+function saveProgress(){
+  return writeV39GachaSave({units,selectedId,mixedFusionSpecies:[...mixedFusionSpecies],battle,pendingReward});
+}
 
 function renderResultCard(unit) {
   const unitArt=resolveUnitArtwork(unit);
@@ -60,11 +68,16 @@ function setRevealControls(revealing) {
   const result=screen.querySelector("[data-v39-gacha-results]");
   result.inert=revealing;
   result.setAttribute("aria-busy",String(revealing));
-  screen.querySelector("[data-v39-gacha-draw]").disabled=revealing;
+  screen.querySelector("[data-v39-gacha-draw]").disabled=revealing||!!battle||!!pendingReward;
   screen.querySelector("[data-v39-gacha-draw]").textContent=units.length?`${V39_GACHA_DRAW_COUNT}体引き直す`:`${V39_GACHA_DRAW_COUNT}体引く`;
   screen.querySelector("[data-v39-gacha-list]").disabled=revealing||!units.length;
-  screen.querySelector("[data-v39-gacha-fusion]").disabled=revealing||units.length<2;
-  screen.querySelector("[data-v39-gacha-battle]").disabled=revealing||!selectedId;
+  screen.querySelector("[data-v39-gacha-fusion]").disabled=revealing||!!battle||!!pendingReward||units.length<2;
+  const battleButton=screen.querySelector("[data-v39-gacha-battle]");
+  battleButton.disabled=revealing||(!battle&&!selectedId)||(!battle&&!!pendingReward);
+  battleButton.textContent=battle?`第${battle.roundIndex+1}戦を再開`:"バトル画面へ";
+  screen.querySelector("[data-v39-gacha-abandon]").hidden=!battle||!!pendingReward;
+  screen.querySelector("[data-v39-gacha-reward]").hidden=!pendingReward||!!battle;
+  screen.querySelector("[data-v39-gacha-save]").disabled=revealing||!units.length;
   screen.querySelector("[data-v39-gacha-skip]").hidden=!revealing;
 }
 
@@ -204,6 +217,14 @@ function chooseClearReward(host,claim) {
 
 export function openV39GachaScreen() {
   if(screen)return true;
+  if(!saveLoaded){
+    saveLoaded=true;
+    const saved=readV39GachaSave();
+    if(saved){
+      ({units,selectedId,battle,pendingReward}=saved);
+      mixedFusionSpecies=new Set(saved.mixedFusionSpecies);
+    }
+  }
   const app=document.querySelector(".app");
   const previousInert=app?.inert;
   screen=document.createElement("section");
@@ -222,8 +243,11 @@ export function openV39GachaScreen() {
         <button type="button" data-v39-gacha-list>ユニット一覧</button>
         <button type="button" data-v39-gacha-fusion>合体</button>
         <button type="button" data-v39-gacha-battle>バトル画面へ</button>
+        <button type="button" data-v39-gacha-reward hidden>報酬を受け取る</button>
+        <button type="button" data-v39-gacha-abandon hidden>勝ち抜き戦をやめる</button>
       </div>
       <output data-v39-gacha-status role="status"></output>
+      <button type="button" data-v39-gacha-save>セーブ</button>
       <button type="button" data-v39-gacha-back>タイトルへ戻る</button>
     </section>
     </div>`;
@@ -231,6 +255,12 @@ export function openV39GachaScreen() {
   const skip=screen.querySelector("[data-v39-gacha-skip]");
   const status=screen.querySelector("[data-v39-gacha-status]");
   const result=screen.querySelector("[data-v39-gacha-results]");
+  function save({announce=false}={}){
+    const saved=saveProgress();
+    if(!saved)status.textContent="端末にセーブできませんでした。";
+    else if(announce)status.textContent="進行を端末にセーブしました。";
+    return saved;
+  }
   let reveal=null;
   function finishReveal() {
     if(!reveal)return;
@@ -246,7 +276,7 @@ export function openV39GachaScreen() {
   }
   skip.addEventListener("click",finishReveal);
   draw.addEventListener("click",async()=>{
-    if(reveal)return;
+    if(reveal||battle||pendingReward)return;
     const drawn=drawV39GachaUnits();
     if(!drawn.length){
       status.textContent="抽選できるユニットがありません";
@@ -255,6 +285,7 @@ export function openV39GachaScreen() {
     units=drawn;
     selectedId="";
     status.textContent="";
+    save();
     const current=new AbortController();
     reveal=current;
     render(true);
@@ -288,9 +319,30 @@ export function openV39GachaScreen() {
   });
   const setup=screen.querySelector("[data-v39-gacha-setup]");
   const battleButton=screen.querySelector("[data-v39-gacha-battle]");
+  screen.querySelector("[data-v39-gacha-save]").addEventListener("click",()=>save({announce:true}));
+  screen.querySelector("[data-v39-gacha-abandon]").addEventListener("click",()=>{
+    if(!battle||pendingReward||!window.confirm("進行中の勝ち抜き戦をやめて、戦闘前の編成に戻りますか？"))return;
+    battle=null;
+    save();
+    render();
+  });
+  function claimPendingReward(){
+    if(!pendingReward||battle)return;
+    const name=pendingReward;
+    chooseClearReward(screen,rewards=>{
+      units=[...units,...rewards];
+      pendingReward="";
+      const extra=rewards[0].name+(rewards.length>1?` ×${rewards.length}`:"");
+      status.textContent=`${name}、${extra}が加入しました。`;
+      save();
+      render();
+      battleButton.focus({preventScroll:true});
+    });
+  }
+  screen.querySelector("[data-v39-gacha-reward]").addEventListener("click",claimPendingReward);
   result.addEventListener("click",event=>{
     const button=event.target.closest("[data-v39-gacha-unit]");
-    if(!button||reveal)return;
+    if(!button||reveal||battle||pendingReward)return;
     selectedId=button.dataset.v39GachaUnit;
     for(const card of result.querySelectorAll("[data-v39-gacha-unit]")){
       const selected=card===button;
@@ -298,6 +350,7 @@ export function openV39GachaScreen() {
       card.setAttribute("aria-pressed",String(selected));
     }
     battleButton.disabled=false;
+    save();
   });
   battleButton.addEventListener("click",async()=>{
     const host=screen;
@@ -306,53 +359,63 @@ export function openV39GachaScreen() {
     try{
       const {createV39GachaBattlePreview}=await import('./v39-gacha-battle-preview.js');
       if(screen!==host||setup.hidden||reveal||units!==roster)return;
-      if(!units.some(row=>row.id===selectedId))return;
-      const rounds=buildV39GachaBattleRounds();
-      function openRound(index,members,initialId){
+      if(!battle){
+        if(pendingReward||!units.some(row=>row.id===selectedId&&row.hp>0))return;
+        battle={roundIndex:0,members:roster,selectedId,rounds:buildV39GachaBattleRounds(),checkpoint:null};
+        save();
+      }
+      function openRound(){
+        const {roundIndex:index,members,selectedId:initialId,rounds,checkpoint}=battle;
         const last=index===rounds.length-1;
-        let clearReward;
-        const preview=createV39GachaBattlePreview(members,initialId,rounds[index],()=>{
+        const preview=createV39GachaBattlePreview(members,initialId,rounds[index],({checkpoint:latest,keepBattle})=>{
+          battle=keepBattle?{...battle,checkpoint:latest}:null;
+          save();
           preview.remove();
           setup.hidden=false;
-          if(clearReward){
-            chooseClearReward(host,rewards=>{
-              units=[...units,...rewards];
-              render();
-              const extra=rewards[0].name+(rewards.length>1?` ×${rewards.length}`:"");
-              status.textContent=`${clearReward.name}、${extra}が加入しました。`;
-              battleButton.focus({preventScroll:true});
-            });
-          }else battleButton.focus({preventScroll:true});
+          render();
+          if(!battle&&pendingReward)claimPendingReward();
+          else battleButton.focus({preventScroll:true});
         },{
-          round:index+1,totalRounds:rounds.length,enemyAi:true,
-          onClear:last?()=>{
-            clearReward??=buildV39GachaClearReward(units);
-            if(!units.some(unit=>unit.id===clearReward.id))units=[...units,clearReward];
-            return clearReward.name;
+          round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,clearReward:pendingReward,
+          onCheckpoint(latest){
+            battle={...battle,checkpoint:latest};
+            save();
+          },
+          onClear:last?latest=>{
+            if(!pendingReward){
+              const earned=buildV39GachaClearReward(units);
+              units=[...units,earned];
+              pendingReward=earned.name;
+            }
+            battle={...battle,checkpoint:latest};
+            save();
+            return pendingReward;
           }:null,
           onNext:last?null:(battleUnits,lastActiveId)=>{
             const survivors=carryV39GachaRoster(members,battleUnits);
             const next=survivors.find(unit=>unit.id===lastActiveId&&unit.hp>0)??survivors.find(unit=>unit.hp>0);
+            battle={...battle,roundIndex:index+1,members:survivors,selectedId:next.id,checkpoint:null};
+            save();
             preview.remove();
-            openRound(index+1,survivors,next.id);
+            openRound();
           }
         });
         setup.hidden=true;
         screen.appendChild(preview);
         preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
       }
-      openRound(0,roster,selectedId);
+      openRound();
     }catch(error){
       console.error('[v39 gacha] battle setup failed',error);
       status.textContent='バトル画面を開けませんでした。';
-    }finally{battleButton.disabled=!!reveal||!selectedId;}
+    }finally{setRevealControls(!!reveal);}
   });
   screen.querySelector("[data-v39-gacha-fusion]").addEventListener("click",async()=>{
     const host=screen;
     const roster=units;
     try{
       const {openV39PrebattleFusion}=await import('../unit/v39-fusion-modal.js');
-      if(host!==screen||setup.hidden||reveal||units!==roster||units.length<2)return;
+      if(host!==screen||setup.hidden||reveal||battle||pendingReward||units!==roster||units.length<2)return;
       openV39PrebattleFusion({
         getState:()=>({gachaPreparation:true,activePlayerId:'gacha-player',activeWorldId:'surface',timeline:{phase:'player',turnNumber:1},
           players:[{id:'gacha-player',factionState:{units:units.map((unit,x)=>({...unit,x,y:0,worldId:'surface'}))}}]}),
@@ -361,6 +424,7 @@ export function openV39GachaScreen() {
           units=state.players[0].factionState.units.map(unit=>unit.id===state.players[0].factionState.selectedUnitId
             ? {...unit,gachaRarity:unit.gachaRarity??null,ap:unit.maxAp,currentAp:unit.maxAp}:unit);
           if(!units.some(unit=>unit.id===selectedId))selectedId='';
+          save();
           render();
         }
       });
@@ -375,6 +439,7 @@ export function openV39GachaScreen() {
   screen.querySelector("[data-v39-gacha-back]").addEventListener("click",()=>{
     reveal?.abort();
     reveal=null;
+    if(units.length)save();
     screen.remove();
     screen=null;
     if(app)app.inert=previousInert;

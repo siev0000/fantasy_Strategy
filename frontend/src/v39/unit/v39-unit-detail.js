@@ -68,6 +68,7 @@ export function renderV39UnitEquipment(unit,{readOnly=true,disabled=false}={}){
 let growthListId = 0;
 export function renderV39UnitGrowth(unit){
   const derived = unit?.derivedCharacter || {};
+  const acquiredSkills = new Set(derived.acquiredSkillNames ?? unit?.acquiredSkillNames ?? []);
   const levelOf = value => Math.max(0, Math.floor(Number(value) || 0));
   const race = unit?.race || derived.race;
   const className = unit?.className || derived.className;
@@ -92,8 +93,10 @@ export function renderV39UnitGrowth(unit){
   for (const branch of branches.values()) {
     const {name, level, cap, isRace} = branch;
     const schedule = getV39GrowthSkillSchedule(unit, name, {race:isRace, level});
-    const currentLevel = isRace && unit.golemBuild ? totalLevel : level;
-    const skills = schedule.map(skill => `<li><span>Lv${skill.level} ${escapeHtml(skill.name)}</span><small>${currentLevel >= skill.level ? '到達済み' : '未到達'}</small></li>`).join('');
+    const skills = schedule.map(skill => {
+      const acquired = acquiredSkills.has(skill.name);
+      return `<li class="${acquired ? 'v39-growth-skill-acquired' : 'v39-growth-skill-locked'}"><span>Lv${skill.level} ${escapeHtml(skill.name)}</span><small>${acquired ? '習得済み' : '未習得'}</small></li>`;
+    }).join('');
     const value = Number.isFinite(cap) ? `${level} / ${cap}` : level;
     rows.push(`<details class="v39-growth-branch" name="${group}"><summary class="v39-char-growth-row"><span>${escapeHtml(name)}</span><b>Lv${escapeHtml(value)}</b></summary><div class="v39-growth-skills">${skills ? `<ul>${skills}</ul>` : '習得スキルなし'}</div></details>`);
   }
@@ -248,7 +251,7 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, s
     return `<div class="detail-stat"${cityBonus?` title="都市常時 ${cityBonus>0?'+':''}${cityBonus}"`:''}><span>${label}</span>${valueHtml(value,delta,fieldId)}</div>`;
   }).join("");
   const level=Math.max(1,Math.floor(Number(unit?.level??unit?.lv??unit?.Lv)||1));
-  const identity=unit?`<div class="v39-unit-lineage v39-unit-lineage-pair"><span>種族：${escapeHtml(unit.race||'-')}</span><span>クラス：${escapeHtml(unit.className||'-')}</span></div>`:'';
+  const identity=unit?`<div class="v39-unit-lineage v39-unit-lineage-pair"><span>種族：${escapeHtml(unit.race||'-')}</span><span>クラス：${escapeHtml(unit.className||'-')}</span><span>体分類：${escapeHtml(adjusted.bodyType)}</span></div>`:'';
   const aura=adjusted?.cityAuraSkillNames?.length?`<div class="v39-unit-lineage">都市常時：${escapeHtml(adjusted.cityAuraSkillNames.join(' / '))}</div>`:'';
   const status=renderV39DetailSection(unit?`ステータス Lv${level}`:'ステータス', `${identity}${aura}<div class="squad-detail-stats v39-char-status-grid">${stats}</div>`);
   if (statusOnly) return status;

@@ -43,7 +43,7 @@ function makePlayer(id,units,selectedId,start){
   })}};
 }
 
-export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={}}={}){
+export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:V39_GACHA_FIELD_TILES,h:1,worldWrapEnabled:false,defenseStructures:[],
     attackRangeMultiplier:V39_CAVE_BALANCE.attackRangeMultiplier,attackFromAnchor:true,
@@ -56,12 +56,13 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return Array.from({length:width},(_,i)=>({x:left+i,y:anchor.y}));
     }};
   const startWidth=unit=>gachaFootprint(unit.status?.SIZ??unit.SIZ);
-  let state={timeline:{phase:'player',turnNumber:1},activePlayerId:playerKeys[0],activeWorldId:worldId,
+  let state=savedMatch?.state??{timeline:{phase:'player',turnNumber:1},activePlayerId:playerKeys[0],activeWorldId:worldId,
     enemies:[],neutralVillages:[],settlements:[],gameSettings:{...gameSettings},worldEnvironment:{activeDisasters:[]},
     players:[makePlayer(playerKeys[0],roster,selectedId,unit=>1+gachaFootprintLeftOffset(startWidth(unit))),
       makePlayer(playerKeys[1],opponents,opponents[0].id,unit=>V39_GACHA_FIELD_TILES-1-startWidth(unit)+gachaFootprintLeftOffset(startWidth(unit)))]};
   const runtime={mapData:map};
   const update=patch=>{state={...state,...patch};return state;};
+  const setNormalCounterattacks=enabled=>update({gameSettings:{...state.gameSettings,normalCounterattacksEnabled:enabled===true}});
   const select=side=>update({activePlayerId:playerKeys[side]});
   const faction=(side,snapshot=state)=>snapshot.players[side].factionState;
   const active=(side,snapshot=state)=>{
@@ -74,6 +75,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const turn=()=>state.timeline.turnNumber;
   const setField=name=>{map.grid=[Array(V39_GACHA_FIELD_TILES).fill(terrainByField[name]||name)];};
   setField('平地');
+  if(savedMatch?.map)Object.assign(map,savedMatch.map);
   const announcedSummaries=new Set();
   const host={getV39CombatMap:()=>map,getV39GameState:()=>state,getV39ActiveFactionState:()=>faction(playerKeys.indexOf(state.activePlayerId)),
     setV39GameState:update,canV39AttackFaction:(a,b)=>a!==b,
@@ -208,7 +210,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return true;
   }
 
-  let firstSide=null;
+  let firstSide=savedMatch?.firstSide??null;
   function prepareStart(){
     if(firstSide!==null)return firstSide;
     const speed=side=>resolveV39UnitMovementValue(resolveV39CurrentUnitAbilities(active(side),{state,mapData:map}));
@@ -285,7 +287,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return true;
   }
 
-  let lastOpponentTurn=0;
+  let lastOpponentTurn=savedMatch?.lastOpponentTurn??0;
 
   function opponentTurn(){
     if(lastOpponentTurn===turn()||!alive(active(0))||!alive(active(1)))return false;
@@ -326,7 +328,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return !!destination&&move(1,destination.x);
   }
 
-  const settledTurns=new Map();
+  const settledTurns=new Map(savedMatch?.settledTurns);
   function endFactionTurn(side){
     const currentTurn=turn();
     if(settledTurns.get(side)===currentTurn)return;
@@ -352,5 +354,9 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     combat.pruneCombatRuntime(next);
   }
 
-  return {get state(){return state;},map,active,faction,turn,setField,prepareStart,footprint,movement,move,actions,canAim,range,attack,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,opponentTurn,endFactionTurn,nextTurn};
+  function snapshot(){
+    const mapData=Object.fromEntries(Object.entries(map).filter(([,value])=>typeof value!=='function'));
+    return structuredClone({state,map:mapData,firstSide,lastOpponentTurn,settledTurns:[...settledTurns]});
+  }
+  return {get state(){return state;},map,active,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,movement,move,actions,canAim,range,attack,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,opponentTurn,endFactionTurn,nextTurn,snapshot};
 }

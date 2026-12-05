@@ -6,6 +6,10 @@ import {collectV39FusionClassLevels} from './v39-monster-fusion-growth.js';
 import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import config from '../../../config/v39-gacha-fusion-recipes.json';
 import {getGameDataRows} from './game-data-registry.js';
+import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
+
+const normalSlimeRecipeIds=new Set(targetConfig.normalSlimeEvolutionRecipeIds);
+const classRowsByName=new Map(getGameDataRows('クラス').map(row=>[row.名前,row]));
 
 function materialLabel({type,name,operator,value,count,attribute}){
   if(type==='animalArtworkVariant')return `${attribute}の派生画像がある動物 ×${count}`;
@@ -110,7 +114,8 @@ function matchesTargetCondition(unit,condition) {
   if(condition.type==='class')return unit.classes.has(condition.name);
   if(condition.type==='species')return unit.species.has(condition.name);
   if(condition.type==='fusionResult')return unit.result===condition.name;
-  return condition.type==='aptitude'&&unit.aptitudes.has(condition.name);
+  return condition.type==='aptitude'&&(unit.aptitudes.has(condition.name)
+    ||condition.name==='GOLEM'&&unit.classTypes?.has('傀儡'));
 }
 
 function hasDistinctTargetMaterials(slots,materials) {
@@ -132,26 +137,38 @@ function hasDistinctTargetMaterials(slots,materials) {
   return fill(0);
 }
 
-function indexTargetMaterial(unit,classes,fusionResults) {
+function indexTargetMaterial(unit,classes,fusionResults,normalEvolution=false) {
   const race=resolveV39RaceDefinition(unit.race);
   const species=new Set([unit.race,race?.name,race?.className].filter(Boolean));
   const levels=collectV39FusionClassLevels(unit)||{};
   const ownedClasses=new Set(Object.keys(levels).filter(name=>levels[name]>0&&classes.has(name)));
   const result=fusionResults.has(unit.fusionGrowth?.recipeName)?unit.fusionGrowth.recipeName:'';
-  const aptitudes=new Set([...species,...ownedClasses,result].flatMap(name=>aptitudeConfig.unitNameAptitudes[name]??[]));
-  return {id:unit.id,species,classes:ownedClasses,result,aptitudes};
+  const aptitudes=normalEvolution?collectV39FusionAptitudes(ownedClasses,unit.fusionGrowth?.recipeName)
+    :new Set([...species,...ownedClasses,result].flatMap(name=>aptitudeConfig.unitNameAptitudes[name]??[]));
+  const classTypes=normalEvolution?new Set([...ownedClasses].flatMap(name=>
+    String(classRowsByName.get(name)?.種類??'').split('/').map(type=>type.trim()))):null;
+  return {id:unit.id,species,classes:ownedClasses,result,aptitudes,classTypes};
 }
 
 export function getV39GachaBaseClassOutcomes(main,sub) {
-  if(!main?.raceOnly||!sub||main.id===sub.id||aptitudeConfig.schemaVersion!==2
+  return main?.raceOnly?getBaseClassOutcomes(main,sub,false):[];
+}
+
+export function getV39SlimeEvolutionOutcomes(main,sub) {
+  return main?.race==='スライム'?getBaseClassOutcomes(main,sub,true):[];
+}
+
+function getBaseClassOutcomes(main,sub,normalEvolution) {
+  if(!sub||main.id===sub.id||aptitudeConfig.schemaVersion!==2
     ||targetConfig.schemaVersion!==1||targetConfig.scope!=='gacha-only')return [];
   const supported=targetConfig.recipes.filter(recipe=>recipe.execution==='replaceBaseClass'&&recipe.status==='confirmed'
-    &&recipe.result.type==='class'&&!recipe.pending?.length&&recipe.materials.length===2&&recipe.materials.every(slot=>slot.count===1));
+    &&recipe.result.type==='class'&&!recipe.pending?.length&&recipe.materials.length===2&&recipe.materials.every(slot=>slot.count===1)
+    &&(!normalEvolution||normalSlimeRecipeIds.has(recipe.id)));
   if(!supported.length)return [];
   const classes=new Set(getGameDataRows('クラス').map(row=>row.名前));
   const fusionResults=new Set(getGameDataRows('モンスター合成').map(row=>row.合成結果));
-  const mainMaterial=indexTargetMaterial(main,classes,fusionResults);
-  const subMaterial=indexTargetMaterial(sub,classes,fusionResults);
+  const mainMaterial=indexTargetMaterial(main,classes,fusionResults,normalEvolution);
+  const subMaterial=indexTargetMaterial(sub,classes,fusionResults,normalEvolution);
   return supported.filter(recipe=>{
     const requiredMain=recipe.materials.find(slot=>slot.role==='main');
     const requiredSub=recipe.materials.find(slot=>slot.role==='sub');

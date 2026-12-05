@@ -5,17 +5,17 @@ import {playV39MapEffect} from "./v39-effect-player.js";
 import {showV39CombatEntryPopups,showDelayedHpBar,showOutcomePopup} from "./v39-combat-feedback.js";
 
 // The overlay shares the battlefield camera, with the hex effect origin above the tile row.
-export function projectV39GachaEffectCamera({tileWidth,tileHeight,offset,height}) {
+export function projectV39GachaEffectCamera({tileWidth,tileHeight,offset,verticalOffset=0,height}) {
   const zoomX=tileWidth/HEX_TILE_CONFIG.width;
   const zoomY=tileHeight/HEX_TILE_CONFIG.width;
   return {
     zoomX,zoomY,
     scrollX:-offset/zoomX,
-    scrollY:HEX_TILE_CONFIG.height/2-(height-tileHeight*1.5)/zoomY
+    scrollY:HEX_TILE_CONFIG.height/2-(height-tileHeight*1.5+verticalOffset)/zoomY
   };
 }
 
-export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,reactAttack,onCombatMessage,react=()=>{}}={}) {
+export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetColumn,reactAttack,onCombatMessage,react=()=>{}}={}) {
   let view;
   let game;
   let scene;
@@ -112,7 +112,12 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveCenter,
         const popups=[];
         const waitUntil=promise=>popups.push(promise);
         const points=entries.filter(entry=>Number.isFinite(entry.x)&&Number.isFinite(entry.y))
-          .map(entry=>({entry,center:resolveCenter?.(entry)??tileCenter(entry)}));
+          .map(entry=>{
+            const center=tileCenter(entry);
+            const column=resolveTargetColumn?.(entry.targetId);
+            if(Number.isFinite(column))center.x=column*HEX_TILE_CONFIG.width;
+            return {entry,center};
+          });
         let impactShown=false;
         const showImpact=()=>{
           if(closed||impactShown)return;

@@ -86,6 +86,7 @@ import {
   resolveV39DeadlineTurn
 } from "../../lib/v39-turn-timing.js";
 import { getGameDataRows } from "../../lib/game-data-registry.js";
+import {bodyAttackTurnCooldown,resolveV39AttackCooldownDeadline} from "../../lib/v39-body-weapon-rules.js";
 import { getFactionSettlements, replaceFactionSettlement } from "../../lib/settlement-state.js";
 import { isV39TestInstantDeathSkill } from "../../lib/v39-test-skill-rules.js";
 import {
@@ -551,7 +552,7 @@ function unitRuntimeState(faction, unit, skillRow = null, turnNumber = currentV3
   const runtime = faction?.combatRuntime || {};
   const cooldowns = runtime?.cooldownsByUnitId?.[unitKey] || {};
   const pending = runtime?.pendingActionsByUnitId?.[unitKey] || null;
-  const cooldownRemainingTurns = remainingV39Turns(cooldowns?.[text(skillRow?.名前)], turnNumber);
+  const cooldownRemainingTurns = remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber);
   return { pending, cooldownRemainingTurns };
 }
 
@@ -1872,9 +1873,11 @@ function performAttack(target, session = attackSession, options = {}) {
   if (options.clearPending) delete pendingActionsByUnitId[text(attacker.id)];
   const cooldownsByUnitId = { ...(runtime.cooldownsByUnitId || {}) };
   const cooldownTurns = cooldownDurationTurns(session.skillRow);
+  const attackTurn = currentV39TurnNumber(state);
   if (cooldownTurns > 0) cooldownsByUnitId[text(attacker.id)] = {
     ...(cooldownsByUnitId[text(attacker.id)] || {}),
-    [text(session.skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(state), cooldownTurns)
+    [text(session.skillRow?.名前)]:resolveV39DeadlineTurn(attackTurn, cooldownTurns),
+    ...(!options.isCounter ? bodyAttackTurnCooldown(session.skillRow,attackTurn) : {})
   };
   const activeEffectsByUnitId = { ...(runtime.activeEffectsByUnitId || {}) };
   const activeDurationTurns = effectDurationTurns(session.skillRow);
@@ -1888,6 +1891,7 @@ function performAttack(target, session = attackSession, options = {}) {
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
     const baseMaxHp=number(previousTransformation?.baseMaxHp,targetUnit?.maxHp);
     const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:Number(adjustedAttacker?.status?.HP)||0}:{}) };
+    if(transformation?.bodyType)nextEffect.bodyType=transformation.bodyType;
     activeEffectsByUnitId[unitId] = transformation?replaceV39TransformationEffect(active,nextEffect):[...active.filter(effect=>text(effect?.skillName)!==nextEffect.skillName),nextEffect];
   }
   const nextPlayers = state.players.map((row) => ({
@@ -1938,7 +1942,7 @@ function performAttack(target, session = attackSession, options = {}) {
             rayBlockExpiresAtTurn:resolveV39DeadlineTurn(currentV39TurnNumber(state),parseV39TurnCount(session.skillRow.効果時間,V39_DEFENSE_BALANCE.rayBlockDefaultTurns))
           } : {}),
           state:hp <= 0 ? "死亡" : text(unit?.state, "生存"),
-          lastUsedAttack:text(session.skillRow?.名前),
+          ...(!options.isCounter?{lastUsedAttack:text(session.skillRow?.名前)}:{}),
           ...(own && !supportSkill ? { lastStealthAttackTurn:stealthBreakTurn, lastStealthBreakTurn:stealthBreakTurn, lastStealthBreakReason:"attack" } : {}),
           ...deathPatch(unit, hp)
         };
@@ -2022,7 +2026,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if (!ctx || !state || !attacker || !targetUnit || number(attacker?.hp, attacker?.currentHp) <= 0 || number(targetUnit?.hp, targetUnit?.currentHp) <= 0) return false;
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   if(isAttackBlockedByCast(state,attacker,skillRow))return false;
-  if (!isCounter && remainingV39Turns(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)]?.[text(skillRow?.名前)], currentV39TurnNumber(state)) > 0) return false;
+  if (!isCounter && remainingV39Turns(resolveV39AttackCooldownDeadline(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)],skillRow),currentV39TurnNumber(state)) > 0) return false;
   const targetTile=attackTargetTile(ctx.data,attacker,targetUnit,skillRow,state);
   if (!targetTile) return false;
   const apCost = apPaid?0:resolveAttackApCost(skillRow, attacker);
@@ -2163,7 +2167,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
         ap,
         currentAp:ap,
         actionPoint:ap,
-        lastUsedAttack:text(skillRow?.名前),
+        ...(!isCounter?{lastUsedAttack:text(skillRow?.名前)}:{}),
         lastStealthAttackTurn:stealthBreakTurn,
         lastStealthBreakTurn:stealthBreakTurn,
         lastStealthBreakReason:"attack",
@@ -2193,7 +2197,8 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   const runtime=state.enemyCombatRuntime||{};
   const enemyCombatRuntime=isCounter?runtime:{...runtime,cooldownsByEnemyId:{...runtime.cooldownsByEnemyId,[text(attacker.id)]:{
     ...runtime.cooldownsByEnemyId?.[text(attacker.id)],
-    [text(skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(state),cooldownDurationTurns(skillRow))
+    [text(skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(state),cooldownDurationTurns(skillRow)),
+    ...bodyAttackTurnCooldown(skillRow,currentV39TurnNumber(state))
   }}};
   placeV39SkillFog(ctx.data,areaScale,skillRow,currentV39TurnNumber(state));
   applyV39AttackGroundDamage(ctx.data,areaScale,attacker,skillRow,currentV39TurnNumber(state),state);
@@ -2223,7 +2228,10 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
     || v39VillageHostilePlayerUnits(state||{},village).find(unit=>text(unit.id)===text(targetUnitId||targetEnemyId));
   if (!ctx || !state || !village || !attacker || !target || !skillRow || !isV39UnitInWorld(attacker,state.activeWorldId) || number(attacker?.hp, attacker?.currentHp) <= 0 || number(target?.hp, target?.currentHp) <= 0) return false;
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
-  if(remainingV39Turns(attacker.skillCooldownsByName?.[text(skillRow?.名前)],currentV39TurnNumber(state))>0)return false;
+  const turn=currentV39TurnNumber(state);
+  const cooldown=attacker.skillCooldownsByName;
+  const deadline=isCounter?cooldown?.[text(skillRow.名前)]:resolveV39AttackCooldownDeadline(cooldown,skillRow);
+  if(remainingV39Turns(deadline,turn)>0)return false;
   const defenseApCost=resolveAttackApCost(skillRow,attacker);
   if(currentAp(attacker)<defenseApCost)return false;
   const targetTile=attackTargetTile(ctx.data,attacker,target,skillRow,state);
@@ -2250,7 +2258,10 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   })}});
   const neutralVillages = replaceNeutralVillageGuards(state, (guard, sourceVillage) => (
     text(sourceVillage?.id) === text(villageId) && text(guard?.id) === text(guardId)
-      ? { ...guard,ap:Math.max(0,currentAp(guard)-defenseApCost),currentAp:Math.max(0,currentAp(guard)-defenseApCost),skillCooldownsByName:{...guard.skillCooldownsByName,[text(skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(state),cooldownDurationTurns(skillRow))}, lastCombatTurn:currentV39TurnNumber(), lastStealthAttackTurn:currentV39TurnNumber(), lastStealthBreakTurn:currentV39TurnNumber(), lastStealthBreakReason:"attack" }
+      ? { ...guard,ap:Math.max(0,currentAp(guard)-defenseApCost),currentAp:Math.max(0,currentAp(guard)-defenseApCost),
+        skillCooldownsByName:{...guard.skillCooldownsByName,[text(skillRow.名前)]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(skillRow)),
+          ...(!isCounter?bodyAttackTurnCooldown(skillRow,turn):{})},
+        lastCombatTurn:turn, lastStealthAttackTurn:turn, lastStealthBreakTurn:turn, lastStealthBreakReason:"attack" }
       : guard
   ));
   if (!suppressEffect && window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
@@ -2309,7 +2320,7 @@ function runNeutralVillageDefenseTurn() {
         const target=targets[0],retreat=Number(guard.hp??guard.currentHp)/Math.max(1,Number(guard.maxHp))<npcDefense.retreatHpRate;
         const skill=target&&!retreat?resolveAttackRows(guard).find(row=>!isV39SupportSkill(row,guard)
           &&currentAp(guard)>=resolveAttackApCost(row,guard)
-          &&remainingV39Turns(guard.skillCooldownsByName?.[text(row.名前)],turn)<=0
+          &&remainingV39Turns(resolveV39AttackCooldownDeadline(guard.skillCooldownsByName,row),turn)<=0
           &&getV39UnitFootprintDistance(guard,target,map,state)<=resolveAttackRange(row,guard,map)):null;
         if(skill&&performNeutralVillageGuardAttack({villageId:village.id,guardId:guard.id,targetEnemyId:target.id,skillRow:skill})){attacks++;continue;}
         const stationed=garrisonIds.has(guard.id);
@@ -2365,6 +2376,7 @@ function executeCounterAction({ attackerSide, attackerId, targetId } = {}) {
 function handleCounter(event) {
   const detail = event?.detail || {};
   const state = window.getV39GameState?.({ includeWorlds:false });
+  if(state?.gameSettings?.normalCounterattacksEnabled!==true)return;
   const attacker=state&&[...state.enemies,...state.players.flatMap(p=>p.factionState.units),...neutralVillageGuards(state)].find(unit=>unit.id===detail.attackerId);
   if(!state||!canTriggerMeleeCounter(detail.skillRow,attacker))return;
   const directEntry = (detail.entries || []).find((entry) => entry.friendly !== true && integer(entry.x) === integer(detail.target?.x) && integer(entry.y) === integer(detail.target?.y));

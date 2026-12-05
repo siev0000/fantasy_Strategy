@@ -3,7 +3,7 @@ import {build} from 'esbuild';
 import {readFileSync,readdirSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 process.on('uncaughtException',error=>{console.error(String(error.stack||error.message).replace(/data:text\/javascript;base64,[A-Za-z0-9+/=]+/g,'[bundle]').slice(0,1200));process.exit(1);});
-const bundle=await build({stdin:{contents:`export * from './frontend/src/lib/v39-forced-movement.js';export * from './frontend/src/lib/v39-skill-forced-movement.js';export * from './frontend/src/lib/v39-disaster-knockback.js';export * from './frontend/src/lib/hex-grid.js';export * from './frontend/src/lib/v39-unit-footprint.js';export {resolveV39FootprintStepCost} from './frontend/src/lib/v39-terrain-traversal.js';export {reconcileV39Casting} from './frontend/src/lib/v39-casting-rules.js';export {createV39CombatRuntime} from './frontend/src/v39/combat/v39-combat.js';`,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.url':'"file:///test/combat.js"'},plugins:[{name:'registry',setup(builder){builder.onLoad({filter:/game-data-registry\.js$/},args=>{
+const bundle=await build({stdin:{contents:`export * from './frontend/src/lib/v39-forced-movement.js';export * from './frontend/src/lib/v39-skill-forced-movement.js';export * from './frontend/src/lib/v39-disaster-knockback.js';export * from './frontend/src/lib/hex-grid.js';export * from './frontend/src/lib/v39-unit-footprint.js';export {resolveV39FootprintStepCost} from './frontend/src/lib/v39-terrain-traversal.js';export {reconcileV39Casting} from './frontend/src/lib/v39-casting-rules.js';export {createV39CombatRuntime} from './frontend/src/v39/combat/v39-combat.js';export {resolveV39CurrentUnitAbilities} from './frontend/src/lib/v39-current-unit-abilities.js';`,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.url':'"file:///test/combat.js"'},plugins:[{name:'registry',setup(builder){builder.onLoad({filter:/game-data-registry\.js$/},args=>{
   const dir=resolve('data/source/export/json');const modules=Object.fromEntries(readdirSync(dir).filter(n=>n.endsWith('.json')).map(n=>[`../../../data/source/export/json/${n}`,JSON.parse(readFileSync(`${dir}/${n}`,'utf8'))]));
   return {contents:readFileSync(args.path,'utf8').replace(/import\.meta\.glob\([^;]+\);/,`${JSON.stringify(modules)};`),resolveDir:dirname(args.path),loader:'js'};
 });}}]});
@@ -395,13 +395,21 @@ console.log('PASS: casting pays AP once, invalid target retains cast, release co
  assert.equal(m.getV39UnitFootprint(large,field).filter(tile=>area.has(m.v39FootprintKey(tile))).length,3);
  assert.equal(area.guardAssignments.get(large.id).length,1);
  setCombat(base,[unit('blocker',8,9)]);
- const morph={名前:'大型化試験',行動:'A',系統:'竜化',効果:'変身_竜',対象:'自身',変身SIZ:1050,効果時間:'3t',AP消費:10,射程:0};
+ const morph={名前:'大型化試験',行動:'A',系統:'竜化',効果:'変身_竜',対象:'自身',変身SIZ:1050,変身体分類:'合成/影体',効果時間:'3t',AP消費:10,射程:0};
  const session={playerId:'p',unitId:base.id,skillName:morph.名前,skillRow:morph};
  assert.equal(m.performAttack(base,session),false);
  assert.equal(live.players[0].factionState.units[0].ap,base.ap);
  setCombat(base,[]);
  assert.equal(m.performAttack(base,session),true);
  assert.equal(m.getV39UnitFootprint(live.players[0].factionState.units[0],field,live).length,3);
+ const transformed=structuredClone(live);
+ const fighter=transformed.players[0].factionState.units[0];
+ assert.equal(m.resolveV39CurrentUnitAbilities({...fighter,race:'ゴースト'},{state:world,mapData:field}).bodyType,'霊体');
+ assert.equal(m.resolveV39CurrentUnitAbilities({...fighter,race:'フレイムエレメンタル'},{state:world,mapData:field}).bodyType,'精霊体');
+ assert.equal(m.resolveV39CurrentUnitAbilities(fighter,{state:transformed,mapData:field}).bodyType,'影体');
+ assert.equal(m.resolveV39CurrentUnitAbilities({...fighter,baseBodyType:'合成/霊体'},{state:world,mapData:field}).bodyType,'霊体');
+ transformed.timeline.turnNumber=100;
+ assert.equal(m.resolveV39CurrentUnitAbilities(fighter,{state:transformed,mapData:field}).bodyType,'生体');
  const forcedWorld={...world,enemies:[large,unit('body-blocker',9,9)]};
  const stopped=m.applyV39ForcedMovement(forcedWorld,field,[{...req,targetIds:[large.id]}],()=>.5);
  assert.deepEqual(stopped.enemies[0].position,large.position);

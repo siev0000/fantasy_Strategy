@@ -22,6 +22,7 @@
 .v39-item-list-screen-3 .fusion-slots{display:flex;overflow-x:auto;gap:4px;padding:3px 6px;flex:none;}
 .v39-item-list-screen-3 .fusion-slots button{white-space:nowrap;flex:none}
 .v39-item-list-screen-3 .fusion-panes{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:5px;padding:3px 6px;flex:1;min-height:0}
+.v39-item-list-screen-3 .fusion-panes-result{grid-template-columns:minmax(0,1fr)}
 .v39-item-list-screen-3 .fusion-material-pane{display:flex;flex-direction:column;min-height:0;min-width:0}
 .v39-item-list-screen-3 .fusion-list-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px;padding:3px 2px;color:#c8dcda;flex:none}
 .v39-item-list-screen-3 .fusion-list-heading small{color:#90afb5;font-size:.85em}
@@ -157,6 +158,7 @@
 .v39-item-list-screen-3.fusion-recipe-picker:has(.fusion-kind-tabs){grid-template-rows:auto auto minmax(0,1fr)}
 .v39-item-list-screen-3 .fusion-kind-tabs{display:flex;gap:4px;padding:4px 6px}
 .v39-item-list-screen-3 .fusion-kind-tabs button{flex:1}
+.v39-item-list-screen-3 .fusion-picker-status{margin:4px 8px;color:#e5b99b}
 .fusion-recipe-list{overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));align-content:start;gap:8px;padding:8px}
 .fusion-recipe-card{display:flex;gap:10px;align-items:center;text-align:left;min-height:72px}
 .fusion-recipe-card .fusion-portrait{flex:0 0 60px;width:60px;height:60px}

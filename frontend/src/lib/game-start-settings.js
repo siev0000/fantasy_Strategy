@@ -93,6 +93,7 @@ function normalizeGameStartSettings(value = {}) {
     carriedFoodAutoResupply:typeof source.carriedFoodAutoResupply==='boolean'?source.carriedFoodAutoResupply:carriedFoodBalance.autoResupply,
     detectionScoutBonus:normalizeV39DetectionScoutBonus(source.detectionScoutBonus),
     combatDamageMultiplier:normalizeV39DamageMultiplier(source.combatDamageMultiplier),
+    normalCounterattacksEnabled:source.normalCounterattacksEnabled===true,
     skillCounterHoldTurns:normalizeV39SkillCounterHoldTurns(source.skillCounterHoldTurns),
     npcFactionCount:Math.max(0,Math.min(8,Math.floor(Number(source.npcFactionCount)||0))),
     fieldVisionBonusTiles: normalizeFieldVisionBonusTiles(source.fieldVisionBonusTiles),

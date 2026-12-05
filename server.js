@@ -984,6 +984,7 @@ io.on("connection", socket => {
     if(Object.prototype.hasOwnProperty.call(payload,'detectionScoutBonus'))patch.detectionScoutBonus=normalizeV39DetectionBonus(payload.detectionScoutBonus);
     if(Object.prototype.hasOwnProperty.call(payload,'combatDamageMultiplier'))patch.combatDamageMultiplier=normalizeV39DamageMultiplier(payload.combatDamageMultiplier);
     if(Object.prototype.hasOwnProperty.call(payload,'skillCounterHoldTurns'))patch.skillCounterHoldTurns=normalizeV39SkillCounterHoldTurns(payload.skillCounterHoldTurns);
+    if(typeof payload.normalCounterattacksEnabled==='boolean')patch.normalCounterattacksEnabled=payload.normalCounterattacksEnabled;
     if(!Object.keys(patch).length)return;
     room.settings.gameSetup.gameSettings={...room.settings.gameSetup.gameSettings,...patch};
     if(room.gameSnapshotJson){

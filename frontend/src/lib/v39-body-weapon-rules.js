@@ -2,6 +2,7 @@ import { getGameDataRows, findGameDataRow } from "./game-data-registry.js";
 import { V39_BODY_WEAPON_BALANCE } from "./v39-gameplay-balance.js";
 
 const bodyEquipment = getGameDataRows("装備").filter(row => ["肉体", "肉体防具"].includes(row.装備箇所));
+const bodyWeaponsByName = new Map(bodyEquipment.filter(row => row.装備箇所 === "肉体").map(row => [row.装備名,row]));
 const qualities = getGameDataRows("消費量").filter(row => row.種別 === "装備" && row.品質名)
   .sort((a, b) => Number(a.品質倍率) - Number(b.品質倍率));
 
@@ -23,10 +24,43 @@ export function resolveV39BodyWeaponMultiplier(level) {
   return points.at(-1).multiplier;
 }
 
+function bodyWeaponLevel(unit,method) {
+  return Number((unit?.bodyWeaponLevels || unit?.derivedCharacter?.bodyWeaponLevels)?.[method]) || 0;
+}
+
+function attackBodyPart(row) {
+  const method = String(row?.攻撃手段 ?? "").trim();
+  if (String(row?.行動 ?? "").trim().toUpperCase() !== "A"
+    || ["素手", "蹴り"].includes(method)
+    || ["自身", "自分", "味方"].includes(String(row?.対象 ?? "").trim())) return "";
+  return bodyWeaponsByName.has(method) ? method : "";
+}
+
+export function resolveV39BodyAttackBaseAp(row) {
+  const equipment = bodyWeaponsByName.get(attackBodyPart(row));
+  return Math.max(0, Math.floor(Number(equipment?.攻撃AP) || 0));
+}
+
+export function resolveV39AttackCooldownDeadline(cooldowns,row) {
+  const part = attackBodyPart(row);
+  return Math.max(Number(cooldowns?.[String(row?.名前 ?? "").trim()]) || 0,
+    part ? Number(cooldowns?.[`肉体:${part}`]) || 0 : 0);
+}
+
+export function bodyAttackTurnCooldown(row, turn) {
+  const part = attackBodyPart(row);
+  return part ? {[`肉体:${part}`]:turn+1} : {};
+}
+
+export function resolveV39BodyWeaponBasePower(unit,method) {
+  const row = bodyWeaponsByName.get(method);
+  const level = bodyWeaponLevel(unit,method);
+  return row && level > 0 ? (Number(row.威力) || 0) * resolveV39BodyWeaponMultiplier(level) : 0;
+}
+
 export function resolveV39BodyWeaponAttackRows(unit) {
-  const levels = unit?.bodyWeaponLevels || unit?.derivedCharacter?.bodyWeaponLevels || {};
-  return bodyEquipment.filter(row => row.装備箇所 === "肉体" && levels[row.装備名] > 0).map(row => {
-    const level = levels[row.装備名];
+  return [...bodyWeaponsByName.values()].filter(row => row.装備名 !== "翼" && bodyWeaponLevel(unit,row.装備名) > 0).map(row => {
+    const level = bodyWeaponLevel(unit,row.装備名);
     const multiplier = resolveV39BodyWeaponMultiplier(level);
     const quality = qualities.filter(value => Number(value.品質倍率) <= multiplier).at(-1) || qualities[0];
     const skill = findGameDataRow("スキル一覧", "名前", row.装備名);

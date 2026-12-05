@@ -18,7 +18,7 @@ import {resolveV39TransformationSpec} from './v39-transformation.js';
 import {resolveV39TransformedSiz} from './v39-transformation.js';
 import {applyV39SizChangeToDerived} from './v39-siz-status-rules.js';
 import { getV39PassiveRows, matchV39PassiveCondition, resolveV39PassiveContext } from "./v39-passive-rules.js";
-import { resolveV39BodyWeaponAttackRows } from "./v39-body-weapon-rules.js";
+import { resolveV39BodyAttackBaseAp, resolveV39BodyWeaponAttackRows, resolveV39BodyWeaponBasePower } from "./v39-body-weapon-rules.js";
 import { DAMAGE_TYPE_FIELDS, TIMED_EFFECT_FIELDS, SKILL_LEVEL_FIELDS, RESISTANCE_FIELDS } from "../constants/unitCommon.js";
 import {V39_TERRAIN_DESTRUCTION_RULES} from './v39-terrain-destruction.js';
 import {getV39DisasterFieldAt} from './v39-disaster-dynamics.js';
@@ -249,7 +249,12 @@ function isMeleeCounterRow(row, unit, allowWeaponSkill = false) {
 
 export function resolveCounterAttackRow(unit) {
   if (unit?.testTrainingTarget) return null;
-  const candidates = resolveAttackRows(unit).filter((row) => isMeleeCounterRow(row, unit));
+  const passives = getV39PassiveRows(unit);
+  const weapon = passives.some(row => hasV39SkillEffect(row,"武器反撃"));
+  const body = passives.some(row => hasV39SkillEffect(row,"肉体反撃"));
+  if (!weapon && !body) return null;
+  const candidates = resolveAttackRows(unit).filter(row => row.装備攻撃 === true
+    && (row.身体武器 ? body : weapon) && isMeleeCounterRow(row,unit));
   const lastUsed = text(unit?.lastUsedAttack);
   const selected = candidates.find((row) => text(row?.名前) === lastUsed) || candidates[0] || null;
   if (!selected) return null;
@@ -285,6 +290,7 @@ export function resolveEquipmentMagicApCost(unit) {
 }
 
 export function resolveAttackApCost(skillRow, attacker = null) {
+  if (skillRow?.反撃 === true) return skillRow.AP消費;
   if (attacker) skillRow=applyV39PassiveCombatSkills(attacker,skillRow).skillRow;
   const skillAp = Math.max(0, Math.floor(number(skillRow?.AP消費, 0)));
   if (skillRow?.装備攻撃 === true || isV39WeaponGeneration(skillRow)) return skillAp;
@@ -296,7 +302,7 @@ export function resolveAttackApCost(skillRow, attacker = null) {
   if (method === "魔法") {
     return Math.max(0, skillAp + resolveEquipmentMagicApCost(attacker));
   }
-  return skillAp;
+  return skillAp + resolveV39BodyAttackBaseAp(skillRow);
 }
 
 export function resolveSkillHealing(skillRow, attacker) {
@@ -514,17 +520,29 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
     const scaled=computeSkillScaledTriplet(powerRow,effectiveAttacker?.status||{});
     return Math.max(0,options.unrounded?scaled.powerBase*scaled.multiplier:scaled.power);
   };
-  let power = scaledPower(effectiveSkill);
   const pureGuardSkill = number(effectiveSkill?.ガード) > 0
     && resolveSkillBasePower(effectiveSkill) <= 0
     && resolveSkillBaseState(effectiveSkill) <= 0
     && number(effectiveSkill?.回復) <= 0;
+  const bodyPower = !pureGuardSkill && !poisonOnly ? bodySkillBasePower(effectiveSkill,effectiveAttacker) : 0;
+  const explicitPower = toSafeNumber(effectiveSkill.全威力);
+  let power = scaledPower(bodyPower > 0 ? {
+    ...effectiveSkill,
+    物理:number(effectiveSkill.物理)+bodyPower,
+    ...(explicitPower === null ? {} : {全威力:explicitPower+bodyPower})
+  } : effectiveSkill);
   if (effectiveSkill?.装備攻撃 !== true && !pureGuardSkill && !poisonOnly) {
     const weapon = skillWeaponRow(effectiveSkill,effectiveAttacker);
     if (weapon) power += scaledPower(weapon);
   }
   if (!onlyDamageType && !pureGuardSkill && !poisonOnly) power += number(effectiveSkill?.__timedWeaponFlatPower);
   return options.unrounded?power:Math.round(power);
+}
+
+function bodySkillBasePower(row,attacker) {
+  if(row.装備攻撃||row.身体武器||text(row.行動).toUpperCase()!=="A"
+    ||["自身","自分","味方"].includes(text(row.対象)))return 0;
+  return resolveV39BodyWeaponBasePower(attacker,text(row.攻撃手段));
 }
 
 export function resolveV39SkillStatePower(row,attacker) {

@@ -134,4 +134,6 @@
 .v39-growth-skills {padding:4px 8px;color:#dbe9ed}
 .v39-growth-skills ul {list-style:none;padding:0;margin:0}
 .v39-growth-skills li {display:flex;justify-content:space-between;gap:8px;padding:4px 0}
-.v39-growth-skills small {flex:none;color:#a8b8ba}
+.v39-growth-skills small {flex:none;color:inherit}
+.v39-growth-skills .v39-growth-skill-acquired {color:#91dfa8}
+.v39-growth-skills .v39-growth-skill-locked {color:#849297}
