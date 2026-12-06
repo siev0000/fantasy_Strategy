@@ -1,4 +1,6 @@
 import { text, normalizedPath, pathStem, lookupKey } from "./artwork-path.js";
+import {getGameDataRows} from "./game-data-registry.js";
+import {withArtworkFlip} from "./artwork-flip.js";
 import {
   DEFAULT_ICON_NAME,
   DEFAULT_ICON_SRC,
@@ -58,12 +60,13 @@ const unitArtworkRows = artworkRows(rawUnitArtworkModules, "units");
 
 function result(row, type) {
   if (!row) return null;
-  return {
+  return withArtworkFlip({
     type,
     src: row.src,
     textureKey: `v39-${type}:${row.relativeKey}`,
-    name: row.stem
-  };
+    name: row.stem,
+    sourcePath:`${type === "enemy" ? "illust" : "units"}/${row.relativePath}`
+  }, getGameDataRows("画像反転"));
 }
 
 function findByStem(rows, candidates) {
@@ -104,7 +107,7 @@ function resolveUnitSheetArtwork(unit) {
   if (!frame?.src) return null;
 
   const sheetKey = lookupKey(frame.sourcePath || frame.raceName || "unit-sheet");
-  return {
+  return withArtworkFlip({
     type:"unit-sheet",
     src:frame.src,
     textureKey:`v39-unit-sheet:${sheetKey}`,
@@ -118,7 +121,7 @@ function resolveUnitSheetArtwork(unit) {
       columns:frame.columns,
       rows:frame.rows
     }
-  };
+  }, getGameDataRows("画像反転"));
 }
 
 export function resolveUnitImageArtwork(unit) {

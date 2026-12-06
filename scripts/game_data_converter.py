@@ -36,6 +36,7 @@ DEFAULT_REPORT = Path("artifacts/game-data-converter-report.json")
 
 # 通常変換するシートだけを明示する。CS / 画面は対象外。スキル一覧はCS専用変換器で生成する。
 SHEET_TO_JSON = {
+    "画像反転": "画像反転.json",
     "召喚モンスターリスト": "召喚モンスターリスト.json",
     "モンスター合成": "モンスター合成.json",
     "ゴーレム作成レシピ": "ゴーレム作成レシピ.json",
@@ -245,6 +246,7 @@ def expand_selected_tables(names):
 
 # すべてのキー項目が入っている行だけ重複検査する。
 UNIQUE_KEYS = {
+    "画像反転": ("画像ファイル", "画像番号"),
     "施設": ("施設名",),
     "召喚モンスターリスト": ("名称",),
     "性格会話": ("性格",),
@@ -791,6 +793,15 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
             result.skipped_repeated_header_rows += 1
             continue
         # 一意キーがない行は、同じシート内の説明表・集計・区切りとしてJSONへ出力しない。
+        if sheet_name == "画像反転":
+            file_name, slot, flip = (record.get(key) for key in ("画像ファイル", "画像番号", "反転表示"))
+            if is_blank(file_name) and slot is None and flip in (None, False):
+                continue
+            if not isinstance(file_name, str) or not file_name.strip() or type(slot) is not int or not 0 <= slot <= 12 or (flip is not None and type(flip) is not bool):
+                result.errors.append({"type": "invalid_artwork_flip", "row": row_no,
+                                      "message": "画像ファイル・画像番号0〜12・反転表示TRUE/FALSEを指定してください"})
+                continue
+            record = {"画像ファイル": file_name, "画像番号": slot, "反転表示": flip is True}
         required_keys = UNIQUE_KEYS.get(sheet_name, ())
         if required_keys and not all(key in record and not is_blank(record[key]) for key in required_keys):
             if sheet_name in NAMED_TABLES:
@@ -1275,7 +1286,7 @@ def main():
 
             selected = expand_selected_tables(args.sheet or list(SHEET_TO_JSON))
             if not args.sheet:
-                selected = [sheet for sheet in selected if (sheet not in NAMED_TABLES and sheet != "命名辞書") or sheet in reader.sheet_targets]
+                selected = [sheet for sheet in selected if (sheet not in NAMED_TABLES and sheet not in ("命名辞書", "画像反転")) or sheet in reader.sheet_targets]
             # Older workbooks can still synchronize the original dictionary tables.
             if "ゴーレム作成レシピ" in selected and "ゴーレム作成レシピ" not in (args.sheet or []):
                 source = source_sheet_name(reader, "ゴーレム作成レシピ")

@@ -1,4 +1,5 @@
 import { text, pathFileName, pathStem, lookupKey } from "./artwork-path.js";
+import {withArtworkFlip} from "./artwork-flip.js";
 import { enemySpawnData, getGameDataRows } from "./game-data-registry.js";
 import { resolveAnimalArtworkReference, getArtworkClassNames } from "./animal-artwork-config.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
@@ -270,7 +271,7 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
   const sheetKey = lookupKey(sheet.fileName);
   const kind = grid ? "named-unit" : "enemy-sheet";
 
-  return {
+  return withArtworkFlip({
     type:kind,
     src:sheet.src,
     textureKey:`v39-${kind}:${sheetKey}`,
@@ -286,7 +287,7 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
       rows,
       ...(grid ? {integerBounds:true} : {})
     }
-  };
+  }, getGameDataRows("画像反転"));
 }
 
 export function resolveMonsterSheetArtwork(enemy = {}) {
@@ -317,11 +318,11 @@ export function resolveNamedUnitSheetFrame(fileName, slotNumber) {
 export function resolveNamedUnitSingleImage(fileName) {
   const sheet = findSheet(fileName);
   if (!sheet) return null;
-  return {
+  return withArtworkFlip({
     type:"named-unit",
     src:sheet.src,
     textureKey:`v39-named-unit:${lookupKey(sheet.fileName)}`,
     name:sheet.stem,
     sourcePath:sheet.sourcePath
-  };
+  }, getGameDataRows("画像反転"));
 }

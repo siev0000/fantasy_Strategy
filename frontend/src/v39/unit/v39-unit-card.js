@@ -60,7 +60,7 @@ function portraitMarkup(unit, exp, expTitle, snapshot) {
   const style=frame
     ? `background-size:${columns*100}% ${rows*100}%;background-position:${columns>1?frame.column/(columns-1)*100:0}% ${rows>1?frame.row/(rows-1)*100:0}%`
     : 'background-size:contain;background-position:center';
-  return `<span class="v39-card-portrait" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"><span class="v39-card-portrait-image" style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style};--v39-artwork-brightness:${brightness}" data-v39-portrait-file="${escapeHtml(frame?.fileName||art.name)}" data-v39-portrait-slot="${frame?.slotNumber||''}" aria-hidden="true"></span><span class="v39-card-portrait-level" aria-hidden="true">${exp.level}</span></span>`;
+  return `<span class="v39-card-portrait" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"><span class="v39-card-portrait-image" style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style};${art.flipX ? "scale:-1 1;" : ""}--v39-artwork-brightness:${brightness}" data-v39-portrait-file="${escapeHtml(frame?.fileName||art.name)}" data-v39-portrait-slot="${frame?.slotNumber||''}" aria-hidden="true"></span><span class="v39-card-portrait-level" aria-hidden="true">${exp.level}</span></span>`;
 }
 
 export function getV39UnitCardVitals(unit) {

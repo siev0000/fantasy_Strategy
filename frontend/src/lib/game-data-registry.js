@@ -42,6 +42,7 @@ const tableMap = new Map();
 const sourcePathMap = new Map();
 
 const TABLE_KEY_FIELDS = Object.freeze({
+  画像反転:["画像ファイル","画像番号"],
   命名辞書:["種族", "語", "区分", "性別傾向"],
   召喚モンスターリスト:["名称"],
   ゴーレム作成レシピ:["ゴーレム名"], ゴーレム追加スキル:["名前"],
@@ -63,6 +64,7 @@ const TABLE_KEY_FIELDS = Object.freeze({
 });
 
 const RUNTIME_ROW_KEY_FIELDS = Object.freeze({
+  画像反転:["画像ファイル","画像番号"],
   命名辞書:["種族", "語", "区分", "性別傾向"],
   召喚モンスターリスト:["名称"],
   道具:["名前"],
@@ -76,6 +78,7 @@ const RUNTIME_ROW_KEY_FIELDS = Object.freeze({
 });
 
 const REQUIRED_FIELDS = Object.freeze({
+  画像反転:["画像ファイル","画像番号"],
   召喚モンスターリスト:["名称","分類","クラス構成","総Lv"],
   道具:["名前", "AP消費", "携帯上限"],
   特産品:["名前", "出現地形", "分類"],
@@ -89,6 +92,7 @@ const REQUIRED_FIELDS = Object.freeze({
 });
 
 export const GAME_DATA_TABLE_METADATA = Object.freeze({
+  画像反転:{purpose:"画像単位・枠単位の左右反転表示",status:"connected"},
   召喚モンスターリスト:{purpose:"系統召喚の候補・総合Lv・クラス配分・装備。対応施設で召喚可能上限と生成Lvを補正",status:"connected"},
   モンスター合成:{purpose:"左側の確定レシピ。専用モーダルで素材確認・一括消費・生成・半減/20%共有/端数EXP成長。未登録ボーナスクラスは付与せず実行",status:"connected"},
   イベント会話:{purpose:"イベントシートの有効行。一般村の旧保存互換と守護者の試練を接続。村計画・支援/定期契約のひな型は同じシートから生成",status:"connected"},

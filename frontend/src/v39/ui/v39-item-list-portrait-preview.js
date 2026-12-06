@@ -37,6 +37,7 @@ export function installV39ItemListPortraitPreview(doc = document) {
       artwork.style.backgroundImage = source.style.backgroundImage;
       artwork.style.backgroundSize = source.style.backgroundSize;
       artwork.style.backgroundPosition = source.style.backgroundPosition;
+      artwork.style.scale = source.style.scale;
     }
     dialog.append(artwork);
     dialog.addEventListener("click", event => {

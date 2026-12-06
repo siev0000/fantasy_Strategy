@@ -660,6 +660,7 @@ function addUnitArtwork(scene, marker, unit, diameter) {
   const target = diameter * MAP_ENTITY_SIZE_RULES.unit.imageFill
     * fieldUnitImageScale(unit,state);
   scaleUnitArtwork(image,target);
+  image.setFlipX(artwork.flipX === true);
   if(artwork.type==="named-unit"){
     image.setName("v39-named-unit-image").setData("artworkSize",target);
     marker.setData("namedUnit", {id:unit.id,namedUnit:unit.namedUnit});
@@ -757,6 +758,7 @@ function addEnemyArtwork(scene, marker, enemy, diameter) {
   const sourceHeight = Math.max(1, Number(image.height) || 1);
   const target = diameter * ENEMY_IMAGE_FILL * fieldUnitImageScale(enemy);
   image.setScale(Math.min(target / sourceWidth, target / sourceHeight));
+  image.setFlipX(artwork.flipX === true);
   image.setAngle(v39FieldUnitAngle(enemy));
   if (enemy?.state === "死亡" || Number(enemy?.hp ?? enemy?.currentHp) <= 0) image.setTint(0x777f82).setAlpha(0.72);
   marker.add(image);
@@ -1297,6 +1299,7 @@ function install() {
     const frame = ensureArtworkSheetFrame(marker.scene, artwork);
     if (!frame) return;
     image.setTexture(artwork.textureKey,frame);
+    image.setFlipX(artwork.flipX === true);
     scaleUnitArtwork(image,image.getData("artworkSize"));
     marker.scene.game.v39InvalidateRender?.();
   });

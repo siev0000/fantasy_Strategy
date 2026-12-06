@@ -19,6 +19,7 @@ function renderUnitPortrait(icon, unit) {
   const portrait = document.createElement("span");
   portrait.className = "v39-named-reveal-portrait";
   portrait.style.backgroundImage = `url(${JSON.stringify(art.src)})`;
+  portrait.style.scale = art.flipX ? "-1 1" : "";
   const frame = art.sheetFrame;
   if (frame) {
     portrait.style.backgroundSize = `${frame.columns * 100}% ${frame.rows * 100}%`;

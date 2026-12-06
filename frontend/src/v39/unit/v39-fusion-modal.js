@@ -60,7 +60,7 @@ const fusionArtwork=unit=>unit?(resolveMonsterSheetArtwork(unit)||resolveUnitArt
 function portrait(unit,silhouette=false){
   const art=fusionArtwork(unit),frame=art?.sheetFrame;
   const style=art?`background-image:url('${esc(art.src)}');background-size:${frame?`${frame.columns*100}% ${frame.rows*100}%`:'contain'};background-position:${frame?`${frame.column/(frame.columns-1)*100}% ${frame.row/(frame.rows-1)*100}%`:'center'};`:'';
-  return `<div class="fusion-portrait${silhouette?' silhouette':''}" style="${style}" aria-label="${esc(silhouette?'未作成の合体結果':unit?.name||'画像なし')}">${art?'':'?'}</div>`;
+  return `<div class="fusion-portrait${silhouette?' silhouette':''}" style="${style}${art?.flipX ? "scale:-1 1;" : ""}" aria-label="${esc(silhouette?'未作成の合体結果':unit?.name||'画像なし')}">${art?'':'?'}</div>`;
 }
 function renderFusionVortex(materials){
   const portraits=materials.map((unit,index)=>{

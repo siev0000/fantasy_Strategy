@@ -47,7 +47,7 @@ function renderResultCard(unit) {
   const classLabel=escapeHtml([...classes].filter(Boolean).join(" / ")||"-");
   const name=escapeHtml(unit.name);
   return `<button type="button" class="v39-gacha-result-card" data-v39-gacha-unit="${escapeHtml(unit.id)}" data-rarity="${escapeHtml(unit.gachaRarity??"")}" aria-pressed="${unit.id===selectedId}">
-    <span class="v39-gacha-result-art" aria-hidden="true"${art?.src?` style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style}"`:""}>${art?.src?"":"◆"}</span>
+    <span class="v39-gacha-result-art" aria-hidden="true"${art?.src?` style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style};${art.flipX ? "scale:-1 1" : ""}"`:""}>${art?.src?"":"◆"}</span>
     <span class="v39-gacha-result-rarity">${unit.gachaClearReward?"報酬":unit.gachaRarity==null?"合体":`★${escapeHtml(unit.gachaRarity)}`}</span>
     <span class="v39-gacha-result-level">Lv${escapeHtml(unit.level)}</span>
     <strong class="v39-gacha-result-name" title="${name}">${name}</strong>
@@ -145,6 +145,7 @@ async function revealRareUnit(host, unit, skip, signal) {
   const art=resolveMonsterSheetArtwork(unit) || resolveUnitArtwork(unit);
   if(art?.src){
     portrait.style.backgroundImage=`url(${JSON.stringify(art.src)})`;
+    portrait.style.scale=art.flipX ? "-1 1" : "";
     const frame=art.sheetFrame;
     if(frame){
       portrait.style.backgroundSize=`${frame.columns*100}% ${frame.rows*100}%`;

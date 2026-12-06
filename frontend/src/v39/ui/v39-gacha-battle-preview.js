@@ -42,6 +42,7 @@ function renderBattleUnit(host,unit) {
   host.style.backgroundImage="";
   host.style.backgroundSize="";
   host.style.backgroundPosition="";
+  host.style.scale=art?.flipX ? "-1 1" : "";
   if(!art?.src)return false;
   host.style.backgroundImage=`url("${art.src}")`;
   const frame=art.sheetFrame;

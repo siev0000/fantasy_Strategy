@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {resolveArtworkFlip,withArtworkFlip} from "../frontend/src/lib/artwork-flip.js";
+const row = (file, slot, flip) => ({画像ファイル:file, 画像番号:slot, 反転表示:flip});
+const art = (slot = 0) => ({type:"unit-sheet",sourcePath:"../../../assets/images/units/1ファイルまとめ/例.webp",...(slot ? {sheetFrame:{slotNumber:slot,column:1,row:0}} : {})});
+assert.equal(resolveArtworkFlip(art(), []), false);
+assert.equal(resolveArtworkFlip(art(), [row("例.webp",0,true)]), true);
+assert.equal(resolveArtworkFlip(art(2), [row("例.webp",0,true),row("例.webp",2,false)]), false);
+assert.equal(resolveArtworkFlip(art(3), [row("例.webp",2,true)]), false);
+assert.equal(resolveArtworkFlip(art(2), [row("例.webp",2,true)]), true);
+assert.equal(resolveArtworkFlip(art(2), [row("例.webp",2,"TRUE")]), false);
+assert.equal(resolveArtworkFlip(art(2), [row("例.webp",2,true),row("units/1ファイルまとめ/例.webp",2,false)]), false);
+assert.equal(resolveArtworkFlip({...art(),type:"icon"}, [row("例.webp",0,true)]), false);
+assert.equal(withArtworkFlip(null, []), null);
+assert.deepEqual(withArtworkFlip(art(2), [row("例.webp",2,true)]), {...art(2),flipX:true});
+console.log("artwork flip: 10 checks passed");
