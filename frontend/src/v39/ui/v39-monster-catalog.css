@@ -89,6 +89,8 @@
   object-fit: contain;
 }
 
+.v39-catalog-portrait[data-v39-artwork-flip="true"] { transform: scaleX(-1); }
+
 .v39-catalog-missing { display: grid; place-items: center; color: #a8bdc6; font-size: 12px; }
 .v39-catalog-grid strong { display: block; margin-top: 4px; font-size: var(--font-body, 14px); }
 .v39-catalog-grid small { color: #a9d8e3; font-size: var(--font-secondary, 12px); }

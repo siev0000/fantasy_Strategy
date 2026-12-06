@@ -122,10 +122,11 @@ function portrait(entry) {
   if (!artwork || artwork.type === "icon") return '<div class="v39-catalog-portrait v39-catalog-missing">画像未登録</div>';
   const src = escapeHtml(artwork.src);
   const frame = artwork.sheetFrame;
-  if (!frame) return `<img class="v39-catalog-portrait" src="${src}" alt="" loading="lazy" decoding="async">`;
+  const flip = artwork.flipX === true ? ' data-v39-artwork-flip="true"' : "";
+  if (!frame) return `<img class="v39-catalog-portrait"${flip} src="${src}" alt="" loading="lazy" decoding="async">`;
   const x = frame.column / Math.max(1, frame.columns - 1) * 100;
   const y = frame.row / Math.max(1, frame.rows - 1) * 100;
-  return `<div class="v39-catalog-portrait" aria-hidden="true" style="background-image:url(&quot;${src}&quot;);background-size:${frame.columns * 100}% ${frame.rows * 100}%;background-position:${x}% ${y}%"></div>`;
+  return `<div class="v39-catalog-portrait"${flip} aria-hidden="true" style="background-image:url(&quot;${src}&quot;);background-size:${frame.columns * 100}% ${frame.rows * 100}%;background-position:${x}% ${y}%"></div>`;
 }
 
 export function openV39MonsterCatalog() {

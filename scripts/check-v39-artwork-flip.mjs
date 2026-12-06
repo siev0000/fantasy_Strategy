@@ -54,3 +54,20 @@ for(const entry of fallback.filter(r=>r.反転表示===true)){
   }
 }
 console.log("artwork flip: 23 unit checks passed; "+checked.size+" registered file/frame orientations verified");
+
+// Regression: the catalog used to resolve flipX but silently omit it from both
+// the sheet-frame and standalone-image markup. Exercise its actual renderer.
+const catalogSource = readFileSync(new URL("../frontend/src/v39/ui/v39-monster-catalog.js",import.meta.url),"utf8");
+const catalogCss = readFileSync(new URL("../frontend/src/v39/ui/v39-monster-catalog.css",import.meta.url),"utf8");
+const portraitSource = catalogSource.slice(catalogSource.indexOf("function portrait(entry)"),catalogSource.indexOf("export function openV39MonsterCatalog"));
+const renderCatalog = new Function("resolveV39NamedUnitArtwork","resolveUnitArtwork","resolveMonsterPortrait","escapeHtml",portraitSource+"\nreturn portrait;")(unit=>unit.art,unit=>unit.art,entry=>entry.art,value=>String(value));
+const ant = withMonsterArtworkFlip({...makeArt("アント・ビー_ユニット集.webp",1),src:"ant.webp"},fallback,primary);
+const hawk = withMonsterArtworkFlip({...makeArt("ホーク・スネーク_ユニット集.webp",1),src:"hawk.webp"},fallback,primary);
+assert.equal(ant.flipX,true);
+assert.match(renderCatalog({art:ant}), /data-v39-artwork-flip="true"/);
+assert.match(renderCatalog({art:ant}), /background-size:400% 300%;background-position:0% 0%/);
+assert.doesNotMatch(renderCatalog({art:hawk}), /data-v39-artwork-flip/);
+assert.match(renderCatalog({unit:{art:{src:"single.webp",flipX:true}}}), /<img[^>]+data-v39-artwork-flip="true"/);
+assert.doesNotMatch(renderCatalog({unit:{art:{src:"single.webp",flipX:false}}}), /data-v39-artwork-flip/);
+assert.match(catalogCss,/\.v39-catalog-portrait\[data-v39-artwork-flip="true"\]\s*\{\s*transform:\s*scaleX\(-1\)/);
+console.log("catalog artwork flip: 7 regression checks passed");
