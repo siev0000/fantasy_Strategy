@@ -198,7 +198,7 @@ def logical_table_rows(reader, table_name):
     if table_name == "モンスター画像参照":
         rows = iter(reader.sheet_rows(source))
         row_no, header = next(rows, (0, {}))
-        included = {"種族名", "種族", "サブクラス", "画像ファイル", "画像番号", "画像サイズ連動"}
+        included = {"種族名", "種族", "サブクラス", "画像ファイル", "画像番号", "画像サイズ連動", "反転表示"}
         image_header = {col: cell for col, cell in header.items() if cell.value in included}
         if not image_header:
             return
@@ -831,6 +831,10 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 result.errors.append({"type": "invalid_name_gender", "row": row_no, "value": record.get("性別傾向")})
             if not isinstance(record.get("語"), str) or not re.fullmatch(r"[ァ-ヴー・]+", record["語"]):
                 result.errors.append({"type": "invalid_name_katakana", "row": row_no, "value": record.get("語")})
+        if sheet_name in ("出現敵", "モンスター画像参照") and "反転表示" in record:
+            if type(record["反転表示"]) is not bool:
+                result.errors.append({"type": "invalid_artwork_flip", "row": row_no,
+                                      "message": "反転表示はTRUE/FALSEまたは空欄で指定してください"})
         if sheet_name == "モンスター画像参照":
             slot = record.get("画像番号")
             if not isinstance(record.get("画像ファイル"), str) or type(slot) is not int or not 1 <= slot <= 12:

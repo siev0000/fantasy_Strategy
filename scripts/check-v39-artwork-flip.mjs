@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {resolveArtworkFlip,withArtworkFlip} from "../frontend/src/lib/artwork-flip.js";
+import {resolveArtworkFlip,withArtworkFlip,resolveMonsterArtworkFlip} from "../frontend/src/lib/artwork-flip.js";
 const row = (file, slot, flip) => ({画像ファイル:file, 画像番号:slot, 反転表示:flip});
 const art = (slot = 0) => ({type:"unit-sheet",sourcePath:"../../../assets/images/units/1ファイルまとめ/例.webp",...(slot ? {sheetFrame:{slotNumber:slot,column:1,row:0}} : {})});
 assert.equal(resolveArtworkFlip(art(), []), false);
@@ -12,4 +12,11 @@ assert.equal(resolveArtworkFlip(art(2), [row("例.webp",2,true),row("units/1フ�
 assert.equal(resolveArtworkFlip({...art(),type:"icon"}, [row("例.webp",0,true)]), false);
 assert.equal(withArtworkFlip(null, []), null);
 assert.deepEqual(withArtworkFlip(art(2), [row("例.webp",2,true)]), {...art(2),flipX:true});
-console.log("artwork flip: 10 checks passed");
+assert.equal(resolveMonsterArtworkFlip(art(2), []), null);
+assert.equal(resolveMonsterArtworkFlip(art(2), [row("例.webp",2,true)]), true);
+assert.equal(resolveMonsterArtworkFlip(art(2), [row("例.webp",2,false),row("例.webp",2,true)]), true);
+assert.equal(resolveMonsterArtworkFlip(art(2), [row("例.webp",2,false)]), false);
+assert.equal(resolveMonsterArtworkFlip(art(3), [row("例.webp",2,true)]), null);
+assert.equal(resolveMonsterArtworkFlip(art(4), [{...row("例.webp",1,true),画像サイズ連動:true}]), true);
+assert.equal(resolveMonsterArtworkFlip(art(5), [{...row("例.webp",1,true),画像サイズ連動:true}]), null);
+console.log("artwork flip: 17 checks passed");

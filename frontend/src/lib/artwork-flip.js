@@ -25,3 +25,20 @@ export function resolveArtworkFlip(artwork, rules = []) {
 export function withArtworkFlip(artwork, rules) {
   return artwork ? {...artwork, flipX:resolveArtworkFlip(artwork, rules)} : artwork;
 }
+
+// Both generated enemy tables share the 出現敵 source sheet. Same physical
+// frame is a single orientation even when several spawn definitions reuse it.
+export function resolveMonsterArtworkFlip(artwork, rows = []) {
+  const frame = artwork?.sheetFrame;
+  const path = imagePath(artwork?.sourcePath || frame?.fileName);
+  if (!path || !frame) return null;
+  const file = path.split("/").at(-1);
+  const slot = frame.slotNumber;
+  const matched = rows.filter(row => {
+    const key = imagePath(row.画像ファイル);
+    const base = row.画像番号;
+    return (key === path || key === file) && Number.isInteger(base)
+      && (slot === base || (row.画像サイズ連動 === true && slot > base && slot <= base + 3));
+  });
+  return matched.length ? matched.some(row => row.反転表示 === true) : null;
+}

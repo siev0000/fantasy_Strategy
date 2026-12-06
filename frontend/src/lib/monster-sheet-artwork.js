@@ -1,5 +1,5 @@
 import { text, pathFileName, pathStem, lookupKey } from "./artwork-path.js";
-import {withArtworkFlip} from "./artwork-flip.js";
+import {withArtworkFlip, resolveMonsterArtworkFlip} from "./artwork-flip.js";
 import { enemySpawnData, getGameDataRows } from "./game-data-registry.js";
 import { resolveAnimalArtworkReference, getArtworkClassNames } from "./animal-artwork-config.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
@@ -69,7 +69,8 @@ const monsterSheetReferenceByName = new Map();
 const monsterSheetReferenceByRace = new Map();
 const monsterSheetReferenceByDefinitionId = new Map();
 
-for (const row of [...enemySpawnData, ...getGameDataRows("モンスター画像参照")]) {
+const monsterArtworkRows = [...enemySpawnData, ...getGameDataRows("モンスター画像参照")];
+for (const row of monsterArtworkRows) {
   const name = text(row?.種族名);
   const definitionId = text(row?.ID);
   const directFileName = text(row?.画像ファイル);
@@ -271,7 +272,7 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
   const sheetKey = lookupKey(sheet.fileName);
   const kind = grid ? "named-unit" : "enemy-sheet";
 
-  return withArtworkFlip({
+  const artwork = withArtworkFlip({
     type:kind,
     src:sheet.src,
     textureKey:`v39-${kind}:${sheetKey}`,
@@ -288,6 +289,11 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
       ...(grid ? {integerBounds:true} : {})
     }
   }, getGameDataRows("画像反転"));
+  if (!grid) {
+    const flip = resolveMonsterArtworkFlip(artwork, monsterArtworkRows);
+    if (flip !== null) artwork.flipX = flip;
+  }
+  return artwork;
 }
 
 export function resolveMonsterSheetArtwork(enemy = {}) {
