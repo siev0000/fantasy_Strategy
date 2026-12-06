@@ -438,6 +438,7 @@ export function applyV39DerivedCharacterData(unit = {}) {
   }
   const damaged=applyAbilityDamage({...unit,status,skillLevels});
   Object.assign(status,damaged.status);
+  if(unit.summon?.kind==='clone-test'&&number(unit.summon.generatedHp)>0)status.HP=number(unit.summon.generatedHp);
   const maxHp=number(status.HP,derived.maxHp),oldMax=Number(unit.maxHp??unit.status?.HP),currentHp=Number(unit.hp??unit.currentHp);
   let hpPatch={};
   if(oldMax>0&&Number.isFinite(currentHp)&&oldMax!==maxHp){

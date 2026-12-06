@@ -5,3 +5,8 @@ export function captureV39PointerTap(camera,clientPoint,resolveTile,data,clientX
   const tile=resolveTile(data,world.x,world.y);
   return {tile:tile?{x:tile.x,y:tile.y}:null,world:{x:world.x,y:world.y}};
 }
+
+export function isV39ShortPointerTap(pressedAt,releasedAt){
+  const elapsed=releasedAt-pressedAt;
+  return elapsed>=0&&elapsed<350;
+}

@@ -1,7 +1,7 @@
 import {normalizeV39ReductionKey,normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import { COMBAT_STATUS_FIELDS, SKILL_LEVEL_FIELDS, SKILL_FIELD_DEFS, RESISTANCE_FIELDS, DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
 import { getGameDataRows } from "./game-data-registry.js";
-import { resolveSkillBasePower } from "./skill-power.js";
+import { resolveSkillBasePower, resolveSkillAllPowerMultiplier } from "./skill-power.js";
 import { resolveV39TerrainNameAt } from "./v39-terrain-location.js";
 import {isV39SquadPassive} from "./v39-squad-passive-context.js";
 import {getV39UnitTestSkillRows} from './v39-test-skill-rules.js';
@@ -112,7 +112,11 @@ export function applyV39PassiveActionBonuses(action,bonuses) {
   // 全威力は属性合計の代替値なので、補正値だけで既存威力を上書きしない。
   const damageBonus=DAMAGE_TYPE_FIELDS.reduce((sum,key)=>sum+(bonuses.action[key]||0),0);
   if (numeric(action?.全威力)) result.全威力=Number(action.全威力)+damageBonus+bonuses.power;
-  else if (bonuses.power) result.全威力=resolveSkillBasePower(result)+bonuses.power;
+  else if (bonuses.power) {
+    const multiplier=resolveSkillAllPowerMultiplier(action);
+    if(multiplier!==null)result.__allPowerMultiplier=multiplier;
+    result.全威力=resolveSkillBasePower(result)+bonuses.power;
+  }
   return result;
 }
 

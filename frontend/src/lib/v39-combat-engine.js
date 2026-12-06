@@ -8,7 +8,7 @@ import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
 import {hasV39CityAuraSources} from './v39-city-aura.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
-import { computeSkillScaledTriplet, resolveSkillBasePower, resolveSkillBaseState, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
+import { computeSkillScaledTriplet, resolveSkillAllPowerMultiplier, resolveSkillBasePower, resolveSkillBaseState, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
 import { findGameDataRow } from "./game-data-registry.js";
 import { getV39UnitTestSkillRows } from "./v39-test-skill-rules.js";
 import { resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
@@ -59,6 +59,11 @@ export function resolveActionSkillRows(unit) {
   const names = new Set(rows.map(row => text(row?.名前)));
   for (const source of getV39UnitTestSkillRows(unit)) {
     const row = normalizeV39WeaponGenerationSkill(source);
+    if(row.検証分身===true&&row.参照スキル===row.名前){
+      const acquired=rows.findIndex(action=>action.名前===row.参照スキル);
+      if(acquired>=0)rows[acquired]=row;
+      continue;
+    }
     if (text(row?.行動).toUpperCase() !== "A" || names.has(text(row?.名前))
       || row.条件 === "搭乗" && !unit?.boardingPilot) continue;
     names.add(text(row?.名前));
@@ -515,10 +520,11 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
   const effectiveSkill = Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType?{...adjusted.skillRow,毒:0}:adjusted.skillRow;
   const poisonOnly=Number(adjusted.skillRow.毒)>0&&resolveSkillBasePower({...adjusted.skillRow,毒:0})<=0;
   const effectiveAttacker = adjusted.attacker;
+  const allPowerMultiplier=resolveSkillAllPowerMultiplier(effectiveSkill);
   const scaledPower=row=>{
     const powerRow = onlyDamageType ? {...row, 全威力:number(row?.[onlyDamageType])} : row;
     const scaled=computeSkillScaledTriplet(powerRow,effectiveAttacker?.status||{});
-    return Math.max(0,options.unrounded?scaled.powerBase*scaled.multiplier:scaled.power);
+    return Math.max(0,options.unrounded||allPowerMultiplier!==null?scaled.powerBase*scaled.multiplier:scaled.power);
   };
   const pureGuardSkill = number(effectiveSkill?.ガード) > 0
     && resolveSkillBasePower(effectiveSkill) <= 0
@@ -536,6 +542,7 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
     if (weapon) power += scaledPower(weapon);
   }
   if (!onlyDamageType && !pureGuardSkill && !poisonOnly) power += number(effectiveSkill?.__timedWeaponFlatPower);
+  power *= allPowerMultiplier??1;
   return options.unrounded?power:Math.round(power);
 }
 

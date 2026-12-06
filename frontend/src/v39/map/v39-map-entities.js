@@ -519,21 +519,6 @@ function drawSettlementTileMarkers(scene, container, faction, {settlements=getFa
   }
 }
 
-function selectUnit(unit) {
-  if (window.isV39MapInputLocked?.() === true) return;
-  const attackSession = window.getV39AttackSession?.();
-  const targetX = finiteCoord(unit?.x);
-  const targetY = finiteCoord(unit?.y);
-  if (attackSession && targetX !== null && targetY !== null) {
-    // During skill targeting, a friendly marker is a tile target, not a new actor selection.
-    window.executeV39AttackAt?.(targetX, targetY);
-    return;
-  }
-  if (!unit?.id || typeof window.updateV39ActiveFactionState !== "function") return;
-  window.updateV39ActiveFactionState({ selectedUnitId: unit.id }, { reason: "map-unit-selected" });
-  window.dispatchEvent(new CustomEvent("v39:unit-selected", { detail: { unitId: unit.id, unit } }));
-}
-
 function unitGroupsByTile(units, worldId) {
   const groups = new Map();
   for (const unit of Array.isArray(units) ? units : []) {
@@ -576,20 +561,26 @@ function ensureArtworkTexture(scene, artwork) {
     try {
       if (!scene?.sys?.isActive?.() || !scene?.game?.renderer) return;
       if (!scene.textures.exists(artwork.textureKey)) {
-        if(artwork.brightness>1){
+        if(artwork.brightness===0||artwork.brightness>1){
           const canvas=document.createElement('canvas');
           canvas.width=image.naturalWidth;
           canvas.height=image.naturalHeight;
           const context=canvas.getContext('2d');
           if(context){
             context.drawImage(image,0,0);
-            const pixels=context.getImageData(0,0,canvas.width,canvas.height);
-            for(let i=0;i<pixels.data.length;i+=4){
-              pixels.data[i]*=artwork.brightness;
-              pixels.data[i+1]*=artwork.brightness;
-              pixels.data[i+2]*=artwork.brightness;
+            if(artwork.brightness===0){
+              context.globalCompositeOperation='source-in';
+              context.fillStyle='#000';
+              context.fillRect(0,0,canvas.width,canvas.height);
+            }else{
+              const pixels=context.getImageData(0,0,canvas.width,canvas.height);
+              for(let i=0;i<pixels.data.length;i+=4){
+                pixels.data[i]*=artwork.brightness;
+                pixels.data[i+1]*=artwork.brightness;
+                pixels.data[i+2]*=artwork.brightness;
+              }
+              context.putImageData(pixels,0,0);
             }
-            context.putImageData(pixels,0,0);
             scene.textures.addCanvas(artwork.textureKey,canvas);
           }else scene.textures.addImage(artwork.textureKey,image);
         }else scene.textures.addImage(artwork.textureKey,image);
@@ -648,7 +639,7 @@ function addUnitArtwork(scene, marker, unit, diameter) {
   const transformation=resolveV39ActiveTransformationArtwork(unit,state);
   const baseArtwork=transformation||resolveV39NamedUnitArtwork(unit,{state})||resolveUnitArtwork(unit);
   const brightness=transformation||baseArtwork?.type==="named-unit"?1:getV39UnitArtworkBrightness(unit);
-  const artwork=baseArtwork&&brightness>1
+  const artwork=baseArtwork&&brightness!==1
     ? {...baseArtwork,brightness,textureKey:`${baseArtwork.textureKey}-brightness-${brightness}`}
     : baseArtwork;
   if (!artwork || !ensureArtworkTexture(scene, artwork)) return false;
@@ -827,22 +818,6 @@ function drawUnitGroup(scene, container, group, selectedUnitId, ownerColor) {
   if(centerUnitVisuals(marker,unit))return;
   marker.setSize(diameter, diameter);
   marker.setInteractive({ useHandCursor: true });
-  marker.on("pointerdown", (_pointer, _lx, _ly, event) => {
-    if (window.isV39FixedMapEditing?.()) {
-      event?.stopPropagation?.();
-      scene.v39Input?.selectTile?.({x,y});
-      return;
-    }
-    if(window.getV39SpyTargetSelection?.())return;
-    event?.stopPropagation?.();
-    if(window.isV39SoulRecoverySelecting?.())return;
-    if(window.handleV39WallConstructionTap?.({x,y},scene.cameras.main.getWorldPoint(_pointer.x,_pointer.y)))return;
-    if(window.isV39LandConstructionOpen?.()){
-      scene.v39Input?.selectTile?.({x,y},false,{notify:false});
-      window.dispatchEvent(new CustomEvent('v39:tile-selected',{detail:{x,y}}));return;
-    }
-    selectUnit(unit);
-  });
 }
 
 function drawUnits(scene, container, units, selectedUnitId, worldId, ownerColor) {

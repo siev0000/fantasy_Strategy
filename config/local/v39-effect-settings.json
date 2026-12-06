@@ -1,7 +1,7 @@
 {
   "schema": "v39-effect-local-draft",
   "version": 1,
-  "updatedAt": "2026-11-29T14:55:41.508Z",
+  "updatedAt": "2026-12-06T05:32:42.029Z",
   "categories": {
     "hit": {
       "group": "attack",
@@ -160,7 +160,21 @@
       "placementMode": "target",
       "orientToAttack": false,
       "baseEffect": "爪",
-      "sequenceSteps": [],
+      "sequenceSteps": [
+        {
+          "effectName": "爪",
+          "scalePercent": 100,
+          "scaleXPercent": 100,
+          "scaleYPercent": 100,
+          "impactXPercent": 50,
+          "impactYPercent": 50,
+          "flipX": true,
+          "flipY": false,
+          "rotationDeg": -30,
+          "offsetX": 0,
+          "offsetY": 0
+        }
+      ],
       "scaleMultiplierPercent": 100,
       "playbackSpeedPercent": 100,
       "shakeStartPercent": 0,
@@ -1846,6 +1860,49 @@
       "colorStrengthPercent": 100,
       "gradientSpeedPercentPerSecond": 80,
       "scaleMultiplierPercent": 150
+    },
+    "爪": {
+      "grayscaleBase": false,
+      "brightnessPercent": 100,
+      "baseEffect": "爪",
+      "sequenceSteps": [
+        {
+          "effectName": "爪",
+          "scalePercent": 100,
+          "scaleXPercent": 100,
+          "scaleYPercent": 100,
+          "impactXPercent": 50,
+          "impactYPercent": 50,
+          "flipX": true,
+          "flipY": false,
+          "rotationDeg": -30,
+          "offsetX": 0,
+          "offsetY": 0
+        }
+      ],
+      "decorationEffect": "",
+      "tint": "",
+      "hitEffectMode": "none",
+      "hitEffectName": "",
+      "areaDisplay": "center",
+      "areaTiming": "simultaneous",
+      "areaDelayMs": 120,
+      "powerScaleAxis": "both",
+      "rotationDeg": 0,
+      "offsetX": 0,
+      "offsetY": 0,
+      "placementMode": "target",
+      "orientToAttack": false,
+      "gradientEnabled": false,
+      "gradientColorA": "#FF3B1F",
+      "gradientColorB": "#FFD54A",
+      "gradientDirection": "up",
+      "gradientMotionMode": "fixed",
+      "gradientStartPercent": 0,
+      "gradientEndPercent": 100,
+      "colorStrengthPercent": 100,
+      "gradientSpeedPercentPerSecond": 80,
+      "scaleMultiplierPercent": 100
     }
   }
 }

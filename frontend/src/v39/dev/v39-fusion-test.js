@@ -37,8 +37,9 @@ window.startV39FusionTest=()=>{
     return {...unit,worldId:'surface',testOnly:true,fusionTestMaterial:true,fusionTestRequirementName:row.race,
       ...(row.imageFile?{画像ファイル:row.imageFile,画像番号:row.imageIndex}:frame?{画像ファイル:frame.fileName,画像番号:frame.slotNumber}:{})};
   };
-  const units=fixture.fixedMaterials.map(makeUnit);
-  const additionalFieldMaterials=fixture.additionalFieldMaterials.map(makeUnit);
+  const makeFusionMaterial=row=>makeUnit({...row,level:fixture.defaultLevel});
+  const units=fixture.fixedMaterials.map(makeFusionMaterial);
+  const additionalFieldMaterials=fixture.additionalFieldMaterials.map(makeFusionMaterial);
   for(const unit of [...units,...additionalFieldMaterials])occupied.add(`${unit.x},${unit.y}`);
   const deploymentTile=getHexOffsetNeighbors(actor.x,actor.y).find(tile=>!occupied.has(`${tile.x},${tile.y}`));
   if(deploymentTile)occupied.add(`${deploymentTile.x},${deploymentTile.y}`);
@@ -55,7 +56,7 @@ window.startV39FusionTest=()=>{
     if(!classes.has(race)){skippedSpecies.push(race);continue;}
     const existing=units.filter(u=>u.fusionTestRequirementName===race).length;
     for(let copy=existing+1;copy<=count;copy++){
-      const unit=makeUnit({id:`fusion-material-${race}-${copy}`,race,level:fixture.defaultLevel,x:storageX,y:storageY,copy});
+      const unit=makeFusionMaterial({id:`fusion-material-${race}-${copy}`,race,x:storageX,y:storageY,copy});
       if(!unit.derivedCharacter?.ok)throw new Error(`合体テスト素材を生成できません: ${race}`);
       units.push(unit);
     }

@@ -384,7 +384,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     effects.setView({tileWidth,tileHeight,offset,verticalOffset,width,height});
     stage.style.setProperty("--v39-gacha-tile-width",`${tileWidth}px`);
     stage.style.setProperty("--v39-gacha-tile-height",`${tileHeight}px`);
-    stage.style.setProperty("--v39-gacha-camera-rise",`${verticalOffset}px`);
     const worldWidth=tileWidth*V39_GACHA_FIELD_TILES;
     world.style.setProperty("--v39-gacha-ground-left",`${Math.min(0,-offset)}px`);
     world.style.setProperty("--v39-gacha-ground-right",`${Math.min(0,worldWidth+offset-width)}px`);

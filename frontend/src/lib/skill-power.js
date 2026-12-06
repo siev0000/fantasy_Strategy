@@ -56,6 +56,12 @@ export function resolveSkillBasePower(row) {
   return found ? sum : 0;
 }
 
+export function resolveSkillAllPowerMultiplier(row) {
+  if (row?.__allPowerMultiplier != null) return row.__allPowerMultiplier;
+  const match = normalizeText(row?.全威力).match(/^([+-]?\d+(?:\.\d+)?)%$/);
+  return match ? Math.max(0,1+Number(match[1])/100) : null;
+}
+
 export function resolveSkillBaseState(row) {
   if(!row)return 0;
   const effects=normalizeText(row.効果).split(/[\s/／,:：|]+/);

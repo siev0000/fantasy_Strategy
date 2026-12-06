@@ -1,5 +1,5 @@
 import { tileMetrics, tileCenter, flatHexPoints as hexPoints } from "../../lib/field-tile-geometry.js";
-import {captureV39PointerTap} from '../../lib/v39-pointer-tap-selection.js';
+import {captureV39PointerTap,isV39ShortPointerTap} from '../../lib/v39-pointer-tap-selection.js';
 import {V39_MAP_FRAME_ALPHA} from '../../lib/map-entity-size-rules.js';
 import {v39UnitOccupiesTile} from '../../lib/v39-unit-footprint.js';
 import Phaser from "phaser";
@@ -440,11 +440,12 @@ function installInput(scene, data) {
     ], true);
     scene.v39SelectedTile = selected;
     const landTerrain = document.getElementById("landTerrain"); if (landTerrain) landTerrain.textContent = visibleV39CaveTerrainLabel(window.getV39ActiveFactionState?.(),selectionMap,selected.x,selected.y);
-    if(notify&&!window.getV39AttackSession?.()&&!window.getV39UnitMovePreview?.()){
+    if(notify&&!window.getV39AttackSession?.()&&!window.getV39UnitMovePreview?.()&&!window.isV39LandConstructionOpen?.()){
       const faction=window.getV39ActiveFactionState?.(),state=window.getV39GameState?.({includeWorlds:false});
       const worldId=state?.activeWorldId||'surface';
-      const unit=faction?.units?.find(row=>(row.worldId||'surface')===worldId&&
-        (row.x===tile.x&&row.y===tile.y||Number(row.hp??row.currentHp)>0&&v39UnitOccupiesTile(row,tile,selectionMap,state)));
+      const units=faction?.units?.filter(row=>(row.worldId||'surface')===worldId&&
+        (row.x===tile.x&&row.y===tile.y||Number(row.hp??row.currentHp)>0&&v39UnitOccupiesTile(row,tile,selectionMap,state)))||[];
+      const unit=units.find(row=>row.id===faction.selectedUnitId)||units[0];
       if(unit&&unit.id!==faction.selectedUnitId){
         window.updateV39ActiveFactionState?.({selectedUnitId:unit.id},{reason:'map-tile-unit-selected'});
         window.dispatchEvent(new CustomEvent('v39:unit-selected',{detail:{unitId:unit.id,unit}}));
@@ -500,14 +501,15 @@ function installInput(scene, data) {
   host.addEventListener("wheel", e => { e.preventDefault(); if(!fieldInputBlocked()&&!e.v39ZoomHandled)zoomAt(e.clientX,e.clientY,e.deltaY<0?1.16:1/1.16); }, { passive:false, signal:inputSignal });
   host.addEventListener('pointerdown',e=>{
     if(fieldInputBlocked()||(e.pointerType==='mouse'&&e.button!==0))return;
-    pointerTapSnapshots.set(e.pointerId,captureV39PointerTap(camera,clientPoint,resolveTileAtWorld,data,e.clientX,e.clientY));
+    const snapshot=captureV39PointerTap(camera,clientPoint,resolveTileAtWorld,data,e.clientX,e.clientY);
+    pointerTapSnapshots.set(e.pointerId,{...snapshot,pressedAt:e.timeStamp});
   },{capture:true,signal:inputSignal});
   host.addEventListener("pointerdown", e => {
     if (fieldInputBlocked()) return;
     if (e.pointerType==="mouse" && e.button!==0) return;
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     try { host.setPointerCapture?.(e.pointerId); } catch { /* Synthetic/cancelled pointers have no active capture. */ }
-    dragged=false;
+    dragged=pointers.size>1;
   }, { signal:inputSignal });
   host.addEventListener("pointermove", e => {
     if (fieldInputBlocked()) return;
@@ -520,7 +522,8 @@ function installInput(scene, data) {
   const finish=e=>{
     const snapshot=pointerTapSnapshots.get(e.pointerId);
     pointerTapSnapshots.delete(e.pointerId);
-    const select=e.type==="pointerup"&&pointers.has(e.pointerId)&&pointers.size===1&&!dragged&&!fieldInputBlocked();
+    const select=e.type==="pointerup"&&pointers.has(e.pointerId)&&pointers.size===1&&!dragged
+      &&isV39ShortPointerTap(snapshot?.pressedAt,e.timeStamp)&&!fieldInputBlocked();
     pointers.delete(e.pointerId);
     try { if(host.hasPointerCapture?.(e.pointerId))host.releasePointerCapture(e.pointerId); } catch { /* Pointer may already be cancelled. */ }
     if(select){

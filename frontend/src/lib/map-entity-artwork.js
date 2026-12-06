@@ -24,6 +24,7 @@ const rawUnitArtworkModules = import.meta.glob("../../../assets/images/units/**/
 });
 
 export function getV39UnitArtworkBrightness(unit) {
+  if(unit?.summon?.kind==='clone-test'&&unit.baseBodyType==='影体')return 0;
   return unit?.golemBuild?.craftedByGolemCrafter===true ? 1.1 : 1;
 }
 

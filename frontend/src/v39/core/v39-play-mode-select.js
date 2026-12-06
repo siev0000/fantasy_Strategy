@@ -73,6 +73,7 @@ function createModal() {
           <button type="button" data-v39-play-mode="single-normal"><strong>${PLAY_MODE_OPTIONS["single-normal"].label}</strong><small>${PLAY_MODE_OPTIONS["single-normal"].description}</small></button>
           <button type="button" data-v39-play-mode="single-test"><strong>${PLAY_MODE_OPTIONS["single-test"].label}</strong><small>${PLAY_MODE_OPTIONS["single-test"].description}</small></button>
           <button type="button" data-v39-start-gacha><strong>ガチャバトル</strong><small>抽選したユニットを確認します。</small></button>
+          <button type="button" data-v39-start-monster-catalog><strong>モンスター図鑑</strong><small>モンスターとユニットの立ち絵を見ます。</small></button>
         </div>
         <input id="v39-start-save-file" type="file" accept="application/json,.json" hidden>
         <output id="v39-start-save-status" class="v39-play-mode-reference-status" role="status"></output>
@@ -133,6 +134,10 @@ function createModal() {
     void openV39EnchantmentColorSettings();
   });
   modal.querySelector("[data-v39-start-audio]").addEventListener("click",openV39AudioSettings);
+  modal.querySelector("[data-v39-start-monster-catalog]").addEventListener("click", async () => {
+    const {openV39MonsterCatalog} = await import("../ui/v39-monster-catalog.js");
+    if (modal?.classList.contains("open")) openV39MonsterCatalog();
+  });
   const nameGeneratorButton = modal.querySelector("[data-v39-start-name-generator]");
   nameGeneratorButton.addEventListener("click", () => { void openNameGeneratorFromStart(nameGeneratorButton); });
   const fixedMapInput = modal.querySelector("#v39-start-fixed-map-file");

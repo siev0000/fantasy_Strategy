@@ -10,6 +10,7 @@ import {resolveBeastArtworkReference} from './beast-artwork-config.js';
 const MONSTER_SHEET_COLUMNS = 4;
 const MONSTER_SHEET_ROWS = 3;
 const MONSTER_SHEET_SLOT_COUNT = MONSTER_SHEET_COLUMNS * MONSTER_SHEET_ROWS;
+const NIGHTSHADE_ARTWORK = {fileName:'ナイトシェイド.webp',slotNumber:1,grid:{columns:3,rows:3}};
 const MONSTER_ARTWORK_LEVEL_SIZE_THRESHOLDS = Object.freeze({
   medium:15,
   large:30,
@@ -142,6 +143,7 @@ function resolveReferenceFromEnemy(enemy) {
     enemy?.種族名,enemy?.speciesName,enemy?.enemyName,enemy?.name,enemy?.displayName].map(text).filter(Boolean);
   const baseRace=text(enemy?.race || enemy?.種族 || enemy?.raceName);
   const fusionName=text(enemy?.fusionGrowth?.recipeName||enemy?.strongFusionResultName);
+  if(fusionName==='ナイトシェイド'&&!enemy?.undeadOrigin)return NIGHTSHADE_ARTWORK;
   const fusionReference=monsterSheetReferenceByName.get(fusionName);
   // A sheet-defined wolf + ghost beast is not itself a resurrected ghost.
   const namedGhostBeast=!enemy?.undeadOrigin&&baseRace!=='ゴースト'
@@ -180,6 +182,12 @@ function resolveReferenceFromEnemy(enemy) {
     if (legacySheetNumber !== null) {
       return { fileName:legacySheetFileName(legacySheetNumber), slotNumber:directSlotNumber, sizeByLevel };
     }
+  }
+
+  if(!fusionName&&[
+    baseRace,text(enemy?.className??enemy?.クラス),...resultNames
+  ].includes('ナイトシェイド')){
+    return NIGHTSHADE_ARTWORK;
   }
 
   if (yokaiReference) return yokaiReference;
@@ -251,8 +259,9 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
   reference = migrateRetiredMonsterArtwork(reference);
   if (!reference) return null;
   const baseSlotNumber = integer(reference.slotNumber);
-  const columns = grid?.columns ?? MONSTER_SHEET_COLUMNS;
-  const rows = grid?.rows ?? MONSTER_SHEET_ROWS;
+  const layout = grid ?? reference.grid;
+  const columns = layout?.columns ?? MONSTER_SHEET_COLUMNS;
+  const rows = layout?.rows ?? MONSTER_SHEET_ROWS;
   const slotCount = columns * rows;
   if (baseSlotNumber === null || baseSlotNumber < 1 || baseSlotNumber > slotCount) return null;
   const slotNumber = reference.sizeByLevel === true
@@ -286,7 +295,7 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
       row,
       columns,
       rows,
-      ...(grid ? {integerBounds:true} : {})
+      ...(layout ? {integerBounds:true} : {})
     }
   }, getGameDataRows("画像反転"));
   if (!grid) {

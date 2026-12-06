@@ -21,13 +21,16 @@ import {resolveV39SkillForcedMovement} from '../../lib/v39-skill-forced-movement
 import {getV39AttackFootprint,getV39UnitFootprint,getV39UnitFootprintDistance,isV39FootprintOnMap,v39FootprintAreaScale,v39UnitOccupiesTile,v39FootprintForSiz,v39MapHexDistance} from '../../lib/v39-unit-footprint.js';
 import {collectV39MovementOccupancy} from '../../lib/v39-movement-occupancy-rules.js';
 import {canUnitEnterV39Tile,resolveV39FootprintStepCost} from '../../lib/v39-terrain-traversal.js';
+import {resolveV39BodyType} from '../../lib/v39-body-types.js';
+import {buildV39UnitEntity} from '../../lib/v39-unit-creation-rules.js';
+import {resolveV39SummonPlacements} from '../../lib/v39-summon-rules.js';
 import {
   V39_GENERATED_WEAPON_SLOTS,buildV39GeneratedWeaponFollowUp,canV39PlaceGeneratedWeapon,
   createV39GeneratedWeapon,getV39GeneratedWeapon,isV39WeaponGeneration
 } from '../../lib/v39-generated-weapon.js';
 import {applyV39SkillCounters,getV39SkillCounterBlock,markV39SkillCounterCombat} from '../../lib/v39-skill-counters.js';
 
-import {isV39CastingMagic,describeV39Cast,isV39PaidCastRelease,isV39CastAttackLocked,hasCastAttackLock,V39_CAST_ATTACK_LOCK,V39_CAST_MAINTENANCE_AP} from '../../lib/v39-casting-rules.js';
+import {isV39CastingMagic,describeV39Cast,isV39PaidCastRelease,isV39CastAttackLocked,hasCastAttackLock,replaceV39CastOnAction,V39_CAST_ATTACK_LOCK,V39_CAST_MAINTENANCE_AP} from '../../lib/v39-casting-rules.js';
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import {canV39UnitLeaveOrganicCorpse} from '../../lib/v39-corpse-types.js';
 import {v39HazardRecoveryMultiplier} from '../../lib/v39-hazard-zones.js';
@@ -895,6 +898,11 @@ function previewAttackArea(target) {
   const unit = selectedUnit();
   if (!ctx || !unit) return false;
   attackSession.previewTarget = target;
+  if(attackSession.skillRow.検証分身===true){
+    const key=coordKey(target.x,target.y);
+    areaGraphics=drawTiles(new Map([[key,target]]),0x73e0ff,0.3,AREA_DEPTH,areaGraphics);
+    return true;
+  }
   drawAttackArea(buildAreaScaleMap(ctx.data, unit, target, attackSession.skillRow, attackSession.defenseFacing || 0));
   if (resolveV39DefenseKind(attackSession.skillRow) === "壁" && attackSession.skillRow.範囲 === "辺") {
     const wall = createV39DefenseStructure(ctx.data,target,attackSession.skillRow,unit,
@@ -1110,6 +1118,57 @@ function generateWeapon(state, player, unit, row, slot) {
   return true;
 }
 
+function buildTestClonePreview(unit){
+  return buildV39UnitEntity({name:`${unit.name}の分身`,race:unit.race,className:unit.className,
+    level:unit.level,raceOnly:unit.raceOnly,unitType:'召喚ユニット',isNamed:false});
+}
+
+function testClonePlacementTiles(state,map,unit,preview){
+  const blocked=collectV39MovementOccupancy(state,[],map).stopBlocked;
+  return resolveV39SummonPlacements(state,map,unit,preview).filter(anchor=>{
+    const footprint=v39FootprintForSiz(anchor,preview.status?.SIZ,map);
+    return isV39FootprintOnMap(footprint,map)&&footprint.every(point=>
+      !blocked.has(coordKey(point.x,point.y))&&canUnitEnterV39Tile(map,point.x,point.y,preview));
+  });
+}
+
+function generateTestClone(state,player,unit,row,map,target){
+  if(unit.testOnly!==true||unit.summon?.kind==='clone-test'
+    ||player.id!==state.activePlayerId||state.timeline.phase!=='player')return false;
+  const effect=text(row.効果).match(/^(生体|霊体|影体|精霊体|人造|合成|本体)_分身(?:_HP消費_([1-9]\d*))?$/u);
+  if(!effect)return false;
+  const hpCost=Number(effect[2]??0),hp=hpCost||Number(row.分身HP);
+  if(!Number.isSafeInteger(hp)||hp<=0)return false;
+  const turn=currentV39TurnNumber(state),ap=currentAp(unit)-resolveAttackApCost(row,unit);
+  const remainingHp=number(unit.hp,unit.currentHp)-hpCost;
+  if(remainingHp<=0||ap<0||isV39UnitWaiting(unit,turn)){
+    showToast(remainingHp<=0?'分身に使うHPが不足しています':ap<0?'APが不足しています':'このターンは待機済みです');
+    return false;
+  }
+  const faction=player.factionState;
+  let serial=number(faction.summonSerial)+1;
+  while(faction.units.some(member=>member.id===`test-clone-${unit.id}-${serial}`))serial++;
+  const id=`test-clone-${unit.id}-${serial}`;
+  const preview=buildTestClonePreview(unit);
+  const tile=testClonePlacementTiles(state,map,unit,preview).find(point=>point.x===target.x&&point.y===target.y);
+  if(!tile){showToast('このマスには分身を配置できません');return false;}
+  const baseBodyType=resolveV39BodyType(effect[1])??terrainAdjusted(unit).bodyType;
+  const clone={...preview,id,testOnly:true,baseBodyType,status:{...preview.status,HP:hp},hp,currentHp:hp,maxHp:hp,
+    x:tile.x,y:tile.y,position:[tile.x,tile.y],worldId:state.activeWorldId||'surface',
+    summon:{kind:'clone-test',casterId:unit.id,casterName:unit.name,skillName:row.名前,createdTurn:turn,generatedHp:hp}};
+  const runtime=replaceV39CastOnAction(faction.combatRuntime,unit.id);
+  const combatRuntime={...runtime,cooldownsByUnitId:{...runtime.cooldownsByUnitId,
+    [unit.id]:{...runtime.cooldownsByUnitId?.[unit.id],[row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}}};
+  const units=faction.units.map(member=>member.id===unit.id?
+    {...member,hp:remainingHp,currentHp:remainingHp,ap,currentAp:ap,actionPoint:ap,lastActionTurn:turn,lastUsedAttack:row.名前}:member);
+  const squads=(faction.squads||[]).map(squad=>squad.id==='solo'?{...squad,unitIds:[...squad.unitIds,id]}:squad);
+  const players=state.players.map(owner=>owner.id===player.id?{...owner,factionState:{...faction,
+    units:[...units,clone],squads,combatRuntime,summonSerial:serial}}:owner);
+  window.setV39GameState({players},{reason:'test-clone-created'});
+  showToast(`影分身を作成しました（HP ${hp}）`);
+  return true;
+}
+
 function openGeneratedWeaponSlots(unit, skillName = "") {
   if (document.getElementById("v39-generated-weapon-picker")) return false;
   const dialog=document.createElement("dialog");
@@ -1210,8 +1269,12 @@ function startAttack() {
   if(!releaseCast&&isV39CastingMagic(skillRow)&&castDurationTurns(skillRow)>0){
     return queueCombatCast({unitId:text(unit.id),skillName:text(skillRow.名前),skillRow},unit,state.players.find(p=>p.id===state.activePlayerId),state);
   }
-  const range = resolveAttackRange(skillRow, unit, ctx.data,state);
-  const rangeTiles = attackRangeTiles(ctx.data,unit,skillRow,state);
+  const testClone=skillRow.検証分身===true;
+  const range = testClone?1:resolveAttackRange(skillRow, unit, ctx.data,state);
+  const rangeTiles = testClone
+    ?new Map(testClonePlacementTiles(state,ctx.data,unit,buildTestClonePreview(unit)).map(tile=>[coordKey(tile.x,tile.y),tile]))
+    :attackRangeTiles(ctx.data,unit,skillRow,state);
+  if(testClone&&!rangeTiles.size){showToast('分身を置ける隣のマスがありません');return false;}
   if (!canTargetOwnTile(skillRow,unit,ctx.data))for(const tile of getV39UnitFootprint(unit,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
   const support=isV39SupportSkill(skillRow,unit)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
   for (const tile of rangeTiles.values()) tile.rangeScale=support ? 1 : resolveAttackRangeScale(skillRow,unit,tile.distance,ctx.data,state);
@@ -1222,6 +1285,7 @@ function startAttack() {
     return executeAttack({x:unit.x,y:unit.y});
   }
   rangeGraphics = drawTiles(rangeTiles, 0xf3d84a, 0.20, RANGE_DEPTH, rangeGraphics);
+  if(testClone){setBanner('黄色のマスから分身の配置先を選択');return true;}
   setBanner(`${text(skillRow.名前)}：黄色が射程、対象位置を選択`);
   if ((resolveV39DefenseKind(skillRow) || isV39SustainedTornado(skillRow)) && ["辺", "三角形"].includes(skillRow.範囲)) {
     const button = document.createElement("button");
@@ -1297,6 +1361,11 @@ function executeAttack(target) {
   if (!session.rangeTiles.has(coordKey(target.x, target.y))) {
     showToast("射程外です");
     return false;
+  }
+  if(session.skillRow.検証分身===true){
+    const created=performAttack(target,session);
+    if(created)cancelAttack('test-clone-created');
+    return created;
   }
   const revivalSpec = resolveV39RevivalSpec(session.skillRow);
   if (revivalSpec) {
@@ -1675,6 +1744,7 @@ function performAttack(target, session = attackSession, options = {}) {
     return false;
   }
   if (isV39WeaponGeneration(session.skillRow)) return generateWeapon(state,player,attacker,session.skillRow,"");
+  if(session.skillRow.検証分身===true)return generateTestClone(state,player,attacker,session.skillRow,ctx.data,target);
   const rangeTiles = session.rangeTiles instanceof Map
     ? session.rangeTiles
     : attackRangeTiles(ctx.data,attacker,session.skillRow,state);
