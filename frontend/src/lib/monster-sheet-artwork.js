@@ -1,5 +1,5 @@
 import { text, pathFileName, pathStem, lookupKey } from "./artwork-path.js";
-import {withArtworkFlip, resolveMonsterArtworkFlip} from "./artwork-flip.js";
+import {withArtworkFlip, withMonsterArtworkFlip} from "./artwork-flip.js";
 import { enemySpawnData, getGameDataRows } from "./game-data-registry.js";
 import { resolveAnimalArtworkReference, getArtworkClassNames } from "./animal-artwork-config.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
@@ -281,7 +281,7 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
   const sheetKey = lookupKey(sheet.fileName);
   const kind = grid ? "named-unit" : "enemy-sheet";
 
-  const artwork = withArtworkFlip({
+  const artwork = {
     type:kind,
     src:sheet.src,
     textureKey:`v39-${kind}:${sheetKey}`,
@@ -297,12 +297,10 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
       rows,
       ...(layout ? {integerBounds:true} : {})
     }
-  }, getGameDataRows("画像反転"));
-  if (!grid) {
-    const flip = resolveMonsterArtworkFlip(artwork, monsterArtworkRows);
-    if (flip !== null) artwork.flipX = flip;
-  }
-  return artwork;
+  };
+  const fallbackRules = getGameDataRows("画像反転");
+  return grid ? withArtworkFlip(artwork, fallbackRules)
+    : withMonsterArtworkFlip(artwork, fallbackRules, monsterArtworkRows);
 }
 
 export function resolveMonsterSheetArtwork(enemy = {}) {

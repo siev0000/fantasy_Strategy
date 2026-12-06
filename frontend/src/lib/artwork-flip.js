@@ -37,8 +37,18 @@ export function resolveMonsterArtworkFlip(artwork, rows = []) {
   const matched = rows.filter(row => {
     const key = imagePath(row.画像ファイル);
     const base = row.画像番号;
-    return (key === path || key === file) && Number.isInteger(base)
+    return typeof row.反転表示 === "boolean"
+      && (key === path || key === file) && Number.isInteger(base)
       && (slot === base || (row.画像サイズ連動 === true && slot > base && slot <= base + 3));
   });
   return matched.length ? matched.some(row => row.反転表示 === true) : null;
+}
+
+// Only explicit boolean values in the primary monster tables override the
+// file/frame fallback. An empty cell must not cancel a supplemental rule.
+export function withMonsterArtworkFlip(artwork, fallbackRules = [], monsterRows = []) {
+  if (!artwork) return artwork;
+  const result = withArtworkFlip(artwork, fallbackRules);
+  const primary = resolveMonsterArtworkFlip(artwork, monsterRows);
+  return primary === null ? result : {...result, flipX:primary};
 }
