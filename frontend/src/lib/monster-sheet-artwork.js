@@ -6,6 +6,7 @@ import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
 import {migrateRetiredMonsterArtwork} from './retired-monster-artwork.js';
 import {resolveYokaiArtworkReference} from './yokai-artwork-config.js';
 import {resolveBeastArtworkReference} from './beast-artwork-config.js';
+import {parseV39EnemyClassColumn} from './v39-enemy-class-composition.js';
 
 const MONSTER_SHEET_COLUMNS = 4;
 const MONSTER_SHEET_ROWS = 3;
@@ -68,6 +69,7 @@ function findSheet(fileNameValue) {
 
 const monsterSheetReferenceByName = new Map();
 const monsterSheetReferenceByRace = new Map();
+const canonicalRaceReferences = new Set();
 const monsterSheetReferenceByDefinitionId = new Map();
 
 const monsterArtworkRows = [...enemySpawnData, ...getGameDataRows("モンスター画像参照")];
@@ -83,11 +85,16 @@ for (const row of monsterArtworkRows) {
   if (!fileName || slotNumber === null) continue;
   if (slotNumber < 1 || slotNumber > MONSTER_SHEET_SLOT_COUNT) continue;
 
-  const reference = { fileName, slotNumber, sizeByLevel, race:text(row.種族), className:text(row.サブクラス) };
+  const [base,extra] = parseV39EnemyClassColumn(row.種族);
+  const sub = parseV39EnemyClassColumn(row.サブクラス)[0];
+  const reference = { fileName, slotNumber, sizeByLevel, race:base?.name || "", className:sub?.name || extra?.name || "" };
   // Canonical race can differ from the spawn display name (fire/flame elemental).
   // Variant rows must not replace the race's ordinary appearance.
-  if (reference.race && !reference.className && !monsterSheetReferenceByRace.has(reference.race)) {
+  const canonical=name===reference.race;
+  if (reference.race && !reference.className && (!monsterSheetReferenceByRace.has(reference.race)
+    || canonical&&!canonicalRaceReferences.has(reference.race))) {
     monsterSheetReferenceByRace.set(reference.race, reference);
+    if(canonical)canonicalRaceReferences.add(reference.race);
   }
 
   if (definitionId) {

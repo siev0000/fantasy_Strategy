@@ -12,6 +12,7 @@ import {V39_FUSION_MATERIAL_GROUPS} from '../../lib/v39-fusion-material-types.js
 import {resolveV39EnemyMemberCount,resolveV39EnemyCombatProfile} from '../../lib/v39-enemy-formation.js';
 import {getV39UnitFootprint,v39FootprintKey} from '../../lib/v39-unit-footprint.js';
 import {canPlaceV39UnitFootprint} from '../../lib/v39-terrain-traversal.js';
+import {parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from '../../lib/v39-enemy-class-composition.js';
 
 const SAFE_DISTANCE_FROM_BASE = V39_START_AREA_BALANCE.safeRadius;
 const LOW_LEVEL_DISTANCE_FROM_BASE = V39_START_AREA_BALANCE.beginnerRadius;
@@ -139,26 +140,30 @@ function shuffle(list, random) {
 function validDefinition(row) {
   const definitionId = text(row?.ID ?? row?.id);
   const name = text(row?.種族名);
-  const race = text(row?.種族);
+  const composition = parseV39EnemyClassComposition(row);
   // 種族未設定の行は制作途中として扱い、敵出現候補には含めない。
-  if (!race) return null;
-  const className = text(row?.サブクラス, race);
-  if([name,race,className].some(value=>V39_GUARDIAN_ONLY_SPECIES.has(value)||value==='神獣'))return null;
+  if (!composition) return null;
+  const {race,className,entries}=composition;
   const terrains=parseV39SpawnTerrains(row?.出現地形);
   const terrain=terrains.join('/');
-  const minLevel = integer(row?.Lv_Min, 0);
-  const maxLevel = integer(row?.Lv_Max, 0);
+  const minLevel = composition.minLevel ?? integer(row?.Lv_Min, 0);
+  const maxLevel = composition.maxLevel ?? integer(row?.Lv_Max, 0);
   const memberCount=resolveV39EnemyMemberCount(row);
   if(memberCount===null)return null;
   if (!definitionId || !name || !terrain || minLevel <= 0 || maxLevel < minLevel) return null;
-  if (!classNames.has(race) || !classNames.has(className)) return null;
-  return { row, definitionId, name, race, className, terrain, terrains, minLevel, maxLevel, memberCount };
+  if (!(entries?.map(entry=>entry.name) ?? [race,className]).every(value=>classNames.has(value))) return null;
+  const guardianOnly=[name,race,className,...(entries?.map(entry=>entry.name) ?? [])].some(value=>V39_GUARDIAN_ONLY_SPECIES.has(value)||value==='神獣');
+  const explicitOnly=text(row?.出現数)!==""&&Number(row.出現数)===0;
+  return { row, definitionId, name, race, className, terrain, terrains, minLevel, maxLevel, memberCount, composition, guardianOnly, explicitOnly };
 }
 
 const definitionsByTerrain = new Map();
+const definitionsById = new Map();
 for (const row of enemySpawnData) {
   const definition = validDefinition(row);
   if (!definition) continue;
+  definitionsById.set(definition.definitionId,definition);
+  if(definition.guardianOnly)continue;
   for(const terrain of definition.terrains){
     if (!definitionsByTerrain.has(terrain)) definitionsByTerrain.set(terrain, []);
     definitionsByTerrain.get(terrain).push({...definition,terrain});
@@ -167,7 +172,11 @@ for (const row of enemySpawnData) {
 
 // イベント敵も、通常敵と同じクラス・出現定義の検証結果を使う。
 export function getV39EnemySpawnDefinitions(terrain) {
-  return [...(definitionsByTerrain.get(text(terrain)) || [])];
+  return (definitionsByTerrain.get(text(terrain)) || []).filter(row=>!row.explicitOnly);
+}
+
+export function findV39EnemySpawnDefinition(name) {
+  return [...definitionsById.values()].find(row=>row.name===name&&row.composition.entries);
 }
 
 function tileTerrainKeys(data, x, y) {
@@ -245,6 +254,11 @@ function terrainLevelRange(data, x, y, distanceFromBase, strong = false) {
 
 function intersectDefinitionLevel(definition, levelRange) {
   if (!definition || !levelRange) return null;
+  if(definition.composition.entries){
+    const minLevel=Math.max(definition.minLevel,levelRange.minLevel);
+    const maxLevel=Math.min(definition.maxLevel,levelRange.maxLevel);
+    return minLevel<=maxLevel?{definition,minLevel,maxLevel}:null;
+  }
   const sourceMin = Math.max(definition.minLevel, levelRange.levelBand === "normal" ? levelRange.minLevel : levelRange.sourceMinLevel);
   const sourceMax = Math.min(definition.maxLevel, levelRange.levelBand === "normal" ? levelRange.maxLevel : levelRange.sourceMaxLevel);
   if (sourceMax < sourceMin) return null;
@@ -260,6 +274,8 @@ function eligibleForRange(definitions, levelRange) {
   if(['boss','extreme'].includes(levelRange.levelBand))definitions=definitions.filter(definition=>definition.memberCount===1);
   const regular = definitions.map(definition => intersectDefinitionLevel(definition, levelRange)).filter(Boolean);
   if (!regular.length && definitions.length && ["boss", "extreme"].includes(levelRange.levelBand)) {
+    definitions=definitions.filter(definition=>!definition.composition.entries);
+    if(!definitions.length)return regular;
     // 専用Lv帯がJSONにない場合も、同じ地形の元Lv帯に最も近い種族から個体を作る。
     const gap = definition => Math.max(0, levelRange.sourceMinLevel - definition.maxLevel, definition.minLevel - levelRange.sourceMaxLevel);
     const nearest = Math.min(...definitions.map(gap));
@@ -268,6 +284,7 @@ function eligibleForRange(definitions, levelRange) {
     }));
   }
   if (regular.length || !levelRange.beginner || !definitions.length) return regular;
+  definitions=definitions.filter(definition=>!definition.composition.entries);
   // JSONの通常Lvは維持し、最低Lv帯の種族だけを序盤個体として生成する。
   const lowest = Math.min(...definitions.map(row => row.minLevel));
   return definitions.filter(row => row.minLevel === lowest).map(definition => ({
@@ -287,7 +304,8 @@ function buildSpawnCandidate(data, settlements, x, y, w, h, wrapEnabled, climate
   if (!levelRange) return null;
 
   const eligibleDefinitions = eligibleForRange(strong
-    ? definitions.filter(definition => fusionCandidates(definition).length) : definitions, levelRange);
+    ? definitions.filter(definition => definition.composition.entries || fusionCandidates(definition).length)
+    : definitions.filter(definition=>!definition.explicitOnly), levelRange);
   if (!eligibleDefinitions.length) return null;
 
   return {
@@ -333,6 +351,7 @@ function configuredMinionCount(definition) {
 function buildStrongGroupPlan(selection, random) {
   const definition = selection?.definition;
   if (!definition) return { groupType:"単独", minionCount:0, minionNames:[], countSource:"none" };
+  if (definition.explicitOnly) return { groupType:"単独", minionCount:0, minionNames:[], countSource:"出現数" };
 
   const explicitCount = configuredMinionCount(definition);
   const minionNames = parseMinionNames(definition.row?.配下);
@@ -390,7 +409,7 @@ function buildStrongMinionCandidates(data, settlements, strongCandidate, minionN
       if (!levelRange) continue;
 
       const eligibleDefinitions = eligibleForRange(definitionsForTile(data, x, y, climateAt)
-        .filter(definition => desiredNames.has(definition.name)), levelRange);
+        .filter(definition => !definition.explicitOnly&&desiredNames.has(definition.name)), levelRange);
       if (!eligibleDefinitions.length) continue;
 
       candidates.push({
@@ -414,14 +433,18 @@ function createEnemy(selection, position, level, index, metadata = {}, random = 
   const definition = selection?.definition;
   if (!definition) return null;
   const strongEnemy = metadata.strongEnemy === true || (metadata.strongEnemy !== false && position.strong === true);
-  const extraClass = strongEnemy ? chooseStrongAnimalClass(selection, position, level, random) : {};
-  if (strongEnemy && !extraClass.strongAnimalClassName) return null;
+  const growth=resolveV39EnemyClassGrowth(definition.composition,level,random);
+  if(!growth)return null;
+  const legacyStrong=strongEnemy&&!definition.composition.entries;
+  const extraClass = legacyStrong ? chooseStrongAnimalClass(selection, position, level, random) : {};
+  if (legacyStrong && !extraClass.strongAnimalClassName) return null;
   const combatProfile=resolveV39EnemyCombatProfile(definition.row,{special:strongEnemy||position.levelRange?.levelBand==='extreme'});
   const derived = applyV39DerivedCharacterData({
     id:`enemy-${index + 1}-${position.x}-${position.y}`,
     name:extraClass.strongFusionResultName || definition.name,
     race:definition.race,
     className:definition.className,
+    ...growth,
     ...extraClass,
     level,
     combatProfile,
@@ -492,14 +515,19 @@ function chooseStrongAnimalClass(selection, position, level, random) {
 }
 
 // 地形別の出現敵定義を持たないイベント用。能力計算は通常敵と同じ派生処理へ統一する。
-export function createV39EventEnemy({ id, name, race, className, level, x, y, metadata = {}, equipment=[], prerequisiteClassLevels, undeadGrowthStart, undeadOrigin, combatProfile, testOnly=false } = {}) {
+export function createV39EventEnemy({ id, name, race, className, level, x, y, metadata = {}, equipment=[], prerequisiteClassLevels, undeadGrowthStart, undeadOrigin, combatProfile, testOnly=false, random=Math.random } = {}) {
+  const definition=definitionsById.get(text(metadata.sourceDefinitionId));
+  if(definition?.composition.entries)level=Math.max(definition.minLevel,Math.min(definition.maxLevel,integer(level,definition.minLevel)));
+  const growth=resolveV39EnemyClassGrowth(definition?.composition,level,random);
+  if(!growth)return null;
   const derived = applyV39DerivedCharacterData({
     equipment,prerequisiteClassLevels,undeadGrowthStart,undeadOrigin,combatProfile,testOnly,
+    ...growth,
     ...(combatProfile?.memberCount>1?{unitType:'軍隊',isMob:true,isNamed:false}:{}),
     id:text(id) || `event-enemy-${Date.now()}`,
     name:text(name) || text(className) || "イベント敵",
-    race:text(race),
-    className:text(className),
+    race:definition?.composition.entries?definition.race:text(race),
+    className:definition?.composition.entries?definition.className:text(className),
     level:Math.max(1, integer(level, 1)),
     x:integer(x),
     y:integer(y),
@@ -948,7 +976,8 @@ window.inspectV39InitialPlacementArea = tile => {
     const strong = baseDistance > LOW_LEVEL_DISTANCE_FROM_BASE && isStrongMonsterTile(data, x, y);
     const range = terrainLevelRange(data, x, y, baseDistance, strong);
     for (const selection of eligibleForRange(strong
-      ? definitions.filter(definition => fusionCandidates(definition).length) : definitions, range)) {
+      ? definitions.filter(definition => definition.composition.entries || fusionCandidates(definition).length)
+      : definitions.filter(definition=>!definition.explicitOnly), range)) {
       if (distance <= LOW_LEVEL_DISTANCE_FROM_BASE) names.add(selection.definition.name);
       else outerLevels.push(selection.minLevel, selection.maxLevel);
     }

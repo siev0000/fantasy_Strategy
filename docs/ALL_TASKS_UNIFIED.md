@@ -2043,6 +2043,7 @@ GitHub Issueで管理するタスクの索引。**Issue本文は設計・課題�
 - [#23 v39復旧: PC/スマホ最終レスポンシブ・入力検証](https://github.com/siev0000/fantasy_Strategy/issues/23)
 - [#24 32pxモンスタードット絵：初回対応候補の整理・制作](https://github.com/siev0000/fantasy_Strategy/issues/24)
 - [#25 出現敵をクラス構成方式へ移行し、敵生成まで動作させる](https://github.com/siev0000/fantasy_Strategy/issues/25)
+  - 2026-12-07: 固定・範囲のクラスLv配分、旧形式との互換、通常・洞窟・守護者の敵生成、画像照合、変換検証を接続。正式原本から出現敵286件・画像専用参照1件を別出力し、新しい精霊画像枠を確認。現行クラスJSONでは24行に未登録参照があり、既存の通常出現5行も該当するため本番JSONへの取り込みは保留。原本のクラスも別出力すると参照はすべて解決するが、クラス全体には追加21・変更206・削除5件がある。
 - [#26 ユニット操作UIを3分類化し、特殊交流を3段階通知する](https://github.com/siev0000/fantasy_Strategy/issues/26)
 - [#27 村の資源開拓・中継拠点化](https://github.com/siev0000/fantasy_Strategy/issues/27)
 - [#28 NPC魂資源確保・一般村襲撃・拠点制圧](https://github.com/siev0000/fantasy_Strategy/issues/28)

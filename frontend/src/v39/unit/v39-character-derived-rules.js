@@ -190,9 +190,11 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     .map(([name,levels]) => ({name,levels:Math.floor(Number(levels)),row:classByName.get(name)||(testMode?testClassByName.get(name):null)}));
   let classLevels = Math.max(0,totalClassLevels - prerequisiteClasses.reduce((sum,item) => sum + item.levels,0));
   // 施設徴兵の初期配分を保持し、その後に得たLvだけ通常の成長配分へ渡す。
-  if (unit.classGrowthStart && prerequisiteClasses.length) {
-    const start = unit.classGrowthStart;
-    const gained = internalLevels(Math.max(0,baseLevel - number(start.level,baseLevel)),isHumanRace);
+  const initialClassGrowth = unit.enemyClassGrowthStart || (prerequisiteClasses.length ? unit.classGrowthStart : null);
+  if (initialClassGrowth) {
+    const start = initialClassGrowth;
+    const extra = Math.max(0,baseLevel - number(start.level,baseLevel));
+    const gained = raceOnly?{raceLevels:extra,classLevels:0}:internalLevels(extra,isHumanRace);
     raceLevels = Math.max(0,number(start.raceLevels)) + gained.raceLevels;
     classLevels = Math.max(0,number(start.classLevels)) + gained.classLevels;
   }

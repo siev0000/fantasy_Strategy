@@ -1,4 +1,5 @@
 import {normalizeV39ReductionFields} from './v39-reduction-keys.js';
+import {parseV39EnemyClassColumn,parseV39EnemyClassComposition} from './v39-enemy-class-composition.js';
 import expeditionDefaults from "../../../config/v39-expedition-defaults.json";
 const rawGameDataModules = import.meta.glob("../../../data/source/export/json/*.json", {
   eager: true,
@@ -243,8 +244,14 @@ export function validateGameDataRegistry() {
         if (/^(Skill|スキル)[1-9]\d*$/.test(field)) validateSkillReference(issues, table.name, id, field, row[field]);
       }
       if (table.name === "出現敵") {
-        validateReference(issues, table.name, id, "種族", "クラス", "名前", row?.種族);
-        validateReference(issues, table.name, id, "サブクラス", "クラス", "名前", row?.サブクラス);
+        for (const field of ["種族","サブクラス"]) {
+          for (const {name} of parseV39EnemyClassColumn(row[field])) {
+            validateReference(issues, table.name, id, field, "クラス", "名前", name);
+          }
+        }
+        if (row.種族 && !parseV39EnemyClassComposition(row)) {
+          issues.push({level:"error",type:"invalid-enemy-class-composition",table:table.name,recordId:id,field:"種族/サブクラス"});
+        }
         for (const field of ["武器", "副武器", "胴", "頭", "足", "装飾1", "装飾2"]) validateReference(issues, table.name, id, field, "装備", "装備名", row?.[field]);
       }
       if (["スキル一覧", "テストスキル"].includes(table.name)) validateReference(issues, table.name, id, "範囲", "範囲", "範囲タイプ", row?.範囲);

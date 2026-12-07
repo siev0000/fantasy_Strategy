@@ -673,6 +673,36 @@ NAMED_TABLES = {
 }
 
 
+def enemy_class_composition_error(record):
+    columns = [str(record.get(field, "") or "").strip() for field in ("種族", "サブクラス")]
+    if not columns[0]:
+        return None
+    tokens_by_column = [[part.strip() for part in re.split(r"[,、，]", column)] if column else [] for column in columns]
+    ranges = []
+    for token in tokens_by_column[0] + tokens_by_column[1]:
+        match = re.fullmatch(r"(.*?)\s*_(\d+)(?:\s*[~〜～]\s*(\d+))?", token)
+        if not match:
+            if not token or "_" in token:
+                return "クラス名、クラス名_Lv、またはクラス名_最小~最大で指定してください"
+            ranges.append((token, None, None))
+            continue
+        name, low, high = match.groups()
+        minimum, maximum = int(low), int(high or low)
+        if not name.strip() or not 1 <= minimum <= maximum:
+            return "クラスLvは1以上で、下限は上限以下にしてください"
+        ranges.append((name.strip(), minimum, maximum))
+    if not any(low is not None for _, low, _ in ranges) and all(len(tokens) <= 1 for tokens in tokens_by_column):
+        return None
+    if len({name for name, _, _ in ranges}) != len(ranges):
+        return "同じクラスを重複指定できません"
+    low, high = record.get("Lv_Min"), record.get("Lv_Max")
+    if not all(type(value) in (int, float) and math.isfinite(value) and int(value) == value for value in (low, high)) or not 1 <= low <= high:
+        return "総合Lvの有効な下限・上限を指定してください"
+    if max(low, sum(a if a is not None else 1 for _, a, _ in ranges)) > min(high, sum(b if b is not None else high for _, _, b in ranges)):
+        return "個別クラスLvの合計が総合Lv範囲に収まりません"
+    return None
+
+
 def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=False):
     result = SheetResult(sheet_name, output_name)
     rows = list(logical_table_rows(reader, sheet_name))
@@ -847,6 +877,11 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 result.errors.append({"type": "invalid_member_count", "row": row_no,
                                       "header": "編成人数", "value": count,
                                       "message": "編成人数は1〜99の整数で指定してください"})
+        if sheet_name == "出現敵":
+            composition_error = enemy_class_composition_error(record)
+            if composition_error:
+                result.errors.append({"type": "invalid_enemy_class_composition", "row": row_no,
+                                      "message": composition_error})
         if sheet_name in ("出現敵", "特産品"):
             for header in ("最低気温", "最高気温", "最低湿潤度", "最高湿潤度"):
                 if header in record and (isinstance(record[header], bool)

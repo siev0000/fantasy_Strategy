@@ -54,7 +54,7 @@ export function renderV39CaveConquestChoice(list,state,actor,map,claim){
 
 function arrivalPlan(map,conquest){
   if(conquest.arrivalPlan)return conquest.arrivalPlan;
-  let candidates=getV39EnemySpawnDefinitions("洞窟");
+  let candidates=getV39EnemySpawnDefinitions("洞窟").filter(row=>!row.composition.entries||row.minLevel<=V39_CAVE_BALANCE.adventureEnemyLevelCap);
   const different=candidates.filter(row=>row.race!==conquest.previousRace);
   if(rules.preferDifferentRace&&different.length)candidates=different;
   if(!candidates.length)return null;

@@ -8,6 +8,7 @@ import {getV39GachaAdditionalFusionRecipes, getV39GachaTargetCatalog} from "../.
 import {isV39InvalidDataToken, V39_BASE_CLASS_NAMES} from "../../lib/v39-class-rules.js";
 import {resolveV39NamedUnitArtwork} from "../../lib/v39-named-unit-artwork.js";
 import {resolveV39SummonCatalogComposition} from "../../lib/v39-summon-rules.js";
+import {parseV39EnemyClassColumn} from "../../lib/v39-enemy-class-composition.js";
 import "./v39-monster-catalog.css";
 
 const sourceLabels = {fusion:"合成", summon:"召喚"};
@@ -26,7 +27,7 @@ function classifyMonster(entry, classRow, summonFamily, recipeFamily) {
     const sheet = pathStem(row.画像ファイル);
     if (dinosaurSheets.has(sheet) || row.name === "モササウルス") return "恐竜";
     if (sheet.startsWith("粘体_")) return "粘体";
-    if (sheet.startsWith("エレメンタル_")) return "精霊";
+    if (sheet.startsWith("エレメンタル_") || sheet.startsWith("精霊_")) return "精霊";
     if (sheet.startsWith("アンデッド")) return "不死者";
     if (sheet === "魔獣_ユニット集3" || sheet === "魔獣_ユニット集4") return "魔蟲";
     if (sheet === "ゴーレム_ユニット集") return "傀儡";
@@ -57,8 +58,10 @@ export function buildV39MonsterCatalog() {
   }
 
   for (const row of [...getGameDataRows("モンスター画像参照"), ...enemySpawnData]) {
-    const name = text(row.種族名 || row.種族);
-    addMonster(name, {...row, name, race:row.種族 || name, className:row.サブクラス || row.種族 || name});
+    const [base,extra] = parseV39EnemyClassColumn(row.種族);
+    const sub = parseV39EnemyClassColumn(row.サブクラス)[0];
+    const name = text(row.種族名 || base?.name), race = base?.name || name;
+    addMonster(name, {...row, name, race, className:sub?.name || extra?.name || race});
   }
   for (const row of classData) {
     const creatureType = String(row.種類 || "").split("/").some(kind => monsterKinds.has(kind.trim()));

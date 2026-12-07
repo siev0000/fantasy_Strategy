@@ -57,7 +57,7 @@ export function revealCave(game) {
 
 export function generateCaveFloor(game) {
   const map=generateV39CaveMap({seed:`${game.seed}:floor-${game.floor}`,templateId:game.templateId,entranceCount:game.entranceCount||2});
-  let definitions=getV39EnemySpawnDefinitions("洞窟");
+  let definitions=getV39EnemySpawnDefinitions("洞窟").filter(row=>!row.composition.entries||row.minLevel<=balance.adventureEnemyLevelCap);
   let levelBonus=(game.floor-1)*balance.floorLevelStep;
   if(game.caveTest) {
     const height=Math.floor((game.floor-1)/balance.testFloorsPerHeight);

@@ -1,6 +1,6 @@
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import { getHexNeighborCoords } from "../../lib/hex-grid.js";
-import { createV39EventEnemy, getV39EnemySpawnDefinitions } from "../ai/v39-enemy-spawn.js";
+import { createV39EventEnemy, findV39EnemySpawnDefinition, getV39EnemySpawnDefinitions } from "../ai/v39-enemy-spawn.js";
 import {classData,enemySpawnData} from '../../lib/game-data-registry.js';
 import {chooseV39VictoryGuardian,getV39GuardianMinionCandidates,getV39GuardianLandSettings} from '../../lib/v39-victory-guardian-candidates.js';
 import {parseV39SpawnTerrains} from '../../lib/v39-spawn-terrain-list.js';
@@ -77,7 +77,8 @@ export function spawnV39VictoryLandmarkGuards(state, mapData) {
     const guardian=chooseV39VictoryGuardian(landmark,{...state,enemies},classNames,mapData?.seed||mapData?.id||'');
     if(!guardian)continue;
     const settings=getV39GuardianLandSettings(landmark);if(!settings)continue;
-    const definition={種族:guardian.race,サブクラス:guardian.className,種族名:guardian.name,ID:`守護者:${guardian.name}`};
+    const registered=findV39EnemySpawnDefinition(guardian.name);
+    const definition=registered?.row??{種族:guardian.race,サブクラス:guardian.className,種族名:guardian.name,ID:`守護者:${guardian.name}`};
     const minionCandidates=getV39GuardianMinionCandidates(landmark,minionDefinitions);
     const minionOffset=[...`${mapData?.seed||''}:${landmark.id}`].reduce((value,char)=>(Math.imul(value,31)+char.charCodeAt(0))>>>0,0);
     const nestId = `victory-guard-nest:${landmark.id}`;
