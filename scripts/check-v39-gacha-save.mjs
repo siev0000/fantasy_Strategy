@@ -9,13 +9,33 @@ const originalRandom=Math.random;
 let randomSeed=20261205;
 Math.random=()=>{randomSeed=(Math.imul(1664525,randomSeed)+1013904223)>>>0;return randomSeed/4294967296;};
 try {
- const [matchModule,rules,save,unit]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js'].map(path=>vite.ssrLoadModule(path)));
+ const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  const {createV39GachaMatch}=matchModule;
  const units=rules.drawV39GachaUnits({random:()=>0.1});
  assert.equal(units.length,6);
  let progress={units,selectedId:units[0].id,mixedFusionSpecies:['ベア','ウルフ','ホーク','スライム'],battle:null,pendingReward:''};
  assert(save.writeV39GachaSave(progress));
  assert.deepEqual(save.readV39GachaSave().units.map(unit=>unit.id),units.map(unit=>unit.id));
+ assert.equal(save.readV39GachaSave().exploration.starterConfirmed,true,'legacy roster opens the base');
+ for(const box of exploration.V39_GACHA_EXPLORATION.drawBoxes){
+  const pool=rules.getV39GachaPoolEntries(box.rarities);
+  assert(pool.length>0,box.id);
+  const draft=rules.drawV39GachaUnits({rarities:box.rarities});
+  assert.equal(draft.length,rules.V39_GACHA_DRAW_COUNT,box.id);
+  for(const recruit of draft){
+   assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL,box.id);
+   assert(pool.some(entry=>entry.race===recruit.race&&entry.rarity===recruit.gachaRarity),box.id);
+  }
+  const starting=exploration.normalizeV39GachaExploration(null,draft,'');
+  assert(save.writeV39GachaSave({...progress,units:draft,exploration:{...starting,drawBox:box.id}}));
+  const restored=save.readV39GachaSave();
+  assert.equal(restored.exploration.starterConfirmed,false,'unconfirmed draw returns to its results');
+  assert.equal(restored.exploration.drawBox,box.id);
+  assert(save.writeV39GachaSave({...restored,exploration:{...restored.exploration,starterConfirmed:true}}));
+  assert.equal(save.readV39GachaSave().exploration.starterConfirmed,true,'confirmation survives reload');
+  assert.equal(save.readV39GachaSave().exploration.started,false,'confirmation does not start an expedition');
+ }
+
  const ally=unit.buildV39UnitEntity({id:'winner',name:'ライオン',race:'ライオン',className:'ライオン',level:60,raceOnly:true,isNamed:false,unitType:'通常ユニット'});
  const rounds=rules.buildV39GachaBattleRounds();
  const testRoster=[ally,...units.slice(1)];

@@ -15,10 +15,9 @@ function pickWeighted(rows, getWeight, random) {
   return rows.find(row=>(roll-=getWeight(row))<0)??rows.at(-1);
 }
 
-export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT,rarities}={}) {
+function getV39GachaPool(rarities) {
   const tierOne = row => Number(row.Tire)===1 && Number(row.HP)>0;
   const tierOneSpecies = new Map(classData.filter(tierOne).map(row=>[row.名前,row]));
-  const hasGiantFormClass=classData.some(row=>row.名前===giantFormClass);
   const jobs = getV39InitialJobClasses().filter(tierOne);
   const races = getV39PlayableRaceDefinitions().filter(row=>tierOneSpecies.has(row.className));
   const jobsByRace=new Map(races.map(row=>[row.className,jobs.filter(job=>canV39GachaRaceUseJob(row.className,job.名前))]));
@@ -31,7 +30,21 @@ export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT
       }))
     ].filter(({weight})=>weight>0)
   }));
+  return {groups,tierOneSpecies};
+}
+
+export function getV39GachaPoolEntries(rarities) {
+  const {groups}=getV39GachaPool(rarities);
+  if(groups.some(group=>!group.candidates.length))return [];
+  return groups.flatMap(({rarity,candidates})=>candidates.map(({name,race,className})=>({
+    name,race,className:className??name,rarity
+  })));
+}
+
+export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT,rarities}={}) {
+  const {groups,tierOneSpecies}=getV39GachaPool(rarities);
   if(!groups.length||groups.some(group=>!group.candidates.length))return [];
+  const hasGiantFormClass=classData.some(row=>row.名前===giantFormClass);
 
   const pick=rows=>rows[Math.min(rows.length-1,Math.floor(random()*rows.length))];
   return Array.from({length:count},(_,index)=>{

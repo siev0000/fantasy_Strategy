@@ -12,7 +12,7 @@ export function normalizeV39GachaSave(value){
   if(value?.version!==version||!Array.isArray(value.mixedFusionSpecies)
     ||!(hasUnits(value.units)||Array.isArray(value.units)&&value.units.length===0))return null;
   const {units,battle}=value;
-  const exploration=normalizeV39GachaExploration(value.exploration,units,value.selectedId);
+  const exploration=normalizeV39GachaExploration(value.exploration??{},units,value.selectedId);
   if(battle){
     const {rounds,roundIndex,members,selectedId,checkpoint}=battle;
     if(!Array.isArray(rounds)||!rounds.length||!rounds.every(hasUnits)||!Number.isInteger(roundIndex)

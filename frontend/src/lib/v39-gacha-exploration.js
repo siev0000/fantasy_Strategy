@@ -29,6 +29,8 @@ export function normalizeV39GachaExploration(value,units,selectedId) {
     clearedDepths:value?.clearedDepths&&typeof value.clearedDepths==="object"?value.clearedDepths:{},
     shrines:Array.isArray(value?.shrines)?[...new Set(value.shrines)]:[],
     automaticRevival:value?.automaticRevival!==false,
+    starterConfirmed:value?.started===true||value?.starterConfirmed===true
+      ||(value!=null&&value.starterConfirmed==null&&units.length>0),
     started:value?.started===true,
     cleared:value?.cleared===true,
     expedition:value?.expedition??null
