@@ -7,7 +7,7 @@ import {buildV39UnitEntity,getV39InitialJobClasses} from "./v39-unit-creation-ru
 
 export const V39_GACHA_DRAW_COUNT = 6;
 export const V39_GACHA_UNIT_LEVEL = 10;
-const giantInsectClass="ジャイアントインセクト";
+const giantFormClass="ジャイアントフォーム";
 
 function pickWeighted(rows, getWeight, random) {
   const total=rows.reduce((sum,row)=>sum+getWeight(row),0);
@@ -15,14 +15,15 @@ function pickWeighted(rows, getWeight, random) {
   return rows.find(row=>(roll-=getWeight(row))<0)??rows.at(-1);
 }
 
-export function drawV39GachaUnits({random=Math.random}={}) {
+export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT,rarities}={}) {
   const tierOne = row => Number(row.Tire)===1 && Number(row.HP)>0;
   const tierOneSpecies = new Map(classData.filter(tierOne).map(row=>[row.名前,row]));
-  const hasGiantInsectClass=classData.some(row=>row.名前===giantInsectClass);
+  const hasGiantFormClass=classData.some(row=>row.名前===giantFormClass);
   const jobs = getV39InitialJobClasses().filter(tierOne);
   const races = getV39PlayableRaceDefinitions().filter(row=>tierOneSpecies.has(row.className));
   const jobsByRace=new Map(races.map(row=>[row.className,jobs.filter(job=>canV39GachaRaceUseJob(row.className,job.名前))]));
-  const groups = drawConfig.rarityGroups.filter(({rate})=>rate>0).map(({rarity,rate,species=[],races:allowedRaces=[],speciesWeights={}})=>({
+  const groups = drawConfig.rarityGroups.filter(({rate,rarity})=>rate>0&&(!rarities||rarities.includes(rarity)))
+    .map(({rarity,rate,species=[],races:allowedRaces=[],speciesWeights={}})=>({
     rarity,rate,candidates:[
       ...species.filter(name=>tierOneSpecies.has(name)).map(name=>({race:name,name,className:name,raceOnly:true,weight:speciesWeights[name]??1})),
       ...races.filter(row=>allowedRaces.includes(row.className)&&jobsByRace.get(row.className).length).map(row=>({
@@ -33,16 +34,16 @@ export function drawV39GachaUnits({random=Math.random}={}) {
   if(!groups.length||groups.some(group=>!group.candidates.length))return [];
 
   const pick=rows=>rows[Math.min(rows.length-1,Math.floor(random()*rows.length))];
-  return Array.from({length:V39_GACHA_DRAW_COUNT},(_,index)=>{
+  return Array.from({length:count},(_,index)=>{
     const group=pickWeighted(groups,row=>row.rate,random);
     const {race,name,className,raceOnly=false,jobChoices}=pickWeighted(group.candidates,row=>row.weight,random);
     const drawnClass=jobChoices?pick(jobChoices).名前:className;
-    const startsAsGiantInsect=raceOnly&&hasGiantInsectClass&&tierOneSpecies.get(race)?.種類==="蟲";
+    const startsAsGiantInsect=raceOnly&&hasGiantFormClass&&tierOneSpecies.get(race)?.種類==="蟲";
     const unit=buildV39UnitEntity({
       id:`gacha-unit-${index+1}`,name,race,className:drawnClass,level:V39_GACHA_UNIT_LEVEL,
       unitType:raceOnly?"通常ユニット":"ヒーロー",isMob:raceOnly,isNamed:false,raceOnly,
       ...(startsAsGiantInsect?{
-        prerequisiteClassLevels:{[giantInsectClass]:1},
+        prerequisiteClassLevels:{[giantFormClass]:1},
         classGrowthStart:{level:V39_GACHA_UNIT_LEVEL,raceLevels:V39_GACHA_UNIT_LEVEL-1,classLevels:0}
       }:{})
     });

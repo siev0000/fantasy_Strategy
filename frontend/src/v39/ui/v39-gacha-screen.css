@@ -348,3 +348,5 @@
 .v39-gacha-battle-panes .squad-detail-tab-content { min-height:0; overflow:hidden; }
 .v39-gacha-battle-panes .squad-detail-tab-panel { height:100%; overflow:auto; }
 .v39-gacha-battle-movement { display:grid; gap:4px; }
+.v39-gacha-box-label:not([hidden]) { display: grid; gap: 4px; }
+.v39-gacha-box-label select { min-height: 32px; padding: 4px 6px; color: inherit; background: #142932; border: 1px solid #538492; border-radius: 6px; }

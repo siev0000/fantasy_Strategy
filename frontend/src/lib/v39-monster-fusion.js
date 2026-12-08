@@ -126,7 +126,8 @@ export function inspectV39FusionMaterial(state,playerId,actor,unit,settings=defa
     if(!collectV39FusionClassLevels(unit))reasons.push('魂の種族・クラス情報が不正');
     return reasons;
   }
-  if(!unit||!faction?.units?.some(u=>u.id===unit.id)||!alive(unit))return ['自軍の生存ユニットが必要'];
+  const defeatedMaterial=prebattle&&state.gachaExploration===true&&unit?.state==='死亡'&&Number(unit.hp??unit.currentHp)===0;
+  if(!unit||!faction?.units?.some(u=>u.id===unit.id)||(!alive(unit)&&!defeatedMaterial))return ['自軍の素材ユニットが必要'];
   if(unit.soulCollected||unit.id===actor?.id||unit.isSovereign||unit.isNamed||(!prebattle&&unit.isMob)||unit.summon||unit.combatProfile?.memberCount>1)reasons.push('素材は実行者以外の無名・単体ユニットのみ');
   const radius=resolveV39FusionMaterialRadius(actor);
   const territoryScope=isV39FusionTerritoryScope(state,playerId,actor,settings);
@@ -165,6 +166,8 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
   const allMaterials=getV39FusionMaterials(access.faction);
   const materials=Array.from(materialIds,id=>allMaterials.find(u=>u.id===id));
   const levelRequirement=getV39RecipeFusionLevelRequirement(recipe,classRows);
+  const mainSlot=Math.max(0,levelRequirement.mainSlot);
+  if(state.gachaExploration&&materials[mainSlot]&&!alive(materials[mainSlot]))reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
   const levelFailure=getV39FusionLevelFailure(levelRequirement,materials[levelRequirement.mainSlot]);
   if(levelFailure)reasons.push(levelFailure);
   const acquiredSkillNames=[...new Set([
@@ -421,6 +424,7 @@ function inspectGachaExpFusion(state,playerId,materialIds,outcomeId,appearanceCl
     reasons.push('この組み合わせは通常のレシピで合成できます');
   }
   const [main,...subs]=materials;
+  if(state.gachaExploration&&main&&!alive(main))reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
   if(!reasons.length&&animalRecipe){
     for(const [index,unit] of subs.entries()){
       if(!matchV39FusionMaterialRequirement(unit,slots[index+1]))reasons.push('必要素材: '+slots[index+1]);

@@ -447,12 +447,12 @@ export function grantV39ActionExperience(unit, action, rawExp) {
   return { ...result, unit:{ ...result.unit, actionExpRemainders:remainders } };
 }
 
-export function distributeV39CombatExperience(factionState = {}, attackerIdRaw = "", expPoolRaw = 0) {
+export function distributeV39CombatExperience(factionState = {}, attackerIdRaw = "", expPoolRaw = 0, options = {}) {
   const carriedRemainder = Math.max(0, number(factionState?.combatExpRemainder));
   const availableExp = Math.max(0, number(expPoolRaw)) + carriedRemainder;
   const expPool = Math.floor(availableExp);
   const combatExpRemainder = availableExp-expPool;
-  const recipientIds = resolveV39ExperienceRecipientIds(factionState, attackerIdRaw);
+  const recipientIds = options.recipientIds ?? resolveV39ExperienceRecipientIds(factionState, attackerIdRaw);
   if (expPool <= 0 || !recipientIds.length) return {
     factionState:{ ...factionState, combatExpRemainder },
     expPool:0,
@@ -460,8 +460,9 @@ export function distributeV39CombatExperience(factionState = {}, attackerIdRaw =
     levelUps:[]
   };
 
-  const baseShare = V39_UNIT_EXP_BALANCE.divideCombatExpAmongRecipients ? Math.floor(expPool/recipientIds.length) : expPool;
-  let remainder = V39_UNIT_EXP_BALANCE.divideCombatExpAmongRecipients ? expPool-(baseShare*recipientIds.length) : 0;
+  const divide = options.divide ?? V39_UNIT_EXP_BALANCE.divideCombatExpAmongRecipients;
+  const baseShare = divide ? Math.floor(expPool/recipientIds.length) : expPool;
+  let remainder = divide ? expPool-(baseShare*recipientIds.length) : 0;
   const awardById = new Map(recipientIds.map(id => {
     const amount = baseShare + (remainder > 0 ? 1 : 0);
     if (remainder > 0) remainder -= 1;

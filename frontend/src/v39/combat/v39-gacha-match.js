@@ -1,4 +1,5 @@
 import {getGameDataRows} from '../../lib/game-data-registry.js';
+import {distributeV39CombatExperience} from '../../lib/v39-unit-experience.js';
 import {buildV39ClassEquipment} from '../../lib/v39-unit-creation-rules.js';
 import {createV39EquipmentEntry} from '../../lib/v39-equipment-rules.js';
 import {getV39UnitFootprint,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
@@ -31,19 +32,22 @@ const bodyAttackMethods=new Set(['肉体','素手','角','牙','爪','尾','翼'
 const alive=unit=>Number(unit?.hp??unit?.currentHp)>0&&unit.state!=='死亡';
 const setAp=(unit,ap)=>({...unit,ap,currentAp:ap,actionPoint:ap});
 
-function makePlayer(id,units,selectedId,start){
+function makePlayer(id,units,selectedId,start,{fillDefaultSlots=false}={}){
   const classes=getGameDataRows('クラス');
   return {id,isPlayer:true,factionState:{selectedUnitId:selectedId,combatRuntime:{},squads:[],units:units.map(unit=>{
     const member=structuredClone(unit);
     const active=member.id===selectedId;
-    const equipment=member.equipment?.length?member.equipment:buildV39ClassEquipment(classes.find(row=>row.名前===member.className))
+    const current=member.equipment??[];
+    const defaults=()=>buildV39ClassEquipment(classes.find(row=>row.名前===member.className))
       .map(({name,slot})=>createV39EquipmentEntry(name,undefined,slot)).filter(Boolean);
+    const equipment=fillDefaultSlots?[...current,...defaults().filter(item=>!current.some(owned=>owned.slot===item.slot))]
+      :current.length?current:defaults();
     const x=active?start(member):-1;
     return {...member,equipment,x,y:0,position:[x,0],worldId:active?worldId:reserveWorldId};
   })}};
 }
 
-export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch}={}){
+export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:V39_GACHA_FIELD_TILES,h:1,worldWrapEnabled:false,defenseStructures:[],
     attackRangeMultiplier:V39_CAVE_BALANCE.attackRangeMultiplier,attackFromAnchor:true,
@@ -58,7 +62,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const startWidth=unit=>gachaFootprint(unit.status?.SIZ??unit.SIZ);
   let state=savedMatch?.state??{timeline:{phase:'player',turnNumber:1},activePlayerId:playerKeys[0],activeWorldId:worldId,
     enemies:[],neutralVillages:[],settlements:[],gameSettings:{...gameSettings},worldEnvironment:{activeDisasters:[]},
-    players:[makePlayer(playerKeys[0],roster,selectedId,unit=>1+gachaFootprintLeftOffset(startWidth(unit))),
+    players:[makePlayer(playerKeys[0],roster,selectedId,unit=>1+gachaFootprintLeftOffset(startWidth(unit)),{fillDefaultSlots:exploration}),
       makePlayer(playerKeys[1],opponents,opponents[0].id,unit=>V39_GACHA_FIELD_TILES-1-startWidth(unit)+gachaFootprintLeftOffset(startWidth(unit)))]};
   const runtime={mapData:map};
   const update=patch=>{state={...state,...patch};return state;};
@@ -77,11 +81,18 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   setField('平地');
   if(savedMatch?.map)Object.assign(map,savedMatch.map);
   const announcedSummaries=new Set();
+  const initialIds=new Set(roster.map(unit=>unit.id));
+  const expRate=1-.1*(initialIds.size-1);
   const host={getV39CombatMap:()=>map,getV39GameState:()=>state,getV39ActiveFactionState:()=>faction(playerKeys.indexOf(state.activePlayerId)),
     setV39GameState:update,canV39AttackFaction:(a,b)=>a!==b,
     reportCombatMessage:message=>{if(!announcedSummaries.has(message))report(message);},
     __v39FieldRuntime:runtime,
-    __v39BackgroundWorldTurn:true,__v39SuppressCombatEffects:!playEffect,combatExperienceEnabled:false,
+    __v39BackgroundWorldTurn:true,__v39SuppressCombatEffects:!playEffect,combatExperienceEnabled:exploration,
+    distributeCombatExperience(faction,attackerId,pool){
+      const recipientIds=initialIds.has(attackerId)
+        ?faction.units.filter(unit=>initialIds.has(unit.id)&&unit.hp>0&&unit.state!=="死亡").map(unit=>unit.id):[];
+      return distributeV39CombatExperience(faction,attackerId,recipientIds.length?pool*expRate:0,{recipientIds,divide:false});
+    },
     playV39MapEffect:request=>playEffect?.(request,{mapData:map,state}),
     updateV39FieldData(next){Object.assign(map,next);return true;},
     dispatchEvent(event){

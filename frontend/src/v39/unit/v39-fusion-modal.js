@@ -78,6 +78,9 @@ function renderFusionVortex(materials){
 }
 function candidateReasons(state,check,unit){
   const reasons=inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode);
+  if(state.gachaExploration&&unit.state==='死亡'&&session.activeSlot===Math.max(0,check.levelRequirement?.mainSlot??0)){
+    reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
+  }
   if(session.activeSlot===check.levelRequirement?.mainSlot){
     const failure=getV39FusionLevelFailure(check.levelRequirement,unit);
     if(failure)reasons.push(failure);

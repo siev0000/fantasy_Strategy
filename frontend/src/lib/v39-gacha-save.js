@@ -1,3 +1,5 @@
+import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
+
 const storageKey='v39-gacha-battle-save-v1';
 const version=1;
 
@@ -10,10 +12,12 @@ export function normalizeV39GachaSave(value){
   if(value?.version!==version||!Array.isArray(value.mixedFusionSpecies)
     ||!(hasUnits(value.units)||Array.isArray(value.units)&&value.units.length===0))return null;
   const {units,battle}=value;
+  const exploration=normalizeV39GachaExploration(value.exploration,units,value.selectedId);
   if(battle){
     const {rounds,roundIndex,members,selectedId,checkpoint}=battle;
     if(!Array.isArray(rounds)||!rounds.length||!rounds.every(hasUnits)||!Number.isInteger(roundIndex)
       ||roundIndex<0||roundIndex>=rounds.length||!hasUnits(members)||!includesUnit(members,selectedId))return null;
+    if(battle.kind==="exploration"&&!hasUnits(exploration.expedition?.encounter?.enemies))return null;
     if(checkpoint){
       const match=checkpoint.match;
       const players=match?.state?.players;
@@ -24,7 +28,8 @@ export function normalizeV39GachaSave(value){
   }
   return {version,units,selectedId:includesUnit(units,value.selectedId)?value.selectedId:'',
     mixedFusionSpecies:[...new Set(value.mixedFusionSpecies.filter(name=>typeof name==='string'&&name))],
-    battle:battle||null,pendingReward:typeof value.pendingReward==='string'?value.pendingReward:''};
+    battle:battle||null,pendingReward:typeof value.pendingReward==='string'?value.pendingReward:'',
+    exploration};
 }
 
 export function readV39GachaSave(){

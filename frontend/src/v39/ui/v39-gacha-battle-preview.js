@@ -55,7 +55,7 @@ function renderBattleUnit(host,unit) {
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  round,totalRounds,enemyAi=false,onNext=null,onClear=null,checkpoint=null,onCheckpoint=null,clearReward=""
+  round,totalRounds,enemyAi=false,onNext=null,onClear=null,checkpoint=null,onCheckpoint=null,clearReward="",exploration=false,initialField
 }={}) {
   let opponentActing=false;
   let closed=false;
@@ -273,6 +273,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const match=createV39GachaMatch(roster,selectedId,enemy,report,{
     gameSettings:window.getV39GameSettings?.(),
     savedMatch:checkpoint?.match,
+    exploration,
     playEffect:effects.play,
     onMovement(side,path,destination){
       if(path.length<2)return;
@@ -308,7 +309,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     select.value=value;
   }
   const savedField=checkpoint?.field;
-  setOptions(fieldSelect,field.names.map(name=>[name,name]),[savedField,field.name,field.names[0]].find(name=>field.names.includes(name)));
+  setOptions(fieldSelect,field.names.map(name=>[name,name]),[savedField,initialField,field.name,field.names[0]].find(name=>field.names.includes(name)));
   const periods=["昼","夕方","夜"];
   setOptions(periodSelect,periods.map(name=>[name,name]),periods.includes(checkpoint?.period)?checkpoint.period:field.period??"昼");
   const weatherOptions=[["auto","地形に合わせる"],["none","なし"],...availableWeather.map(name=>[name,name])];

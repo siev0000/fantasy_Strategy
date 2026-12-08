@@ -1,0 +1,40 @@
+{
+  "partyLimit": 6,
+  "ticketCost": 1,
+  "drawBoxes": [
+    {"id":"standard","label":"通常"},
+    {"id":"beasts","label":"虫・動物","rarities":[1]},
+    {"id":"celestials-demons","label":"天使・悪魔","rarities":[4]}
+  ],
+  "defeatExpLossRate": 0.5,
+  "shrineMinionLevel": 35,
+  "shrineMinionCount": 2,
+  "returnReviveHpFraction": 0.3333333333333333,
+  "regions": {
+    "平地": {"terrain":"平地","field":"平地","min":0,"max":2},
+    "森": {"terrain":"森","field":"森","min":0,"max":5},
+    "荒野": {"terrain":"荒野","field":"荒野","min":0,"max":5},
+    "山岳": {"terrain":"山岳","field":"山","min":2,"max":8},
+    "雪山": {"terrain":"雪原","field":"雪山","min":3,"max":8},
+    "火山": {"terrain":"火山","field":"火山","min":3,"max":8},
+    "洞窟": {"terrain":"洞窟","field":"山","min":1,"max":8},
+    "海域": {"terrain":"海","field":"海辺","min":0,"max":8}
+  },
+  "depths": [
+    [5,10,12,1,2],[8,12,15,1,2],[10,15,18,1,3],[12,18,21,2,3],[15,21,24,2,3],
+    [18,24,27,2,4],[21,27,30,2,4],[24,30,33,3,5],[27,33,35,3,5]
+  ],
+  "shrines": [
+    {"id":"seiryu","name":"黄昏の樹","region":"森","guardian":"青龍","classes":["ドレイク_10","シーアニマル_5","ウィンドアニマル_5","ミシカルビースト_10","ディヴァインビースト_10"]},
+    {"id":"byakko","name":"太陽の山","region":"山岳","guardian":"白虎","classes":["タイガー_10","エンジェル_10","ミシカルビースト_10","ディヴァインビースト_10"]},
+    {"id":"suzaku","name":"星の火口","region":"火山","guardian":"朱雀","classes":["ホーク_10","フェニックス_10","ミシカルビースト_10","ディヴァインビースト_10"]},
+    {"id":"genbu","name":"宇宙の海","region":"海域","guardian":"玄武","classes":["タートル_10","スネーク_5","シーアニマル_5","ミシカルビースト_10","ディヴァインビースト_10"]}
+  ],
+  "finalBoss": {
+    "name":"最終決戦",
+    "region":"火山",
+    "guardian":"フレイムエインシャントドラゴン",
+    "classes":["ドレイク_10","フレイムアダルトドラゴン_10","フレイムオールドドラゴン_10","フレイムエルダードラゴン_10","フレイムエインシャントドラゴン_10"],
+    "artwork":{"画像ファイル":"ドラゴン成体_ユニット集.webp","画像番号":1}
+  }
+}

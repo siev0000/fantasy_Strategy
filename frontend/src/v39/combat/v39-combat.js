@@ -105,7 +105,7 @@ import {
 export function createV39CombatRuntime(window,document) {
 const awardCombatExperience=(faction,attackerId,pool)=>window.combatExperienceEnabled===false
   ? {factionState:faction,expPool:0,awards:[],levelUps:[]}
-  : distributeV39CombatExperience(faction,attackerId,pool);
+  : window.distributeCombatExperience?.(faction,attackerId,pool)??distributeV39CombatExperience(faction,attackerId,pool);
 const currentV39TurnNumber=state=>readV39TurnNumber(state??(window.getV39CombatMap?window.getV39GameState():undefined));
 const resolveAttackRange=(row,unit,map,state)=>readV39AttackRange(row,unit,map,state??(window.getV39CombatMap?window.getV39GameState():undefined));
 

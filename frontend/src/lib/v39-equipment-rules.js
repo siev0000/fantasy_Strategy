@@ -340,7 +340,7 @@ export function reserveV39EquipmentCraft(state, playerId, request = {}) {
   })),item,count,cost,order};
 }
 
-export function canV39ChangeUnitEquipmentSlot(unit,slot) {
+export function canV39ChangeUnitEquipmentSlot(unit,slot,{allowHero=false}={}) {
   if(!unit||unit.summon)return false;
   if(getV39GeneratedWeapon(unit)?.slot === slot)return false;
   if(unit.namedUnit && unit.namedUnit.weaponSlot===slot)return false;
@@ -351,10 +351,10 @@ export function canV39ChangeUnitEquipmentSlot(unit,slot) {
       return row.行動==='P'&&row.効果==='武器装備解禁'&&unit.golemBuild.additionalSkillNames?.includes(row.名前);
     });
   }
-  return !isMobUnit(unit);
+  return !isMobUnit(unit)||(allowHero&&unit.unitType==="ヒーロー"&&unit.isMob!==true);
 }
 
-export function changeV39UnitEquipment(state, playerId, request = {}) {
+export function changeV39UnitEquipment(state, playerId, request = {}, options = {}) {
   const player = state?.players?.find(row => text(row?.id) === text(playerId));
   const unit = player?.factionState?.units?.find(row => text(row?.id) === text(request.unitId));
   if (!unit) return { ok:false, reason:"キャラクターが見つかりません", state };
@@ -363,7 +363,7 @@ export function changeV39UnitEquipment(state, playerId, request = {}) {
   if (!slot) return { ok:false, reason:"装備部位が不正です", state };
   if (unit.namedUnit?.weaponSlot === slot) return {ok:false,state,reason:"ネームド化に使った武器は外せません"};
   if (getV39GeneratedWeapon(unit)?.slot === slot) return {ok:false,state,reason:"魔力の剣を持ち替えるか解除してください"};
-  if (!canV39ChangeUnitEquipmentSlot(unit,slot)) return {ok:false,state,reason:unit.golemBuild?"この装備枠は変更できません":"モブは固定装備です。レア度一新を使用してください"};
+  if (!canV39ChangeUnitEquipmentSlot(unit,slot,options)) return {ok:false,state,reason:unit.golemBuild?"この装備枠は変更できません":"モブは固定装備です。レア度一新を使用してください"};
   const village = selectedVillage(player);
   if (!village?.placed) return { ok:false, reason:"装備変更には拠点配置が必要です", state };
   const current = (unit.equipment || []).map(normalizeV39EquipmentItem).filter(Boolean);

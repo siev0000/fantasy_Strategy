@@ -1,0 +1,22 @@
+.v39-gacha-expedition {
+  width: min(560px, calc(100% - 18px));
+  max-height: calc(100dvh - 18px);
+  box-sizing: border-box;
+  padding: 12px;
+  color: #e8efec;
+  background: #102127;
+  border: 1px solid #4e7985;
+  border-radius: 8px;
+}
+.v39-gacha-expedition::backdrop { background: #03080cdb; }
+.v39-gacha-expedition[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; gap: 8px; }
+.v39-gacha-expedition header, .v39-gacha-expedition nav { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.v39-gacha-expedition h2 { margin: 0; }
+.v39-gacha-expedition-body { overflow: auto; overscroll-behavior: contain; }
+.v39-gacha-expedition-body label { display: flex; align-items: center; gap: 6px; margin-block: 6px; }
+.v39-gacha-expedition-body ul { padding: 0; list-style: none; }
+.v39-gacha-expedition-body li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px; }
+.v39-gacha-expedition-body li span { flex: 1 1 120px; }
+.v39-gacha-expedition :is(button,select) { color: inherit; background: #17343d; border: 1px solid #538492; border-radius: 6px; padding: 6px 8px; min-height: 36px; }
+.v39-gacha-expedition button[aria-pressed=true] { border-color: #9ce8f3; }
+.v39-gacha-expedition button:disabled { opacity: .55; }
