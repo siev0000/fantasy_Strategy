@@ -51,22 +51,36 @@ for (const [path, src] of Object.entries(extraImages)) {
   while(sources.has(key))key=name+(index++===1?'（追記）':`（追記${index-1}）`);
   sources.set(key, { src, sourceScaleMultiplier:1, folder:"アニメーション追記" });
 }
-const magicSheetImages = import.meta.glob("../../../../assets/effect/*.webp", { eager:true, query:"?url", import:"default" });
-const magicSheetsByFile = new Map(magicSheetManifest.items.map(item=>[item.file.split("/").at(-1),item]));
+const magicSheetImages = import.meta.glob([
+  "../../../../assets/effect/sheets/*.webp",
+  "../../../../assets/effect/*.webp"
+], { eager:true, query:"?url", import:"default" });
+const magicSheetsByFile = new Map(magicSheetManifest.items.map(item=>[item.file,item]));
+const magicSheetsById = new Map(magicSheetManifest.items.map(item=>[item.id,item]));
 const spellEffects = new Map();
 const ambiguousSpellEffects = new Set();
 for (const [path,src] of Object.entries(magicSheetImages)) {
-  const file = path.split("/").at(-1);
+  const relativePath = path.split("/effect/").at(-1);
+  const file = relativePath.split("/").at(-1);
   const id = file.replace(/\.webp$/i,"");
-  const item = magicSheetsByFile.get(file);
-  const name = item?.name ? `${item.name} [${id}]` : id;
-  sources.set(name,{src,sourceScaleMultiplier:1,folder:"effect直下"});
-  if (!/^magic-cs-\d+$/.test(id) || !item?.name || !["single","activation"].includes(item.variant)) continue;
-  if (spellEffects.has(item.name)) {
-    spellEffects.delete(item.name);
-    ambiguousSpellEffects.add(item.name);
+  const inSheets = relativePath.startsWith("sheets/");
+  const item = inSheets ? magicSheetsByFile.get(relativePath) : magicSheetsById.get(id);
+  const name = item?.name ? `${item.name} [${item.id}]` : id;
+  // Keep the catalog keys used by saved settings when a sheet is renamed or moved.
+  if (!inSheets && item && magicSheetImages[`../../../../assets/effect/${item.file}`]) continue;
+  sources.set(name,{src,sourceScaleMultiplier:1,folder:inSheets?"魔法エフェクト":"effect直下"});
+
+  // The remaining batch may arrive without a manifest. Only cast/single sheets become defaults.
+  const spellName = item
+    ? (["single","activation"].includes(item.variant) ? item.name : "")
+    : (inSheets && !/（(?:持続|攻撃)）$/.test(id) ? id.replace(/（発動）$/,"") : "");
+  if (!spellName || ambiguousSpellEffects.has(spellName)) continue;
+  if (spellEffects.has(spellName)) {
+    spellEffects.delete(spellName);
+    ambiguousSpellEffects.add(spellName);
+  } else {
+    spellEffects.set(spellName,name);
   }
-  if (!ambiguousSpellEffects.has(item.name)) spellEffects.set(item.name,name);
 }
 setV39MagicEffectSkillCatalog(skillData,spellEffects);
 sources.set(tornado.effectName,{...sources.get(tornado.sourceEffect),frameStart:tornado.firstFrame-1,frameEnd:tornado.lastFrame-1});
