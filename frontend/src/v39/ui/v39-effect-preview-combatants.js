@@ -10,7 +10,7 @@ export const getV39PreviewPowerScale=()=>resolveV39PowerEffectScale(Number(docum
 
 const fighter=new URL('../../../../assets/images/units/只人/ファイター.webp',import.meta.url).href;
 const knight=new URL('../../../../assets/images/units/只人/ホーリーナイト.webp',import.meta.url).href;
-export const V39_EFFECT_PREVIEW_LIMITS=Object.freeze({maximumDistance:8,maximumAreaRadius:4,minimumGridRadius:2,defaultZoomPercent:100,minimumZoomPercent:5,maximumZoomPercent:200});
+export const V39_EFFECT_PREVIEW_LIMITS=Object.freeze({maximumDistance:8,maximumAreaRadius:4,minimumGridRadius:2,defaultZoomPercent:200,minimumZoomPercent:5,maximumZoomPercent:200});
 const origin={x:20,y:20},key=tile=>`${tile.x},${tile.y}`;
 const directions={'0':{x:1,y:0},'60':{x:0,y:1},'120':{x:-1,y:1},'180':{x:-1,y:0},'240':{x:-1,y:-1},'300':{x:0,y:-1}};
 const previewMap={w:64,h:64,grid:Array.from({length:64},()=>Array(64).fill('平地')),worldWrapEnabled:false};

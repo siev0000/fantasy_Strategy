@@ -1,7 +1,7 @@
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import { buildV39ChargeTravelFrames, buildV39UnitMotionFrames, getV39UnitMotion, playV39DomUnitMotion,
   saveV39UnitMotion, stopV39DomUnitMotion, V39_UNIT_MOTION_ACTIONS, V39_UNIT_MOTION_FIELDS,
-  V39_UNIT_MOTION_PHASES, V39_UNIT_MOTION_PRESETS, v39UnitMotionReleaseDelay } from "../../lib/v39-unit-motion.js";
+  V39_UNIT_MOTION_PHASES, V39_UNIT_MOTION_PRESETS } from "../../lib/v39-unit-motion.js";
 
 const options=entries=>entries.map(([id,label])=>`<option value="${id}">${label}</option>`).join("");
 export const v39UnitMotionSettingsMarkup=`
@@ -59,12 +59,11 @@ export function createV39UnitMotionPreview(stage,geometry,action,impactDelay){
   const impactMotion=getV39UnitMotion(outcome);
   const previews=targetActions.has(action)?[motion]:[motion,impactMotion];
   let result;
-  let releasePending;
   let impactPending;
   let impactShown=false;
   const playPhase=phase=>previews.filter(item=>item.phase===phase).map(item=>{
     const node=item.actor==="attacker"?attack:target;
-    return playV39DomUnitMotion(node,buildV39UnitMotionFrames(item,vector,tileSize),item.duration)?.finished.catch(()=>{});
+    return playV39DomUnitMotion(node,buildV39UnitMotionFrames(item,vector,tileSize),item.duration,{preview:true})?.finished.catch(()=>{});
   });
   const impact=()=>{
     if(impactShown)return;
@@ -95,24 +94,21 @@ export function createV39UnitMotionPreview(stage,geometry,action,impactDelay){
           return {...frame,offset:frame.offset*travelTime/total,x:vector.x*fraction,y:y+vector.y*fraction};
         });
         frames.push({...frames.at(-1),offset:(travelTime+impactDelay)/total},{offset:1,x:0,y:0,angle:0});
-        const animation=playV39DomUnitMotion(attack,frames,total);
+        const animation=playV39DomUnitMotion(attack,frames,total,{preview:true});
         if(animation)await Promise.race([animation.finished.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,travelTime))]);
       }
       await Promise.all(playPhase("prepare"));
     },
     release(){
-      const delay=targetActions.has(action)?0:v39UnitMotionReleaseDelay(action,motion,impactDelay);
-      releasePending=setTimeout(()=>{if(!chargeTravel)playPhase("release");},delay);
+      if(!chargeTravel)playPhase("release");
       impactPending=setTimeout(impact,impactDelay);
     },
     finish(){
-      clearTimeout(releasePending);
       clearTimeout(impactPending);
       impact();
       playPhase("finish");
     },
     stop(){
-      clearTimeout(releasePending);
       clearTimeout(impactPending);
       result?.remove();
       stopV39DomUnitMotion(attack);

@@ -20,7 +20,7 @@ import {resolveV39PowerAreaScale} from '../../lib/v39-effect-power-scale.js';
 import { MAP_ENTITY_SIZE_RULES } from "../../lib/map-entity-size-rules.js";
 import { resolveV39EffectSequence } from '../../lib/v39-effect-sequence.js';
 import { buildV39UnitMotionFrames, getV39UnitMotion, playV39PhaserUnitMotion,
-  resolveV39AttackMotionAction, resolveV39ReactionMotionAction, v39UnitMotionReleaseDelay } from "../../lib/v39-unit-motion.js";
+  resolveV39AttackMotionAction, resolveV39ReactionMotionAction } from "../../lib/v39-unit-motion.js";
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import atmosphereConfig from '../../../../config/v39-atmosphere-display.json';
 
@@ -71,7 +71,12 @@ for (const [path,src] of Object.entries(magicSheetImages)) {
   const name = item?.name ? `${item.name} [${item.id}]` : id;
   // Keep the catalog keys used by saved settings when a sheet is renamed or moved.
   if (!inSheets && item && magicSheetImages[`../../../../assets/effect/${item.file}`]) continue;
-  sources.set(name,{src,sourceScaleMultiplier:1,folder:inSheets?"魔法エフェクト":"effect直下"});
+  const breath=inSheets&&id.includes("／吐息（2倍表示用");
+  const folder=!inSheets?"effect直下"
+    :breath||id.includes("／炸裂（試作）")?"ブレス・炸裂"
+    :/(?:（1回）|・[2-4]連撃)$/.test(id)?"物理攻撃"
+    :"魔法エフェクト";
+  sources.set(name,{src,sourceScaleMultiplier:breath?2:1,folder});
 
   // The remaining batch may arrive without a manifest. Only cast/single sheets become defaults.
   const spellName = item
@@ -91,6 +96,13 @@ setV39EffectSettingsCatalog([...sources.keys()]);
 
 export function getV39EffectImageSource(name) {
   return sources.get(name) || null;
+}
+
+export function resolveV39AttackPreview(row) {
+  const effect=resolveV39CombatEffect(row,{},getV39EffectCategories(),getV39EffectAttributes());
+  const descriptor=resolveV39EffectPlaybackDescriptor(effect.effectName,effect.settings);
+  if(!descriptor)return null;
+  return {effect,descriptor,repeatCount:resolveV39AttackEffectCount([],row.攻撃回数)};
 }
 
 let player = null;
@@ -131,9 +143,9 @@ function resolveSequence(rawName, steps = []) {
   return fallback ? [{ name:"斬撃", source:fallback }] : [];
 }
 
-export function resolveV39EffectPlaybackDescriptor(rawName) {
+export function resolveV39EffectPlaybackDescriptor(rawName, overrides) {
   const requestedEffectName = text(rawName, "斬撃");
-  const playbackSettings = resolveV39EffectPlaybackSettings(requestedEffectName);
+  const playbackSettings = { ...resolveV39EffectPlaybackSettings(requestedEffectName), ...overrides };
   const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
   if (!sequence.length) return null;
   return {
@@ -292,11 +304,11 @@ export async function playV39MapEffect(request = {}, context) {
   const attackMotion=getV39UnitMotion(attackAction);
   const alreadyRushed=request.motionTravel&&attackMotion?.preset==="charge"&&attackMotion.actor==="attacker";
   const getReactions=()=>(attackAction&&Array.isArray(request.hitEntries)?request.hitEntries:[]).flatMap(entry=>{
-    if(!entry.targetId||!Number.isFinite(entry.x)||!Number.isFinite(entry.y)||!tileVisible(entry.x,entry.y))return [];
+    if(!entry.targetId||!Number.isFinite(entry.x)||!Number.isFinite(entry.y)||!tileVisible(entry))return [];
     const action=resolveV39ReactionMotionAction(entry);
     return action?[{entry,motion:getV39UnitMotion(action==="hit"&&attackAction==="charge"?"chargeHit":action)}]:[];
   });
-  let motionTimer;
+  let impactRequestId;
   const playMotion=(id,motion,direction)=>{
     if(!id||!motion||motion.preset==="none"||getScene()!==sceneAtStart||
       (id===request.attacker?.id&&request.hideAttackerMotion))return null;
@@ -317,7 +329,7 @@ export async function playV39MapEffect(request = {}, context) {
       if(attackMotion?.actor==="attacker")playOnce(request.attacker.id,attackMotion,vector);
       else if(attackMotion?.actor==="target"){
         for(const target of request.motionTargets??request.hitEntries??[]){
-          if(Number.isFinite(target.x)&&Number.isFinite(target.y)&&tileVisible(target.x,target.y))
+          if(Number.isFinite(target.x)&&Number.isFinite(target.y)&&tileVisible(target))
             playOnce(target.targetId,attackMotion,vector);
         }
       }
@@ -352,11 +364,14 @@ export async function playV39MapEffect(request = {}, context) {
     if (minimumAttackMotion) void minimumAttackMotion.then(() => active.finish());
     else active.finish();
   };
+  let impactStarted=false;
   let impactLate=false;
   const markImpactLate=()=>{
     if(impactLate)return;
     impactLate=true;
-    playPhase("impact");
+    if(getScene()===sceneAtStart&&(!impactStarted||impactRequestId===targetPlayer.requestId)){
+      playPhase("impact");
+    }
     if(presentationKey)emit('v39:attack-effect-late',{key:presentationKey});
     request.onImpactLate?.();
   };
@@ -387,7 +402,6 @@ export async function playV39MapEffect(request = {}, context) {
         if(getScene()!==scene)return false;
       }
     }
-    let impactStarted=false;
     const playback = targetPlayer.play({
       instances,
       areaTiming:playbackSettings.areaTiming,
@@ -424,6 +438,7 @@ export async function playV39MapEffect(request = {}, context) {
       onFrame:frame=>{
         if(!impactStarted){
           impactStarted=true;
+          impactRequestId=targetPlayer.requestId;
           startPortrait();
           if(presentationKey){
             emit('v39:attack-effect-started',{key:presentationKey});
@@ -432,9 +447,7 @@ export async function playV39MapEffect(request = {}, context) {
               ?Math.round(attackMotion.duration*.66):configuredDelay;
             impactDueAt=Date.now()+delay;
             impactTimer=setTimeout(markImpactLate,delay);
-            const motionDelay=attackMotion&&!alreadyRushed?v39UnitMotionReleaseDelay(attackAction,attackMotion,delay):0;
-            if(motionDelay>0)motionTimer=setTimeout(()=>playPhase("release"),motionDelay);
-            else playPhase("release");
+            playPhase("release");
           }
           if(request.skillRow&&!isV39SupportSkill(request.skillRow,request.attacker)&&power>=500){
             const camera=getScene()?.cameras?.main;
@@ -477,7 +490,6 @@ export async function playV39MapEffect(request = {}, context) {
   } finally {
     finishPortrait();
     if(impactTimer)clearTimeout(impactTimer);
-    if(motionTimer)clearTimeout(motionTimer);
     if(shakeTimer)clearTimeout(shakeTimer);
     if(presentationKey){
       markImpactLate();

@@ -1,6 +1,8 @@
 import { normalizeV39EffectTransform } from './v39-effect-transform.js';
 import { resolveV39EffectSequence } from './v39-effect-sequence.js';
 import weaponTypes from "../../../config/v39-weapon-effect-types.json";
+import { isV39EffectSettingsTarget } from "./v39-effect-settings.js";
+import { resolveV39BundledAttackEffect } from "./v39-bundled-attack-effects.js";
 import { resolveV39DefenseKind } from "./v39-defense-rules.js";
 import { resolveV39BundledMagicEffect, resolveV39MagicEffectOverride } from "./v39-magic-effect-settings.js";
 
@@ -10,11 +12,22 @@ const text = value => String(value ?? "").trim();
 // 設定を変更せず、今回の攻撃だけに使う形状と色を決定する。
 export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false} = {}) {
   const automaticEffect = resolveAutomaticEffect(skillRow,attacker,categories,attributes);
-  const bundledEffect = !text(skillRow.アニメ) && resolveV39BundledMagicEffect(skillRow);
+  const explicit = text(skillRow.アニメ);
+  const bundledMagic = !explicit && resolveV39BundledMagicEffect(skillRow);
+  const category = categories.find(item=>item.id===automaticEffect.categoryId);
+  const bundledAttack = !explicit&&!bundledMagic&&!category?.customized
+    ? resolveV39BundledAttackEffect(skillRow,automaticEffect.attributeName,isV39EffectSettingsTarget) : null;
+  const bundledEffect = bundledMagic || bundledAttack?.effectName;
+  const originalColor = !!bundledMagic||bundledAttack?.breath;
   const fallback = bundledEffect ? {
-    ...automaticEffect,effectName:bundledEffect,reason:"同梱の魔法エフェクト",attributeName:"",
+    ...automaticEffect,effectName:bundledEffect,
+    reason:bundledMagic?"同梱の魔法エフェクト":"同梱の攻撃エフェクト",
+    attributeName:originalColor?"":automaticEffect.attributeName,
     settings:{
-      ...automaticEffect.settings,tint:"",gradientEnabled:false,grayscaleBase:false,brightnessPercent:100,
+      ...automaticEffect.settings,
+      ...(originalColor?{tint:"",gradientEnabled:false,grayscaleBase:false,brightnessPercent:100}:{}),
+      ...(bundledAttack?{rotationDeg:0,offsetX:0,offsetY:0,orientToAttack:true,
+        ...(bundledAttack.breath?{placementMode:bundledAttack.placementMode}:{})}:{}),
       sequenceName:bundledEffect,sequenceSteps:resolveV39EffectSequence({baseEffect:bundledEffect})
     }
   } : automaticEffect;

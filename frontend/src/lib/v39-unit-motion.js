@@ -29,17 +29,17 @@ export const V39_UNIT_MOTION_FIELDS={
   rush:{label:"突撃の移動時間（ms）",min:80,max:900,step:10}
 };
 const definitions={
-  melee:["近接武器","lunge","release","attacker",25,12,250],
-  body:["肉体攻撃","windupStrike","release","attacker",20,8,260],
+  melee:["近接武器","lunge","release","attacker",35,21,310],
+  body:["肉体攻撃","windupStrike","release","attacker",28,13,310],
   charge:["突撃","charge","release","attacker",30,15,320],
   ranged:["射撃・投擲","wind","release","attacker",12,4,210],
   breath:["ブレス","step","release","attacker",13,3,240],
   magic:["魔法","rise","prepare","attacker",0,11,270],
   support:["回復・支援","crouch","prepare","attacker",0,7,220],
   chargeHit:["突撃が命中","shake","impact","target",12,0,280],
-  hit:["被弾","stagger","impact","target",11,6,230],
-  guard:["ガード","brace","impact","target",7,10,220],
-  dodge:["回避","evade","impact","target",21,15,240]
+  hit:["被弾","stagger","impact","target",18,9,270],
+  guard:["ガード","brace","impact","target",12,17,260],
+  dodge:["回避","evade","impact","target",31,21,285]
 };
 export const V39_UNIT_MOTION_ACTIONS=Object.fromEntries(Object.entries(definitions).map(([id,[label]])=>[id,label]));
 const defaults=Object.fromEntries(Object.entries(definitions).map(([id,[,preset,phase,actor,distance,height,duration]])=>[
@@ -102,12 +102,6 @@ export function buildV39UnitMotionFrames(motion, vector, tileSize) {
   }));
 }
 
-export function v39UnitMotionReleaseDelay(action,motion,impactDelay) {
-  if(motion.phase!=="release"||!["melee","body","charge"].includes(action))return 0;
-  const peak=presets[motion.preset]?.poses.reduce((best,pose)=>Math.abs(pose[1])>Math.abs(best[1])?pose:best,[0,0])?.[0]??0;
-  return Math.max(0,impactDelay-motion.duration*peak);
-}
-
 export function buildV39ChargeTravelFrames(offsets,motion,tileSize) {
   const total=motion.windup+motion.rush;
   const start=offsets[0]*tileSize;
@@ -124,8 +118,8 @@ const playingDom=new WeakMap();
 export function stopV39DomUnitMotion(node) {
   if(node)playingDom.get(node)?.cancel();
 }
-export function playV39DomUnitMotion(node,frames,duration) {
-  if(!node?.animate||!frames.length||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)return null;
+export function playV39DomUnitMotion(node,frames,duration,{preview=false}={}) {
+  if(!node?.animate||!frames.length||(!preview&&globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches))return null;
   stopV39DomUnitMotion(node);
   const animation=node.animate(frames.map(({offset,x,y,angle,easing})=>({
     offset,translate:`${x}px ${y}px`,rotate:`${angle}deg`,easing

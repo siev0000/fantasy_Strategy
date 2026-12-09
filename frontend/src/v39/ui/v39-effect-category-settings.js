@@ -7,7 +7,8 @@ import {
   getV39MagicEffectSpells,getV39MagicEffectSetting,getV39MagicEffectSnapshot,normalizeV39MagicEffect,
   prepareV39MagicEffectImport,resetV39MagicEffectSetting,updateV39MagicEffectSetting
 } from "../../lib/v39-magic-effect-settings.js";
-import { configureV39EffectSettingsEditor, selectV39EffectSettingsProxy,setV39EffectPreviewSpeed } from "./v39-effect-settings.js";
+import { configureV39EffectSettingsEditor, selectV39EffectSettingsProxy,setV39EffectAttackPreview,setV39EffectPreviewSpeed } from "./v39-effect-settings.js";
+import { activateV39EffectAttackList, installV39EffectAttackList } from "./v39-effect-attack-list.js";
 import { installV39EffectSettingsUiState } from "./v39-effect-settings-ui-state.js";
 import {
   getV39EffectSetting,
@@ -68,11 +69,24 @@ function installStyles() {
     #${MODE_ID}{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;flex:0 0 auto}
     #${MODE_ID} button{min-height:38px;border:1px solid #455c64;border-radius:7px;background:#111d22;color:#9eb0b3;padding:4px 9px;font:inherit;font-size:var(--font-secondary);font-weight:800;cursor:pointer}
     #${MODE_ID} button[aria-pressed="true"]{background:#1b343b;color:#eff9f7;border-color:#70c5d2}
-    #v39-effect-editor-view,#v39-effect-magic-selectors select{min-width:0;max-width:100%;min-height:36px;border:1px solid #536a72;border-radius:7px;background:#111d22;color:#edf5f4;padding:4px;font:inherit}
+    #v39-effect-editor-view,#v39-effect-magic-selectors select,#v39-effect-attack-selectors select{min-width:0;max-width:100%;min-height:36px;border:1px solid #536a72;border-radius:7px;background:#111d22;color:#edf5f4;padding:4px;font:inherit}
     #v39-effect-editor-view{margin-inline:auto}
     #v39-effect-magic-selectors{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:5px;min-width:0;flex:1}
     #v39-effect-magic-selectors[hidden],.is-magic-mode #${MODE_ID},.is-magic-mode .v39-effect-preview-selector{display:none}
     #v39-effect-magic-selectors select{width:100%}
+    #v39-effect-attack-selectors{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:5px;min-width:0;max-width:24rem;flex:1}
+    #v39-effect-attack-selectors[hidden],.is-attack-mode #${MODE_ID},.is-attack-mode .v39-effect-preview-selector,
+    .is-attack-mode [data-v39-effect-panel],.is-attack-mode [data-v39-effect-tab],
+    .is-attack-mode #v39-effect-sequence-tabs,.is-attack-mode #v39-effect-preview-scope{display:none!important}
+    #v39-effect-attack-selectors select{width:100%}
+    #v39-effect-attack-navigation{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:3px;min-width:0}
+    #v39-effect-attack-navigation button{min-width:0;min-height:38px;padding:0;border:1px solid #536a72;border-radius:7px;background:#173039;color:#edf5f4;font:inherit;font-size:1.2rem;line-height:1}
+    #v39-effect-attack-navigation button:disabled{opacity:.4}
+    #v39-effect-attack-result{grid-column:1/-1;font-size:var(--font-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #v39-effect-settings-panel.is-attack-mode .v39-effect-settings-lower{grid-template-columns:minmax(0,1fr)}
+    #v39-effect-settings-panel.is-attack-mode .v39-effect-settings-lower>*{grid-column:1}
+    .is-attack-mode .v39-effect-settings-tabs{display:flex;justify-content:flex-end}
+
     #v39-effect-magic-preset{padding:5px 7px;border:1px solid #455c64;border-radius:7px;margin-bottom:5px}
     #v39-effect-magic-preset summary{cursor:pointer}
     #v39-effect-magic-preset .v39-effect-settings-actions{margin-top:5px}
@@ -86,6 +100,10 @@ function setStatus(message, isError = false) {
   if (!status) return;
   status.textContent = String(message || "");
   status.classList.toggle("is-error", !!isError);
+}
+
+function attackMode() {
+  return element("v39-effect-editor-view")?.value === "attack";
 }
 
 function magicMode() {
@@ -294,7 +312,7 @@ function attributePatchFromEffect(setting) {
 }
 
 function syncCurrentFromProxy(event) {
-  if (syncing) return;
+  if (syncing || attackMode()) return;
   if (magicMode()) {
     if (event?.detail?.effectName === "@magic" && event.detail.reason === "update") saveMagicSetting(getV39EffectSetting("@magic"));
     return;
@@ -325,13 +343,16 @@ function hiddenRow(controlId, hidden) {
 
 function applyModeVisibility() {
   const spellMode = magicMode();
-  const attributeMode = !spellMode && editorMode === "attribute";
+  const attack = attackMode();
+  const attributeMode = !spellMode && !attack && editorMode === "attribute";
   for(const key of ['playbackSpeedPercent','shakeStartPercent','shakeEndPercent','damageMomentPercent']){
     const row=element(`v39-effect-timing-${key}`)?.closest('label');
-    if(row)row.hidden=attributeMode||(key!=='playbackSpeedPercent'&&(spellMode||currentCategory()?.group==='support'));
+    if(row)row.hidden=attack||attributeMode||(key!=='playbackSpeedPercent'&&(spellMode||currentCategory()?.group==='support'));
   }
   element("v39-effect-settings-panel").classList.toggle("is-attribute-mode", attributeMode);
   element("v39-effect-settings-panel").classList.toggle("is-magic-mode", spellMode);
+  element("v39-effect-settings-panel").classList.toggle("is-attack-mode", attack);
+  element("v39-effect-attack-selectors").hidden=!attack;
   element("v39-effect-magic-selectors").hidden = !spellMode;
   const presets = element("v39-effect-magic-preset");
   presets.hidden = !spellMode || !selectedSpellKey;
@@ -355,7 +376,7 @@ function applyModeVisibility() {
   if (selectedHidden) document.querySelector('[data-v39-effect-tab="basic"]')?.click();
 
   const reset = element("v39-effect-setting-reset");
-  if (element("v39-effect-category-add")) element("v39-effect-category-add").hidden = attributeMode || spellMode;
+  if (element("v39-effect-category-add")) element("v39-effect-category-add").hidden = attack || attributeMode || spellMode;
   const nameRow = element("v39-effect-category-name-row");
   if (nameRow) {
     nameRow.hidden = attributeMode || spellMode || !currentCategory()?.custom;
@@ -408,6 +429,13 @@ function updateModeButtons() {
 }
 
 function activateCurrent({ announce = true } = {}) {
+  if(attackMode()){
+    applyModeVisibility();
+    const activated=activateV39EffectAttackList();
+    if(announce)setStatus("");
+    return activated;
+  }
+  setV39EffectAttackPreview(null);
   if (magicMode()) return activateMagic({announce});
   const category = currentCategory();
   if (!category) return false;
@@ -511,6 +539,7 @@ function ensureEditorUi() {
     element("v39-effect-editor-view").addEventListener("change",()=>activateCurrent());
     installMagicPresetControls();
   }
+  installV39EffectAttackList(toolbar,label,()=>activateCurrent());
   if (!element("v39-effect-category-add")) {
     const button = document.createElement("button");
     button.id = "v39-effect-category-add";
@@ -670,6 +699,7 @@ function configureSaveControls() {
     exportJson:exportCompositeJson,
     importJsonFile:importCompositeJson,
     reset:() => {
+      if (attackMode()) return;
       if (magicMode()) {
         resetV39MagicEffectSetting(selectedSpellKey);
         activateMagic();
@@ -755,8 +785,8 @@ async function install() {
     window.addEventListener("v39:effect-settings-changed", syncCurrentFromProxy);
     window.addEventListener("v39:effect-category-settings-changed", event => {
       if (syncing) return;
-      if (magicMode()) {
-        activateMagic({announce:false});
+      if (magicMode()||attackMode()) {
+        activateCurrent({announce:false});
         return;
       }
       const changedId = event.detail?.category?.id;
@@ -764,8 +794,8 @@ async function install() {
     });
     window.addEventListener("v39:effect-attribute-settings-changed", event => {
       if (syncing) return;
-      if (magicMode()) {
-        activateMagic({announce:false});
+      if (magicMode()||attackMode()) {
+        activateCurrent({announce:false});
         return;
       }
       if (editorMode !== "attribute") return;

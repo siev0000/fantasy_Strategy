@@ -44,7 +44,16 @@ let sequenceEditorKey = '';
 let selectedPreviewOnly = false;
 
 function selectedPreviewDescriptor() {
+  if(attackPreview)return attackPreview.descriptor;
   return selectV39EffectPreviewSequence(resolveV39EffectPlaybackDescriptor(selectedEffectName),activeSequenceIndex,selectedPreviewOnly);
+}
+let attackPreview=null;
+export function setV39EffectAttackPreview(preview){
+  if(!preview&&!attackPreview)return;
+  stopPanelPlayback();
+  attackPreview=preview;
+  previewFrameIndex=0;
+  if(previewPanelVisible())schedulePanelPreview(0);
 }
 let activeSettingsTab = "basic";
 let rendering = false;
@@ -100,6 +109,7 @@ function element(id) {
 }
 
 function effectDisplayName() {
+  if(attackPreview)return attackPreview.name;
   return element("v39-effect-setting-source")?.selectedOptions[0]?.textContent || selectedEffectName;
 }
 
@@ -275,7 +285,7 @@ function ensurePanel() {
   panel.innerHTML = `
     <header class="v39-effect-settings-head">
       <button type="button" id="v39-effect-settings-back" class="v39-effect-settings-back">← 管理</button>
-      <select id="v39-effect-editor-view" aria-label="エフェクト設定の表示"><option value="common">エフェクト設定</option><option value="magic">魔法一覧</option></select>
+      <select id="v39-effect-editor-view" aria-label="エフェクト設定の表示"><option value="common">エフェクト設定</option><option value="magic">魔法一覧</option><option value="attack">攻撃一覧</option></select>
       <button type="button" id="v39-effect-preview-header-toggle" aria-controls="v39-effect-preview-controls" aria-expanded="true">条件 ▴</button>
     </header>
     <section class="v39-effect-preview-pane" aria-label="エフェクトプレビュー">
@@ -570,7 +580,7 @@ async function previewSources(descriptor) {
 }
 
 function playPanelPreview() {
-  if (!previewPanelVisible() || !previewPlayer || !selectedEffectName) return false;
+  if (!previewPanelVisible() || !previewPlayer || (!selectedEffectName&&!attackPreview)) return false;
   const descriptor = selectedPreviewDescriptor();
   if (!descriptor) {
     setStatus("プレビュー用エフェクトを解決できませんでした。", true);
@@ -585,7 +595,8 @@ function playPanelPreview() {
   previewGame.loop.wake();
   setStatus(`${effectDisplayName()} を再生中…`);
   let playbackError = null;
-  const totalDurationMs=Math.round(1500*100/previewSpeedPercent);
+  const repeatCount=attackPreview?.repeatCount??1;
+  const totalDurationMs=Math.max(16,Math.round(1500*100/previewSpeedPercent/repeatCount));
   void previewSources(descriptor).then(async sources => {
     if (requestId !== previewRequestId || !previewPanelVisible()) return false;
     const stage=element("v39-effect-preview-stage");
@@ -600,7 +611,7 @@ function playPanelPreview() {
     let firstFrame=true;
     return previewPlayer.play({
       ...geometry,
-      sequenceSources:sources,
+      sequenceSources:repeatCount>1?Array.from({length:repeatCount},()=>sources).flat():sources,
       scalePercent:V39_EFFECT_BASE_SCALE_PERCENT * scaleMultiplier,
       tint:descriptor.tint,grayscaleBase:descriptor.grayscaleBase === true,brightnessPercent:descriptor.brightnessPercent,
       gradientEnabled:descriptor.gradientEnabled,

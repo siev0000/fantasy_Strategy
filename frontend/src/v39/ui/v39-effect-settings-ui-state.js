@@ -39,6 +39,8 @@ function writeState(patch = {}) {
     view:element("v39-effect-editor-view")?.value || "common",
     magicSystem:element("v39-effect-magic-system")?.value ?? previous.magicSystem,
     magicSpell:element("v39-effect-magic-spell")?.value || previous.magicSpell,
+    attackMethod:element("v39-effect-attack-method")?.value || previous.attackMethod,
+    attackSkill:element("v39-effect-attack-skill")?.value || previous.attackSkill,
     selectedValue:element(SELECT_ID)?.value || previous.selectedValue || "",
     tab:currentTab(),
     playbackMode:element("v39-effect-playback-mode")?.value || previous.playbackMode || "once",
@@ -72,7 +74,7 @@ function bindCacheEvents() {
   element(MODE_ID)?.addEventListener("click", () => window.setTimeout(() => writeState(), 0));
   const select = element(SELECT_ID);
   if (select instanceof HTMLSelectElement) preserveFrameAcrossSelectorChange(select);
-  for (const id of ["v39-effect-editor-view","v39-effect-magic-system","v39-effect-magic-spell"]) {
+  for (const id of ["v39-effect-editor-view","v39-effect-magic-system","v39-effect-magic-spell","v39-effect-attack-method","v39-effect-attack-skill"]) {
     element(id)?.addEventListener("change",()=>writeState());
   }
 
@@ -104,8 +106,12 @@ function restoreState() {
       select.value = state.selectedValue;
       select.dispatchEvent(new Event("change", { bubbles:true }));
     }
-    if (state.view === "magic") {
-      for (const [id,value] of [["v39-effect-editor-view","magic"],["v39-effect-magic-system",state.magicSystem],["v39-effect-magic-spell",state.magicSpell]]) {
+    const viewSelectors = {
+      magic:[["v39-effect-magic-system",state.magicSystem],["v39-effect-magic-spell",state.magicSpell]],
+      attack:[["v39-effect-attack-method",state.attackMethod],["v39-effect-attack-skill",state.attackSkill]]
+    };
+    if (Object.hasOwn(viewSelectors,state.view)) {
+      for (const [id,value] of [["v39-effect-editor-view",state.view],...viewSelectors[state.view]]) {
         const input = element(id);
         if (!(input instanceof HTMLSelectElement) || ![...input.options].some(option=>option.value===value)) continue;
         input.value = value;
