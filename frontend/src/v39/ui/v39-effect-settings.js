@@ -365,6 +365,15 @@ function ensurePanel() {
           <p class="v39-effect-settings-note">グラデーションがOFFの場合、移動方向と速度は無効になります。</p>
         </section>
         <section class="v39-effect-settings-tabpanel" data-v39-effect-panel="unit" role="tabpanel" hidden>${v39UnitMotionSettingsMarkup}</section>
+        <section class="v39-effect-settings-tabpanel" data-v39-effect-panel="attack" aria-label="攻撃回数別エフェクト" hidden>
+          <label class="v39-effect-setting-row"><span>攻撃回数</span><input type="number" id="v39-effect-attack-count" min="1" step="1"></label>
+          <div class="v39-effect-setting-row"><span>共通画像</span><output id="v39-effect-attack-count-image"></output></div>
+          <div class="v39-effect-settings-actions">
+            <button type="button" id="v39-effect-attack-count-picker">画像を変更</button>
+            <button type="button" id="v39-effect-attack-count-reset">自動に戻す</button>
+          </div>
+          <p id="v39-effect-attack-count-note" class="v39-effect-settings-note">技名と一致する専用素材がある場合は、その素材を優先します。</p>
+        </section>
         <section class="v39-effect-settings-tabpanel" data-v39-effect-panel="data" role="tabpanel" hidden>
           <p class="v39-effect-settings-note">変更はブラウザ内へ自動保存され、戦闘再生へ即時反映されます。上のプレビューはタイトル画面でも使用できます。</p>
           <div class="v39-effect-settings-actions">
@@ -428,7 +437,7 @@ function switchSettingsTab(tabName) {
     button.setAttribute("aria-selected", button.dataset.v39EffectTab === next ? "true" : "false");
   }
   for (const panel of document.querySelectorAll("[data-v39-effect-panel]")) {
-    panel.hidden = panel.dataset.v39EffectPanel !== next;
+    if(panel.dataset.v39EffectPanel!=="attack")panel.hidden = panel.dataset.v39EffectPanel !== next;
   }
   renderGradientGuides();
   if (previewPanelVisible() && (next === "color" || next === "motion")) schedulePanelPreview(0);
@@ -601,7 +610,7 @@ function playPanelPreview() {
     if (requestId !== previewRequestId || !previewPanelVisible()) return false;
     const stage=element("v39-effect-preview-stage");
     const geometry=effectPreviewGeometry(stage,descriptor);
-    if(activeSettingsTab==="unit"){
+    if(activeSettingsTab==="unit"&&!attackPreview){
       unitMotionPreview?.stop();
       const action=element("v39-effect-settings-panel").querySelector("[data-unit-motion-action]").value;
       unitMotionPreview=createV39UnitMotionPreview(stage,geometry,action,totalDurationMs*previewImpactPercent/100);
@@ -626,7 +635,7 @@ function playPanelPreview() {
       renderStyle:"soft",
       showPreviousFrameGhost:true,
       totalDurationMs,
-      sequenceGapMs:10,
+      sequenceGapMs:attackPreview?.effect.attackClips?0:10,
       depth:10,
       displayName:"v39-effect-settings-preview",
       onError:error => { playbackError = error; },

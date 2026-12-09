@@ -1,3 +1,5 @@
+import {getV39AttackCountEffect,v39AttackEffectMethod} from "./v39-attack-count-effect-settings.js";
+
 // Image catalog keys use the WebP basename. Unmatched techniques keep their category appearance.
 const breathSheets = {
   炎:"炎／吐息（2倍表示用・横幅・炎流速調整）",
@@ -20,24 +22,79 @@ const bodyEffects = {
 };
 const tailThrustNames = new Set(["尾針","尾槍","尾の突き","毒棘射出"]);
 
-export function resolveV39BundledAttackEffect(row, attributeName, available) {
+function resolveAttackClips(attackCount,findVariant) {
+  const variants=[];
+  for(let hits=attackCount;hits>=1;hits--){
+    const effectName=findVariant(hits);
+    if(!effectName)continue;
+    const clip={effectName,hits};
+    if(hits===attackCount)return [clip];
+    variants.push(clip);
+  }
+  if(!variants.length)return null;
+
+  // Visit larger clips first. Keeping the first tie puts more hits in the opening clip.
+  const counts=[0], choices=[];
+  for(let hits=1;hits<=attackCount;hits++){
+    counts[hits]=Infinity;
+    for(const clip of variants){
+      const remaining=hits-clip.hits;
+      if(remaining<0||counts[remaining]+1>=counts[hits])continue;
+      counts[hits]=counts[remaining]+1;
+      choices[hits]=clip;
+    }
+  }
+  if(!choices[attackCount])return null;
+  const result=[];
+  for(let remaining=attackCount;remaining>0;remaining-=choices[remaining].hits)
+    result.push(choices[remaining]);
+  return result;
+}
+
+function matchingVariant(label,hits,available,allowBare=false){
+  if(!label)return "";
+  const name=hits===1?label+"（1回）":`${label}・${hits}連撃`;
+  if(available(name))return name;
+  return hits===1&&allowBare&&available(label)?label:"";
+}
+
+export function resolveV39BundledAttackEffect(row,attributeName,available,attackCount=1,
+  {categoryCustomized=false,categoryEffect=""}={}){
   if(row.行動!=="A"&&!row.装備攻撃)return null;
   const name=String(row.名前??"").trim();
-  const method=String(row.攻撃手段??"").trim();
-  if(method==="吐息"||method==="ブレス"){
-    if(name.includes("唾"))return null;
-    const system=String(row.系統??"").trim();
-    const effectName=breathSheets[system]||breathSheets[attributeName];
-    const straight=/直進|直線/.test(name)||row.範囲==="直線";
-    return effectName&&available(effectName)
-      ? {effectName,breath:true,placementMode:straight?"beam-x":"target"} : null;
+  const method=v39AttackEffectMethod(row.攻撃手段);
+  if(!method||method==="魔法")return null;
+
+  const breath=method==="ブレス";
+  const straight=/直進|直線/.test(name)||row.範囲==="直線";
+  const decorate=effect=>breath?{...effect,breath:true,placementMode:straight?"beam-x":"target"}:effect;
+  const sequence=(clips,extra={})=>clips&&decorate({effectName:clips[0].effectName,clips,...extra});
+  if(name&&name!==method&&name!==row.攻撃手段){
+    const dedicated=resolveAttackClips(attackCount,hits=>matchingVariant(name,hits,available,true));
+    if(dedicated)return sequence(dedicated,{dedicated:true});
   }
 
   let fallback=bodyEffects[method];
   if(method==="尾"&&tailThrustNames.has(name))fallback="尾の突き";
   if(method==="翼"&&name.includes("羽ばたき"))fallback="翼の羽ばたき・突風";
-  const physical=!!fallback||row.装備攻撃||["武器","剣","槍","弓","銃","角","針","肉体","打撃","斬撃","刺突"].includes(method);
-  if(!physical)return null;
-  const effectName=[name,fallback].filter(Boolean).map(label=>label+"（1回）").find(label=>available(label));
-  return effectName?{effectName}:null;
+
+  const configured=new Map();
+  for(let hits=1;hits<=attackCount;hits++){
+    const effectName=getV39AttackCountEffect(method,hits);
+    if(effectName&&available(effectName))configured.set(hits,effectName);
+  }
+  if(configured.size){
+    const clips=resolveAttackClips(attackCount,hits=>configured.get(hits)
+      ||(!categoryCustomized&&matchingVariant(fallback,hits,available))
+      ||(hits===1&&available(categoryEffect)?categoryEffect:""));
+    if(clips)return sequence(clips);
+  }
+  if(categoryCustomized)return null;
+  if(breath){
+    if(name.includes("唾"))return null;
+    const system=String(row.系統??"").trim();
+    const effectName=breathSheets[system]||breathSheets[attributeName];
+    return effectName&&available(effectName)?decorate({effectName}):null;
+  }
+  return sequence(resolveAttackClips(attackCount,hits=>matchingVariant(fallback,hits,available)));
 }

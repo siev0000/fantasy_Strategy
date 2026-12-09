@@ -10,17 +10,20 @@ const DAMAGE_CATEGORIES = { 切断:"slash", 貫通:"thrust", 打撃:"strike" };
 const text = value => String(value ?? "").trim();
 
 // 設定を変更せず、今回の攻撃だけに使う形状と色を決定する。
-export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false} = {}) {
+export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false, attackCount = Math.max(1,Math.floor(Number(skillRow.攻撃回数)||1))} = {}) {
   const automaticEffect = resolveAutomaticEffect(skillRow,attacker,categories,attributes);
   const explicit = text(skillRow.アニメ);
   const bundledMagic = !explicit && resolveV39BundledMagicEffect(skillRow);
   const category = categories.find(item=>item.id===automaticEffect.categoryId);
-  const bundledAttack = !explicit&&!bundledMagic&&!category?.customized
-    ? resolveV39BundledAttackEffect(skillRow,automaticEffect.attributeName,isV39EffectSettingsTarget) : null;
+  const bundledAttack = !explicit&&!bundledMagic
+    ? resolveV39BundledAttackEffect(skillRow,automaticEffect.attributeName,isV39EffectSettingsTarget,attackCount,
+      {categoryCustomized:category?.customized,categoryEffect:automaticEffect.effectName}) : null;
   const bundledEffect = bundledMagic || bundledAttack?.effectName;
   const originalColor = !!bundledMagic||bundledAttack?.breath;
   const fallback = bundledEffect ? {
     ...automaticEffect,effectName:bundledEffect,
+    ...(bundledAttack?.clips?{attackClips:bundledAttack.clips}:{}),
+    ...(bundledAttack?.dedicated?{dedicated:true}:{}),
     reason:bundledMagic?"同梱の魔法エフェクト":"同梱の攻撃エフェクト",
     attributeName:originalColor?"":automaticEffect.attributeName,
     settings:{
@@ -34,7 +37,7 @@ export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories 
   const spell = automatic ? null : resolveV39MagicEffectOverride(skillRow);
   if (!spell) return fallback;
   return {
-    ...fallback,effectName:spell.baseEffect,reason:"魔法別設定",
+    ...automaticEffect,attributeName:fallback.attributeName,effectName:spell.baseEffect,reason:"魔法別設定",
     defaultSpeedPercent:fallback.settings?.playbackSpeedPercent ?? 100,
     settings:{
       ...spell,

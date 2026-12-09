@@ -76,12 +76,13 @@ function installStyles() {
     #v39-effect-magic-selectors select{width:100%}
     #v39-effect-attack-selectors{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:5px;min-width:0;max-width:24rem;flex:1}
     #v39-effect-attack-selectors[hidden],.is-attack-mode #${MODE_ID},.is-attack-mode .v39-effect-preview-selector,
-    .is-attack-mode [data-v39-effect-panel],.is-attack-mode [data-v39-effect-tab],
+    .is-attack-mode [data-v39-effect-panel]:not([data-v39-effect-panel="attack"]),.is-attack-mode [data-v39-effect-tab],
     .is-attack-mode #v39-effect-sequence-tabs,.is-attack-mode #v39-effect-preview-scope{display:none!important}
     #v39-effect-attack-selectors select{width:100%}
     #v39-effect-attack-navigation{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:3px;min-width:0}
     #v39-effect-attack-navigation button{min-width:0;min-height:38px;padding:0;border:1px solid #536a72;border-radius:7px;background:#173039;color:#edf5f4;font:inherit;font-size:1.2rem;line-height:1}
     #v39-effect-attack-navigation button:disabled{opacity:.4}
+    #v39-effect-attack-count-image{overflow-wrap:anywhere;min-width:0}
     #v39-effect-attack-result{grid-column:1/-1;font-size:var(--font-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #v39-effect-settings-panel.is-attack-mode .v39-effect-settings-lower{grid-template-columns:minmax(0,1fr)}
     #v39-effect-settings-panel.is-attack-mode .v39-effect-settings-lower>*{grid-column:1}
@@ -374,6 +375,7 @@ function applyModeVisibility() {
   const selectedHidden = [...document.querySelectorAll("[data-v39-effect-tab]")]
     .some(tab => tab.getAttribute("aria-selected") === "true" && tab.hidden);
   if (selectedHidden) document.querySelector('[data-v39-effect-tab="basic"]')?.click();
+  document.querySelector('[data-v39-effect-panel="attack"]').hidden=!attack;
 
   const reset = element("v39-effect-setting-reset");
   if (element("v39-effect-category-add")) element("v39-effect-category-add").hidden = attack || attributeMode || spellMode;

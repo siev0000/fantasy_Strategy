@@ -98,11 +98,13 @@ export function getV39EffectImageSource(name) {
   return sources.get(name) || null;
 }
 
-export function resolveV39AttackPreview(row) {
-  const effect=resolveV39CombatEffect(row,{},getV39EffectCategories(),getV39EffectAttributes());
+export function resolveV39AttackPreview(row,attackCount=resolveV39AttackEffectCount([],row.攻撃回数)) {
+  const effect=resolveV39CombatEffect(row,{},getV39EffectCategories(),getV39EffectAttributes(),{attackCount});
   const descriptor=resolveV39EffectPlaybackDescriptor(effect.effectName,effect.settings);
   if(!descriptor)return null;
-  return {effect,descriptor,repeatCount:resolveV39AttackEffectCount([],row.攻撃回数)};
+  const sequence=resolveAttackClipSources(effect,attackCount);
+  if(sequence)descriptor.sequenceSources=sequence.map(entry=>entry.source);
+  return {effect,descriptor,attackCount,repeatCount:sequence?1:attackCount};
 }
 
 let player = null;
@@ -141,6 +143,12 @@ function resolveSequence(rawName, steps = []) {
   if (resolved.length) return resolved;
   const fallback = sources.get("斬撃");
   return fallback ? [{ name:"斬撃", source:fallback }] : [];
+}
+
+function resolveAttackClipSources(effect,attackCount) {
+  const clips=effect?.attackClips;
+  if(!clips?.length||clips.some(clip=>!sources.has(clip.effectName)))return null;
+  return clips.map(clip=>({name:clip.effectName,source:{...sources.get(clip.effectName),durationShare:clip.hits/attackCount}}));
 }
 
 export function resolveV39EffectPlaybackDescriptor(rawName, overrides) {
@@ -199,8 +207,13 @@ export async function playV39MapEffect(request = {}, context) {
   const position = area || (request.worldX !== undefined && request.worldY !== undefined
     ? { x:number(request.worldX), y:number(request.worldY) }
     : tileCenter(x, y));
+  // Some callers supply a live array and append the results before returning.
+  if(request.skillRow&&Array.isArray(request.hitEntries))await Promise.resolve();
+  if(getScene()!==sceneAtStart)return false;
+  const attackCount=request.skillRow&&!isV39SupportSkill(request.skillRow,request.attacker)
+    ? resolveV39AttackEffectCount(request.hitEntries,request.skillRow.攻撃回数) : 1;
   const combatEffect = request.skillRow ? resolveV39CombatEffect(request.skillRow, request.attacker,
-    getV39EffectCategories(), getV39EffectAttributes()) : null;
+    getV39EffectCategories(), getV39EffectAttributes(),{attackCount}) : null;
   const requestedEffectName = combatEffect?.effectName || text(request.effectName ?? request.name ?? request.animation, "斬撃");
   const playbackSettings = { ...resolveV39EffectPlaybackSettings(requestedEffectName), ...combatEffect?.settings };
   const effectDurationMs=Math.max(16,Math.round(number(request.totalDurationMs,
@@ -280,11 +293,11 @@ export async function playV39MapEffect(request = {}, context) {
       speedPercentPerSecond:gradientSpeedPercentPerSecond
     } : null
   });
-  const isolatedSource = Number.isInteger(request.previewSequenceIndex) ? sequence[request.previewSequenceIndex] : null;
-  const repeatCount = request.skillRow && !isV39SupportSkill(request.skillRow,request.attacker)
-    ? resolveV39AttackEffectCount(request.hitEntries,request.skillRow.攻撃回数) : 1;
+  const attackSequence=resolveAttackClipSources(combatEffect,attackCount);
+  const isolatedSource = Number.isInteger(request.previewSequenceIndex) ? (attackSequence||sequence)[request.previewSequenceIndex] : null;
+  const repeatCount=isolatedSource||attackSequence?1:attackCount;
   const hitDurationMs = repeatCount>1 ? Math.max(16,Math.round(effectDurationMs/repeatCount)) : effectDurationMs;
-  const playbackSequence = isolatedSource ? [isolatedSource] : Array.from({length:repeatCount},()=>sequence).flat();
+  const playbackSequence=isolatedSource?[isolatedSource]:attackSequence||Array.from({length:repeatCount},()=>sequence).flat();
   const presentationKey=request.attacker?.id&&request.skillRow
     ? String(request.attacker.id)+'|'+String(request.skillRow.名前||'') : '';
   if(presentationKey)emit('v39:attack-effect-queued',{key:presentationKey});
@@ -377,8 +390,6 @@ export async function playV39MapEffect(request = {}, context) {
   };
   const endRender = getScene()?.game?.v39BeginEffectRender?.();
   try {
-    // The field supplies a live hit array populated by the synchronous attack resolver.
-    if(attackAction)await Promise.resolve();
     const preparation=playPhase("prepare");
     if(preparation.length)await Promise.all(preparation);
     if(getScene()!==sceneAtStart)return false;
@@ -432,7 +443,7 @@ export async function playV39MapEffect(request = {}, context) {
       renderStyle:text(request.renderStyle, "soft"),
       showPreviousFrameGhost:request.showPreviousFrameGhost !== false,
       totalDurationMs:hitDurationMs,
-      sequenceGapMs:number(request.sequenceGapMs, 10),
+      sequenceGapMs:number(request.sequenceGapMs,attackSequence?0:10),
       depth:number(request.depth, 1000000),
       displayName:"v39-effect-image",
       onFrame:frame=>{
@@ -442,7 +453,7 @@ export async function playV39MapEffect(request = {}, context) {
           startPortrait();
           if(presentationKey){
             emit('v39:attack-effect-started',{key:presentationKey});
-            const configuredDelay=Math.round(impactDurationMs/repeatCount*number(playbackSettings.damageMomentPercent,75)/100);
+            const configuredDelay=Math.round(impactDurationMs/attackCount*number(playbackSettings.damageMomentPercent,75)/100);
             const delay=request.motionTravel?0:attackAction==="charge"&&attackMotion?.phase==="release"&&attackMotion.preset==="charge"
               ?Math.round(attackMotion.duration*.66):configuredDelay;
             impactDueAt=Date.now()+delay;

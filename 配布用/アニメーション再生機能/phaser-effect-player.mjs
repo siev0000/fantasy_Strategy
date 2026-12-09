@@ -241,7 +241,11 @@ export class PhaserEffectPlayer {
       for (let index = 0; index < sources.length; index += 1) {
         if (requestId !== this.requestId || this.destroyed) break;
         const source = sources[index];
-        const didPlay = await this.playSingle(source, sources.length > 1 ? {...request,loop:false} : request, { x, y }, requestId);
+        const clipRequest = source.durationShare > 0
+          ? {...request,loop:sources.length===1&&request.loop===true,
+            totalDurationMs:Math.round(numberOr(request.totalDurationMs,this.options.totalDurationMs)*source.durationShare)}
+          : sources.length > 1 ? {...request,loop:false} : request;
+        const didPlay = await this.playSingle(source, clipRequest, { x, y }, requestId);
         roundPlayed = didPlay || roundPlayed;
         played = didPlay || played;
         if (index < sources.length - 1 && requestId === this.requestId) {
@@ -294,6 +298,7 @@ export class PhaserEffectPlayer {
       return {
         src: String(item?.src || "").trim(),
         frameStart:item?.frameStart,frameEnd:item?.frameEnd,
+        durationShare:item?.durationShare,
         stepTransform:item?.stepTransform,
         sourceScaleMultiplier: numberOr(item?.sourceScaleMultiplier ?? request.sourceScaleMultiplier, 1)
       };
