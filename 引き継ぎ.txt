@@ -1,3 +1,9 @@
+【2026-12-09 JST：CS整理・旧原文復元・最新引き継ぎ】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。開始時HEAD 1ae767606089aac91294c4aed2a6e30619d2cc11。Codexローカル未push状態未確認。正本 https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit#gid=1829342689 。最新進捗は docs/ALL_TASKS_UNIFIED.md の2026-12-09節。ユーザー最新指示：新規クラス作成より先に合成専用の上部集約、移植済み旧データと説明の復元、追加クラスのグループ化。
+**2026-12-09 原本整理・復元実績（読み戻し一致）**：合成専用79技を上部へ移動し、既存32技と一括グループ化（現在の見出し473、データ474～594、ゴーレム合成固有11技は別区分）。未グループ267ブロック（共通テンプレート2含む）に習得枠グループ追加。途中で外部の4行追加を検出し、名称・出典を再照合して反映。既存の部分グループ10件は保留。旧Excel・旧RPGから、出典明示1221枠＋追加照合489枠＝1710枠のLを更新、J空欄に旧原文1117枠を仮復元（原本エラー3件は除外）。残25枠は既存値・数式・出力状態等の保護のため未変更。D/E別案はLに保存し、旧D優先は仮置きで正式採用ではない。追加照合には位置・名称一致候補、同名参照候補、出典未確定を含む。更新対象N=FALSEのまま、現行消費・威力・記法・配置・生成JSON・実行は未修正。既存の出力フラグと説明の不一致は別途確認。バックアップ：[整理前原本](https://docs.google.com/spreadsheets/d/1_OomsXIOWOwbg6ZvvU9N7hTVRQWum8s3xv39zCFdoLg/edit)。
+
+次工程：既存の部分グループ10件、保護した25枠、出典・効果不明、旧原本の空欄、同名参照の確定、旧ASQ/現行A/P、消費、威力配分、現行記法、未対応効果、習得配置・出力・変換・動作検証。旧原文を完成データとみなさずN=FALSEのまま。182クラス1735枠は初回候補、未登録52は初回棚卸し値。行番号は変動するため必ず名前で再取得。正式CSは作業途中の外部4行追加込み7206行。既存の確定仕様・旧履歴は以下を保持する。
+
 【2026-12-08 夜 JST：CS旧資料移植作業・最新引き継ぎ】
 対象リポジトリ siev0000/fantasy_Strategy、ブランチ ui/mobile-responsive-port-20260912。Codexローカル未コミット・未push状態未確認。今回のGitHub変更は引き継ぎ.txtのみ。
 正式原本 @game_data https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit 。CS gid1829342689、クラス gid1736405154。再開時AGENTS.md、docs/README.md、docs/CLASS_SKILL_RULES.md、docs/SPREADSHEET_DATA_WORKFLOW.md（CSスキル作成・既存効果再利用・威力参照）、docs/rules/units/戦闘ダメージ・耐性ルール.md、スキル効果対応状況.mdを確認する。生成JSONは手編集禁止。
