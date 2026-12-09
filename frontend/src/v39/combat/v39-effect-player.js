@@ -19,6 +19,9 @@ import {resolveV39PowerEffectScale,isV39PowerEffectSkillEnabled} from '../../lib
 import {resolveV39PowerAreaScale} from '../../lib/v39-effect-power-scale.js';
 import { MAP_ENTITY_SIZE_RULES } from "../../lib/map-entity-size-rules.js";
 import { resolveV39EffectSequence } from '../../lib/v39-effect-sequence.js';
+import { buildV39UnitMotionFrames, getV39UnitMotion, playV39PhaserUnitMotion,
+  resolveV39AttackMotionAction, resolveV39ReactionMotionAction, v39UnitMotionReleaseDelay } from "../../lib/v39-unit-motion.js";
+import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import atmosphereConfig from '../../../../config/v39-atmosphere-display.json';
 
 import {skillData} from "../../lib/game-data-registry.js";
@@ -279,6 +282,53 @@ export async function playV39MapEffect(request = {}, context) {
   let portrait;
   let minimumAttackMotion;
   const magic = isV39CastingMagic(request.skillRow);
+  const vector={x:endpoint.x-(origin?.x??endpoint.x),y:endpoint.y-(origin?.y??endpoint.y)};
+  const attackAction=origin&&request.attacker?.id&&request.skillRow
+    ? resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge,
+      support:isV39SupportSkill(request.skillRow,request.attacker),
+      ranged:/射撃|投擲|弓|銃/.test([request.skillRow.攻撃手段,request.skillRow.攻撃タイプ].join(" "))||
+        Number(request.skillRow.射撃)>0||Math.hypot(vector.x,vector.y)>HEX_TILE_CONFIG.width*1.2})
+    : "";
+  const attackMotion=getV39UnitMotion(attackAction);
+  const alreadyRushed=request.motionTravel&&attackMotion?.preset==="charge"&&attackMotion.actor==="attacker";
+  const getReactions=()=>(attackAction&&Array.isArray(request.hitEntries)?request.hitEntries:[]).flatMap(entry=>{
+    if(!entry.targetId||!Number.isFinite(entry.x)||!Number.isFinite(entry.y)||!tileVisible(entry.x,entry.y))return [];
+    const action=resolveV39ReactionMotionAction(entry);
+    return action?[{entry,motion:getV39UnitMotion(action==="hit"&&attackAction==="charge"?"chargeHit":action)}]:[];
+  });
+  let motionTimer;
+  const playMotion=(id,motion,direction)=>{
+    if(!id||!motion||motion.preset==="none"||getScene()!==sceneAtStart||
+      (id===request.attacker?.id&&request.hideAttackerMotion))return null;
+    if(context)return context.playUnitMotion?.(id,motion,direction);
+    const marker=window.getV39MapEntityMarker?.(id);
+    return playV39PhaserUnitMotion(marker,buildV39UnitMotionFrames(motion,direction,HEX_TILE_CONFIG.width),motion.duration);
+  };
+  function playPhase(phase){
+    const motions=[];
+    const targets=new Set();
+    const playOnce=(id,motion,direction)=>{
+      if(!id||targets.has(id)||motion?.phase!==phase||motion.preset==="none")return;
+      targets.add(id);
+      const animation=playMotion(id,motion,direction);
+      if(animation)motions.push(animation.finished.catch(()=>{}));
+    };
+    if(!alreadyRushed){
+      if(attackMotion?.actor==="attacker")playOnce(request.attacker.id,attackMotion,vector);
+      else if(attackMotion?.actor==="target"){
+        for(const target of request.motionTargets??request.hitEntries??[]){
+          if(Number.isFinite(target.x)&&Number.isFinite(target.y)&&tileVisible(target.x,target.y))
+            playOnce(target.targetId,attackMotion,vector);
+        }
+      }
+    }
+    for(const {entry,motion} of getReactions()){
+      const point=tileCenter(entry.x,entry.y);
+      playOnce(motion.actor==="target"?entry.targetId:request.attacker.id,motion,
+        {x:point.x-origin.x,y:point.y-origin.y});
+    }
+    return motions;
+  }
   const startPortrait = () => {
     if (context || portrait || !request.attacker?.namedUnit || !request.skillRow) return;
     const special = resolveV39NamedUnitSpecialPose(request.attacker.namedUnit.name,{row:request.skillRow});
@@ -306,11 +356,17 @@ export async function playV39MapEffect(request = {}, context) {
   const markImpactLate=()=>{
     if(impactLate)return;
     impactLate=true;
+    playPhase("impact");
     if(presentationKey)emit('v39:attack-effect-late',{key:presentationKey});
     request.onImpactLate?.();
   };
   const endRender = getScene()?.game?.v39BeginEffectRender?.();
   try {
+    // The field supplies a live hit array populated by the synchronous attack resolver.
+    if(attackAction)await Promise.resolve();
+    const preparation=playPhase("prepare");
+    if(preparation.length)await Promise.all(preparation);
+    if(getScene()!==sceneAtStart)return false;
     if(request.attackerTile&&magic){
       const scene=getScene(),circle=resolveV39FieldEffectDescriptor('magic_cast','魔法陣');
       if(scene&&circle){
@@ -371,9 +427,14 @@ export async function playV39MapEffect(request = {}, context) {
           startPortrait();
           if(presentationKey){
             emit('v39:attack-effect-started',{key:presentationKey});
-            const delay=Math.round(impactDurationMs/repeatCount*number(playbackSettings.damageMomentPercent,75)/100);
+            const configuredDelay=Math.round(impactDurationMs/repeatCount*number(playbackSettings.damageMomentPercent,75)/100);
+            const delay=request.motionTravel?0:attackAction==="charge"&&attackMotion?.phase==="release"&&attackMotion.preset==="charge"
+              ?Math.round(attackMotion.duration*.66):configuredDelay;
             impactDueAt=Date.now()+delay;
             impactTimer=setTimeout(markImpactLate,delay);
+            const motionDelay=attackMotion&&!alreadyRushed?v39UnitMotionReleaseDelay(attackAction,attackMotion,delay):0;
+            if(motionDelay>0)motionTimer=setTimeout(()=>playPhase("release"),motionDelay);
+            else playPhase("release");
           }
           if(request.skillRow&&!isV39SupportSkill(request.skillRow,request.attacker)&&power>=500){
             const camera=getScene()?.cameras?.main;
@@ -416,9 +477,11 @@ export async function playV39MapEffect(request = {}, context) {
   } finally {
     finishPortrait();
     if(impactTimer)clearTimeout(impactTimer);
+    if(motionTimer)clearTimeout(motionTimer);
     if(shakeTimer)clearTimeout(shakeTimer);
     if(presentationKey){
       markImpactLate();
+      playPhase("finish");
       emit('v39:attack-effect-finished',{key:presentationKey});
     }
     endRender?.();

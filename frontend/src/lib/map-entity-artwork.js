@@ -10,7 +10,7 @@ import {
 import { MAP_SETTLEMENT_MARKER_CONFIG } from "./phaser-map-panel-config.js";
 import { resolveVillageScaleDefinition } from "../composables/villageCoreUtils.js";
 import { resolveFactionUnitArtworkName } from "../constants/factionUnitArtwork.js";
-import { resolveMonsterSheetArtwork } from "./monster-sheet-artwork.js";
+import { isV39SpawnArtworkSource, resolveMonsterSheetArtwork } from "./monster-sheet-artwork.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
 import { resolveFactionUnitSheetFrame, resolveUnitBaseArtworkClass } from "./unit-sheet-artwork.js";
 
@@ -128,7 +128,7 @@ function resolveUnitSheetArtwork(unit) {
 export function resolveUnitImageArtwork(unit) {
   const raceName = text(unit?.race || unit?.raceName || unit?.種族);
   const className = text(unit?.className || unit?.class || unit?.クラス);
-  const explicitNames = unique([
+  const explicitNames = isV39SpawnArtworkSource(unit) ? [] : unique([
     unit?.imageName,
     unit?.image,
     unit?.illustrationName,
@@ -158,7 +158,7 @@ export function resolveUnitArtwork(unit) {
     const primary=resolveUnitSheetArtwork(unit);
     if(primary)return primary;
   }
-  return (unit?.画像ファイル || unit?.summon?.catalogName || unit?.id === 'summon-preview' || unit?.fusionGrowth || unit?.strongFusionResultName || unit?.fusionAppearanceClass || resolveUndeadArtworkReference(unit) ? resolveMonsterSheetArtwork(unit) : null)
+  return (isV39SpawnArtworkSource(unit) || unit?.画像ファイル || unit?.summon?.catalogName || unit?.id === 'summon-preview' || unit?.fusionGrowth || unit?.strongFusionResultName || unit?.fusionAppearanceClass || resolveUndeadArtworkReference(unit) ? resolveMonsterSheetArtwork(unit) : null)
     || resolveUnitSheetArtwork(unit)
     || resolveMonsterSheetArtwork(unit)
     || resolveUnitImageArtwork(unit)
@@ -176,10 +176,7 @@ export function resolveEnemyArtwork(enemy) {
   if (sheetArtwork) return sheetArtwork;
 
   const row = findByStem(enemyArtworkRows, [
-    enemy?.imageName,
-    enemy?.image,
-    enemy?.illustrationName,
-    enemy?.画像,
+    ...(!isV39SpawnArtworkSource(enemy) ? [enemy?.imageName,enemy?.image,enemy?.illustrationName,enemy?.画像] : []),
     enemy?.name,
     enemy?.displayName,
     enemy?.race,

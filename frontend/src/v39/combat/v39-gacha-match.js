@@ -1,3 +1,4 @@
+import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
 import {getGameDataRows} from '../../lib/game-data-registry.js';
 import {distributeV39CombatExperience} from '../../lib/v39-unit-experience.js';
 import {buildV39ClassEquipment} from '../../lib/v39-unit-creation-rules.js';
@@ -83,6 +84,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const announcedSummaries=new Set();
   const initialIds=new Set(roster.map(unit=>unit.id));
   const expRate=1-.1*(initialIds.size-1);
+  let chargeMotion=null;
   const host={getV39CombatMap:()=>map,getV39GameState:()=>state,getV39ActiveFactionState:()=>faction(playerKeys.indexOf(state.activePlayerId)),
     setV39GameState:update,canV39AttackFaction:(a,b)=>a!==b,
     reportCombatMessage:message=>{if(!announcedSummaries.has(message))report(message);},
@@ -93,7 +95,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         ?faction.units.filter(unit=>initialIds.has(unit.id)&&unit.hp>0&&unit.state!=="死亡").map(unit=>unit.id):[];
       return distributeV39CombatExperience(faction,attackerId,recipientIds.length?pool*expRate:0,{recipientIds,divide:false});
     },
-    playV39MapEffect:request=>playEffect?.(request,{mapData:map,state}),
+    playV39MapEffect:request=>playEffect?.(chargeMotion&&chargeMotion.id===request.attacker?.id
+      ? {...request,motionCharge:true,motionTravel:chargeMotion.travel} : request,{mapData:map,state}),
     updateV39FieldData(next){Object.assign(map,next);return true;},
     dispatchEvent(event){
       if(event.type==='v39:attack-resolved')combat.handleCounter(event);
@@ -211,13 +214,20 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const original=state;
     select(side);
     if(plan.step)writeFaction(side,plan.step.next);
-    const success=combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,
-      skillRow:plan.row,target:{x:tile,y:0}});
+    const attackerId=active(side).id;
+    const motion=getV39UnitMotion("charge");
+    const travel=!!plan.step&&motion.preset==="charge"&&motion.actor==="attacker"&&motion.phase==="release";
+    let success;
+    chargeMotion={id:attackerId,travel};
+    try{
+      success=combat.executeFactionAttack({playerId:playerKeys[side],attackerId,
+        skillRow:plan.row,target:{x:tile,y:0}});
+    }finally{chargeMotion=null;}
     if(!success){
       state=original;
       return false;
     }
-    if(plan.step)onMovement?.(side,plan.step.path,plan.step.x);
+    if(plan.step)onMovement?.(side,plan.step.path,plan.step.x,{charge:travel?motion:null});
     return true;
   }
 

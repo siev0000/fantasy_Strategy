@@ -452,7 +452,6 @@ function createEnemy(selection, position, level, index, metadata = {}, random = 
     x:position.x,
     y:position.y,
     role:"敵",
-    image:text(definition.row?.画像),
     aggressive:definition.row?.好戦的 === true,
     spawnTerrain:definition.terrain,
     sourceDefinitionId:definition.definitionId
@@ -532,7 +531,7 @@ export function createV39EventEnemy({ id, name, race, className, level, x, y, me
     x:integer(x),
     y:integer(y),
     role:"敵",
-    image:text(metadata?.image),
+    ...(!definition&&!text(metadata.sourceDefinitionId).startsWith("出現敵:")?{image:text(metadata.image)}:{}),
     aggressive:metadata?.aggressive !== false,
     spawnTerrain:text(metadata?.spawnTerrain),
     sourceDefinitionId:text(metadata?.sourceDefinitionId)

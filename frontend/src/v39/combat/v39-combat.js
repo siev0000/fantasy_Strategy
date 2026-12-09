@@ -1840,6 +1840,7 @@ function performAttack(target, session = attackSession, options = {}) {
   if (!supportSkill) damagePlacedWalls(ctx.data, areaScale, attacker, session.skillRow, combatWallLog);
   if (window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
     skillRow:session.skillRow, attacker,hitEntries:supportSkill?[]:combatLog,
+    motionTargets:supportSkill?supportTargets.map(unit=>({targetId:unit.id,x:unit.x,y:unit.y})):undefined,
     areaTiles:[...areaScale.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),
     fitArea:["壁","結界"].includes(defenseKind),
     attackerTile:areaScale.origin,
@@ -2128,6 +2129,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
       skillName:skillRow.名前, target:targetUnit, entries:[] } }));
     if (!suppressEffect && window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
       skillRow,attacker,attackerTile:attacker,tileX:targetUnit.x,tileY:targetUnit.y,
+      motionTargets:targetUnit.id?[{targetId:targetUnit.id,x:targetUnit.x,y:targetUnit.y}]:[],
       areaTiles:resolveV39DefenseFootprint(ctx.data,targetUnit,skillRow),
       fitArea:["壁","結界"].includes(defenseKind)
     });

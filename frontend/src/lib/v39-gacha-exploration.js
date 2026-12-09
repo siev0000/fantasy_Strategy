@@ -68,7 +68,7 @@ function guardianUnit(definition,level) {
 function createEncounterEnemy(row,index,level,random) {
   return createV39EventEnemy({id:`gacha-exploration-enemy-${index}`,name:row.name,
     race:row.race,className:row.className,level,x:0,y:0,random,
-    metadata:{sourceDefinitionId:row.definitionId,image:row.row.画像}});
+    metadata:{sourceDefinitionId:row.definitionId}});
 }
 
 function shrineMinions(terrain,random) {

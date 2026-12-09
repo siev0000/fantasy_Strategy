@@ -61,7 +61,8 @@ export function buildV39MonsterCatalog() {
     const [base,extra] = parseV39EnemyClassColumn(row.種族);
     const sub = parseV39EnemyClassColumn(row.サブクラス)[0];
     const name = text(row.種族名 || base?.name), race = base?.name || name;
-    addMonster(name, {...row, name, race, className:sub?.name || extra?.name || race});
+    const {画像:_legacyImage,...artwork}=row;
+    addMonster(name, {...artwork, name, race, className:sub?.name || extra?.name || race});
   }
   for (const row of classData) {
     const creatureType = String(row.種類 || "").split("/").some(kind => monsterKinds.has(kind.trim()));

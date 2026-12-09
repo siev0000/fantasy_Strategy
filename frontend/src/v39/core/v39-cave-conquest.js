@@ -63,7 +63,7 @@ function arrivalPlan(map,conquest){
   const bonus=map.caveTest?(map.caveDifficultyHeight||0)*window.getV39EnemySpawnRules().terrainLevelStep
     :Math.max(0,map.caveFloor-1)*V39_CAVE_BALANCE.floorLevelStep;
   const level=Math.min(V39_CAVE_BALANCE.adventureEnemyLevelCap,definition.maxLevel);
-  return {race:definition.race,className:definition.className,name:definition.name,image:definition.row.画像,
+  return {race:definition.race,className:definition.className,name:definition.name,
     definitionId:definition.definitionId,level,combatProfile:resolveV39EnemyCombatProfile(definition.row),bossLevel:Math.min(V39_CAVE_BALANCE.adventureEnemyLevelCap,level+bonus+V39_CAVE_BALANCE.bossLevelBonus),
     settlerCount:Math.max(1,Math.floor(rules.requiredSameRaceUnits)),requiresFood:foodKeys.length>0,
     foodResource:foodKeys[0]||"",foodAmount:Math.max(0,Number(rules.arrivalFoodAmount)||0)};
@@ -126,7 +126,7 @@ export function advanceV39CaveConquest(turnNumber){
     map.caveMine={...map.caveMine,invasionProgress:{...progress,race}};
     if(progress.ready){
       const original=settlers[0],level=Math.max(...settlers.map(unit=>unit.level||1));
-      const plan={race,className:original.className,name:original.name,image:original.image,level,bossLevel:Math.min(V39_CAVE_BALANCE.adventureEnemyLevelCap,level+V39_CAVE_BALANCE.bossLevelBonus),settlerCount:0,foodAmount,foodResource:original.caveArrivalFoodResource};
+      const plan={race,className:original.className,name:original.name,image:original.image,definitionId:original.sourceDefinitionId,level,bossLevel:Math.min(V39_CAVE_BALANCE.adventureEnemyLevelCap,level+V39_CAVE_BALANCE.bossLevelBonus),settlerCount:0,foodAmount,foodResource:original.caveArrivalFoodResource};
       map.caveConquest ||= {generation:0};
       const spawned=spawnNest(map,state,plan,turnNumber);
       if(spawned){

@@ -165,7 +165,7 @@ export function populateV39CaveMonsters(map, definitions, createEnemy) {
       const level = Math.min(V39_CAVE_BALANCE.maxTestLevel,definition.minLevel+Math.floor(random()*(definition.maxLevel-definition.minLevel+1)));
       const enemy = createEnemy({ id:`${map.id}-enemy-${enemies.length}`,name:definition.name,race:definition.race,className:definition.className,level,x:tile.x,y:tile.y,random,
         combatProfile:resolveV39EnemyCombatProfile(definition.row),
-        metadata:{ spawnTerrain:"洞窟",sourceDefinitionId:definition.definitionId,image:definition.row.画像,aggressive:definition.row.好戦的===true,
+        metadata:{ spawnTerrain:"洞窟",sourceDefinitionId:definition.definitionId,aggressive:definition.row.好戦的===true,
           groupId,spawnForm,encounterGroupSize:positions.length } });
       if (!enemy) throw new Error(`洞窟の敵生成に失敗しました: ${definition.name}`);
       enemies.push(enemy);

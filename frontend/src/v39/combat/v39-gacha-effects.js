@@ -15,7 +15,7 @@ export function projectV39GachaEffectCamera({tileWidth,tileHeight,offset,vertica
   };
 }
 
-export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetColumn,reactAttack,onCombatMessage,react=()=>{}}={}) {
+export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetColumn,beforeAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
   let view;
   let game;
   let scene;
@@ -24,6 +24,7 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetC
   let finishBoot;
   let finishAnnouncement;
   let closed=false;
+  let sleepPending=false;
   let queued=0;
   let tail=Promise.resolve();
   const jobsByEntries=new WeakMap();
@@ -105,7 +106,7 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetC
         if(closed)return;
         if(request){
           await announceAttack(request);
-          if(!closed)await reactAttack?.(request);
+          if(!closed)await beforeAttack?.(request);
         }
         if(closed||(!request&&!entries.length&&!detail?.obstruction)||!await ensureScene()||closed)return;
         game.loop.wake();
@@ -131,7 +132,7 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetC
         };
         if(request){
           try{
-            await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,getScene:()=>closed?null:scene});
+            await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,getScene:()=>closed?null:scene});
           }catch(error){
             console.warn("[v39 gacha] attack effect failed",error);
           }
@@ -147,7 +148,14 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetC
     }).finally(()=>{
       queued--;
       if(!queued&&!closed){
-        game?.loop.sleep();
+        // Present the cleared canvas before pausing the overlay.
+        if(game&&!sleepPending){
+          sleepPending=true;
+          game.events.once("postrender",()=>{
+            sleepPending=false;
+            if(!queued&&!closed)game.loop.sleep();
+          });
+        }
         onBusyChange(false);
       }
     });

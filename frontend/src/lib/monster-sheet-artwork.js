@@ -76,10 +76,8 @@ const monsterArtworkRows = [...enemySpawnData, ...getGameDataRows("モンスタ�
 for (const row of monsterArtworkRows) {
   const name = text(row?.種族名);
   const definitionId = text(row?.ID);
-  const directFileName = text(row?.画像ファイル);
-  const legacySheetNumber = integer(row?.画像シート);
+  const fileName = text(row?.画像ファイル);
   const slotNumber = integer(row?.画像番号);
-  const fileName = directFileName || (legacySheetNumber !== null ? legacySheetFileName(legacySheetNumber) : "");
   const sizeByLevel = row?.画像サイズ連動 === true;
 
   if (!fileName || slotNumber === null) continue;
@@ -135,6 +133,14 @@ const angelSummonSlots=new Map([
   ['モナディック・デーヴァ',9],['デュナミス',10],['モヴァニック・デーヴァ',11],['パワード',12]
 ]);
 
+function getDefinitionIds(enemy) {
+  return [enemy?.sourceDefinitionId,enemy?.definitionId,enemy?.spawnDefinitionId,enemy?.ID].map(text).filter(Boolean);
+}
+
+export function isV39SpawnArtworkSource(enemy) {
+  return getDefinitionIds(enemy).some(id=>id.startsWith("出現敵:")||monsterSheetReferenceByDefinitionId.has(id));
+}
+
 function resolveReferenceFromEnemy(enemy) {
   const summonName=text(enemy?.summon?.catalogName||enemy?.fusionGrowth?.gachaCatalogName||(enemy?.id==='summon-preview'?enemy?.name:''));
   const devilSlot=devilSummonSlots.get(summonName);
@@ -160,6 +166,12 @@ function resolveReferenceFromEnemy(enemy) {
       return ref?.race===baseRace&&ref?.className==='ゴースト';
     }));
   if(undead&&!namedGhostBeast&&!namedYokaiFusion)return undead;
+  const definitionIds = getDefinitionIds(enemy);
+  const fromSpawn = definitionIds.some(id=>id.startsWith("出現敵:")||monsterSheetReferenceByDefinitionId.has(id));
+  for (const definitionId of definitionIds) {
+    const reference = monsterSheetReferenceByDefinitionId.get(definitionId);
+    if (reference&&hasV39MonsterSheetFrame(reference)) return reference;
+  }
   if(enemy?.fusionGrowth?.gachaAppearance){
     const gachaAppearance=resolveAnimalArtworkReference(enemy);
     if(gachaAppearance)return gachaAppearance;
@@ -168,9 +180,7 @@ function resolveReferenceFromEnemy(enemy) {
   const beastReference=resolveBeastArtworkReference(enemy);
   if(beastReference)return beastReference;
   const directFileName = text(
-    enemy?.画像ファイル
-    ?? enemy?.imageFile
-    ?? enemy?.sheetFile
+    fromSpawn ? enemy?.画像ファイル : enemy?.画像ファイル ?? enemy?.imageFile ?? enemy?.sheetFile
   );
   const legacySheetNumber = integer(
     enemy?.画像シート
@@ -186,7 +196,7 @@ function resolveReferenceFromEnemy(enemy) {
   if (directSlotNumber !== null) {
     const sizeByLevel = enemy?.画像サイズ連動 === true || enemy?.sizeArtworkByLevel === true;
     if (directFileName) return { fileName:directFileName, slotNumber:directSlotNumber, sizeByLevel };
-    if (legacySheetNumber !== null) {
+    if (!fromSpawn && legacySheetNumber !== null) {
       return { fileName:legacySheetFileName(legacySheetNumber), slotNumber:directSlotNumber, sizeByLevel };
     }
   }
@@ -215,13 +225,6 @@ function resolveReferenceFromEnemy(enemy) {
   const animalReference = resolveAnimalArtworkReference(enemy);
   if (animalReference) return animalReference;
 
-  const definitionIds = [
-    enemy?.sourceDefinitionId,
-    enemy?.definitionId,
-    enemy?.spawnDefinitionId,
-    enemy?.ID
-  ].map(text).filter(Boolean);
-
   for (const definitionId of definitionIds) {
     const reference = monsterSheetReferenceByDefinitionId.get(definitionId);
     if (reference) return reference;
@@ -235,9 +238,7 @@ function resolveReferenceFromEnemy(enemy) {
     enemy?.displayName,
     enemy?.raceName,
     enemy?.race,
-    enemy?.imageName,
-    enemy?.image,
-    enemy?.画像
+    ...(!fromSpawn ? [enemy?.imageName,enemy?.image,enemy?.画像] : [])
   ].map(text).filter(Boolean);
 
   for (const name of names) {

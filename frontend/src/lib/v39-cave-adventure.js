@@ -90,7 +90,7 @@ export function generateCaveFloor(game) {
     if(!tile)throw new Error("洞窟ボスの配置場所がありません");
     const boss=createV39EventEnemy({id:`${map.id}-boss`,name:`${definition.name}（ボス）`,race:definition.race,className:definition.className,
       level:Math.min(balance.adventureEnemyLevelCap,definition.maxLevel+levelBonus+balance.bossLevelBonus),x:tile.x,y:tile.y,
-      metadata:{spawnTerrain:"洞窟",sourceDefinitionId:definition.definitionId,image:definition.row.画像,aggressive:true}});
+      metadata:{spawnTerrain:"洞窟",sourceDefinitionId:definition.definitionId,aggressive:true}});
     if(!boss)throw new Error("洞窟ボスの生成に失敗しました");
     enemies.push({...boss,isCaveBoss:true});
   }

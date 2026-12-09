@@ -47,26 +47,6 @@ function startCastBlink(unitId) {
   }, 80);
 }
 
-function lungeMarker(attackerId, target) {
-  window.setTimeout(() => {
-    const scene = activeScene();
-    const marker = window.getV39MapEntityMarker?.(attackerId);
-    if (!scene?.tweens || !marker?.scene || !Number.isFinite(Number(target?.x)) || !Number.isFinite(Number(target?.y))) return;
-    const destination = tileCenter(target.x, target.y);
-    const dx = destination.x-marker.x;
-    const dy = destination.y-marker.y;
-    const length = Math.max(1, Math.hypot(dx,dy));
-    scene.tweens.add({
-      targets:marker,
-      x:marker.x+(dx/length)*8,
-      y:marker.y+(dy/length)*8,
-      duration:90,
-      yoyo:true,
-      ease:"Quad.Out"
-    });
-  }, 30);
-}
-
 function playFeedbackTween(scene, config, cleanup, waitUntil, tailMs = 0) {
   let resolve;
   let tail;
@@ -241,7 +221,6 @@ function showCombatFeedback(detail) {
     showOutcomePopup(scene, tileCenter(obstruction.x, obstruction.y), obstruction.message);
   }
   if (detail?.attackerId && (detail?.entries?.length || 0) > 0) stopCastBlink(detail.attackerId);
-  if ((detail?.entries?.length || 0) > 0) lungeMarker(detail?.attackerId, detail?.target);
   for (const entry of Array.isArray(detail?.entries) ? detail.entries : []) showEntry(entry);
 }
 
@@ -250,11 +229,6 @@ const presentationKey=detail=>String(detail?.attackerId||'')+'|'+String(detail?.
 window.addEventListener('v39:attack-effect-queued',event=>{
   const key=event.detail?.key;
   if(key&&!attackPresentations.has(key))attackPresentations.set(key,{key});
-});
-window.addEventListener('v39:attack-effect-started',event=>{
-  const row=attackPresentations.get(event.detail?.key);if(!row)return;
-  row.started=true;
-  if(row.detail?.entries?.length)lungeMarker(row.detail.attackerId,row.detail.target);
 });
 window.addEventListener('v39:attack-effect-late',event=>{
   const row=attackPresentations.get(event.detail?.key);if(!row)return;
@@ -279,15 +253,13 @@ window.addEventListener("v39:combat-log", event => {
     const row=attackPresentations.get(presentationKey(detail));
     if(!row){releaseV39CombatVisualHp(detail.entries);showCombatFeedback(detail);return;}
     row.detail=detail;
-    if(row.started)lungeMarker(detail.attackerId,detail.target);
     if(row.late)for(const entry of detail.entries)showEntryDamage(entry);
   },0);
 });
 window.addEventListener('v39:combat-presentation',event=>{
   const detail=event?.detail,phase=detail?.presentationPhase;
-  if(phase==='start'){
-    if(detail?.entries?.length)lungeMarker(detail.attackerId,detail.target);
-  }else if(phase==='late'){
+  if(phase==='start')return;
+  if(phase==='late'){
     for(const entry of detail?.entries||[])showEntryDamage(entry,detail.waitUntil);
   }else if(phase==='end'){
     for(const entry of detail?.entries||[])showEntryHp(entry,detail.waitUntil);

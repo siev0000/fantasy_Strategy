@@ -442,7 +442,7 @@ function activateCurrent({ announce = true } = {}) {
     const input=element(`v39-effect-timing-${key}`);
     if(input)input.value=String(category[key]);
   }
-  setV39EffectPreviewSpeed(category.playbackSpeedPercent);
+  setV39EffectPreviewSpeed(category.playbackSpeedPercent,category.damageMomentPercent);
   applyModeVisibility();
   if (announce) setStatus(`${label}を編集中 / 自動保存 ON`);
   return true;

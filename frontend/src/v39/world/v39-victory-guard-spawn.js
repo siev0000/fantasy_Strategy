@@ -26,7 +26,6 @@ function createGuardUnit(landmark, definition, { id, x, y, level, minion = false
     x,
     y,
     metadata:{
-      image:text(definition?.画像),
       aggressive:true,
       spawnTerrain:text(landmark?.terrain),
       sourceDefinitionId:text(definition?.ID),

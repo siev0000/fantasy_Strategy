@@ -1,3 +1,4 @@
+import { createV39UnitMotionPreview,installV39UnitMotionControls,v39UnitMotionSettingsMarkup } from "./v39-unit-motion-settings.js";
 import { resolveEffectSheetLayout, resolveEffectFrameRange, resolveEffectPowerAxes, resolveEffectSourceTransform, resolveEffectImpactPlacement, resolveEffectImpactPercent } from "../../../../配布用/アニメーション再生機能/phaser-effect-player.mjs";
 import { installV39EffectImpactDrag, resolveV39EffectImpactGuide } from './v39-effect-impact-drag.js';
 import { installV39EffectHeaderCollapse } from './v39-effect-header-collapse.js';
@@ -27,7 +28,7 @@ const PREVIEW_WIDTH = 480;
 const PREVIEW_HEIGHT = 280;
 
 
-const SETTINGS_TABS = Object.freeze(["basic", "color", "motion", "data"]);
+const SETTINGS_TABS = Object.freeze(["basic", "color", "motion", "unit", "data"]);
 const BASE_COLORS = Object.freeze([
   ["#FFFFFF", "白"], ["#000000", "黒"], ["#FF3B1F", "赤"], ["#FF8C00", "橙"],
   ["#FFD54A", "黄"], ["#4CAF50", "緑"], ["#00BCD4", "水色"], ["#2196F3", "青"],
@@ -59,7 +60,10 @@ let loopRequested = false;
 let sleepPending = false;
 let previewFrameIndex = 0;
 let previewSpeedPercent = 100;
-export function setV39EffectPreviewSpeed(percent){
+let previewImpactPercent = 75;
+let unitMotionPreview = null;
+export function setV39EffectPreviewSpeed(percent,impactPercent=75){
+  previewImpactPercent=Math.max(0,Math.min(100,Number(impactPercent)||0));
   previewSpeedPercent=Math.max(25,Math.min(400,Number(percent)||100));
   if(previewPanelVisible())schedulePanelPreview(0);
 }
@@ -157,12 +161,14 @@ function installStyles() {
     #v39-effect-gradient-guides[hidden]{display:none}
     #v39-effect-gradient-guides text{font-size:var(--font-secondary);font-weight:800;paint-order:stroke;stroke:#071015;stroke-width:3px;stroke-linejoin:round}
     .v39-effect-settings-lower{min-height:0;min-width:0;display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:#0d161a}
-    .v39-effect-settings-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;border-bottom:1px solid #354950;background:#111d22}
+    .v39-effect-settings-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;border-bottom:1px solid #354950;background:#111d22}
     #v39-effect-setting-preview-lower{min-width:68px;min-height:42px;border:0;border-left:1px solid #2b3c42;background:#173039;color:#eef8f5;padding:5px 9px;font:inherit;font-size:var(--font-secondary);font-weight:800;cursor:pointer}
     #v39-effect-setting-preview-lower:hover{background:#1d424b;color:#fff}
     @media(max-width:600px){#v39-effect-setting-preview-lower{min-width:60px;min-height:44px;padding:4px 7px;font-size:var(--font-compact)}}
     .v39-effect-settings-tab{min-width:0;min-height:42px;border:0;border-right:1px solid #2b3c42;background:#111d22;color:#9eb0b3;padding:5px 3px;font:inherit;font-size:var(--font-secondary);font-weight:800;cursor:pointer}
     .v39-effect-settings-tab:last-child{border-right:0}.v39-effect-settings-tab[aria-selected="true"]{background:#1b343b;color:#eff9f7;box-shadow:inset 0 -2px #70c5d2}
+    .v39-unit-motion-preview-result{position:absolute;z-index:16;pointer-events:none;transform:translate(-50%,-50%);font-weight:800;color:#ffd980;text-shadow:0 1px 4px #000}
+    [data-unit-motion-field][hidden]{display:none}
     .v39-effect-settings-lower>.v39-effect-settings-tabs,.v39-effect-settings-lower>.v39-effect-settings-body,.v39-effect-settings-lower>#v39-effect-settings-status{grid-column:2;min-width:0}
     .v39-effect-settings-body{min-height:0;display:flex;flex-direction:column;overflow:hidden}
     .v39-effect-settings-tabpanel{flex:1 1 0;height:auto;min-height:0;overflow:auto;padding:7px;display:grid;gap:7px;align-content:start;overscroll-behavior:contain}
@@ -285,6 +291,7 @@ function ensurePanel() {
         <button type="button" class="v39-effect-settings-tab" data-v39-effect-tab="basic" role="tab" aria-selected="true">基本</button>
         <button type="button" class="v39-effect-settings-tab" data-v39-effect-tab="color" role="tab" aria-selected="false">色</button>
         <button type="button" class="v39-effect-settings-tab" data-v39-effect-tab="motion" role="tab" aria-selected="false">動き</button>
+        <button type="button" class="v39-effect-settings-tab" data-v39-effect-tab="unit" role="tab" aria-selected="false">ユニット動作</button>
         <button type="button" class="v39-effect-settings-tab" data-v39-effect-tab="data" role="tab" aria-selected="false">保存</button>
         <button type="button" id="v39-effect-setting-preview-lower" aria-label="エフェクトを再生">▶ 再生</button>
       </nav>
@@ -347,6 +354,7 @@ function ensurePanel() {
           <label class="v39-effect-setting-row"><span>移動速度</span><span class="v39-effect-gradient-speed"><input type="number" id="v39-effect-setting-gradient-speed" min="${V39_EFFECT_GRADIENT_SPEED_MIN}" max="${V39_EFFECT_GRADIENT_SPEED_MAX}" step="10" value="80"><small>% / 秒</small></span></label>
           <p class="v39-effect-settings-note">グラデーションがOFFの場合、移動方向と速度は無効になります。</p>
         </section>
+        <section class="v39-effect-settings-tabpanel" data-v39-effect-panel="unit" role="tabpanel" hidden>${v39UnitMotionSettingsMarkup}</section>
         <section class="v39-effect-settings-tabpanel" data-v39-effect-panel="data" role="tabpanel" hidden>
           <p class="v39-effect-settings-note">変更はブラウザ内へ自動保存され、戦闘再生へ即時反映されます。上のプレビューはタイトル画面でも使用できます。</p>
           <div class="v39-effect-settings-actions">
@@ -404,6 +412,7 @@ function showPreviewFailure(label, error, descriptor = selectedPreviewDescriptor
 
 function switchSettingsTab(tabName) {
   const next = SETTINGS_TABS.includes(tabName) ? tabName : "basic";
+  if(next!==activeSettingsTab&&activeSettingsTab==="unit")stopPanelPlayback();
   activeSettingsTab = next;
   for (const button of document.querySelectorAll("[data-v39-effect-tab]")) {
     button.setAttribute("aria-selected", button.dataset.v39EffectTab === next ? "true" : "false");
@@ -576,10 +585,21 @@ function playPanelPreview() {
   previewGame.loop.wake();
   setStatus(`${effectDisplayName()} を再生中…`);
   let playbackError = null;
-  void previewSources(descriptor).then(sources => {
+  const totalDurationMs=Math.round(1500*100/previewSpeedPercent);
+  void previewSources(descriptor).then(async sources => {
     if (requestId !== previewRequestId || !previewPanelVisible()) return false;
+    const stage=element("v39-effect-preview-stage");
+    const geometry=effectPreviewGeometry(stage,descriptor);
+    if(activeSettingsTab==="unit"){
+      unitMotionPreview?.stop();
+      const action=element("v39-effect-settings-panel").querySelector("[data-unit-motion-action]").value;
+      unitMotionPreview=createV39UnitMotionPreview(stage,geometry,action,totalDurationMs*previewImpactPercent/100);
+      await unitMotionPreview.prepare();
+      if(requestId!==previewRequestId||!previewPanelVisible())return false;
+    }
+    let firstFrame=true;
     return previewPlayer.play({
-      ...effectPreviewGeometry(element("v39-effect-preview-stage"), descriptor),
+      ...geometry,
       sequenceSources:sources,
       scalePercent:V39_EFFECT_BASE_SCALE_PERCENT * scaleMultiplier,
       tint:descriptor.tint,grayscaleBase:descriptor.grayscaleBase === true,brightnessPercent:descriptor.brightnessPercent,
@@ -594,18 +614,22 @@ function playPanelPreview() {
       colorStrengthPercent:descriptor.colorStrengthPercent,
       renderStyle:"soft",
       showPreviousFrameGhost:true,
-      totalDurationMs:Math.round(1500*100/previewSpeedPercent),
+      totalDurationMs,
       sequenceGapMs:10,
       depth:10,
       displayName:"v39-effect-settings-preview",
       onError:error => { playbackError = error; },
-      onFrame:renderGradientGuides
+      onFrame:frame=>{
+        if(firstFrame){firstFrame=false;unitMotionPreview?.release();}
+        renderGradientGuides(frame);
+      }
     });
   }).then(played => {
     // Replay only after the entire base + decoration sequence has finished.
     if (requestId !== previewRequestId || !previewPanelVisible()) return;
     previewPlaying = false;
     if (!played || playbackError) {
+      unitMotionPreview?.stop();
       loopRequested = false;
       syncPlaybackControls();
       sleepPreviewAfterRender();
@@ -613,16 +637,16 @@ function playPanelPreview() {
       showPreviewFailure("エフェクト再生に失敗しました。", playbackError || new Error("再生処理が false を返しました。"), descriptor);
       return;
     }
+    unitMotionPreview?.finish();
     setStatus(`${effectDisplayName()} の再生完了`);
     if (playbackMode === "loop" && loopRequested) {
       previewReplayTimer = window.setTimeout(playPanelPreview, 300);
-      sleepPreviewAfterRender();
     }
-    else if (playbackMode === "frame") void showPanelFrame();
-    else void showIdlePreview();
+    sleepPreviewAfterRender();
   }).catch(error => {
     if (requestId !== previewRequestId) return;
     previewPlaying = false;
+    unitMotionPreview?.stop();
     loopRequested = false;
     syncPlaybackControls();
     sleepPreviewAfterRender();
@@ -710,6 +734,8 @@ function stopPanelPlayback() {
   previewReplayTimer = null;
   previewScheduleTimer = null;
   previewPlayer?.stop();
+  unitMotionPreview?.stop();
+  unitMotionPreview=null;
   previewPlaying = false;
   loopRequested = false;
   hideIdlePreview();
@@ -987,6 +1013,8 @@ function closePanel() {
 }
 
 function bindControls() {
+  installV39UnitMotionControls(element("v39-effect-settings-panel").querySelector('[data-v39-effect-panel="unit"]'),
+    stopPanelPlayback,setStatus);
   for (const id of ["area-delay"]) {
     for (const suffix of ["", "-slider"]) element(`v39-effect-setting-${id}${suffix}`).addEventListener("input", event => {
       element(`v39-effect-setting-${id}`).value = event.target.value;

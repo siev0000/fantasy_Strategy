@@ -167,7 +167,8 @@ async function playAttack(events) {
       await delay(V39_ENEMY_TURN_PRESENTATION_CONFIG.preAttackPauseMs);
       await window.playV39MapEffect?.({
         effectName:first.effectName || "斬撃",
-        skillRow:first.skillRow, attacker:first.attacker, hitEntries:entries,
+        skillRow:first.skillRow, attacker:first.attacker??{id:first.attackerId||first.enemyId}, hitEntries:entries,
+        hideAttackerMotion:!revealAttacker,
         attackerTile:first.from, tileX:target.x, tileY:target.y,
         splash:Math.max(0, number(first.skillRow?.炸裂)),
         onFrame:start, onImpactLate:impact
