@@ -394,7 +394,7 @@
 .v39-gacha-pool-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); align-content:start; gap:4px; min-height:0; padding:0; margin:0; list-style:none; }
 .v39-gacha-pool-grid li { min-width:0; }
 .v39-gacha-pool-grid .v39-unit-tile .v39-card-portrait { width:min(100%,72px); }
-.v39-gacha-pool-grid .v39-unit-tile-name { font-size:var(--font-compact,12px); }
+.v39-gacha-pool-grid .v39-unit-tile { --v39-tile-name-size:var(--font-compact,12px); }
 .v39-gacha-box-screen > .v39-icon-button { min-height:36px; min-width:36px; padding:3px; }
 .v39-gacha-base-leader > .v39-unit-tile { width:min(100%,clamp(76px,58cqh,220px)); }
 .v39-gacha-base-leader > .v39-unit-tile .v39-card-portrait { width:min(100%,156px); }
