@@ -22,7 +22,7 @@ const revealEffects = {
   4: {url:rainbowReveal, frames:20}
 };
 const frameDuration = 45;
-const rareRevealDuration = 2000;
+const rareRevealEntranceDuration = 240;
 
 let screen=null;
 let units=[];
@@ -203,7 +203,8 @@ async function revealSlot(slot, rarity, signal) {
   }
 }
 
-async function revealRareUnit(host, unit, skip, signal) {
+async function revealRareUnit(host, unit, signal) {
+  if(signal.aborted)return;
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-rare-reveal";
   dialog.dataset.rarity=unit.gachaRarity;
@@ -215,7 +216,7 @@ async function revealRareUnit(host, unit, skip, signal) {
     </div>
     <strong id="v39-gacha-rare-name"></strong>
     <p class="v39-gacha-rare-details"></p>
-    <button type="button" autofocus>スキップ</button>`;
+    <button type="button" autofocus>タップで次へ</button>`;
   dialog.querySelector("strong").textContent=unit.name;
   dialog.querySelector("p").textContent=[
     `★${unit.gachaRarity}`,unit.raceOnly?"":unit.className,`Lv${V39_GACHA_UNIT_LEVEL}`
@@ -234,16 +235,19 @@ async function revealRareUnit(host, unit, skip, signal) {
   }else{
     portrait.textContent=unit.icon || unit.glyph || "◆";
   }
-  dialog.querySelector("button").addEventListener("click",skip);
+  let advance;
+  const acknowledged=new Promise(resolve=>{advance=resolve;});
+  dialog.addEventListener("click",advance,{once:true});
   dialog.addEventListener("cancel",event=>{
     event.preventDefault();
-    skip();
+    advance();
   });
   const sprite=new AbortController();
   const close=()=>{
     sprite.abort();
     if(dialog.open)dialog.close();
     dialog.remove();
+    advance();
   };
   signal.addEventListener("abort",close,{once:true});
   try {
@@ -253,11 +257,11 @@ async function revealRareUnit(host, unit, skip, signal) {
     void revealSlot(stage,unit.gachaRarity,sprite.signal).catch(error=>{
       if(!sprite.signal.aborted)console.warn("[v39 gacha] rare sprite failed",error);
     });
-    const animation=dialog.animate(
-      [{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.92},{opacity:0}],
-      {duration:rareRevealDuration}
+    dialog.animate(
+      [{opacity:0},{opacity:1}],
+      {duration:rareRevealEntranceDuration}
     );
-    await waitForRevealAnimation(animation,signal);
+    await acknowledged;
   } finally {
     signal.removeEventListener("abort",close);
     close();
@@ -425,7 +429,7 @@ export function openV39GachaScreen() {
         await revealSlot(slot,unit.gachaRarity,current.signal);
         if(current.signal.aborted)return;
         slot.removeAttribute("data-pending");
-        if(unit.gachaRarity>=3)await revealRareUnit(screen,unit,finishReveal,current.signal);
+        if(unit.gachaRarity>=3)await revealRareUnit(screen,unit,current.signal);
         else getGameAudioController().playSe("gachaReveal");
         if(unit.gachaRarity===1){
           const fade=slot.firstElementChild.animate([{opacity:0},{opacity:1}],{duration:180,easing:"ease-out"});
