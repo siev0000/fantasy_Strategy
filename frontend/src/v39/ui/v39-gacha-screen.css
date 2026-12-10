@@ -15,16 +15,11 @@
   min-height:0; padding:12px; background:#0b171c;
 }
 .v39-compact-header { background:#0b171c; }
-.v39-gacha-base-header {
-  display:flex; align-items:center; gap:4px; flex-wrap:nowrap; min-width:0;
-}
-.v39-gacha-base-header h2 { margin-inline-end:auto; }
 .v39-gacha-wallet {
   display:flex; align-items:baseline; gap:5px; padding:4px 7px;
   border:1px solid #435f67; border-radius:6px; background:#12262e; white-space:nowrap;
 }
 .v39-gacha-wallet strong { color:#ffda84; }
-.v39-gacha-base-header button { min-height:36px; padding-inline:7px; }
 [data-v39-gacha-setup] > .v39-gacha-field { min-width:0; container-type:inline-size; }
 [data-v39-gacha-setup][data-page="base"] > .v39-gacha-field {
   display:block; container-type:size;
@@ -134,38 +129,18 @@
   color:#fff3cf; background:#59482b; border-color:#f4d693;
   box-shadow:inset 0 -3px #f4d693;
 }
-.v39-gacha-banner, .v39-gacha-base-scene {
+.v39-gacha-base-scene {
   display:grid; grid-template-rows:minmax(0,1fr) auto; min-height:0;
   padding:clamp(8px,3cqw,24px); overflow:hidden;
   border:1px solid #648590; border-radius:12px;
 }
-.v39-gacha-banner {
-  justify-items:center; align-items:center;
-  background:radial-gradient(ellipse at 50% 44%,#3b756f,#193740 64%,#101c25);
-}
-.v39-gacha-banner[data-box="beasts"] {
-  background:radial-gradient(ellipse at 50% 44%,#637747,#2e4538 64%,#141f20);
-}
-.v39-gacha-banner[data-box="celestials-demons"] {
-  background:radial-gradient(ellipse at 50% 44%,#805c78,#443754 64%,#1f1a2b);
-}
-.v39-gacha-banner h3 {
-  margin:0; color:#fff4d1; text-shadow:0 2px 5px #071017;
-  font-size:clamp(20px,5cqw,32px);
-}
-.v39-gacha-banner .v39-gacha-result-art, .v39-gacha-base-leader .v39-gacha-result-art {
-  width:auto; height:100%; max-width:100%; max-height:min(56cqw,290px);
-  filter:drop-shadow(0 12px 10px #061417aa);
-}
+.v39-gacha-banner { border:1px solid #648590; border-radius:8px; }
 .v39-gacha-box-screen > button { min-height:44px; justify-self:end; padding-inline:14px; }
 .v39-gacha-base-scene {
   min-height:100%;
   background:linear-gradient(0deg,#09161bee,transparent 42%),var(--gacha-base-background) center/cover no-repeat,#172c34;
 }
 .v39-gacha-base-leader { display:grid; place-items:center; min-height:0; }
-.v39-gacha-base-leader .v39-gacha-result-art {
-  height:clamp(64px,min(70cqh,56cqw),240px);
-}
 .v39-gacha-base-scene > p {
   justify-self:start; margin:0; padding:5px 10px; border-radius:5px;
   color:#fff4d1; background:#09161bda;
