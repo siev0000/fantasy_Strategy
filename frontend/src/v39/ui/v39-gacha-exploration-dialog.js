@@ -1,7 +1,9 @@
 import {escapeHtml as esc} from "../../lib/escape-html.js";
-import {createV39GachaEncounter,equipV39GachaExplorationReward,getV39GachaExplorationRecipes,getV39GachaParty,
+import {createV39GachaEncounter,equipV39GachaExplorationReward,previewV39GachaExplorationEquipment,getV39GachaExplorationRecipes,getV39GachaParty,
   V39_GACHA_EXPLORATION as config} from "../../lib/v39-gacha-exploration.js";
 import {canV39ChangeUnitEquipmentSlot,getV39EquipmentSlotCandidates} from "../../lib/v39-equipment-rules.js";
+import {compareV39Equipment,renderV39EquipmentTile,renderV39EquipmentDisplayRow} from "./v39-equipment-display.js";
+import {V39_EQUIPMENT_CATEGORIES,V39_EQUIPMENT_SORT_OPTIONS,filterV39EquipmentList,getV39EquipmentListTypes,sortV39EquipmentList} from "./v39-equipment-list-options.js";
 import "./v39-gacha-exploration-dialog.css";
 import {getV39UnitCardVitals,renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {renderV39IconButton} from "./v39-screen-icons.js";
@@ -26,6 +28,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
   let page=initialTab, searchTab="region", unassignedOnly=false, equipmentKey="";
   let region=Object.keys(config.regions)[0], depth=config.regions[region].min;
   let editIndex=null, candidateId=null;
+  let lootTab="inventory",lootMode="",lootTarget=null,lootRemove=false,lootComparison="equipment";
+  let lootCategory="",lootType="",lootSort="type",lootOverviewTop=0;
   const party=()=>getV39GachaParty(progress,units);
   const dead=unit=>unit.hp<=0||unit.state==="死亡";
   const split=(summary,choices)=>renderV39TwoPanes(summary,choices,{className:"v39-expedition-split"});
@@ -165,22 +169,107 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     progress.parties[progress.activeParty]=next;
     save();finishPartyChange();
   }
-  function renderLoot() {
+  function equipmentTargets(item){
+    if(!item)return [];
+    const slots=getV39EquipmentSlotCandidates(item.item.source||item.name);
+    return units.flatMap(unit=>unit.hp>0?slots.filter(slot=>canV39ChangeUnitEquipmentSlot(unit,slot,{allowHero:true}))
+      .map(slot=>({unitId:unit.id,slot})):[]);
+  }
+  function equippedRows(){
+    return units.flatMap(unit=>(unit.equipment??[]).filter(item=>canV39ChangeUnitEquipmentSlot(unit,item.slot,{allowHero:true}))
+      .map(item=>({unitId:unit.id,slot:item.slot,item})));
+  }
+  function compatibleStock(){
+    if(lootMode!=="slot")return progress.inventory;
+    return progress.inventory.filter(row=>getV39EquipmentSlotCandidates(row.item.source||row.name).includes(lootTarget?.slot));
+  }
+  function equipmentContext(){
+    if(!lootMode||progress.expedition)return {};
+    const item=progress.inventory.find(row=>row.key===equipmentKey);
+    const unit=units.find(row=>row.id===lootTarget?.unitId);
+    const before=unit?.equipment?.find(row=>row.slot===lootTarget?.slot);
+    if(!unit||!lootTarget)return {item,unit,before};
+    if(lootMode==="item"&&!equipmentTargets(item).some(row=>row.unitId===lootTarget.unitId&&row.slot===lootTarget.slot))return {item,unit,before,reason:"この部位には装備できません。"};
+    if(!lootRemove&&(!item||!compatibleStock().includes(item)))return {item,unit,before,reason:"装備候補を選択してください。"};
+    if(lootRemove&&!before)return {item,unit,before,reason:"装備がありません。"};
+    if(!lootRemove&&!(unit.hp>0))return {item,unit,before,reason:"戦闘不能のユニットです。"};
+    const request={unitId:unit.id,slot:lootTarget.slot,...(lootRemove?{}:{inventoryKey:item.key,name:item.name,rarity:item.quality})};
+    const result=previewV39GachaExplorationEquipment(progress,units,request);
+    const updated=result.units?.find(row=>row.id===unit.id);
+    return {item,unit,before,request,result,updated,after:updated?.equipment?.find(row=>row.slot===lootTarget.slot),
+      reason:result.ok?"":result.reason};
+  }
+  function lootFilters(rows){
+    const select=(key,label,options,value)=>`<select data-loot-option="${key}" aria-label="${label}">${options.map(([id,name])=>`<option value="${esc(id)}"${id===value?" selected":""}>${esc(name)}</option>`).join("")}</select>`;
+    return `<div class="v39-loot-filters">${select("category","分類",[["","すべて"],...V39_EQUIPMENT_CATEGORIES.map(v=>[v,v])],lootCategory)}
+      ${select("type","装備種",[["","すべての装備種"],...getV39EquipmentListTypes(rows,lootCategory).map(v=>[v,v])],lootType)}
+      ${select("sort","並び替え",V39_EQUIPMENT_SORT_OPTIONS,lootSort)}</div>`;
+  }
+  function stockTiles(rows){
+    const matching=sortV39EquipmentList(filterV39EquipmentList(rows,{category:lootCategory,type:lootType}),lootSort);
+    return `<div class="v39-loot-grid v39-equip-grid">${matching.map(row=>renderV39EquipmentTile(row,{selected:lootMode&&row.key===equipmentKey,keyAttribute:"data-loot-item",showName:true})).join("")||"<p>該当する装備がありません。</p>"}</div>`;
+  }
+  function equipmentPreview(item){
+    return item?renderV39EquipmentDisplayRow(item,{slot:" "})+`<small>${esc([...(item.traits??[]),...(item.enchantments??[])].join("・"))}</small>`:'<div class="v39-change-placeholder">なし</div>';
+  }
+  function unitEffectRows(before,after){
+    if(!before||!after)return [];
+    const a=getV39UnitCardVitals(before),b=getV39UnitCardVitals(after);
+    const rows=[{label:"最大HP",from:a.hp.max,to:b.hp.max},{label:"最大AP",from:a.ap.max,to:b.ap.max}];
+    for(const group of ["status","skillLevels","resistances"]){
+      const old=before[group]??{},next=after[group]??{};
+      for(const key of new Set([...Object.keys(old),...Object.keys(next)])){
+        if(group==="status"&&["HP","AP"].includes(key))continue;
+        const from=old[key],to=next[key];
+        if(from==null||to==null||from===""||to===""||!Number.isFinite(Number(from))||!Number.isFinite(Number(to)))continue;
+        rows.push({label:group==="resistances"?key+"耐性":key,from,to});
+      }
+    }
+    return rows.filter(row=>Number(row.from)!==Number(row.to));
+  }
+  function renderLoot(c){
     const recipes=getV39GachaExplorationRecipes().filter(row=>progress.recipes.includes(row.合成結果));
-    const selected=progress.inventory.find(item=>item.key===equipmentKey);
-    const slots=selected?getV39EquipmentSlotCandidates(selected.item.source||selected.name):[];
-    const candidates=units.flatMap(unit=>unit.hp>0?slots.filter(slot=>canV39ChangeUnitEquipmentSlot(unit,slot,{allowHero:true}))
-      .map(slot=>({id:unit.id,name:unit.name,slot})):[]);
-    const equip=selected&&!progress.expedition?`<label>装備先<select data-equip-target>${candidates.map(({id,name,slot})=>
-      `<option value="${esc(id)}" data-slot="${esc(slot)}">${esc(name)} · ${esc(slot)}</option>`).join("")}</select></label>
-      <button type="button" data-action="equip"${candidates.length?"":" disabled"}>装備する</button>`:"";
-    const equipped=units.flatMap(unit=>(unit.equipment??[]).filter(item=>canV39ChangeUnitEquipmentSlot(unit,item.slot,{allowHero:true}))
-      .map(item=>`<li><span>${esc(unit.name)} · ${esc(item.slot)} · ${esc(item.name)}</span>
-        <button type="button" data-unit="${esc(unit.id)}" data-unequip="${esc(item.slot)}">外す</button></li>`));
-    return `<h3>装備</h3><ul>${progress.inventory.map(item=>`<li><button type="button" data-item="${esc(item.key)}" aria-pressed="${equipmentKey===item.key}"${progress.expedition?" disabled":""}>
-        ${esc(item.name)} · ${esc(item.qualityLabel)} ×${item.count}</button></li>`).join("")||"<li>なし</li>"}</ul>${equip}
-      ${!progress.expedition&&equipped.length?`<h3>装備中</h3><ul>${equipped.join("")}</ul>`:""}
-      <h3>発見した合成レシピ</h3><ul>${recipes.map(row=>`<li>${esc(row.合成結果)} · ${esc(row.素材)}</li>`).join("")||"<li>なし</li>"}</ul>`;
+    if(!lootMode){
+      const tabs=[["inventory","装備"],["equipped","装備中"],["recipes","レシピ"]];
+      let contents;
+      if(lootTab==="recipes")contents=`<ul class="v39-loot-recipes">${recipes.map(row=>`<li><strong>${esc(row.合成結果)}</strong><small>${esc(row.素材)}</small></li>`).join("")||"<li>発見したレシピはありません。</li>"}</ul>`;
+      else if(lootTab==="equipped")contents=`<ul class="v39-loot-equipped">${equippedRows().map(({unitId,slot,item},index)=>`<li><button type="button" data-loot-equipped="${index}"${disabled(!!progress.expedition)}><small>${esc(units.find(u=>u.id===unitId)?.name)} · ${esc(slot)}</small>${renderV39EquipmentDisplayRow(item,{inline:true,slot:" "})}</button></li>`).join("")||"<li>変更可能な装備はありません。</li>"}</ul>`;
+      else contents=lootFilters(progress.inventory)+stockTiles(progress.inventory);
+      return `<section class="v39-expedition-pane v39-loot-overview"><div class="v39-expedition-pills" role="group" aria-label="所持品の種類">${tabs.map(([key,label])=>`<button type="button" class="v39-choice" data-loot-tab="${key}" aria-pressed="${lootTab===key}">${label}</button>`).join("")}</div>
+        ${progress.expedition?"<small>探索中は装備を変更できません。</small>":""}${contents}</section>`;
+    }
+    const targets=equipmentTargets(c.item);
+    const targetList=targets.map(({unitId,slot},index)=>{
+      const unit=units.find(row=>row.id===unitId),selected=lootTarget?.unitId===unitId&&lootTarget?.slot===slot;
+      return `<li class="v39-expedition-unit">${unitCard(unit,slot,selected)}<button type="button" class="v39-choice" data-loot-target="${index}" aria-pressed="${selected}">${esc(slot)}</button></li>`;
+    }).join("");
+    const candidateContent=lootMode==="item"
+      ?`${c.item?equipmentPreview(c.item.item):""}<h3>装備するユニット・部位</h3><ul class="v39-expedition-unit-list">${targetList||"<li>装備可能なユニットがいません。</li>"}</ul>`
+      :`<h3>${esc(c.unit?.name)} · ${esc(lootTarget?.slot)}</h3><button type="button" class="v39-choice" data-action="loot-remove" aria-pressed="${lootRemove}"${disabled(!c.before)}>装備を外す</button>${lootFilters(compatibleStock())}${stockTiles(compatibleStock())}`;
+    const valid=c.result?.ok&&c.updated;
+    const rows=!valid?[]:lootComparison==="equipment"?compareV39Equipment(c.before,c.after).map(({label,before,after,delta,suffix})=>({label,from:before,to:after,delta,suffix})):unitEffectRows(c.unit,c.updated);
+    const controls=`<div class="v39-expedition-pills" role="group" aria-label="比較項目"><button type="button" class="v39-choice" data-loot-compare="equipment" aria-pressed="${lootComparison==="equipment"}">装備差分</button><button type="button" class="v39-choice" data-loot-compare="unit" aria-pressed="${lootComparison==="unit"}">能力・技能</button></div>`;
+    return `<div class="v39-change-layout v39-expedition-change-layout"><section class="v39-expedition-pane v39-change-candidates">${candidateContent}</section>
+      ${renderV39ChangeComparison({before:equipmentPreview(c.before),after:valid?equipmentPreview(c.after):'<div class="v39-change-placeholder">候補を選択</div>',rows,controls,emptyText:valid?"数値の変化なし":"",beforeLabel:"変更前の装備",afterLabel:"変更後の装備"})}</div>`;
+  }
+  function beginLootChange(mode,itemKey="",target=null){
+    if(progress.expedition||page!=="loot")return;
+    lootOverviewTop=body.scrollTop;lootMode=mode;equipmentKey=itemKey;lootTarget=target;lootRemove=false;lootComparison="equipment";
+    if(mode==="slot"){lootCategory="";lootType="";}
+    render({reset:true});title.focus({preventScroll:true});
+  }
+  function finishLootChange(){
+    lootMode="";lootTarget=null;lootRemove=false;equipmentKey="";
+    render({reset:true});body.scrollTop=lootOverviewTop;title.focus({preventScroll:true});
+  }
+  function commitLootChange(){
+    const c=equipmentContext();
+    if(page!=="loot"||!lootMode||!c.result?.ok||!c.updated)return;
+    const result=equipV39GachaExplorationReward(progress,units,c.request);
+    if(!result.ok){status.textContent=result.reason;return;}
+    units=result.units;updateUnits(units);
+    finishLootChange();
+    status.textContent=c.after?"装備を変更しました。":"外した装備を所持品へ戻しました。";
   }
   function render({reset=false}={}){
     const expedition=progress.expedition, encounter=expedition?.encounter;
@@ -188,19 +277,21 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     const active=document.activeElement;
     const focusKey=body.contains(active)?Object.entries(active.dataset).find(([key])=>key!=="pane"):null;
     const focusPane=active?.dataset?.pane;
-    const previousPaneTops=reset?[]:Array.from(body.querySelectorAll(".v39-expedition-pane"),pane=>pane.scrollTop);
+    const previousPaneTops=reset?[]:Array.from(body.querySelectorAll(".v39-expedition-pane,.v39-change-comparison"),pane=>pane.scrollTop);
     if(expedition||page!=="party"){editIndex=null;candidateId=null;}
-    const editing=page==="party"&&editIndex!==null;
+    if(expedition||page!=="loot"){lootMode="";lootTarget=null;lootRemove=false;equipmentKey="";}
+    const editing=page==="party"&&editIndex!==null,lootEditing=page==="loot"&&!!lootMode;
+    const lootContext=lootEditing?equipmentContext():{};
     dialog.dataset.view=page;
-    dialog.dataset.editing=String(editing);
-    title.textContent=editing?"ユニット変更":search&&expedition?(encounter?"遭遇確認":"探索結果"):pageTitles[page];
+    dialog.dataset.editing=String(editing||lootEditing);
+    title.textContent=lootEditing?"装備変更":editing?"ユニット変更":search&&expedition?(encounter?"遭遇確認":"探索結果"):pageTitles[page];
     const back=dialog.querySelector('[data-action="close"]');
-    back.title=editing?"編成へ戻る":"拠点へ";
+    back.title=lootEditing?"所持品へ戻る":editing?"編成へ戻る":"拠点へ";
     back.setAttribute("aria-label",back.title);
     tabs.hidden=editing||page==="loot"||!!expedition;
     tabs.querySelectorAll("[data-page]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.page===page)));
-    body.innerHTML=page==="party"?renderParty():page==="loot"?renderLoot():renderSearch();
-    const panes=body.querySelectorAll(".v39-expedition-pane");
+    body.innerHTML=page==="party"?renderParty():page==="loot"?renderLoot(lootContext):renderSearch();
+    const panes=body.querySelectorAll(".v39-expedition-pane,.v39-change-comparison");
     panes.forEach((pane,index)=>{
       pane.tabIndex=0;
       if(!reset)pane.scrollTop=previousPaneTops[index]??0;
@@ -217,7 +308,9 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     const footerCopy=(main,detail)=>`<div class="v39-expedition-footer-copy"><strong>${main}</strong><small>${detail}</small></div>`;
     const primary=(action,label,blocked=false)=>`<button type="button" class="v39-expedition-primary" data-action="${action}"${disabled(blocked)}>${label}</button>`;
     let footer="";
-    if(editing){
+    if(lootEditing){
+      footer=`<small class="v39-change-reason">${esc(lootContext.reason||"確定するまで装備と所持数は変わりません。")}</small><div class="v39-change-footer-buttons">${primary("loot-confirm",lootRemove?"外す（確定）":"装備変更確定",!lootContext.result?.ok||!lootContext.updated)}</div>`;
+    }else if(editing){
       const ids=progress.parties[progress.activeParty],before=units.find(unit=>unit.id===ids[editIndex]),after=units.find(unit=>unit.id===candidateId);
       const reason=after&&!validCandidate(ids,after)?dead(after)?"戦闘不能のユニットです。":ids.includes(after.id)?"すでに出撃編成にいます。":"変更できません。":"";
       footer=`<small class="v39-change-reason">${esc(reason||(!after?"候補を選択してください。":"変更を確定するまで編成は変わりません。"))}</small><div class="v39-change-footer-buttons">${before?renderV39IconButton({icon:"外す",label:"編成から外す",attributes:'data-action="party-remove"'}):""}${before&&!dead(before)&&party()[0]?.id!==before.id?renderV39IconButton({icon:"先発",label:"先発にする",attributes:'data-action="party-leader"'}):""}${primary("party-confirm",before?"変更確定":"追加確定",!validCandidate(ids,after))}</div>`;
@@ -249,7 +342,12 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
   }
   dialog.addEventListener("change",event=>{
     const target=event.target;
-    if(target.matches("[data-equip-target]"))return;
+    if(target.matches("[data-loot-option]")){
+      if(target.dataset.lootOption==="category"){lootCategory=target.value;lootType="";}
+      if(target.dataset.lootOption==="type")lootType=target.value;
+      if(target.dataset.lootOption==="sort")lootSort=target.value;
+      render();return;
+    }
     if(target.matches("[data-revival]")){progress.automaticRevival=target.checked;save();}
     render();
   });
@@ -271,6 +369,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     }
     if(action==="party-confirm"||action==="party-remove"||action==="party-leader"){commitPartyChange(action);return;}
     if(action==="close"&&editIndex!==null){finishPartyChange();return;}
+    if(action==="close"&&lootMode){finishLootChange();return;}
     if(button.dataset.page){
       const next=button.dataset.page;
       if(page!==next){
@@ -308,19 +407,26 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
       body.querySelector('[data-depth][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
     }
-    if(button.dataset.item){equipmentKey=button.dataset.item;render();return;}
-    if(action==="equip"||button.dataset.unequip){
-      const target=body.querySelector("[data-equip-target]")?.selectedOptions[0];
-      const item=progress.inventory.find(row=>row.key===equipmentKey);
-      const removal=button.dataset.unequip;
-      if(!removal&&(!target||!item))return;
-      const result=equipV39GachaExplorationReward(progress,units,removal?{unitId:button.dataset.unit,slot:removal}
-        :{unitId:target.value,slot:target.dataset.slot,name:item.name,rarity:item.quality,inventoryKey:item.key});
-      if(!result.ok){status.textContent=result.reason;return;}
-      units=result.units;
-      updateUnits(units);
-      status.textContent=removal?"外した装備を所持品へ戻しました。":`${item.name}を装備しました。`;
-      render();return;
+    if(page==="loot"){
+      if(button.dataset.lootTab){lootTab=button.dataset.lootTab;render({reset:true});return;}
+      if(button.dataset.lootItem!==undefined&&!progress.expedition){
+        const row=compatibleStock().find(item=>item.key===button.dataset.lootItem);
+        if(!row)return;
+        if(lootMode==="slot"){equipmentKey=row.key;lootRemove=false;render();}
+        else if(!lootMode)beginLootChange("item",row.key);
+        return;
+      }
+      if(button.dataset.lootEquipped!==undefined&&!lootMode&&!progress.expedition){
+        const row=equippedRows()[Number(button.dataset.lootEquipped)];
+        if(row)beginLootChange("slot","",{unitId:row.unitId,slot:row.slot});return;
+      }
+      if(button.dataset.lootTarget!==undefined&&lootMode==="item"&&!progress.expedition){
+        const item=progress.inventory.find(row=>row.key===equipmentKey),target=equipmentTargets(item)[Number(button.dataset.lootTarget)];
+        if(target){lootTarget=target;render();}return;
+      }
+      if(button.dataset.lootCompare){lootComparison=button.dataset.lootCompare;render();return;}
+      if(action==="loot-remove"&&lootMode==="slot"&&!progress.expedition){lootRemove=true;equipmentKey="";render();return;}
+      if(action==="loot-confirm"){commitLootChange();return;}
     }
     if(shrine){scout({shrineId:shrine});return;}
     if(action==="close")dialog.close();
@@ -330,7 +436,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     if(action==="return"){dialog.close();returnToBase();}
     if(action==="battle"){dialog.close();start();}
   });
-  dialog.addEventListener("cancel",event=>{if(editIndex!==null){event.preventDefault();finishPartyChange();}});
+  dialog.addEventListener("cancel",event=>{if(editIndex!==null){event.preventDefault();finishPartyChange();}else if(lootMode){event.preventDefault();finishLootChange();}});
   dialog.addEventListener("close",()=>dialog.remove(),{once:true});
   screen.append(dialog);
   render();
