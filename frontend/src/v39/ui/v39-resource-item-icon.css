@@ -11,3 +11,9 @@
 :is(.v39-item-list-resource > summary, .v39-diplomacy-row b, .v39-quest-reward-summary > span, .v39-footer-shortcut[data-land-construction-open]) > .v39-resource-item-sprite {
   margin-inline-end: 0.25em;
 }
+
+/* Shared screen icon buttons. Screen-specific sizing remains with the caller. */
+.v39-icon-button { display:inline-grid; place-items:center; line-height:1; font-size:1.2rem; }
+.v39-icon-button > span { display:inline-grid; place-items:center; }
+.v39-icon-button[hidden] { display:none; }
+.v39-icon-button:focus-visible { outline:2px solid #9ce8f3; outline-offset:-2px; }
