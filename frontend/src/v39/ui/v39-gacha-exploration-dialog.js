@@ -3,24 +3,29 @@ import {createV39GachaEncounter,equipV39GachaExplorationReward,getV39GachaExplor
   V39_GACHA_EXPLORATION as config} from "../../lib/v39-gacha-exploration.js";
 import {canV39ChangeUnitEquipmentSlot,getV39EquipmentSlotCandidates} from "../../lib/v39-equipment-rules.js";
 import "./v39-gacha-exploration-dialog.css";
+import {renderV39UnitCard} from "../unit/v39-unit-card.js";
+import {renderV39ScreenIcon,renderV39IconButton} from "./v39-screen-icons.js";
+import {renderV39ScreenHelp} from "./v39-screen-help.js";
+import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 
 const regionArt=import.meta.glob("../../../../assets/images/background/terrain/昼/{平地,森,荒野,山岳,雪原,火山,洞窟,海}_背景.webp",{eager:true,import:"default"});
 const regionPortraits=new Map(Object.entries(regionArt).map(([path,src])=>[path.split("/").at(-1).replace("_背景.webp",""),src]));
 const pageTitles={search:"探索先",party:"編成",loot:"所持品・レシピ"};
 
-export function openV39GachaExplorationDialog(screen,{initialTab="search",renderPortrait,progress,units,save,start,returnToBase,updateUnits}) {
+export function openV39GachaExplorationDialog(screen,{initialTab="search",progress,units,save,start,returnToBase,updateUnits}) {
   if(screen.querySelector(".v39-gacha-expedition"))return;
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-expedition";
   dialog.setAttribute("aria-labelledby","v39-gacha-expedition-title");
   dialog.innerHTML=`<header class="v39-gacha-base-header">
-    <button type="button" data-action="close">拠点へ</button>
-    <div class="v39-expedition-title"><small>ガチャバトル</small><h2 id="v39-gacha-expedition-title" tabindex="-1"></h2></div>
-    <div class="v39-gacha-wallet">チケット <strong>${progress.tickets}枚</strong></div></header>
+    ${renderV39IconButton({icon:"戻る",label:"拠点へ",attributes:'data-action="close"'})}
+    <div class="v39-expedition-title"><h2 id="v39-gacha-expedition-title" tabindex="-1"></h2></div>
     <nav aria-label="出撃準備" class="v39-gacha-expedition-tabs">
-      <button type="button" data-page="party">編成</button>
-      <button type="button" data-page="search">探索先</button>
+      ${renderV39IconButton({icon:"部隊",label:"編成",attributes:'data-page="party"'})}
+      ${renderV39IconButton({icon:"探索",label:"探索先",attributes:'data-page="search"'})}
     </nav>
+    <div class="v39-gacha-wallet" title="チケット"><span aria-hidden="true">${renderV39ScreenIcon("チケット")}</span> <strong>${progress.tickets}枚</strong></div>
+    ${renderV39ScreenHelp("編成・探索",V39_SCREEN_HELP_COPY.gachaExpedition)}</header>
     <div class="v39-gacha-expedition-body"></div><output role="status"></output>
     <footer class="v39-gacha-expedition-actions" hidden></footer>`;
   const body=dialog.querySelector(".v39-gacha-expedition-body");
@@ -33,9 +38,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",render
   const split=(summary,choices)=>`<div class="v39-expedition-split">${summary}${choices}</div>`;
   const heading=(label,count)=>`<h3 class="v39-expedition-heading">${label}<span class="v39-expedition-count">${count}</span></h3>`;
   const disabled=condition=>condition?" disabled":"";
-  const unitRow=(unit,role,buttons="")=>`<li class="v39-expedition-unit">
-    ${renderPortrait(unit)}<div class="v39-expedition-unit-name"><strong>${esc(unit.name)}</strong>
-    <small>Lv${esc(unit.level)} · ${role}</small></div>${buttons?'<div class="v39-expedition-unit-actions">'+buttons+'</div>':""}</li>`;
+  const unitCard=(unit,role,selected=false)=>renderV39UnitCard(unit,{layout:"tile",portrait:true,snapshot:true,interactive:false,showVitals:false,status:role,selected});
+  const unitRow=(unit,role,buttons="")=>`<li class="v39-expedition-unit">${unitCard(unit,role,role==="先発"||role==="控え")}${buttons?'<div class="v39-expedition-unit-actions">'+buttons+'</div>':""}</li>`;
   const partyLabel=(members)=>members.length?`編成${progress.activeParty+1} · ${members.length}体`:"出撃可能なユニットがいません";
   const leaderLabel=(members)=>members.length?`先発 ${esc(members[0].name)} Lv${esc(members[0].level)}`:"編成でユニットを追加してください";
 
@@ -110,11 +114,11 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",render
     const visibleUnits=unassignedOnly?units.filter(unit=>!ids.includes(unit.id)):units;
     return split(`<section class="v39-expedition-pane">${heading("出撃編成",ids.length+" / "+config.partyLimit+"体")}
       <div class="v39-expedition-presets" role="group" aria-label="編成パターン">${progress.parties.map((_,index)=>
-        `<button type="button" data-party="${index}" aria-pressed="${index===progress.activeParty}"${disabled(locked)}>編成${index+1}</button>`).join("")}</div>
+        `<button type="button" data-party="${index}" aria-pressed="${index===progress.activeParty}"${disabled(locked)} aria-label="編成${index+1}" title="編成${index+1}">${index+1}</button>`).join("")}</div>
       <ol class="v39-expedition-slots">${Array.from({length:config.partyLimit},(_,index)=>{
         const unit=byId.get(ids[index]), lead=unit&&unit.id===leader?.id;
         return `<li class="v39-expedition-slot"${lead?' data-leader-slot':""}>${unit
-          ?`<small>${role(unit)}</small><div>${renderPortrait(unit)}<span><strong>${esc(unit.name)}</strong><small>Lv${esc(unit.level)}</small></span></div>`
+          ?unitCard(unit,role(unit),lead)
           :`<small>枠 ${index+1}</small><strong>空き</strong>`}</li>`;
       }).join("")}</ol>
       <label class="v39-expedition-revival"><input type="checkbox" data-revival${progress.automaticRevival?" checked":""}${disabled(locked)}>帰還時自動復活</label></section>`,
@@ -124,8 +128,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",render
           <button type="button" data-filter="unassigned" aria-pressed="${unassignedOnly}">未編成</button></div>
         <ul class="v39-expedition-unit-list">${visibleUnits.map(unit=>{
           const assigned=ids.includes(unit.id);
-          const member=`<button type="button" data-member="${esc(unit.id)}"${disabled(locked||!assigned&&(dead(unit)||ids.length>=config.partyLimit))}>${assigned?"外す":"追加"}</button>`;
-          const first=assigned&&!dead(unit)&&unit.id!==leader?.id?`<button type="button" data-leader="${esc(unit.id)}"${disabled(locked)}>先発にする</button>`:"";
+          const member=renderV39IconButton({icon:assigned?"外す":"追加",label:assigned?"編成から外す":"編成に追加",attributes:`data-member="${esc(unit.id)}"${disabled(locked||!assigned&&(dead(unit)||ids.length>=config.partyLimit))}`});
+          const first=assigned&&!dead(unit)&&unit.id!==leader?.id?renderV39IconButton({icon:"先発",label:"先発にする",attributes:`data-leader="${esc(unit.id)}"${disabled(locked)}`}):"";
           return unitRow(unit,role(unit),member+first);
         }).join("")||"<li>該当するユニットがいません。</li>"}</ul></section>`);
   }
