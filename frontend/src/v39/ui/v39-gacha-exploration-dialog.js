@@ -39,7 +39,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
   const heading=(label,count)=>`<h3 class="v39-expedition-heading">${label}<span class="v39-expedition-count">${count}</span></h3>`;
   const disabled=condition=>condition?" disabled":"";
   const unitCard=(unit,role,selected=false)=>renderV39UnitCard(unit,{layout:"tile",portrait:true,snapshot:true,interactive:false,showVitals:false,status:role,selected});
-  const unitRow=(unit,role,buttons="")=>`<li class="v39-expedition-unit">${unitCard(unit,role,role==="先発"||role==="控え")}${buttons?'<div class="v39-expedition-unit-actions">'+buttons+'</div>':""}</li>`;
+  const unitRow=(unit,role,buttons="",selected=false)=>`<li class="v39-expedition-unit">${unitCard(unit,role,selected)}${buttons?'<div class="v39-expedition-unit-actions">'+buttons+'</div>':""}</li>`;
   const partyLabel=(members)=>members.length?`編成${progress.activeParty+1} · ${members.length}体`:"出撃可能なユニットがいません";
   const leaderLabel=(members)=>members.length?`先発 ${esc(members[0].name)} Lv${esc(members[0].level)}`:"編成でユニットを追加してください";
 
@@ -130,7 +130,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
           const assigned=ids.includes(unit.id);
           const member=renderV39IconButton({icon:assigned?"外す":"追加",label:assigned?"編成から外す":"編成に追加",attributes:`data-member="${esc(unit.id)}"${disabled(locked||!assigned&&(dead(unit)||ids.length>=config.partyLimit))}`});
           const first=assigned&&!dead(unit)&&unit.id!==leader?.id?renderV39IconButton({icon:"先発",label:"先発にする",attributes:`data-leader="${esc(unit.id)}"${disabled(locked)}`}):"";
-          return unitRow(unit,role(unit),member+first);
+          return unitRow(unit,role(unit),member+first,assigned);
         }).join("")||"<li>該当するユニットがいません。</li>"}</ul></section>`);
   }
   function renderLoot() {
