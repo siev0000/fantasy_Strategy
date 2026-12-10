@@ -1,4 +1,4 @@
-const selector='.squad-card .squad-name';
+const selector='.squad-card .squad-name, .v39-unit-tile .v39-unit-tile-name';
 const tracked=new Set(),pending=new Set();
 const fittedRatios=new WeakMap();
 let scheduled=false,probe;
@@ -7,6 +7,18 @@ function schedule(label){
   if(label)pending.add(label);
   if(scheduled)return;
   scheduled=true;requestAnimationFrame(refresh);
+}
+// Vertical tiles use one line and a readable lower bound. Keep the horizontal
+// card's existing two-line fitting policy unchanged.
+function fitNameRatio(fits,minRatio=0){
+  if(fits(1))return 1;
+  if(minRatio>0&&!fits(minRatio))return minRatio;
+  let low=minRatio,high=1;
+  for(let step=0;step<14;step++){
+    const middle=(low+high)/2;
+    if(fits(middle))low=middle;else high=middle;
+  }
+  return low;
 }
 function refresh(){
   scheduled=false;
@@ -23,29 +35,25 @@ function refresh(){
     const style=getComputedStyle(label);
     return {label,width:label.getBoundingClientRect().width,text:label.textContent,
       size:parseFloat(style.fontSize),line:parseFloat(style.lineHeight),
+      singleLine:label.classList.contains('v39-unit-tile-name'),
       family:style.fontFamily,weight:style.fontWeight,spacing:style.letterSpacing,
       wordBreak:style.wordBreak,fontStyle:style.fontStyle};
   });
   for(const entry of entries){
     Object.assign(probe.style,{width:`${entry.width}px`,fontFamily:entry.family,fontWeight:entry.weight,
-      letterSpacing:entry.spacing,wordBreak:entry.wordBreak,fontStyle:entry.fontStyle});
+      letterSpacing:entry.spacing,wordBreak:entry.wordBreak,fontStyle:entry.fontStyle,
+      whiteSpace:entry.singleLine?'nowrap':'normal',overflowWrap:entry.singleLine?'normal':'anywhere'});
     probe.textContent=entry.text;
     const fits=ratio=>{
       probe.style.fontSize=`${entry.size*ratio}px`;
       probe.style.lineHeight=`${entry.line*ratio}px`;
-      return probe.getBoundingClientRect().height<=entry.line*ratio*2+0.1
+      return probe.getBoundingClientRect().height<=entry.line*ratio*(entry.singleLine?1:2)+0.1
         &&probe.scrollWidth<=entry.width+1;
     };
-    let ratio=1;
-    if(!fits(1)){
-      // Measure real wrapping, including Japanese punctuation, rather than character count.
-      let low=0,high=1;
-      for(let step=0;step<14;step++){
-        const middle=(low+high)/2;
-        if(fits(middle))low=middle;else high=middle;
-      }
-      ratio=low;
-    }
+    // Respect the user's base font setting; don't shrink below 75% or 10px.
+    // If it still overflows, CSS ellipsis preserves the fixed single-line height.
+    const minRatio=entry.singleLine?Math.min(1,Math.max(.75,10/entry.size)):0;
+    const ratio=fitNameRatio(fits,minRatio);
     entry.label.style.setProperty('--v39-name-fit',String(ratio));
     fittedRatios.set(entry.label,String(ratio));
   }
