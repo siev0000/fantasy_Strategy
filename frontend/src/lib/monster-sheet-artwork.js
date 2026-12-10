@@ -170,7 +170,11 @@ function resolveReferenceFromEnemy(enemy) {
   const fromSpawn = definitionIds.some(id=>id.startsWith("出現敵:")||monsterSheetReferenceByDefinitionId.has(id));
   for (const definitionId of definitionIds) {
     const reference = monsterSheetReferenceByDefinitionId.get(definitionId);
-    if (reference&&hasV39MonsterSheetFrame(reference)) return reference;
+    if (reference&&hasV39MonsterSheetFrame(reference)) {
+      // A named beast's confirmed sheet mapping supersedes legacy spawn image columns.
+      const namedBeast=resolveBeastArtworkReference({name:definitionId.split(':')[2]});
+      return !enemy?.undeadOrigin&&namedBeast&&hasV39MonsterSheetFrame(namedBeast) ? namedBeast : reference;
+    }
   }
   if(enemy?.fusionGrowth?.gachaAppearance){
     const gachaAppearance=resolveAnimalArtworkReference(enemy);
