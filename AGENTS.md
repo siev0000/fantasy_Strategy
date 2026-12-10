@@ -71,3 +71,29 @@ $old  = (Test-Path $file) ? ([IO.File]::ReadAllText($file,$enc)) : ''
 Write-Utf8NoBom -Path $file -Content ($old+\"`nYOUR_TEXT_HERE`n\")
 "'
 ```
+
+---
+
+## Render 連携・デプロイ運用
+
+Render の実設定を 2026-12-10（JST）に確認した記録。変更される可能性があるため、作業時は Render の実設定を再確認する。
+
+| 項目 | 設定 |
+| --- | --- |
+| GitHub | https://github.com/siev0000/fantasy_Strategy |
+| Render サービス名 | `fantasy_Strategy` |
+| 公開 URL（Render 設定値） | https://fantasy-strategy.onrender.com |
+| デプロイ対象ブランチ | `ui/mobile-responsive-port-20260912` |
+| 自動デプロイ | On Commit（対象ブランチへのコミット） |
+| サービス種別・ランタイム | Web Service / Node.js |
+| プラン・リージョン | Free / Singapore |
+| ビルドコマンド | `npm ci && npm run build:front` |
+| 起動コマンド | `node server.js` |
+| HTTP ヘルスチェックパス | `/health` |
+
+- 公開・デプロイ・障害調査時は、このリポジトリに対応する Render サービス名と公開 URL を照合し、対象ブランチ・自動デプロイ設定を再確認する。
+- `main` への変更だけでは、このサービスの自動デプロイ対象にならない。公開反映が必要な場合は対象ブランチとの差分を確認し、無断でマージ・ブランチ変更をしない。
+- 文書のみの変更でデプロイ不要の場合は、コミットメッセージに `[skip render]` を付ける。
+- GitHub の変更完了と Render の公開反映完了を区別する。必要に応じて最新デプロイの状態・対象コミット・エラーログ・公開 URL の応答を確認し、未確認事項は明記する。
+- 手動デプロイ、再起動、環境変数・プラン・サービス設定の変更はユーザーの明示的な指示なしに実行しない。
+- API キー、トークン、接続文字列、環境変数の秘密値等をリポジトリに記載しない。
