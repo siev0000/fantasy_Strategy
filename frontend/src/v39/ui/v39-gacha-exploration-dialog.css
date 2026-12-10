@@ -18,7 +18,7 @@
   font-size: var(--font-body, 15px);
   overflow: hidden;
 }
-.v39-gacha-expedition:not([data-view="loot"]) {
+.v39-gacha-expedition {
   width: 100%;
   height: 100dvh;
   max-width: none;
@@ -240,3 +240,22 @@
 .v39-expedition-pane .v39-unit-tile .v39-card-vital-value { font-size:var(--font-compact,11px)!important; }
 .v39-expedition-unit-list > li:not(.v39-expedition-unit) { grid-column:1/-1; }
 .v39-expedition-pane { padding:6px; gap:6px; }
+
+/* Inventory uses the shared equipment tiles and a separate comparison view. */
+.v39-loot-overview { min-height:100%; box-sizing:border-box; }
+.v39-loot-filters { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
+.v39-loot-filters select { flex:1 1 100px; min-width:0; max-width:100%; font-size:var(--font-compact,12px); }
+.v39-loot-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:5px; align-content:start; }
+.v39-gacha-expedition .v39-loot-grid .v39-equip-tile { position:relative; display:grid; justify-items:center; align-content:start; min-width:0; min-height:76px; padding:4px; gap:2px; }
+.v39-loot-grid .v39-equip-icon { width:40px; height:40px; display:grid; place-items:center; }
+.v39-loot-grid .v39-equip-icon img { width:100%; height:100%; object-fit:contain; }
+.v39-loot-grid .v39-equip-tile-name { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--font-compact,12px); }
+.v39-loot-grid .v39-equip-count { position:absolute; top:3px; right:3px; font-size:var(--font-compact,12px); }
+.v39-loot-grid .v39-equip-tile-badges { align-self:start; justify-self:start; }
+.v39-loot-grid > p { grid-column:1/-1; }
+.v39-loot-recipes,.v39-loot-equipped { list-style:none; padding:0; display:grid; gap:6px; }
+.v39-loot-recipes li { padding:6px; border:1px solid var(--exp-border); border-radius:5px; }
+.v39-loot-equipped button { display:grid; width:100%; text-align:start; }
+.v39-change-comparison .v39-equipment-display-row { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.v39-change-comparison .v39-expedition-pills { flex-wrap:wrap; margin:4px 0; }
+.v39-change-comparison > p { margin:4px 0; }
