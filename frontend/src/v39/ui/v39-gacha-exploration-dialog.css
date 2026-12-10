@@ -245,7 +245,16 @@
 }
 .v39-gacha-expedition[data-editing="true"] .v39-gacha-expedition-actions { flex-direction:column; align-items:stretch; gap:3px; padding:4px 8px; min-height:0; }
 .v39-change-footer-buttons { display:flex; gap:6px; justify-content:flex-end; align-items:center; }
-.v39-change-footer-buttons .v39-icon-button { min-width:40px; min-height:40px; }
+.v39-change-footer-buttons .v39-icon-button { min-width:0; min-height:40px; padding:4px 6px; gap:3px; }
+.v39-gacha-expedition .v39-compact-header .v39-gacha-expedition-tabs button.v39-icon-button {
+  width:auto; grid-auto-flow:column; gap:5px; padding-inline:7px;
+}
+.v39-expedition-rewards { list-style:none; padding:0; }
+.v39-expedition-rewards li { display:flex; justify-content:space-between; padding:8px 4px; border-bottom:1px solid var(--exp-border); }
+@media (max-width:400px) {
+  .v39-gacha-expedition-tabs button > [aria-hidden], .v39-change-footer-buttons .v39-icon-button > [aria-hidden] { display:none; }
+  .v39-gacha-expedition .v39-icon-label { font-size:var(--font-secondary,13px); }
+}
 .v39-change-footer-buttons .v39-expedition-primary { flex:1; }
 .v39-change-reason { overflow-wrap:anywhere; }
 @media (min-width:780px) and (orientation:landscape) {
@@ -275,11 +284,7 @@
 .v39-change-comparison .v39-expedition-pills { flex-wrap:wrap; margin:4px 0; }
 .v39-change-comparison > p { margin:4px 0; }
 
-/* Destination selection gets the larger pane; only the pre-scout layout
-   changes. Encounter, party and inventory keep their existing layouts. */
-.v39-expedition-search-layout { grid-template-rows:minmax(0,1fr) minmax(0,auto); }
 .v39-expedition-search-layout > .v39-expedition-choices { min-height:0; }
-.v39-expedition-search-layout > .v39-expedition-summary { max-height:38dvh; box-sizing:border-box; }
 .v39-expedition-search-layout .v39-expedition-pills { gap:4px; }
 .v39-expedition-search-layout .v39-expedition-pills button { flex:1; min-width:0; min-height:36px; }
 .v39-expedition-search-layout .v39-expedition-region-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
@@ -297,8 +302,4 @@
 .v39-expedition-search-layout .v39-expedition-party-summary button { flex:0 0 auto; min-height:36px; padding:3px 6px; font-size:var(--font-secondary,13px); }
 @media (max-width:380px) {
   .v39-expedition-search-layout .v39-expedition-region-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
-}
-@media (min-width:780px) and (orientation:landscape) {
-  .v39-expedition-search-layout { grid-template-columns:minmax(0,2fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
-  .v39-expedition-search-layout > .v39-expedition-summary { max-height:none; }
 }

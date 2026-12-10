@@ -144,8 +144,15 @@ function renderRecipePicker(host,state,recipes,check){
   const testMaterials=session.source?.testMaterials;
   const materials=getV39FusionMaterials(check.faction).filter(unit=>
     !inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode).length);
+  const ownedCounts=new Map();
   const rows=recipes.map(recipe=>{
-    const requirements=recipe.requirements.filter(Boolean).map(row=>`${row.name} ×${row.count}`).join('、');
+    const requirements=recipe.requirements.filter(Boolean).map(({name,count})=>{
+      if(!session.source)return `${name} ×${count}`;
+      if(!ownedCounts.has(name)){
+        ownedCounts.set(name,materials.filter(unit=>matchV39FusionMaterialRequirement(unit,name)).length);
+      }
+      return `${name} ×${count}（所持${ownedCounts.get(name)}体）`;
+    }).join('、');
     const testOnly=['テスト専用','候補','未定'].includes(recipe.状態);
     const hidden=unknownResult(check,v39FusionResultKey(recipe.合成結果));
     return {
@@ -172,7 +179,7 @@ function renderRecipePicker(host,state,recipes,check){
       `<button type="button" data-fusion-test-preset="${esc(id)}">${esc(label)}</button>`).join('')}</div>
     <output role="status">${esc(session.message)}</output></details>`:'';
   updateV39RetainedMarkup(host,renderV39ItemListScreen3({
-    title:session.source?'1 メインを選ぶ':'合成レシピを選ぶ',titleId:'fusion-recipe-title',
+    title:session.source?'合体先・強化する個体を選ぶ':'合成レシピを選ぶ',titleId:'fusion-recipe-title',
     closeAction:{attribute:'data-fusion-recipe-back',label:session.recipeId||session.source?'戻る':'閉じる'},
     recipes:rows,recipeAttribute:'data-fusion-pick-recipe',controls:fusionKindTabs()+presetControls,emptyText:'選べるレシピがありません。'
   }),{preserveDetails:section=>section.matches('.fusion-test-materials')});
@@ -317,14 +324,14 @@ function render(){
       const unit=units.find(row=>row.id===session.materialIds[index]);
       return unit?renderV39UnitCard(unit,{interactive:false,portrait:true,snapshot:!!session.source,collapseUnselected:false,
         name:`${unit.soulStored?'魂 · ':unit.facilityStored?'格納 · ':''}${unit.name}`,dead:unit.soulStored,
-        position:unit.soulStored?'魂 / 合成専用':unit.facilityStored?`${unit.facilityStored.name} (${unit.facilityStored.tileKey})`:undefined}):'';
+        position:session.source?'選択済み':unit.soulStored?'魂 / 合成専用':unit.facilityStored?`${unit.facilityStored.name} (${unit.facilityStored.tileKey})`:undefined}):'';
     })()
   }));
   const rows=candidates.map(unit=>({
     id:unit.id,reason:candidateReasons(state,check,unit)[0],
     content:renderV39UnitCard(unit,{attribute:'data-fusion-candidate',portrait:true,snapshot:!!session.source,selected:unit.id===session.candidateId,
       name:`${unit.soulStored?'魂 · ':unit.facilityStored?'格納 · ':''}${unit.name}`,dead:unit.soulStored,
-      position:unit.soulStored?'魂 / 合成専用':unit.facilityStored?`${unit.facilityStored.name} (${unit.facilityStored.tileKey})`:undefined})
+      position:session.source?(unit.id===session.candidateId?'選択中':'素材候補'):unit.soulStored?'魂 / 合成専用':unit.facilityStored?`${unit.facilityStored.name} (${unit.facilityStored.tileKey})`:undefined})
   }));
   const actions=session.created
     ? [{attribute:'data-fusion-done',label:session.animating?'演出をスキップ':'閉じる'},{attribute:'data-fusion-next',label:'続けて合成'}]

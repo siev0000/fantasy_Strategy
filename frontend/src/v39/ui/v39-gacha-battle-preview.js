@@ -17,7 +17,9 @@ import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
 
 import {pathTo} from "../unit/v39-unit-movement.js";
 import {renderV39BasicActionOption} from "../unit/v39-basic-action-navigation.js";
-import {renderV39ScreenIcon} from "./v39-screen-icons.js";
+import {renderV39CompactHeader} from "./v39-screen-layout.js";
+import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
+import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
 import {createV39GachaGroundEditor,groundEditorMarkup} from "./v39-gacha-ground-editor.js";
 
 const fieldImages=import.meta.glob("../../../../assets/images/background/*_{地面,背景,設置物1,設置物2,天候}.{webp,png,jpg,jpeg,avif}",{
@@ -77,13 +79,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   panel.className="v39-gacha-view v39-gacha-battle-view";
   panel.innerHTML=`
     <section class="v39-gacha-field v39-gacha-battle-field">
-      <header class="v39-gacha-battle-header">
-        <h2>${round?`第${round}戦 / ${totalRounds}`:"バトル"}</h2>
-        <div class="v39-gacha-battle-header-controls">
+      ${renderV39CompactHeader({
+        title:round?`第${round}戦 / ${totalRounds}`:"バトル",
+        trailing:`<div class="v39-gacha-battle-header-controls">
           <button type="button" data-v39-battle-log-open aria-controls="v39-gacha-battle-history" aria-expanded="false">ログ</button>
-          <button type="button" data-v39-battle-settings-open aria-label="戦場設定" aria-haspopup="dialog">⚙</button>
-        </div>
-      </header>
+          ${renderV39IconButton({icon:"設定",label:"戦場設定",fallback:"⚙",attributes:'data-v39-battle-settings-open aria-haspopup="dialog"'})}
+        </div>`,
+        helpTitle:"バトル",help:V39_SCREEN_HELP_COPY.gachaBattle
+      })}
       <div class="v39-gacha-battle-hud">
         ${["味方","敵"].map((label,side)=>`${side?'<span class="v39-gacha-battle-vs">VS</span>':''}
         <section class="v39-gacha-battle-hud-unit" aria-label="${label}" data-v39-gacha-hud-side="${side}">

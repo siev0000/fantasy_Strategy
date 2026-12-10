@@ -16,7 +16,7 @@ import {renderV39AnimalArmyControls,openV39AnimalArmyEditor} from './v39-animal-
 import {renderV39UnitHeading} from './v39-unit-heading.js';
 import {mountV39UnitCreatePanel} from './v39-unit-create-ui.js';
 import {isV39TerritoryUnitGuideActive,renderV39TerritoryUnitListGuide} from '../world/v39-operation-plan-ui.js';
-import {renderV39CompactHeader,renderV39TwoPanes} from '../ui/v39-screen-layout.js';
+import {renderV39TwoPanes} from '../ui/v39-screen-layout.js';
 
 let activeTab = "character";
 let selectedId = "";
@@ -259,11 +259,10 @@ function renderRoster(body) {
   rosterView.selectedId=selected?.id??"";
   if(!rosterView.initialized||!body.querySelector(".v39-roster-layout")){
     renderedMarkup.delete(body);
-    updateMarkup(body,`${renderV39CompactHeader({
-      title:"所持ユニット",titleAttributes:'data-v39-roster-count'
-    })}${renderV39TwoPanes('<div class="list-pane" data-v39-list-pane aria-label="所持ユニット一覧"></div>',
+    updateMarkup(body,renderV39TwoPanes(
+      '<div class="list-pane" data-v39-list-pane aria-label="所持ユニット一覧"></div>',
       '<div class="v39-roster-detail-host" data-v39-detail-pane aria-label="ユニット詳細"></div>',
-      {className:"v39-roster-layout"})}`);
+      {className:"v39-roster-layout"}));
     rosterView.initialized=true;
   }
   const layout=body.querySelector(".v39-roster-layout");
@@ -271,7 +270,13 @@ function renderRoster(body) {
   const host=layout.querySelector("[data-v39-detail-pane]");
   const entries=visible.map(unit=>[`roster:${unit.id}`,renderV39UnitCard(unit,{
     character:true,portrait:true,snapshot:true,selected:unit===selected,collapseUnselected:false,
-    position:unit.gachaRarity==null?"合体":unit.raceOnly?`★${unit.gachaRarity}`:`★${unit.gachaRarity} ${unit.className}`
+    dead:isDead(unit),
+    position:[
+      unit.gachaRarity==null?"合体":`★${unit.gachaRarity}`,
+      isDead(unit)?"戦闘不能":"",
+      unit===selected?"選択中":"",
+      unit.raceOnly?"":unit.className
+    ].filter(Boolean).join(" · ")
   })]);
   if(!entries.length)entries.push(["empty",'<div class="char-row">所持ユニットがいません。</div>']);
   updateList(list,entries);
@@ -287,7 +292,6 @@ function renderRoster(body) {
     const panel=host.querySelector(".v39-char-detail-scroll");
     if(panel)panel.scrollTop=0;
   }else updateDetailPanel(host,markup,true);
-  body.querySelector("[data-v39-roster-count]").textContent=`所持ユニット ${visible.length}体`;
   return true;
 }
 
@@ -385,6 +389,8 @@ function openCharacterModal(options={}) {
   if (!(modal instanceof HTMLElement)) return false;
   rosterView=Array.isArray(options.roster)
     ? {units:options.roster,selectedId:options.roster[0]?.id,tab:"status",skillName:"",initialized:false} : null;
+  const heading=modal.querySelector(".modal-head h2");
+  if(heading)heading.textContent=rosterView?`ユニット一覧 ${rosterView.units.length}体`:"ユニット一覧";
   if(rosterView){
     const settlement=modal.querySelector("#v39-create-settlement-host");
     if(settlement)settlement.hidden=true;
@@ -439,23 +445,17 @@ function installStyles() {
     #v39-character-create-host .v39-unit-create-panel footer{padding:4px 3px}
     #characterModal .modal-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;gap:4px}
     #characterModal .modal-tabs button{flex:0 0 auto;white-space:nowrap}
-    #characterModal .modal-body:has(.v39-char-squad-toolbar[hidden]),#characterModal .modal-body:has(.v39-roster-layout){grid-template-rows:auto minmax(0,1fr)}
-    #characterModal .v39-roster-layout .list-pane{overscroll-behavior:contain;min-height:0}
-    @media (max-width:779.98px), (orientation:portrait) {
-      #characterModal .v39-roster-layout .list-pane{
-        display:grid;
-        grid-template-columns:repeat(2,minmax(0,1fr));
-        align-content:start;
-      }
-      #characterModal .v39-roster-layout .list-pane > .char-row{grid-column:1/-1}
+    #characterModal .modal-body:has(.v39-char-squad-toolbar[hidden]){grid-template-rows:auto minmax(0,1fr)}
+    #characterModal .modal-body:has(.v39-roster-layout){grid-template-rows:minmax(0,1fr)}
+    #characterModal .v39-roster-layout .list-pane{
+      min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
     }
+    #characterModal .v39-roster-layout .list-pane > .char-row{grid-column:1/-1}
+    #characterModal .v39-roster-layout .squad-pos{white-space:normal;overflow-wrap:anywhere}
     #characterModal .v39-roster-detail-host{min-width:0;min-height:0;overflow:hidden}
-    @media (min-width:780px) and (orientation:landscape) {
-      #characterModal .v39-roster-layout{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
-    }
     #characterModal .v39-roster-detail-host .squad-pos:empty{display:none}
     #characterModal .v39-roster-layout .v39-char-unit-detail{padding:5px;box-sizing:border-box;min-width:0}
-    #characterModal .modal-body:has(.v39-roster-layout)>.v39-compact-header{min-height:38px;padding:2px 4px}
     #characterModal .v39-roster-layout .v39-char-unit-row{box-sizing:border-box;min-width:0}
     #characterModal .v39-roster-layout .v39-char-unit-row:focus-visible{outline:2px dashed #fff;outline-offset:-3px}
     #characterModal .v39-char-detail-scroll{height:100%;overflow:auto;padding:8px}
