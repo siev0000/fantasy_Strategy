@@ -481,7 +481,7 @@ export function openV39GachaScreen() {
   });
   function openBaseDialog(initialTab){
     if(reveal||battle||pendingReward)return;
-    openV39GachaExplorationDialog(screen,{initialTab,renderFighter:renderResultCard,
+    openV39GachaExplorationDialog(screen,{initialTab,renderPortrait:renderUnitPortrait,
       progress:exploration,units,save:()=>{save();setRevealControls(false);},
       updateUnits(next){units=next;save();render();},
       start(){
