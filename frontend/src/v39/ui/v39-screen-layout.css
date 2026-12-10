@@ -27,3 +27,16 @@
 @media (min-width:780px) and (orientation:landscape) {
   .v39-change-layout { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
 }
+
+/* List/detail navigation: one pane on narrow or portrait screens, both on
+   wide landscape screens. Callers retain selection, scroll and focus. */
+.v39-list-detail { grid-template-rows:minmax(0,1fr); }
+.v39-list-detail-back[hidden] { display:none!important; }
+@media (max-width:779.98px), (orientation:portrait) {
+  .v39-list-detail[data-view="list"] > [data-v39-detail-pane],
+  .v39-list-detail[data-view="detail"] > [data-v39-list-pane] { display:none!important; }
+}
+@media (min-width:780px) and (orientation:landscape) {
+  .v39-list-detail { grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
+  .v39-list-detail-back { display:none!important; }
+}

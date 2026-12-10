@@ -16,6 +16,8 @@ import {renderV39AnimalArmyControls,openV39AnimalArmyEditor} from './v39-animal-
 import {renderV39UnitHeading} from './v39-unit-heading.js';
 import {mountV39UnitCreatePanel} from './v39-unit-create-ui.js';
 import {isV39TerritoryUnitGuideActive,renderV39TerritoryUnitListGuide} from '../world/v39-operation-plan-ui.js';
+import {renderV39CompactHeader,renderV39TwoPanes} from '../ui/v39-screen-layout.js';
+import {renderV39IconButton} from '../ui/v39-screen-icons.js';
 
 let activeTab = "character";
 let selectedId = "";
@@ -251,23 +253,84 @@ function squadDetail(squad, current) {
   return `<div class="v39-char-squad-detail">${unitDetail(member,current)}</div>`;
 }
 
+// The roster is read-only. Keep the existing card/detail renderers and keep
+// navigation state local to this modal, not in the game's save data.
+function renderRoster(body) {
+  const visible=rosterView.units;
+  const selected=visible.find(unit=>unit.id===rosterView.selectedId)||visible[0];
+  rosterView.selectedId=selected?.id??"";
+  if(!selected)rosterView.view="list";
+  if(!rosterView.initialized||!body.querySelector(".v39-roster-layout")){
+    renderedMarkup.delete(body);
+    updateMarkup(body,`${renderV39CompactHeader({
+      title:"所持ユニット",titleAttributes:'data-v39-roster-count',
+      leading:renderV39IconButton({icon:"戻る",label:"ユニット一覧へ戻る",className:"v39-list-detail-back",attributes:'data-v39-roster-back hidden'})
+    })}${renderV39TwoPanes('<div class="list-pane" data-v39-list-pane aria-label="所持ユニット一覧"></div>',
+      '<div class="v39-roster-detail-host" data-v39-detail-pane aria-label="ユニット詳細"></div>',
+      {className:"v39-list-detail v39-roster-layout"})}`);
+    rosterView.initialized=true;
+  }
+  const layout=body.querySelector(".v39-roster-layout");
+  const list=layout.querySelector("[data-v39-list-pane]");
+  const host=layout.querySelector("[data-v39-detail-pane]");
+  const entries=visible.map(unit=>[`roster:${unit.id}`,renderV39UnitCard(unit,{
+    character:true,portrait:true,snapshot:true,selected:unit===selected,collapseUnselected:false,
+    position:unit.gachaRarity==null?"合体":unit.raceOnly?`★${unit.gachaRarity}`:`★${unit.gachaRarity} ${unit.className}`
+  })]);
+  if(!entries.length)entries.push(["empty",'<div class="char-row">所持ユニットがいません。</div>']);
+  updateList(list,entries);
+  for(const row of list.querySelectorAll("[data-v39-character-row]")){
+    row.setAttribute("aria-pressed",String(row.dataset.v39CharacterRow===rosterView.selectedId));
+  }
+  const key=JSON.stringify([rosterView.selectedId,rosterView.tab]);
+  const markup=unitDetail(selected,null);
+  if(host.dataset.detailKey!==key){
+    renderedMarkup.delete(host);
+    updateMarkup(host,markup);
+    host.dataset.detailKey=key;
+    const panel=host.querySelector(".v39-char-detail-scroll");
+    if(panel)panel.scrollTop=0;
+  }else updateDetailPanel(host,markup,true);
+  body.querySelector("[data-v39-roster-count]").textContent=`所持ユニット ${visible.length}体`;
+  body.querySelector("[data-v39-roster-back]").hidden=rosterView.view!=="detail";
+  layout.dataset.view=rosterView.view;
+  return true;
+}
+
+function selectRosterUnit(row){
+  const id=text(row.dataset.v39CharacterRow);
+  if(!rosterView?.units.some(unit=>unit.id===id))return;
+  const list=row.closest("[data-v39-list-pane]");
+  if(!list)return;
+  rosterView.listScroll=list.scrollTop;
+  rosterView.selectedId=id;
+  rosterView.skillName="";
+  rosterView.view="detail";
+  render();
+  // On wide layouts the back button is hidden and the selected row keeps focus.
+  const back=document.querySelector("#characterModal [data-v39-roster-back]");
+  if(back?.getClientRects().length)back.focus({preventScroll:true});
+}
+
+function returnRosterList(){
+  if(!rosterView)return;
+  rosterView.view="list";
+  render();
+  const list=document.querySelector("#characterModal .v39-roster-layout [data-v39-list-pane]");
+  if(!list)return;
+  list.scrollTop=rosterView.listScroll;
+  [...list.querySelectorAll("[data-v39-character-row]")]
+    .find(row=>row.dataset.v39CharacterRow===rosterView.selectedId)?.focus({preventScroll:true});
+  list.scrollTop=rosterView.listScroll;
+}
+
 function render({preserveDrafts=true} = {}) {
   if (pendingRender) cancelAnimationFrame(pendingRender);
   pendingRender = 0;
   const modal = document.getElementById("characterModal");
   const body = modal?.querySelector(".modal-body");
   if (!(body instanceof HTMLElement)) return false;
-  if(rosterView){
-    const visible=rosterView.units;
-    const selected=visible.find(unit=>unit.id===rosterView.selectedId)||visible[0];
-    const list=visible.map(unit=>renderV39UnitCard(unit,{
-      character:true,portrait:true,snapshot:true,selected:unit===selected,collapseUnselected:false,
-      position:unit.gachaRarity==null?"合体":unit.raceOnly?`★${unit.gachaRarity}`:`★${unit.gachaRarity} ${unit.className}`
-    })).join("");
-    updateMarkup(body,`<div class="v39-char-modal-nav"><p class="v39-char-note">ガチャ結果 ${visible.length}体</p></div>
-      <div class="character-layout"><div class="list-pane">${list}</div>${unitDetail(selected,null)}</div>`);
-    return true;
-  }
+  if(rosterView)return renderRoster(body);
   const current = faction();
   if (!current) {
     updateMarkup(body, '<div class="detail-pane v39-char-empty-panel"><p class="v39-char-empty">ゲーム開始後にキャラクター情報を表示します。</p></div>');
@@ -346,7 +409,7 @@ function openCharacterModal(options={}) {
   const modal = document.getElementById("characterModal");
   if (!(modal instanceof HTMLElement)) return false;
   rosterView=Array.isArray(options.roster)
-    ? {units:options.roster,selectedId:options.roster[0]?.id,tab:"status",skillName:""} : null;
+    ? {units:options.roster,selectedId:options.roster[0]?.id,tab:"status",skillName:"",view:"list",listScroll:0,initialized:false} : null;
   if(rosterView){
     const settlement=modal.querySelector("#v39-create-settlement-host");
     if(settlement)settlement.hidden=true;
@@ -401,7 +464,13 @@ function installStyles() {
     #v39-character-create-host .v39-unit-create-panel footer{padding:4px 3px}
     #characterModal .modal-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;gap:4px}
     #characterModal .modal-tabs button{flex:0 0 auto;white-space:nowrap}
-    #characterModal .modal-body:has(.v39-char-squad-toolbar[hidden]){grid-template-rows:auto minmax(0,1fr)}
+    #characterModal .modal-body:has(.v39-char-squad-toolbar[hidden]),#characterModal .modal-body:has(.v39-roster-layout){grid-template-rows:auto minmax(0,1fr)}
+    #characterModal .v39-roster-layout .list-pane{overscroll-behavior:contain;min-height:0}
+    #characterModal .v39-roster-detail-host{min-width:0;min-height:0;overflow:hidden}
+    #characterModal .v39-roster-layout .v39-char-unit-detail{padding:5px;box-sizing:border-box;min-width:0}
+    #characterModal .modal-body:has(.v39-roster-layout)>.v39-compact-header{min-height:38px;padding:2px 4px}
+    #characterModal .v39-roster-layout .v39-char-unit-row{box-sizing:border-box}
+    #characterModal .v39-roster-layout .v39-char-unit-row:focus-visible{outline:2px dashed #fff;outline-offset:-3px}
     #characterModal .v39-char-detail-scroll{height:100%;overflow:auto;padding:8px}
     #characterModal .v39-char-detail-scroll h4{margin:5px 0 7px}
     #v39ResistancePopover{position:fixed;z-index:100000;display:none;max-width:min(220px,calc(100vw - 24px));padding:5px 9px;border:1px solid rgba(112,144,153,.9);border-radius:6px;background:#0d171b;color:#eef7f6;box-shadow:0 5px 16px rgba(0,0,0,.36);font-size:var(--font-compact);font-weight:800;line-height:1.2;white-space:pre-line;pointer-events:none;transform:translate(-50%,-100%)}
@@ -549,6 +618,10 @@ function install() {
       pinnedResistanceElement = null;
       hideResistancePopover();
     }
+    if (rosterView&&element?.closest("#characterModal [data-v39-roster-back]")) {
+      returnRosterList();
+      return;
+    }
     if (element?.closest('[data-open="character"]')) {
       const guided=element.closest('#v39-squad-main')&&isV39TerritoryUnitGuideActive();
       window.setTimeout(() => openCharacterModal(guided ? {tab:'character'} : {}), 0);
@@ -615,9 +688,7 @@ function install() {
     const row = element?.closest("[data-v39-character-row]");
     if (row) {
       if(rosterView){
-        rosterView.selectedId=text(row.dataset.v39CharacterRow);
-        rosterView.skillName="";
-        render();
+        if(row.closest("#characterModal .v39-roster-layout"))selectRosterUnit(row);
         return;
       }
       selectedId = text(row.dataset.v39CharacterRow);
