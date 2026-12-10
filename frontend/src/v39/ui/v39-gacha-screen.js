@@ -88,6 +88,9 @@ function setRevealControls(revealing) {
   const page=screen.querySelector("[data-v39-gacha-setup]").dataset.page;
   for(const panel of screen.querySelectorAll("[data-v39-gacha-page]"))
     panel.hidden=!panel.dataset.v39GachaPage.split(" ").includes(page);
+  const field=screen.querySelector(".v39-gacha-field");
+  if(page==="base")field.tabIndex=0;
+  else field.removeAttribute("tabindex");
   const selecting=page==="starter"||page==="ticket";
   const result=screen.querySelector("[data-v39-gacha-results]");
   result.inert=revealing;
@@ -144,7 +147,7 @@ function setRevealControls(revealing) {
     const leader=party[0];
     screen.querySelector("[data-v39-gacha-leader]").innerHTML=leader?renderUnitPortrait(leader):"";
     screen.querySelector("[data-v39-gacha-party-summary]").textContent=leader
-      ? `編成${exploration.activeParty+1} · 先発 ${leader.name} · ${party.length}体`:"出撃ユニットを編成してください。";
+      ? `編成${exploration.activeParty+1} · 先発 ${leader.name} Lv${leader.level} · ${party.length}体`:"出撃ユニットを編成してください。";
   }
   screen.querySelector("[data-v39-gacha-abandon]").hidden=!battle||!!pendingReward||battle.kind==="exploration";
   screen.querySelector("[data-v39-gacha-reward]").hidden=!pendingReward||!!battle;
@@ -307,14 +310,14 @@ export function openV39GachaScreen() {
   screen.setAttribute("aria-label","ガチャバトル");
   screen.innerHTML=`
     <div class="v39-gacha-view" data-v39-gacha-setup>
-    <section class="v39-gacha-field">
-      <header class="v39-gacha-base-header">
+    <header class="v39-gacha-base-header v39-gacha-setup-header">
         <button type="button" data-v39-gacha-up hidden>拠点へ</button>
         <h2 data-v39-gacha-heading></h2>
         <div class="v39-gacha-wallet">チケット <strong data-v39-gacha-wallet></strong></div>
         <button type="button" data-v39-gacha-save>セーブ</button>
         <button type="button" data-v39-gacha-back>タイトルへ</button>
-      </header>
+    </header>
+    <section class="v39-gacha-field" aria-label="ガチャバトルの表示">
       <section class="v39-gacha-box-screen" data-v39-gacha-page="starter ticket">
         <nav class="v39-gacha-box-tabs" aria-label="排出ボックス">${V39_GACHA_EXPLORATION.drawBoxes.map(box=>
           `<button type="button" data-v39-gacha-box="${escapeHtml(box.id)}" aria-pressed="false">${escapeHtml(box.label)}</button>`).join("")}</nav>
@@ -342,11 +345,11 @@ export function openV39GachaScreen() {
         <button type="button" class="v39-gacha-primary v39-gacha-wide" data-v39-gacha-ticket-done hidden>拠点に戻る</button>
       </div>
       <nav class="v39-gacha-actions v39-gacha-base-actions" data-v39-gacha-page="base" aria-label="拠点の操作">
+        <button type="button" data-v39-gacha-base-dialog="party">編成</button>
         <button type="button" class="v39-gacha-primary" data-v39-gacha-explore>探索先を選ぶ</button>
         <button type="button" class="v39-gacha-wide" data-v39-gacha-battle></button>
         <button type="button" class="v39-gacha-primary v39-gacha-wide" data-v39-gacha-reward hidden>報酬を受け取る</button>
         <button type="button" class="v39-gacha-wide" data-v39-gacha-abandon hidden>勝ち抜き戦をやめる</button>
-        <button type="button" data-v39-gacha-base-dialog="party">編成</button>
         <button type="button" data-v39-gacha-fusion>合体</button>
         <button type="button" data-v39-gacha-open-ticket>ガチャ</button>
         <button type="button" data-v39-gacha-list>ユニット一覧</button>

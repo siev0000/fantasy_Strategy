@@ -118,11 +118,11 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",render
           :`<small>枠 ${index+1}</small><strong>空き</strong>`}</li>`;
       }).join("")}</ol>
       <label class="v39-expedition-revival"><input type="checkbox" data-revival${progress.automaticRevival?" checked":""}${disabled(locked)}>帰還時自動復活</label></section>`,
-      `<section class="v39-expedition-pane v39-expedition-owned">${heading("所持ユニット",units.length+"体")}
+      `<section class="v39-expedition-pane">${heading("所持ユニット",units.length+"体")}
         <div class="v39-expedition-pills" role="group" aria-label="所持ユニットの絞り込み">
           <button type="button" data-filter="all" aria-pressed="${!unassignedOnly}">すべて</button>
           <button type="button" data-filter="unassigned" aria-pressed="${unassignedOnly}">未編成</button></div>
-        <ul class="v39-expedition-unit-list" data-scroll-list>${visibleUnits.map(unit=>{
+        <ul class="v39-expedition-unit-list">${visibleUnits.map(unit=>{
           const assigned=ids.includes(unit.id);
           const member=`<button type="button" data-member="${esc(unit.id)}"${disabled(locked||!assigned&&(dead(unit)||ids.length>=config.partyLimit))}>${assigned?"外す":"追加"}</button>`;
           const first=assigned&&!dead(unit)&&unit.id!==leader?.id?`<button type="button" data-leader="${esc(unit.id)}"${disabled(locked)}>先発にする</button>`:"";
@@ -151,16 +151,19 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",render
     const search=page==="search", members=party();
     const active=document.activeElement;
     const focusKey=body.contains(active)?Object.entries(active.dataset)[0]:null;
-    const previousListTop=body.querySelector("[data-scroll-list]")?.scrollTop??0;
+    const previousPaneTops=reset?[]:Array.from(body.querySelectorAll(".v39-expedition-pane"),pane=>pane.scrollTop);
     dialog.dataset.view=page;
     title.textContent=search&&expedition?(encounter?"遭遇確認":"探索結果"):pageTitles[page];
     tabs.hidden=page==="loot"||!!expedition;
     tabs.querySelectorAll("[data-page]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.page===page)));
     body.innerHTML=page==="party"?renderParty():page==="loot"?renderLoot():renderSearch();
+    const panes=body.querySelectorAll(".v39-expedition-pane");
+    panes.forEach((pane,index)=>{
+      pane.tabIndex=0;
+      if(!reset)pane.scrollTop=previousPaneTops[index]??0;
+    });
     if(reset)body.scrollTop=0;
     else {
-      const list=body.querySelector("[data-scroll-list]");
-      if(list)list.scrollTop=previousListTop;
       if(focusKey){
         const [key,value]=focusKey;
         const target=[...body.querySelectorAll("button,input,select")].find(node=>!node.disabled&&node.dataset[key]===value);
@@ -225,7 +228,12 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",render
       unassignedOnly=button.dataset.filter==="unassigned";
       render();return;
     }
-    if(button.dataset.searchTab){searchTab=button.dataset.searchTab;render();body.scrollTop=0;return;}
+    if(button.dataset.searchTab){
+      searchTab=button.dataset.searchTab;
+      render({reset:true});
+      body.querySelector('[data-search-tab][aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
     if(button.dataset.region){
       region=button.dataset.region;
       depth=config.regions[region].min;
