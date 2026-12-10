@@ -16,14 +16,14 @@ export function renderV39EnchantmentMark(name, color) {
   return `<i title="${escapeHtml(name)}"${color ? ` style="--affix-color:${color}"` : ""}></i>`;
 }
 
-export function renderV39EquipmentTile(row, {selected, keyAttribute, showName = false, sortStat}) {
+export function renderV39EquipmentTile(row, {selected, keyAttribute, showName = false, sortStat, disabled = false}) {
   const {item,key,equippedCount} = row;
   const remaining = row.remainingCount ?? row.count;
   const rarity = getV39EquipmentRarity(item.quality);
   const {name,used,applied} = getV39EquipmentEnhancementDisplay(item);
   const label = `${name}${used ? ` +${used}` : ""} ${rarity.label} 在庫${remaining}${equippedCount ? ` 装備中${equippedCount}` : ""}${sortStat ? ` ${sortStat.label}` : ""}`;
   const count = `<span class="v39-equip-count" aria-hidden="true">${equippedCount ? "残" : ""}${remaining}</span>`;
-  return `<button type="button" class="v39-equip-tile" data-quality="${escapeHtml(rarity.key)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" aria-pressed="${selected}" ${keyAttribute}="${escapeHtml(key)}">
+  return `<button type="button" class="v39-equip-tile" data-quality="${escapeHtml(rarity.key)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" aria-pressed="${Boolean(selected)}" ${keyAttribute}="${escapeHtml(key)}"${disabled?" disabled":""}>
     <span class="v39-equip-tile-badges" aria-hidden="true">
       <span class="v39-equip-rank">${renderV39EquipmentRarityBadge(rarity.key)}</span>
       ${applied.length ? `<span class="v39-equip-enchantment-badges">
