@@ -10,3 +10,20 @@
 @media (min-width:780px) and (orientation:landscape) {
   .v39-two-panes { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); }
 }
+
+/* Selection-and-comparison layout: candidate list fills the remaining space;
+   comparison stays below it, without forcing equal pane heights. */
+.v39-change-layout { display:grid; grid-template-rows:minmax(0,1fr) auto; height:100%; min-height:0; min-width:0; gap:6px; }
+.v39-change-candidates { min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; }
+.v39-change-comparison { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; padding:6px; border:1px solid #45626e; border-radius:6px; background:#12262e; }
+.v39-change-pair { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:6px; align-items:center; }
+.v39-change-pair > div { min-width:0; display:grid; gap:2px; text-align:center; }
+.v39-change-pair > div > small { font-weight:bold; }
+.v39-change-metrics { width:100%; border-collapse:collapse; table-layout:fixed; font-size:var(--font-compact,12px); line-height:1.2; }
+.v39-change-metrics th,.v39-change-metrics td { padding:2px 4px; border-bottom:1px solid #34505b; text-align:end; overflow-wrap:anywhere; }
+.v39-change-metrics th:first-child { text-align:start; }
+.v39-change-metrics thead th { color:#b5c8cb; }
+.v39-change-placeholder { min-height:52px; display:grid; place-items:center; padding:4px; border:1px dashed #56717b; border-radius:6px; }
+@media (min-width:780px) and (orientation:landscape) {
+  .v39-change-layout { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+}
