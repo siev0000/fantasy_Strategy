@@ -257,12 +257,13 @@
 }
 .v39-unit-tile[data-rarity="3"] { --v39-tile-frame:linear-gradient(140deg,#ffe8a0,#ba8739); }
 .v39-unit-tile[data-rarity="4"] { --v39-tile-frame:linear-gradient(135deg,#ff93b6,#ffd680,#f3ee8c,#7de4c9,#78b9ff,#c4a5ff); }
-.v39-unit-tile.selected { outline:2px solid #9ce8f3; outline-offset:-2px; }
+
 .v39-unit-tile .v39-card-portrait { width:min(100%,156px); height:auto; aspect-ratio:1; justify-self:center; }
 .v39-unit-tile .v39-card-portrait-level { top:2px; left:2px; right:auto; bottom:auto; z-index:1; font-size:var(--font-compact,12px); }
 .v39-unit-tile .v39-card-portrait-level::before { content:"Lv"; }
 .v39-unit-tile-rarity { position:absolute; right:6px; top:6px; padding:1px 3px; border-radius:3px; background:#0b171ce6; color:#f5d48b; font-size:var(--font-compact,12px); }
-.v39-unit-tile-name,.v39-unit-tile-meta { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.v39-unit-tile-name,.v39-unit-tile-meta { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.v39-unit-tile-preview .v39-card-portrait { background:#334147; }
 .v39-unit-tile-name { font-size:var(--font-body,14px); }
 .v39-unit-tile-meta,.v39-unit-tile-status { font-size:var(--font-compact,12px); color:#b5c8cb; }
 .v39-unit-tile.dead .v39-card-portrait-image { filter:grayscale(1) brightness(.45); }
