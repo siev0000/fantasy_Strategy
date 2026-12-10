@@ -412,9 +412,6 @@
 .v39-gacha-base-header h2 { font-size:var(--font-body,14px); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .v39-gacha-base-header .v39-gacha-wallet { padding:2px 4px; gap:2px; }
 .v39-gacha-base-header .v39-icon-button, .v39-gacha-base-header .v39-screen-help-trigger { flex:0 0 auto; width:36px; min-width:36px; min-height:36px; padding:2px; }
-.v39-icon-button { display:inline-grid; place-items:center; line-height:1; font-size:1.2rem; }
-.v39-icon-button > span { display:inline-grid; place-items:center; }
-.v39-icon-button[hidden] { display:none; }
 .v39-gacha-box-tabs { grid-template-columns:repeat(auto-fit,minmax(min(100%,86px),1fr)); }
 .v39-gacha-box-tabs button { display:grid; justify-items:center; align-content:start; gap:3px; min-height:0; padding:5px; }
 .v39-gacha-box-tabs .v39-gacha-result-art { width:min(100%,84px); }
