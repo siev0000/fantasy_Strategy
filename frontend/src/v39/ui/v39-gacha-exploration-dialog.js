@@ -64,6 +64,9 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     const members=party();
     const partyInfo=`<div class="v39-expedition-party-summary"><div><strong>${partyLabel(members)}</strong><small>${leaderLabel(members)}</small></div>
       <button type="button" data-page="party">編成を確認</button></div>`;
+    // Reuse the independent panes, but prioritize destination selection over
+    // the compact read-only overview. The encounter retains equal panes.
+    const searchLayout=(choices,summary)=>renderV39TwoPanes(choices,summary,{className:"v39-expedition-split v39-expedition-search-layout"});
     const category=`<div class="v39-expedition-pills" role="group" aria-label="探索先の種類">
       <button type="button" class="v39-choice" data-search-tab="region" aria-pressed="${searchTab==="region"}">地域</button>
       <button type="button" class="v39-choice" data-search-tab="shrine" aria-pressed="${searchTab==="shrine"}">神域</button></div>`;
@@ -72,35 +75,38 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
         const max=config.regions[shrine.region].max;
         const open=progress.clearedDepths[shrine.region]>=max;
         const done=progress.shrines.includes(shrine.id);
-        return `<button type="button" data-shrine="${esc(shrine.id)}"${disabled(!open||!members.length)}><strong>${esc(shrine.name)}</strong>
-          <span>${esc(shrine.guardian)} Lv40${done?" · 攻略済み":""}</span>
-          <small>${open?`配下 Lv${config.shrineMinionLevel} ×${config.shrineMinionCount}`:`${esc(shrine.region)} 深度${max}の攻略で解放`}</small></button>`;
+        const image=regionPortraits.get(config.regions[shrine.region].terrain);
+        return `<button type="button" data-shrine="${esc(shrine.id)}"${disabled(!open||!members.length)}>${image?`<img src="${esc(image)}" alt="" loading="lazy">`:""}<strong>${esc(shrine.name)}</strong>
+          <span>${esc(shrine.guardian)} Lv40</span>
+          <small>${open?`配下 Lv${config.shrineMinionLevel} ×${config.shrineMinionCount}`:`${esc(shrine.region)} 深度${max}の攻略で解放`}</small>
+          <small>${done?"攻略済み":open?"解放済み":"未解放"}${open&&members.length?" · 遭遇確認へ":""}</small></button>`;
       }).join("");
-      return split(`<section class="v39-expedition-pane v39-expedition-summary"><h3>神域</h3>${partyInfo}</section>`,
-        `<section class="v39-expedition-pane v39-expedition-choices"><h3>探索先を選ぶ</h3>${category}
+      const clearedShrines=config.shrines.filter(shrine=>progress.shrines.includes(shrine.id)).length;
+      return searchLayout(`<section class="v39-expedition-pane v39-expedition-choices" aria-label="探索先の選択">${category}
           <div class="v39-expedition-shrines">${shrines}</div>
           ${progress.cleared?"<p>ゲームクリア</p>":progress.shrines.length>=config.shrines.length
-            ?`<button type="button" data-action="final"${disabled(!config.finalBoss||!members.length)}>最終決戦 Lv50</button>
-              ${config.finalBoss?"":"<p>最終決戦の敵編成は未設定です。</p>"}`:""}</section>`);
+            ?`<button type="button" data-action="final"${disabled(!config.finalBoss||!members.length)}>最終決戦 Lv50 · 遭遇確認へ</button>
+              ${config.finalBoss?"":"<p>最終決戦の敵編成は未設定です。</p>"}`:""}</section>`,
+        `<section class="v39-expedition-pane v39-expedition-summary" aria-label="探索概要">${heading("神域攻略",clearedShrines+" / "+config.shrines.length)}
+          ${partyInfo}</section>`);
     }
     const terrain=config.regions[region], [min,max,strong,minCount,maxCount]=config.depths[depth];
-    const art=regionPortraits.get(terrain.terrain), completed=progress.clearedDepths[region];
-    const summary=`<section class="v39-expedition-pane v39-expedition-summary">
-      <div class="v39-expedition-preview">${art?`<img src="${esc(art)}" alt="">`:""}
-        ${heading(esc(region),"深度"+depth)}<small>${completed==null?"未攻略":`深度${completed}まで攻略済み`}</small></div>
+    const completed=progress.clearedDepths[region];
+    const summary=`<section class="v39-expedition-pane v39-expedition-summary" aria-label="探索概要">
+      <div class="v39-expedition-summary-title">${heading(esc(region),"深度"+depth)}<small>${completed==null?"未攻略":`深度${completed}まで攻略済み`}</small></div>
       <dl class="v39-expedition-forecast"><div><dt>通常の敵</dt><dd>Lv${min}〜${max}</dd></div>
         <div><dt>強敵</dt><dd>Lv${strong}</dd></div><div><dt>敵の数</dt><dd>${minCount}〜${maxCount}体</dd></div></dl>
       ${partyInfo}</section>`;
-    const choices=`<section class="v39-expedition-pane v39-expedition-choices"><h3>探索先を選ぶ</h3>${category}
+    const choices=`<section class="v39-expedition-pane v39-expedition-choices" aria-label="探索先の選択">${category}
       <div class="v39-expedition-region-grid" role="group" aria-label="地域">${Object.entries(config.regions).map(([name,row])=>{
         const cleared=progress.clearedDepths[name], image=regionPortraits.get(row.terrain);
         return `<button type="button" class="v39-choice" data-region="${esc(name)}" aria-pressed="${name===region}">${image?`<img src="${esc(image)}" alt="" loading="lazy">`:""}<strong>${esc(name)}</strong>
-          <small>深度${row.min}〜${row.max}</small><small>${name===region?"選択中":cleared==null?"未攻略":`深度${cleared}済`}</small></button>`;
+          <small>深度${row.min}〜${row.max}</small><small>${name===region?"選択中 · ":""}${cleared==null?"未攻略":`深度${cleared}済`}</small></button>`;
       }).join("")}</div>
       <h3>${esc(region)}の深度</h3><div class="v39-expedition-depth" role="group" aria-label="深度">
         ${Array.from({length:terrain.max-terrain.min+1},(_,index)=>terrain.min+index).map(value=>
           `<button type="button" class="v39-choice" data-depth="${value}" aria-label="深度${value}" aria-pressed="${value===depth}">${value}</button>`).join("")}</div></section>`;
-    return split(summary,choices);
+    return searchLayout(choices,summary);
   }
 
   function renderParty() {
