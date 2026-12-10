@@ -53,37 +53,12 @@
   .v39-gacha-results { grid-template-columns:repeat(6,minmax(0,1fr)); }
 }
 .v39-gacha-slot { position:relative; min-width:0; }
-.v39-gacha-result-card {
-  --gacha-card-fill:#111f25;
-  --gacha-card-frame:linear-gradient(#64747c,#64747c);
-  position:relative; display:grid; width:100%; min-width:0;
-  grid-template-columns:minmax(0,1fr); gap:2px; padding:4px 4px 6px;
-  border:1px solid transparent; border-radius:9px; color:var(--text);
-  background:linear-gradient(var(--gacha-card-fill),var(--gacha-card-fill)) padding-box,
-    var(--gacha-card-frame) border-box;
-  text-align:center; line-height:1.25;
-}
-.v39-gacha-result-card[data-rarity="3"] { --gacha-card-frame:linear-gradient(140deg,#ffe8a0,#ba8739); }
-.v39-gacha-result-card[data-rarity="4"] {
-  --gacha-card-frame:linear-gradient(135deg,#ff93b6,#ffd680,#f3ee8c,#7de4c9,#78b9ff,#c4a5ff);
-}
 .v39-gacha-result-art {
   display:grid; place-items:center; justify-self:center; width:min(100%, 156px); aspect-ratio:1;
   background-repeat:no-repeat; background-size:contain; background-position:center;
   color:var(--muted); font-size:2rem;
 }
-.v39-gacha-result-rarity, .v39-gacha-result-level {
-  position:absolute; top:6px; padding:2px 4px; border-radius:4px;
-  background:#0b171ce6; font-size:clamp(.875rem, 4cqw, 1.125rem); font-weight:700;
-}
-.v39-gacha-result-rarity { left:6px; color:#f5d48b; }
-.v39-gacha-result-level { right:6px; color:#e3edf0; }
-.v39-gacha-result-name, .v39-gacha-result-classes {
-  min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
-}
-.v39-gacha-result-name { font-size:.875rem; }
-.v39-gacha-result-classes { font-size:.75rem; color:#a8c2ca; }
-.v39-gacha-slot[data-pending] > .v39-gacha-result-card { visibility:hidden; }
+.v39-gacha-slot[data-pending] > .v39-unit-tile { visibility:hidden; }
 .v39-gacha-reveal-effect {
   position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
   width:min(100%,120px); aspect-ratio:1; overflow:hidden; pointer-events:none;
@@ -430,3 +405,31 @@
 .v39-gacha-battle-panes .squad-detail-tab-content { min-height:0; overflow:hidden; }
 .v39-gacha-battle-panes .squad-detail-tab-panel { height:100%; overflow:auto; }
 .v39-gacha-battle-movement { display:grid; gap:4px; }
+
+/* Compact common navigation and image-based draw box selection. */
+.v39-gacha-setup-header { padding:2px 6px; }
+.v39-gacha-base-header { flex-wrap:nowrap; gap:4px; min-height:38px; }
+.v39-gacha-base-header h2 { font-size:var(--font-body,14px); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.v39-gacha-base-header .v39-gacha-wallet { padding:2px 4px; gap:2px; }
+.v39-gacha-base-header .v39-icon-button, .v39-gacha-base-header .v39-screen-help-trigger { flex:0 0 auto; width:36px; min-width:36px; min-height:36px; padding:2px; }
+.v39-icon-button { display:inline-grid; place-items:center; line-height:1; font-size:1.2rem; }
+.v39-icon-button > span { display:inline-grid; place-items:center; }
+.v39-icon-button[hidden] { display:none; }
+.v39-gacha-box-tabs { grid-template-columns:repeat(auto-fit,minmax(min(100%,86px),1fr)); }
+.v39-gacha-box-tabs button { display:grid; justify-items:center; align-content:start; gap:3px; min-height:0; padding:5px; }
+.v39-gacha-box-tabs .v39-gacha-result-art { width:min(100%,84px); }
+.v39-gacha-box-tabs b { font-size:var(--font-body,14px); }
+.v39-gacha-box-tabs small { font-size:var(--font-compact,12px); }
+.v39-gacha-box-screen { overflow:auto; overscroll-behavior:contain; }
+.v39-gacha-banner { display:flex; flex-direction:column; align-items:stretch; padding:6px; min-height:0; background:#12262e; }
+.v39-gacha-banner h3 { font-size:var(--font-body,14px); margin:0 0 4px; }
+.v39-gacha-pool-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(68px,1fr)); align-content:start; gap:4px; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0; margin:0; list-style:none; }
+.v39-gacha-pool-grid li { position:relative; display:grid; justify-items:center; gap:2px; min-width:0; padding:3px; background:#1a343d; border:1px solid #34505b; border-radius:5px; }
+.v39-gacha-pool-grid b { font-size:var(--font-compact,12px); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.v39-gacha-banner .v39-gacha-pool-grid .v39-gacha-result-art { width:min(100%,72px); height:auto; max-height:none; filter:none; }
+.v39-gacha-pool-rarity { position:absolute; top:3px; right:3px; color:#ffe3a3; font-size:var(--font-compact,12px); background:#0b171cdd; border-radius:3px; }
+.v39-gacha-box-screen > .v39-icon-button { min-height:36px; min-width:36px; padding:3px; }
+.v39-gacha-base-leader > .v39-unit-tile { width:min(100%,clamp(76px,58cqh,220px)); }
+.v39-gacha-base-leader > .v39-unit-tile .v39-card-portrait { width:min(100%,156px); }
+.v39-gacha-base-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.v39-gacha-base-actions .v39-icon-button { font-size:1.6rem; }
