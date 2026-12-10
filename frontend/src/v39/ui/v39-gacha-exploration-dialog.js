@@ -3,9 +3,9 @@ import {createV39GachaEncounter,equipV39GachaExplorationReward,getV39GachaExplor
   V39_GACHA_EXPLORATION as config} from "../../lib/v39-gacha-exploration.js";
 import {canV39ChangeUnitEquipmentSlot,getV39EquipmentSlotCandidates} from "../../lib/v39-equipment-rules.js";
 import "./v39-gacha-exploration-dialog.css";
-import {renderV39UnitCard} from "../unit/v39-unit-card.js";
+import {getV39UnitCardVitals,renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {renderV39IconButton} from "./v39-screen-icons.js";
-import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes} from "./v39-screen-layout.js";
+import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes,renderV39ChangeComparison} from "./v39-screen-layout.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 
 const regionArt=import.meta.glob("../../../../assets/images/background/terrain/昼/{平地,森,荒野,山岳,雪原,火山,洞窟,海}_背景.webp",{eager:true,import:"default"});
@@ -25,6 +25,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
   const title=dialog.querySelector("h2"), tabs=dialog.querySelector("nav"), actions=dialog.querySelector("footer");
   let page=initialTab, searchTab="region", unassignedOnly=false, equipmentKey="";
   let region=Object.keys(config.regions)[0], depth=config.regions[region].min;
+  let editIndex=null, candidateId=null;
   const party=()=>getV39GachaParty(progress,units);
   const dead=unit=>unit.hp<=0||unit.state==="死亡";
   const split=(summary,choices)=>renderV39TwoPanes(summary,choices,{className:"v39-expedition-split"});
@@ -103,30 +104,66 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     const byId=new Map(units.map(unit=>[unit.id,unit]));
     const leader=party()[0];
     const role=unit=>dead(unit)?"戦闘不能":unit.id===leader?.id?"先発":ids.includes(unit.id)?"控え":"未編成";
-    const visibleUnits=unassignedOnly?units.filter(unit=>!ids.includes(unit.id)):units;
-    const controls=(unit,where)=>{
-      const assigned=ids.includes(unit.id);
-      const member=renderV39IconButton({icon:assigned?"外す":"追加",label:`${unit.name}を${assigned?"編成から外す":"編成に追加"}`,attributes:`data-member="${esc(unit.id)}" data-pane="${where}"${disabled(locked||!assigned&&(dead(unit)||ids.length>=config.partyLimit))}`});
-      const first=assigned&&!dead(unit)&&unit.id!==leader?.id?renderV39IconButton({icon:"先発",label:`${unit.name}を先発にする`,attributes:`data-leader="${esc(unit.id)}" data-pane="${where}"${disabled(locked)}`}):"";
-      return member+first;
-    };
-    return split(`<section class="v39-expedition-pane v39-expedition-party-pane">${heading("出撃編成",ids.length+" / "+config.partyLimit+"体")}
+    if(editIndex!==null&&!locked)return renderPartyChange(ids,byId,role);
+    return `<section class="v39-expedition-pane v39-expedition-party-overview">${heading("出撃編成",ids.length+" / "+config.partyLimit+"体")}
       <div class="v39-expedition-presets" role="group" aria-label="編成パターン">${progress.parties.map((_,index)=>
         `<button type="button" class="v39-choice" data-party="${index}" aria-pressed="${index===progress.activeParty}"${disabled(locked)} aria-label="編成${index+1}" title="編成${index+1}">${index+1}</button>`).join("")}</div>
       <ol class="v39-expedition-slots">${Array.from({length:config.partyLimit},(_,index)=>{
         const unit=byId.get(ids[index]), lead=unit&&unit.id===leader?.id;
-        return `<li class="v39-expedition-slot"${lead?' data-leader-slot':""}>${unit
-          ?unitCard(unit,role(unit),lead)+`<div class="v39-expedition-unit-actions">${controls(unit,"party")}</div>`
-          :`<small>枠 ${index+1}</small><strong>空き</strong>`}</li>`;
+        return `<li class="v39-expedition-overview-slot">${unit
+          ?renderV39UnitCard(unit,{layout:"tile",snapshot:true,portrait:true,attribute:"data-edit-slot",id:index,interactive:!locked,showVitals:false,status:role(unit),selected:lead})
+          :`<button type="button" class="v39-expedition-empty-slot" data-edit-slot="${index}"${disabled(locked)} aria-label="空き枠${index+1}に追加"><strong>＋</strong><small>空き枠</small></button>`}</li>`;
       }).join("")}</ol>
-      <label class="v39-expedition-revival"><input type="checkbox" data-revival${progress.automaticRevival?" checked":""}${disabled(locked)}>帰還時自動復活</label></section>`,
-      `<section class="v39-expedition-pane">${heading("所持ユニット",units.length+"体")}${locked?'<small>探索中は編成を変更できません。</small>':ids.length>=config.partyLimit?'<small>編成上限に達しています。</small>':""}
+      <small>${locked?"探索中は編成を変更できません。":"ユニットまたは空き枠を選んで変更"}</small>
+      <label class="v39-expedition-revival"><input type="checkbox" data-revival${progress.automaticRevival?" checked":""}${disabled(locked)}>帰還時自動復活</label></section>`;
+  }
+  function validCandidate(ids,unit){
+    return !progress.expedition&&editIndex!==null&&editIndex>=0&&editIndex<config.partyLimit&&unit&&!dead(unit)&&!ids.includes(unit.id)&&(editIndex<ids.length||ids.length<config.partyLimit);
+  }
+  function renderPartyChange(ids,byId,role){
+    const before=byId.get(ids[editIndex]), after=byId.get(candidateId);
+    const visible=unassignedOnly?units.filter(unit=>!ids.includes(unit.id)):units;
+    const placeholder=text=>`<div class="v39-change-placeholder">${esc(text)}</div>`;
+    const comparisonCard=unit=>unitCard(unit,role(unit));
+    const metrics=unit=>{
+      if(!unit)return {};
+      const {hp,ap}=getV39UnitCardVitals(unit);
+      const values={"最大HP":hp.max,"最大AP":ap.max};
+      for(const key of ["攻撃","防御","魔力","精神","命中","速度","SIZ","移動"])values[key]=unit.status?.[key]??unit[key];
+      return values;
+    };
+    const oldStats=metrics(before),newStats=metrics(after);
+    const rows=["最大HP","最大AP","攻撃","防御","魔力","精神","命中","速度","SIZ","移動"].map(label=>({label,from:oldStats[label],to:newStats[label]}));
+    return `<div class="v39-change-layout v39-expedition-change-layout">
+      <section class="v39-expedition-pane v39-change-candidates">${heading("所持ユニット",visible.length+"体")}
         <div class="v39-expedition-pills" role="group" aria-label="所持ユニットの絞り込み">
           <button type="button" class="v39-choice" data-filter="all" aria-pressed="${!unassignedOnly}">すべて</button>
           <button type="button" class="v39-choice" data-filter="unassigned" aria-pressed="${unassignedOnly}">未編成</button></div>
-        <ul class="v39-expedition-unit-list">${visibleUnits.map(unit=>{
-          return unitRow(unit,role(unit),controls(unit,"roster"),ids.includes(unit.id));
-        }).join("")||"<li>該当するユニットがいません。</li>"}</ul></section>`);
+        <ul class="v39-expedition-unit-list">${visible.map(unit=>`<li class="v39-expedition-unit">${renderV39UnitCard(unit,{layout:"tile",snapshot:true,portrait:true,attribute:"data-change-candidate",showVitals:false,status:role(unit),selected:unit.id===candidateId})}</li>`).join("")||"<li>該当するユニットがいません。</li>"}</ul></section>
+      ${renderV39ChangeComparison({before:before?comparisonCard(before):placeholder("空き枠"),after:after?comparisonCard(after):placeholder("候補を選択"),rows})}
+    </div>`;
+  }
+  function finishPartyChange(){
+    const slot=editIndex;
+    editIndex=null;candidateId=null;
+    render({reset:true});
+    (body.querySelector(`[data-edit-slot="${slot}"]`)??title).focus({preventScroll:true});
+  }
+  function commitPartyChange(action){
+    if(progress.expedition||page!=="party"||editIndex===null)return;
+    const ids=progress.parties[progress.activeParty], before=units.find(unit=>unit.id===ids[editIndex]);
+    let next;
+    if(action==="party-confirm"){
+      const after=units.find(unit=>unit.id===candidateId);
+      if(!validCandidate(ids,after))return;
+      next=[...ids];if(editIndex<ids.length)next[editIndex]=after.id;else next.push(after.id);
+    }else if(action==="party-remove"&&before){
+      next=ids.filter(id=>id!==before.id);
+    }else if(action==="party-leader"&&before&&!dead(before)&&party()[0]?.id!==before.id){
+      next=[before.id,...ids.filter(id=>id!==before.id)];
+    }else return;
+    progress.parties[progress.activeParty]=next;
+    save();finishPartyChange();
   }
   function renderLoot() {
     const recipes=getV39GachaExplorationRecipes().filter(row=>progress.recipes.includes(row.合成結果));
@@ -152,9 +189,15 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     const focusKey=body.contains(active)?Object.entries(active.dataset).find(([key])=>key!=="pane"):null;
     const focusPane=active?.dataset?.pane;
     const previousPaneTops=reset?[]:Array.from(body.querySelectorAll(".v39-expedition-pane"),pane=>pane.scrollTop);
+    if(expedition||page!=="party"){editIndex=null;candidateId=null;}
+    const editing=page==="party"&&editIndex!==null;
     dialog.dataset.view=page;
-    title.textContent=search&&expedition?(encounter?"遭遇確認":"探索結果"):pageTitles[page];
-    tabs.hidden=page==="loot"||!!expedition;
+    dialog.dataset.editing=String(editing);
+    title.textContent=editing?"ユニット変更":search&&expedition?(encounter?"遭遇確認":"探索結果"):pageTitles[page];
+    const back=dialog.querySelector('[data-action="close"]');
+    back.title=editing?"編成へ戻る":"拠点へ";
+    back.setAttribute("aria-label",back.title);
+    tabs.hidden=editing||page==="loot"||!!expedition;
     tabs.querySelectorAll("[data-page]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.page===page)));
     body.innerHTML=page==="party"?renderParty():page==="loot"?renderLoot():renderSearch();
     const panes=body.querySelectorAll(".v39-expedition-pane");
@@ -174,7 +217,11 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     const footerCopy=(main,detail)=>`<div class="v39-expedition-footer-copy"><strong>${main}</strong><small>${detail}</small></div>`;
     const primary=(action,label,blocked=false)=>`<button type="button" class="v39-expedition-primary" data-action="${action}"${disabled(blocked)}>${label}</button>`;
     let footer="";
-    if(page==="party"){
+    if(editing){
+      const ids=progress.parties[progress.activeParty],before=units.find(unit=>unit.id===ids[editIndex]),after=units.find(unit=>unit.id===candidateId);
+      const reason=after&&!validCandidate(ids,after)?dead(after)?"戦闘不能のユニットです。":ids.includes(after.id)?"すでに出撃編成にいます。":"変更できません。":"";
+      footer=`<small class="v39-change-reason">${esc(reason||(!after?"候補を選択してください。":"変更を確定するまで編成は変わりません。"))}</small><div class="v39-change-footer-buttons">${before?renderV39IconButton({icon:"外す",label:"編成から外す",attributes:'data-action="party-remove"'}):""}${before&&!dead(before)&&party()[0]?.id!==before.id?renderV39IconButton({icon:"先発",label:"先発にする",attributes:'data-action="party-leader"'}):""}${primary("party-confirm",before?"変更確定":"追加確定",!validCandidate(ids,after))}</div>`;
+    }else if(page==="party"){
       footer=footerCopy(partyLabel(members),leaderLabel(members))+
         `<button type="button" class="v39-expedition-primary" data-page="search">${expedition?"探索を確認":"探索先へ"}</button>`;
     }else if(search&&encounter){
@@ -210,11 +257,24 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     const button=event.target.closest("button");
     if(!button||button.disabled)return;
     status.textContent="";
-    const {action,member,leader,shrine}=button.dataset;
+    const {action,shrine}=button.dataset;
+    if(button.dataset.editSlot!==undefined){
+      const slot=Number(button.dataset.editSlot);
+      if(page!=="party"||progress.expedition||!Number.isInteger(slot)||slot<0||slot>=config.partyLimit)return;
+      editIndex=slot;candidateId=null;unassignedOnly=true;
+      render({reset:true});title.focus({preventScroll:true});return;
+    }
+    if(button.dataset.changeCandidate!==undefined){
+      if(editIndex===null||progress.expedition)return;
+      candidateId=button.dataset.changeCandidate;
+      render();return;
+    }
+    if(action==="party-confirm"||action==="party-remove"||action==="party-leader"){commitPartyChange(action);return;}
+    if(action==="close"&&editIndex!==null){finishPartyChange();return;}
     if(button.dataset.page){
       const next=button.dataset.page;
       if(page!==next){
-        page=next;
+        page=next;editIndex=null;candidateId=null;
         render({reset:true});
         if(tabs.contains(button))button.focus({preventScroll:true});
         else title.focus({preventScroll:true});
@@ -222,6 +282,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
       return;
     }
     if(button.dataset.party!==undefined){
+      if(progress.expedition||editIndex!==null)return;
       progress.activeParty=Number(button.dataset.party);
       save();render();return;
     }
@@ -261,18 +322,6 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
       status.textContent=removal?"外した装備を所持品へ戻しました。":`${item.name}を装備しました。`;
       render();return;
     }
-    if(member||leader){
-      if(progress.expedition)return;
-      const current=progress.parties[progress.activeParty];
-      const unit=units.find(row=>row.id===(leader||member));
-      if(!unit)return;
-      if(leader&&(!current.includes(leader)||dead(unit)))return;
-      if(member&&!current.includes(member)&&(dead(unit)||current.length>=config.partyLimit))return;
-      if(leader)progress.parties[progress.activeParty]=[leader,...current.filter(id=>id!==leader)];
-      else if(current.includes(member))progress.parties[progress.activeParty]=current.filter(id=>id!==member);
-      else current.push(member);
-      save();render();return;
-    }
     if(shrine){scout({shrineId:shrine});return;}
     if(action==="close")dialog.close();
     if(action==="scout")scout({region,depth});
@@ -281,6 +330,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     if(action==="return"){dialog.close();returnToBase();}
     if(action==="battle"){dialog.close();start();}
   });
+  dialog.addEventListener("cancel",event=>{if(editIndex!==null){event.preventDefault();finishPartyChange();}});
   dialog.addEventListener("close",()=>dialog.remove(),{once:true});
   screen.append(dialog);
   render();
