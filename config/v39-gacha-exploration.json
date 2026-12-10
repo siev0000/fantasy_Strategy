@@ -1,10 +1,24 @@
 {
   "partyLimit": 6,
   "ticketCost": 1,
+  "ticketDrawLimit": 10,
   "drawBoxes": [
-    {"id":"standard","label":"通常"},
-    {"id":"beasts","label":"虫・動物","rarities":[1]},
-    {"id":"celestials-demons","label":"天使・悪魔","rarities":[4]}
+    {"id":"standard","label":"通常","representative":"スライム"},
+    {"id":"beasts","label":"動物","representative":"タイガー","rarities":[1],"speciesType":"動物","advancedRate":15},
+    {"id":"insects","label":"蟲","representative":"マンティス","rarities":[1],"speciesType":"蟲","advancedRate":15},
+    {"id":"spirits","label":"精霊","representative":"フレイムエレメンタル","rarities":[3]},
+    {"id":"celestials-demons","label":"天使・悪魔","representative":"カッシシアン","catalogDraw":true},
+    {"id":"slimes","label":"スライム系","representative":"スライム","classDraw":{"type":"粘体","ratesByTier":{"1":85,"2":15},"exclude":["ショゴスタイプ","ショゴス"]}},
+    {"id":"ancients","label":"古代種","representative":"ティラノサウロス","classDraw":{"names":[
+      "ヴェロキラプトル","ティラノサウロス","ステゴサウルス","アンキロサウルス","スピノサウルス",
+      "トリケラトプス","パキケファロサウルス","ブラキオサウルス","プテラノドン","ケツァルコアトルス",
+      "スミロドン","サーベルタイガー","マンモス","パラケラエリウム","メガロドン"
+    ]}},
+    {"id":"undead","label":"不死者","representative":"スケルトン","classDraw":{"ratesByTier":{"1":80,"2":15,"3":5},"names":[
+      "ゾンビ","スケルトン","ゴースト","グール","ワイト","レヴナント","レイス","デュラハン",
+      "バンシー","ガスト","リッチ","ドゥームゾンビ","ギャザード・グラッジ","蒼炎のデュラハン"
+    ]}},
+    {"id":"demihumans","label":"亜人","representative":"ゴブリン","classDraw":{"type":"亜人","withJobs":true}}
   ],
   "defeatExpLossRate": 0.5,
   "shrineMinionLevel": 35,

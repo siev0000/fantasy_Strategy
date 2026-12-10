@@ -1,0 +1,23 @@
+{
+  "startingUnits": [
+    {"race":"ウルフ","level":10},
+    {"race":"ゴブリン","className":"ファイター","level":10},
+    {"race":"マンティス","level":10},
+    {"race":"スライム","level":10},
+    {"race":"ベア","level":10},
+    {"race":"ホーク","level":10}
+  ],
+  "presets": [
+    {"id":"slime","label":"ラヴァスライム素材","units":[{"race":"スライム","level":10},{"race":"フレイムエレメンタル","level":10}]},
+    {"id":"insect","label":"マンティス同士","units":[{"race":"マンティス","level":10},{"race":"マンティス","level":10}]},
+    {"id":"bicorn","label":"バイコーン素材 Lv20","units":[{"race":"ホース","level":20},{"race":"デヴィル","level":20}]},
+    {"id":"higher-tier","label":"上位合体素材 Lv30","units":[{"race":"ウルフ","level":30},{"race":"ウルフ","level":30},{"race":"ウルフ","level":30},{"race":"デヴィル","level":30},{"race":"ドレイク","level":30},{"race":"ホーク","level":30},{"race":"ベア","level":30}]}
+  ],
+  "equipment": [
+    {"name":"長剣","rarity":"C","count":2},
+    {"name":"長剣","rarity":"R","count":2},
+    {"name":"盾","rarity":"U","count":2},
+    {"name":"鎧","rarity":"C","count":2},
+    {"name":"靴","rarity":"R","count":2}
+  ]
+}

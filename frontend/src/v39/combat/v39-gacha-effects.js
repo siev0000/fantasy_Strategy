@@ -5,13 +5,13 @@ import {playV39MapEffect} from "./v39-effect-player.js";
 import {showV39CombatEntryPopups,showDelayedHpBar,showOutcomePopup} from "./v39-combat-feedback.js";
 
 // The overlay shares the battlefield camera, with the hex effect origin above the tile row.
-export function projectV39GachaEffectCamera({tileWidth,tileHeight,offset,verticalOffset=0,height}) {
+export function projectV39GachaEffectCamera({tileWidth,tileHeight,groundHeight=tileHeight,offset,verticalOffset=0,height}) {
   const zoomX=tileWidth/HEX_TILE_CONFIG.width;
   const zoomY=tileHeight/HEX_TILE_CONFIG.width;
   return {
     zoomX,zoomY,
     scrollX:-offset/zoomX,
-    scrollY:HEX_TILE_CONFIG.height/2-(height-tileHeight*1.5+verticalOffset)/zoomY
+    scrollY:HEX_TILE_CONFIG.height/2-(height-groundHeight-tileHeight*.5+verticalOffset)/zoomY
   };
 }
 

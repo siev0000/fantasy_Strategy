@@ -3,11 +3,21 @@ function gachaBackgroundUrl(parts,baseUrl) {
   return base+"assets/images/background/"+parts.map(encodeURIComponent).join("/");
 }
 
+export function resolveV39GachaGroundSurfaceY(config,name) {
+  const value=config.visuals?.[name]?.groundSurfaceY;
+  return Number.isFinite(value)?Math.min(384,Math.max(0,value)):304;
+}
+
+export function resolveV39GachaGroundHeight(config,name,tileHeight,surfaceY=resolveV39GachaGroundSurfaceY(config,name)) {
+  // The 384px source is rendered 4.8 tiles tall, so 80 source pixels equal one tile.
+  return (384-surfaceY)/80*tileHeight;
+}
+
 export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
-  const {terrain=name,object1,object2,weather}=config.visuals?.[name]??{};
+  const {terrain=name,terrainFormat="webp",terrainObject1Format,object1,object2,weather}=config.visuals?.[name]??{};
   const period=config.period??"昼";
   const url=parts=>gachaBackgroundUrl(parts,baseUrl);
-  const terrainLayer=layer=>url(["terrain",period,`${terrain}_${layer}.webp`]);
+  const terrainLayer=(layer,format=terrainFormat)=>url(["terrain",period,`${terrain}_${layer}.${format}`]);
   const sceneryLayer=selection=>{
     if(!selection)return null;
     const parts=selection.split("/");
@@ -17,7 +27,7 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
   return {
     background:terrainLayer("背景"),
     ground:terrainLayer("地面"),
-    object1:sceneryLayer(object1),
+    object1:terrainObject1Format?terrainLayer("設置物1",terrainObject1Format):sceneryLayer(object1),
     object2:sceneryLayer(object2),
     weather:weather?url(["weather",`${weather}.webp`]):null
   };

@@ -226,8 +226,23 @@
 .v39-gacha-expedition[data-editing="true"] .v39-gacha-expedition-body { overflow:hidden; }
 .v39-expedition-change-layout { grid-template-rows:minmax(0,1fr) minmax(0,auto); }
 .v39-expedition-change-layout .v39-change-comparison { max-height: min(56dvh,340px); }
-.v39-expedition-change-layout .v39-change-pair .v39-unit-tile .v39-card-portrait { width:min(100%,46px); }
-.v39-expedition-change-layout .v39-change-pair .v39-unit-tile { padding:2px; }
+.v39-expedition-change-layout .v39-change-pair .v39-unit-tile {
+  --v39-comparison-portrait-width:min(100%,96px);
+  padding:2px;
+}
+.v39-expedition-change-layout .v39-change-pair .v39-unit-tile :is(.v39-card-portrait,.v39-unit-tile-name) {
+  grid-area:1/1;
+  width:var(--v39-comparison-portrait-width);
+}
+.v39-expedition-change-layout .v39-change-pair .v39-unit-tile-name {
+  align-self:end;
+  justify-self:center;
+  z-index:1;
+  box-sizing:border-box;
+  padding:2px 3px;
+  border-radius:0 0 5px 5px;
+  background:#0b171cdb;
+}
 .v39-gacha-expedition[data-editing="true"] .v39-gacha-expedition-actions { flex-direction:column; align-items:stretch; gap:3px; padding:4px 8px; min-height:0; }
 .v39-change-footer-buttons { display:flex; gap:6px; justify-content:flex-end; align-items:center; }
 .v39-change-footer-buttons .v39-icon-button { min-width:40px; min-height:40px; }

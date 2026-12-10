@@ -9,12 +9,14 @@ import {getV39UnitCardVitals,renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {renderV39IconButton} from "./v39-screen-icons.js";
 import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes,renderV39ChangeComparison} from "./v39-screen-layout.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
+import {resolveV39GachaFieldArtwork} from "../../lib/v39-gacha-field-artwork.js";
+import fieldConfig from "../../../../config/v39-gacha-field.json";
 
 const regionArt=import.meta.glob("../../../../assets/images/background/terrain/昼/{平地,森,荒野,山岳,雪原,火山,洞窟,海}_背景.webp",{eager:true,import:"default"});
 const regionPortraits=new Map(Object.entries(regionArt).map(([path,src])=>[path.split("/").at(-1).replace("_背景.webp",""),src]));
 const pageTitles={search:"探索先",party:"編成",loot:"所持品・レシピ"};
 
-export function openV39GachaExplorationDialog(screen,{initialTab="search",progress,units,save,start,returnToBase,updateUnits}) {
+export function openV39GachaExplorationDialog(screen,{initialTab="search",progress,units,save,start,returnToBase,updateUnits,testMode=false}) {
   if(screen.querySelector(".v39-gacha-expedition"))return;
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-expedition";
@@ -73,9 +75,9 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
     if(searchTab==="shrine"){
       const shrines=config.shrines.map(shrine=>{
         const max=config.regions[shrine.region].max;
-        const open=progress.clearedDepths[shrine.region]>=max;
+        const open=testMode||progress.clearedDepths[shrine.region]>=max;
         const done=progress.shrines.includes(shrine.id);
-        const image=regionPortraits.get(config.regions[shrine.region].terrain);
+        const image=resolveV39GachaFieldArtwork(fieldConfig,shrine.name,import.meta.env.BASE_URL).background;
         return `<button type="button" data-shrine="${esc(shrine.id)}"${disabled(!open||!members.length)}>${image?`<img src="${esc(image)}" alt="" loading="lazy">`:""}<strong>${esc(shrine.name)}</strong>
           <span>${esc(shrine.guardian)} Lv40</span>
           <small>${open?`配下 Lv${config.shrineMinionLevel} ×${config.shrineMinionCount}`:`${esc(shrine.region)} 深度${max}の攻略で解放`}</small>
@@ -84,9 +86,9 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
       const clearedShrines=config.shrines.filter(shrine=>progress.shrines.includes(shrine.id)).length;
       return searchLayout(`<section class="v39-expedition-pane v39-expedition-choices" aria-label="探索先の選択">${category}
           <div class="v39-expedition-shrines">${shrines}</div>
-          ${progress.cleared?"<p>ゲームクリア</p>":progress.shrines.length>=config.shrines.length
+          ${testMode||(!progress.cleared&&progress.shrines.length>=config.shrines.length)
             ?`<button type="button" data-action="final"${disabled(!config.finalBoss||!members.length)}>最終決戦 Lv50 · 遭遇確認へ</button>
-              ${config.finalBoss?"":"<p>最終決戦の敵編成は未設定です。</p>"}`:""}</section>`,
+              ${config.finalBoss?"":"<p>最終決戦の敵編成は未設定です。</p>"}`:progress.cleared?"<p>ゲームクリア</p>":""}</section>`,
         `<section class="v39-expedition-pane v39-expedition-summary" aria-label="探索概要">${heading("神域攻略",clearedShrines+" / "+config.shrines.length)}
           ${partyInfo}</section>`);
     }
@@ -337,7 +339,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
   }
   function scout(request){
     if(!party().length)return;
-    const encounter=createV39GachaEncounter(request,progress);
+    const encounter=createV39GachaEncounter(request,progress,Math.random,{testMode});
     if(!encounter){status.textContent="この条件で出現する敵編成を作れませんでした。";return;}
     progress.started=true;
     progress.expedition={...progress.expedition,region:encounter.region,depth:encounter.depth,

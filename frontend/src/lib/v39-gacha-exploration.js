@@ -42,15 +42,26 @@ export function getV39GachaParty(progress,units) {
   return progress.parties[progress.activeParty].map(id=>byId.get(id)).filter(living);
 }
 
-export function drawV39GachaTicketUnit(progress,units,random=Math.random) {
-  if(progress.expedition||progress.tickets<config.ticketCost)return null;
+export function getV39GachaTicketDrawLimit(progress) {
+  return progress.expedition?0:Math.min(config.ticketDrawLimit,Math.floor(progress.tickets/config.ticketCost));
+}
+
+export function drawV39GachaTicketUnits(progress,units,{count,random=Math.random,forcedRarity}={}) {
+  if(!Number.isInteger(count)||count<1||count>getV39GachaTicketDrawLimit(progress))return [];
   const box=config.drawBoxes.find(row=>row.id===progress.drawBox)??config.drawBoxes[0];
-  const [drawn]=drawV39GachaUnits({random,count:1,rarities:box.rarities});
-  if(!drawn)return null;
+  const drawn=drawV39GachaUnits({...box,random,count,forcedRarity});
+  if(drawn.length!==count)return [];
   const ids=new Set(units.map(unit=>unit.id));
-  let serial=1;
-  while(ids.has(`gacha-ticket-unit-${serial}`))serial++;
-  return {...drawn,id:`gacha-ticket-unit-${serial}`};
+  let serial=0;
+  return drawn.map(unit=>{
+    let id;
+    do { id=`gacha-ticket-unit-${++serial}`; } while(ids.has(id));
+    return {...unit,id};
+  });
+}
+
+export function drawV39GachaTicketUnit(progress,units,random=Math.random,{forcedRarity}={}) {
+  return drawV39GachaTicketUnits(progress,units,{count:1,random,forcedRarity})[0]??null;
 }
 
 function guardianUnit(definition,level) {
@@ -94,18 +105,18 @@ function shrineMinions(terrain,random) {
   return units;
 }
 
-export function createV39GachaEncounter({region,depth,shrineId,final=false},progress,random=Math.random) {
+export function createV39GachaEncounter({region,depth,shrineId,final=false},progress,random=Math.random,{testMode=false}={}) {
   if(shrineId||final){
     const shrine=final?config.finalBoss:config.shrines.find(row=>row.id===shrineId);
     const unlocked=final?config.shrines.every(row=>progress.shrines.includes(row.id))
       :shrine&&progress.clearedDepths[shrine.region]===config.regions[shrine.region].max;
-    if(!shrine||!unlocked)return null;
+    if(!shrine||(!testMode&&!unlocked))return null;
     const unit=guardianUnit(shrine,final?50:40);
     if(!unit)return null;
     const terrain=config.regions[shrine.region];
     const minions=final?[]:shrineMinions(terrain.terrain,random);
     if(!final&&minions.length!==config.shrineMinionCount)return null;
-    return {region:shrine.region,field:terrain.field,depth:terrain.max,shrineId,final,
+    return {region:shrine.region,field:final?terrain.field:shrine.name,depth:terrain.max,shrineId,final,
       label:shrine.name,threat:2,enemies:[...minions,unit]};
   }
   const terrain=config.regions[region];

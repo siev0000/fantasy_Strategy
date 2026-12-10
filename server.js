@@ -28,6 +28,7 @@ const app = express();
 require('./server/v39-effect-local-draft.cjs').installV39EffectLocalDraft(app, { root:__dirname, enabled:DEV_MODE });
 require("./server/v39-icon-settings.cjs").installV39SharedIconSettings(app, { root:__dirname, enabled:DEV_MODE });
 require("./server/v39-enchantment-colors.cjs").installV39EnchantmentColors(app, { root:__dirname, enabled:DEV_MODE });
+require("./server/v39-gacha-ground-settings.cjs").installV39GachaGroundSettings(app, { root:__dirname, enabled:DEV_MODE });
 const server = http.createServer(app);
 const FRONTEND_DIST_DIR = path.join(__dirname, "web-vue-dist");
 const V39_GAME_SNAPSHOT_MAX_BYTES = 16 * 1024 * 1024;
@@ -1323,7 +1324,7 @@ function setupDevAutoReload() {
   function isFrontReloadTarget(filePath, eventName) {
     const relativePath = path.relative(__dirname, filePath).replace(/\\/g, "/");
     if (relativePath === "config/local" || relativePath.startsWith("config/local/")) return false;
-    if (/^config\/v39-enchantment-colors\.json(?:\..+\.tmp)?$/.test(relativePath)) return false;
+    if (/^config\/v39-(?:enchantment-colors|gacha-field)\.json(?:\..+\.tmp)?$/.test(relativePath)) return false;
     if (!relativePath.startsWith("web-vue-dist/")) return true;
     if (eventName !== "change") return false;
     if (relativePath === "web-vue-dist/index.html") return true;

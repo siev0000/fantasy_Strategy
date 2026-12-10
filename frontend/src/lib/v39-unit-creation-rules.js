@@ -174,6 +174,8 @@ export function buildV39UnitEntity({
   equipment = [],
   prerequisiteClassLevels = {},
   classGrowthStart = null,
+  fusionGrowth = null,
+  fusionAppearanceClass = "",
   raceOnly = false
 } = {}) {
   const unit = applyV39DerivedCharacterData({
@@ -196,6 +198,8 @@ export function buildV39UnitEntity({
     settlementId:text(settlementId),
     prerequisiteClassLevels:{...prerequisiteClassLevels},
     ...(classGrowthStart ? {classGrowthStart:{...classGrowthStart}} : {}),
+    ...(fusionGrowth ? {fusionGrowth} : {}),
+    ...(fusionAppearanceClass ? {fusionAppearanceClass} : {}),
     ...(raceOnly ? {raceOnly:true} : {}),
     equipment:Array.isArray(equipment) ? equipment.map(row => ({ ...row })) : []
   });

@@ -74,11 +74,13 @@ export function getV39RecipeFusionLevelRequirement(recipe,classRows=getGameDataR
   return {...requirement,mainSlot};
 }
 
-function getOutcomeFusionLevelFailure(main,outcome){
+const bypassGachaFusionMinimum=(state,mode)=>mode==='prebattle'&&state.gachaPreparation===true&&state.gachaTestMode===true;
+
+function getOutcomeFusionLevelFailure(state,mode,main,outcome){
   const isNewClass=outcome.replaceBaseClass||!collectV39FusionClassLevels(main)?.[outcome.className];
   if(outcome.id==='base'||!isNewClass&&!outcome.levelRequirement)return '';
   const requirement=outcome.levelRequirement??getV39FusionLevelRequirement(getGameDataRows('クラス'),[outcome.className]);
-  return getV39FusionLevelFailure(requirement,main);
+  return bypassGachaFusionMinimum(state,mode)?requirement.issue:getV39FusionLevelFailure(requirement,main);
 }
 export function resolveV39FusionMaterialRadius(actor){
   return actor?.fusionTestFixture&&isV39TestSkillModeEnabled()?testFixture.materialRadius:defaults.materialRadius;
@@ -165,7 +167,8 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
   const warnings=skippedClasses.length?[`未登録のため付与しません: ${skippedClasses.join('、')}`]:[];
   const allMaterials=getV39FusionMaterials(access.faction);
   const materials=Array.from(materialIds,id=>allMaterials.find(u=>u.id===id));
-  const levelRequirement=getV39RecipeFusionLevelRequirement(recipe,classRows);
+  const recipeLevelRequirement=getV39RecipeFusionLevelRequirement(recipe,classRows);
+  const levelRequirement=bypassGachaFusionMinimum(state,mode)?{...recipeLevelRequirement,minimum:0}:recipeLevelRequirement;
   const mainSlot=Math.max(0,levelRequirement.mainSlot);
   if(state.gachaExploration&&materials[mainSlot]&&!alive(materials[mainSlot]))reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
   const levelFailure=getV39FusionLevelFailure(levelRequirement,materials[levelRequirement.mainSlot]);
@@ -264,7 +267,7 @@ function inspectEvolutionFusion(state,{playerId,actorId,mode,skillName,materialI
   const outcomes=reasons.length?[]:getV39EvolutionFusionOutcomes(state,main,sub);
   const outcome=outcomes.find(row=>row.id===outcomeId)||(!outcomeId&&outcomes.length===1?outcomes[0]:null);
   if(!reasons.length&&!outcome)reasons.push(outcomes.length?'進化先を選んでください':'この組み合わせで進化できません');
-  const levelFailure=outcome&&getOutcomeFusionLevelFailure(main,outcome);
+  const levelFailure=outcome&&getOutcomeFusionLevelFailure(state,mode,main,outcome);
   if(levelFailure)reasons.push(levelFailure);
   const appearance=outcome&&getV39GachaFusionAppearanceClasses(main,outcome).includes(outcome.className)?outcome.className:'';
   let preview=!reasons.length&&outcome&&applyV39GachaFusionOutcome(main,[sub],outcome,appearance,{targetLevel:outcome.targetLevel,requireArtwork:false});
@@ -290,7 +293,8 @@ export function getV39AvailableGachaFusionRecipes(state,playerId,roster,{include
     const materialIds=[];
     function canFill(index){
       if(index===slots.length){
-        const failure=getV39FusionLevelFailure(requirement,units.find(unit=>unit.id===materialIds[requirement.mainSlot]));
+        const failure=bypassGachaFusionMinimum(state,'prebattle')?requirement.issue:
+          getV39FusionLevelFailure(requirement,units.find(unit=>unit.id===materialIds[requirement.mainSlot]));
         if(failure){
           levelFailure=getV39FusionLevelFailure(requirement);
           return false;
@@ -299,7 +303,7 @@ export function getV39AvailableGachaFusionRecipes(state,playerId,roster,{include
       }
       for(const unit of candidates[index]){
         if(materialIds.includes(unit.id))continue;
-        if(index===requirement.mainSlot&&!includeLevelBlocked&&getV39FusionLevelFailure(requirement,unit))continue;
+        if(index===requirement.mainSlot&&!includeLevelBlocked&&!bypassGachaFusionMinimum(state,'prebattle')&&getV39FusionLevelFailure(requirement,unit))continue;
         materialIds.push(unit.id);
         if(canFill(index+1))return true;
         materialIds.pop();
@@ -450,7 +454,7 @@ function inspectGachaExpFusion(state,playerId,materialIds,outcomeId,appearanceCl
   const preferredAppearance=outcome?.id.startsWith('body:')?outcome.className:main?.fusionAppearanceClass;
   const defaultAppearance=appearanceClasses.includes(preferredAppearance)?preferredAppearance:appearanceClasses[0];
   if(!reasons.length&&!outcome)reasons.push('合成結果を選んでください');
-  const levelFailure=outcome&&getOutcomeFusionLevelFailure(main,outcome);
+  const levelFailure=outcome&&getOutcomeFusionLevelFailure(state,'prebattle',main,outcome);
   if(levelFailure)reasons.push(levelFailure);
   if(appearanceClass&&!appearanceClasses.includes(appearanceClass))reasons.push('この外見は合成結果に対応していません');
   const appearance=appearanceClass||defaultAppearance;

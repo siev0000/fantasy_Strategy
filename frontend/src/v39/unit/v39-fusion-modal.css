@@ -173,6 +173,7 @@
 .v39-item-list-screen-3.fusion-stage{grid-template-rows:auto minmax(0,1fr) auto}
 .v39-item-list-screen-3 .fusion-stage-body{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .v39-item-list-screen-3 .fusion-stage-body>.fusion-toolbar{flex-wrap:wrap}
+.fusion-test-materials .fusion-toolbar{flex-wrap:wrap}
 .v39-item-list-screen-3 .fusion-stage-body>.fusion-toolbar>span{min-width:0;overflow-wrap:anywhere}
 .v39-item-list-screen-3 .fusion-stage-body>.fusion-toolbar label{flex:1 1 8rem}
 .v39-item-list-screen-3 .fusion-stage-panes{flex:1;min-height:0;height:auto;padding:4px 6px}

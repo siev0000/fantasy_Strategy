@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
 import {createServer} from 'vite';
 globalThis.HTMLElement=class {};
 globalThis.window={addEventListener(){},dispatchEvent(){},setTimeout(){}};
@@ -11,19 +12,222 @@ Math.random=()=>{randomSeed=(Math.imul(1664525,randomSeed)+1013904223)>>>0;retur
 try {
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  const {createV39GachaMatch}=matchModule;
+ const fieldConfig=JSON.parse(readFileSync(new URL('../config/v39-gacha-field.json',import.meta.url),'utf8'));
+ const {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-artwork.js');
+ const {projectV39GachaEffectCamera}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-effects.js');
+ assert.equal(resolveV39GachaGroundHeight(fieldConfig,'平地',80),80);
+ assert.equal(resolveV39GachaGroundHeight(fieldConfig,'黄昏の樹・内部',80),127);
+ const baseView={tileWidth:56,tileHeight:80,height:400,offset:12,verticalOffset:24};
+ const internalGround=resolveV39GachaGroundHeight(fieldConfig,'黄昏の樹・内部',baseView.tileHeight);
+ assert.deepEqual(projectV39GachaEffectCamera(baseView),projectV39GachaEffectCamera({
+  ...baseView,groundHeight:internalGround,verticalOffset:baseView.verticalOffset+internalGround-baseView.tileHeight
+ }));
+ const assetBase='/fantasy_Strategy/';
+ for(const name of fieldConfig.shrineNames){
+  assert(fieldConfig.names.includes(fieldConfig.visuals[name].combatField),name);
+  const surfaceY=fieldConfig.visuals[name].groundSurfaceY;
+  assert(Number.isInteger(surfaceY)&&surfaceY>=0&&surfaceY<=384,name);
+  for(const period of ['昼','夕方','夜']){
+   const layers=resolveV39GachaFieldArtwork({...fieldConfig,period},name,assetBase);
+   assert(layers.background&&layers.ground,name);
+   assert(layers.background.endsWith('.png')&&layers.ground.endsWith('.png'),name);
+   for(const url of [layers.background,layers.ground,layers.object1].filter(Boolean)){
+    assert(url.startsWith(assetBase),url);
+    assert(statSync(new URL('../'+decodeURIComponent(url.slice(assetBase.length)),import.meta.url)).size>0,url);
+   }
+  }
+ }
+ for(const shrine of exploration.V39_GACHA_EXPLORATION.shrines){
+  assert(fieldConfig.shrineNames.includes(shrine.name));
+  const max=exploration.V39_GACHA_EXPLORATION.regions[shrine.region].max;
+  const encounter=exploration.createV39GachaEncounter({shrineId:shrine.id},{clearedDepths:{[shrine.region]:max}},()=>0.5);
+  assert.equal(encounter?.field,shrine.name);
+  assert.equal(encounter.enemies.length,3);
+  const freshProgress={clearedDepths:{},shrines:[]};
+  assert.equal(exploration.createV39GachaEncounter({shrineId:shrine.id},freshProgress,()=>0.5),null);
+  const testEncounter=exploration.createV39GachaEncounter({shrineId:shrine.id},freshProgress,()=>0.5,{testMode:true});
+  assert.equal(testEncounter?.field,shrine.name);
+  assert.equal(testEncounter.enemies.length,3);
+ }
+ const freshProgress={clearedDepths:{},shrines:[]};
+ assert.equal(exploration.createV39GachaEncounter({final:true},freshProgress,()=>0.5),null);
+ assert.equal(exploration.createV39GachaEncounter({final:true},freshProgress,()=>0.5,{testMode:true})?.enemies[0]?.level,50);
  const units=rules.drawV39GachaUnits({random:()=>0.1});
  assert.equal(units.length,6);
  let progress={units,selectedId:units[0].id,mixedFusionSpecies:['ベア','ウルフ','ホーク','スライム'],battle:null,pendingReward:''};
  assert(save.writeV39GachaSave(progress));
  assert.deepEqual(save.readV39GachaSave().units.map(unit=>unit.id),units.map(unit=>unit.id));
  assert.equal(save.readV39GachaSave().exploration.starterConfirmed,true,'legacy roster opens the base');
+ const [testMode,fusion,fusionGrowth,fusionTargets]=await Promise.all([
+  '/src/lib/v39-gacha-test.js','/src/lib/v39-monster-fusion.js',
+  '/src/lib/v39-monster-fusion-growth.js','/src/lib/v39-gacha-fusion-recipes.js'
+ ].map(path=>vite.ssrLoadModule(path)));
+ const normalStorage=[...localStorage.data];
+ const sandbox=testMode.createV39GachaTestProgress();
+ assert(sandbox.exploration.starterConfirmed&&sandbox.exploration.tickets>0);
+ assert.equal(exploration.getV39GachaParty(sandbox.exploration,sandbox.units).length,6);
+ assert(sandbox.exploration.inventory.some(row=>row.name==='長剣'&&row.count>=2));
+ const sandboxRoster=[...sandbox.units];
+ for(const {id,units:definitions} of testMode.V39_GACHA_TEST_PRESETS){
+  const materials=testMode.buildV39GachaTestMaterials(id,sandboxRoster);
+  sandboxRoster.push(...materials);
+  sandboxRoster.push(...testMode.buildV39GachaTestMaterials(id,sandboxRoster));
+  assert.deepEqual(materials.map(unit=>unit.level),definitions.map(unit=>unit.level));
+  assert.equal(new Set(sandboxRoster.map(unit=>unit.id)).size,sandboxRoster.length);
+  if(id==='slime')assert(fusionTargets.getV39GachaBaseClassOutcomes(...materials).some(row=>row.label==='ラヴァスライム'));
+  if(id==='insect')assert(fusionGrowth.getV39GachaFusionOutcomes(...materials).some(row=>row.className==='エヴォリューション・クロー'));
+  if(id==='bicorn'){
+   const factionState={units:materials.map((unit,x)=>({...unit,x,y:0,worldId:'surface'}))};
+   const state={gachaPreparation:true,gachaExploration:true,activePlayerId:'gacha-player',activeWorldId:'surface',
+    timeline:{phase:'player',turnNumber:1},players:[{id:'gacha-player',factionState}]};
+   assert(fusion.getV39AvailableGachaFusionRecipes(state,'gacha-player').some(row=>row.合成結果==='バイコーン'));
+   const recipe=fusion.getV39FusionRecipes(state).find(row=>row.合成結果==='バイコーン');
+   const supplied=testMode.prepareV39GachaTestRecipeMaterials(['ホース','デヴィル'],[],[]);
+   assert.deepEqual(supplied.added.map(unit=>unit.level),[10,10]);
+   const testUnits=supplied.added.map((unit,x)=>({...unit,x,y:0,worldId:'surface'}));
+   const lowLevelState={...state,players:[{id:'gacha-player',factionState:{units:testUnits}}]};
+   const request={playerId:'gacha-player',mode:'prebattle',recipeId:recipe.id,materialIds:supplied.materialIds};
+   assert.equal(fusion.inspectV39MonsterFusion(lowLevelState,request).available,false);
+   const playableTestState={...lowLevelState,gachaTestMode:true};
+   assert(fusion.inspectV39MonsterFusion(playableTestState,request).available);
+   assert(fusion.getV39AvailableGachaFusionRecipes(playableTestState,'gacha-player').some(row=>row.id===recipe.id));
+   assert(fusion.executeV39MonsterFusion(playableTestState,request).ok);
+  }
+ }
+ const rareTest=exploration.drawV39GachaTicketUnit(sandbox.exploration,sandbox.units,()=>0.5,{forcedRarity:4});
+ assert.equal(rareTest?.gachaRarity,4);
+ assert.equal(exploration.drawV39GachaTicketUnit(sandbox.exploration,sandbox.units,()=>0.5,{forcedRarity:100}),null);
+ const batchProgress={drawBox:'standard',tickets:7};
+ const batchRoster=[...sandbox.units,rareTest];
+ const batch=exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count:7,random:()=>0.5,forcedRarity:4});
+ assert.equal(batch.length,7);
+ assert(batch.every(unit=>unit.gachaRarity===4&&unit.derivedCharacter.ok));
+ assert.equal(new Set([...batchRoster,...batch].map(unit=>unit.id)).size,batchRoster.length+batch.length);
+ assert.equal(exploration.getV39GachaTicketDrawLimit({tickets:30}),10);
+ for(const count of [0,1.5,8,NaN])assert.deepEqual(exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count}),[]);
+ assert.deepEqual(exploration.drawV39GachaTicketUnits({...batchProgress,expedition:{}},batchRoster,{count:1}),[]);
+ assert.deepEqual(exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count:7,forcedRarity:100}),[]);
+ assert.equal(batchProgress.tickets,7);
+ assert.deepEqual([...localStorage.data],normalStorage);
+ const pools=new Map(exploration.V39_GACHA_EXPLORATION.drawBoxes.map(box=>[box.id,rules.getV39GachaPoolEntries(box)]));
+ for(const [id,required,excluded] of [
+  ['ancients',['パキケファロサウルス','マンモス'],['インペリアルマンモス','ライオン']],
+  ['demihumans',['ゴブリン','オーガ'],['ビーストマン','只人']]
+ ]){
+  const pool=pools.get(id);
+  const names=new Set(pool.map(entry=>entry.name));
+  for(const name of required)assert(names.has(name),`${id}: ${name} missing`);
+  for(const name of excluded)assert(!names.has(name),`${id}: ${name} unexpected`);
+  assert.equal(names.size,pool.length);
+  assert(pool.every(entry=>entry.rarity===2));
+  for(const [index,entry] of pool.entries()){
+   const recruit=exploration.drawV39GachaTicketUnit(
+    {drawBox:id,tickets:1},units,()=>(index+0.5)/pool.length);
+   assert.equal(recruit?.name,entry.name);
+   assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL);
+   assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
+   if(id==='demihumans')assert.notEqual(recruit.className,entry.className);
+  }
+  assert.equal(exploration.drawV39GachaTicketUnit({drawBox:id,tickets:0},units),null);
+  console.log(`${id}: ${pool.length} ★2 candidates`);
+ }
+ const slimeBox=exploration.V39_GACHA_EXPLORATION.drawBoxes.find(box=>box.id==='slimes');
+ const slimePool=pools.get(slimeBox.id);
+ assert.equal(slimePool.length,12);
+ assert.deepEqual(slimePool.filter(entry=>entry.rarity===1).map(entry=>entry.name),['スライム']);
+ assert(slimePool.some(entry=>entry.name==='ラヴァスライム'&&entry.rarity===2));
+ assert(!slimePool.some(entry=>['ショゴスタイプ','ショゴス'].includes(entry.name)));
+ for(const [index,entry] of slimePool.filter(entry=>entry.rarity===2).entries()){
+  const rolls=[0.85,(index+0.5)/11];
+  const recruit=exploration.drawV39GachaTicketUnit({drawBox:slimeBox.id,tickets:1},units,()=>rolls.shift());
+  assert.equal(recruit?.name,entry.name);
+  assert.equal(recruit.gachaRarity,2);
+  assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL);
+  assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
+ }
+ assert.equal(rules.drawV39GachaUnits({...slimeBox,count:1,random:()=>0.8499})[0].name,'スライム');
+ const undeadBox=exploration.V39_GACHA_EXPLORATION.drawBoxes.find(box=>box.id==='undead');
+ const undeadPool=pools.get(undeadBox.id);
+ const undeadGroups=[
+  [1,0,['ゾンビ','スケルトン','ゴースト']],
+  [2,0.8,['グール','ワイト','レヴナント','レイス','デュラハン']],
+  [3,0.95,['バンシー','ガスト','リッチ','ドゥームゾンビ','ギャザード・グラッジ','蒼炎のデュラハン']]
+ ];
+ assert.equal(undeadPool.length,14);
+ for(const [rarity,roll,names] of undeadGroups){
+  const pool=undeadPool.filter(entry=>entry.rarity===rarity);
+  assert.deepEqual(new Set(pool.map(entry=>entry.name)),new Set(names));
+  for(const [index,entry] of pool.entries()){
+   const rolls=[roll,(index+0.5)/pool.length];
+   const recruit=exploration.drawV39GachaTicketUnit({drawBox:'undead',tickets:1},units,()=>rolls.shift());
+   assert.equal(recruit?.name,entry.name);
+   assert.equal(recruit.gachaRarity,rarity);
+   assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL);
+   assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
+  }
+ }
+ for(const [roll,rarity] of [[0.7999,1],[0.9499,2],[0.9999,3]]){
+  assert.equal(rules.drawV39GachaUnits({...undeadBox,count:1,random:()=>roll})[0].gachaRarity,rarity);
+ }
+ assert.equal(pools.get('beasts').filter(entry=>entry.rarity===1).length,12);
+ assert.equal(pools.get('insects').filter(entry=>entry.rarity===1).length,8);
+ assert(pools.get('insects').some(entry=>entry.name==='マンティス'));
+ assert(pools.get('beasts').some(entry=>entry.name==='ホース'));
+ assert(pools.get('beasts').some(entry=>entry.name==='アウルベア'&&entry.rarity===2));
+ assert(!pools.get('insects').some(entry=>entry.name==='アウルベア'));
+ assert(pools.get('insects').some(entry=>entry.name==='フェイズスパイダー'&&entry.rarity===2));
+ assert(!pools.get('beasts').some(entry=>entry.name==='フェイズスパイダー'));
+ assert.deepEqual(new Set(pools.get('spirits').map(entry=>entry.name)),new Set([
+  'フレイムエレメンタル','フロストエレメンタル','ウォーターエレメンタル','エアエレメンタル',
+  'アースエレメンタル','サンダーエレメンタル','ライトエレメンタル','ダークエレメンタル',
+  'プラントエレメンタル','クリスタルエレメンタル','ポイズンエレメンタル','マグマエレメンタル',
+  'サンドエレメンタル'
+ ]));
+ assert(pools.get('spirits').every(entry=>entry.rarity===3));
+ for(const box of exploration.V39_GACHA_EXPLORATION.drawBoxes.filter(box=>box.advancedRate)){
+  const pool=pools.get(box.id).filter(entry=>entry.rarity===2);
+  assert(pool.some(entry=>entry.name==='フックホラー'));
+  assert.equal(rules.drawV39GachaUnits({...box,count:1,random:()=>0.8499})[0].gachaRarity,1);
+  for(const [index,entry] of pool.entries()){
+   const rolls=[0.85,(index+0.5)/pool.length];
+   const [recruit]=rules.drawV39GachaUnits({...box,count:1,random:()=>rolls.shift()});
+   assert.equal(recruit.name,entry.name);
+   assert.equal(recruit.gachaRarity,2);
+   assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
+  }
+  console.log(`${box.id}: ${pool.length} ★2 candidates`);
+ }
+ const celestialBox=exploration.V39_GACHA_EXPLORATION.drawBoxes.find(box=>box.id==='celestials-demons');
+ const celestialPool=pools.get(celestialBox.id);
+ assert.equal(celestialPool.length,27);
+ assert(celestialPool.some(entry=>entry.name==='ビホルダー'));
+ assert(celestialPool.some(entry=>entry.name==='カズメ'));
+ for(const [rarity,roll,minLevel,maxLevel] of [[2,0,1,10],[3,0.8,11,20],[4,0.95,21,Infinity]]){
+  const pool=celestialPool.filter(entry=>entry.rarity===rarity);
+  assert(pool.length);
+  for(const [index,entry] of pool.entries()){
+   const rolls=[roll,(index+0.5)/pool.length];
+   const [recruit]=rules.drawV39GachaUnits({...celestialBox,count:1,random:()=>rolls.shift()});
+   assert.equal(recruit.name,entry.name);
+   assert.equal(recruit.gachaRarity,rarity);
+   assert(recruit.level>=minLevel&&recruit.level<=maxLevel,entry.name);
+   assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
+   assert.deepEqual(recruit.fusionGrowth.levelsByClass,entry.fusionGrowth.levelsByClass,entry.name);
+  }
+ }
+ for(const [roll,rarity] of [[0.7999,2],[0.9499,3],[0.9999,4]]){
+  assert.equal(rules.drawV39GachaUnits({...celestialBox,count:1,random:()=>roll})[0].gachaRarity,rarity);
+ }
+ const bicorn=celestialPool.find(entry=>entry.name==='バイコーン');
+ assert.equal(bicorn.race,'ホース');
+ assert(bicorn.fusionGrowth.levelsByClass.デヴィル>0);
  for(const box of exploration.V39_GACHA_EXPLORATION.drawBoxes){
-  const pool=rules.getV39GachaPoolEntries(box.rarities);
+  const pool=pools.get(box.id);
   assert(pool.length>0,box.id);
-  const draft=rules.drawV39GachaUnits({rarities:box.rarities});
+  const draft=rules.drawV39GachaUnits(box);
   assert.equal(draft.length,rules.V39_GACHA_DRAW_COUNT,box.id);
   for(const recruit of draft){
-   assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL,box.id);
+   assert.equal(recruit.level,recruit.fusionGrowth?.baseLevel??rules.V39_GACHA_UNIT_LEVEL,box.id);
    assert(pool.some(entry=>entry.race===recruit.race&&entry.rarity===recruit.gachaRarity),box.id);
   }
   const starting=exploration.normalizeV39GachaExploration(null,draft,'');

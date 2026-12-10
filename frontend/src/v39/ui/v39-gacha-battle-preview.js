@@ -3,7 +3,7 @@ import field from "../../../../config/v39-gacha-field.json";
 import {resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {resolveV39GachaFighterImageSize} from "../../lib/map-entity-size-rules.js";
 import {V39_GACHA_FIELD_TILES,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
-import {resolveV39GachaFieldArtwork,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
+import {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
 import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
@@ -18,6 +18,7 @@ import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
 import {pathTo} from "../unit/v39-unit-movement.js";
 import {renderV39BasicActionOption} from "../unit/v39-basic-action-navigation.js";
 import {renderV39ScreenIcon} from "./v39-screen-icons.js";
+import {createV39GachaGroundEditor,groundEditorMarkup} from "./v39-gacha-ground-editor.js";
 
 const fieldImages=import.meta.glob("../../../../assets/images/background/*_{地面,背景,設置物1,設置物2,天候}.{webp,png,jpg,jpeg,avif}",{
   eager:true,query:"?url",import:"default"
@@ -56,10 +57,12 @@ function renderBattleUnit(host,unit) {
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  round,totalRounds,enemyAi=false,onNext=null,onClear=null,checkpoint=null,onCheckpoint=null,clearReward="",exploration=false,initialField
+  round,totalRounds,enemyAi=false,onNext=null,onClear=null,checkpoint=null,onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null
 }={}) {
   let opponentActing=false;
   let closed=false;
+  let groundEditing=false;
+  let liveField=field;
   let selected=0;
   let selectedReserveId="";
   let activeTab="status";
@@ -106,6 +109,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         </div>
         <div data-layer="weather" aria-hidden="true"></div>
         <div class="v39-gacha-battle-effects" aria-hidden="true"></div>
+        ${allowGroundEditing?'<div class="v39-gacha-ground-guide" aria-hidden="true"></div>':""}
         <div class="v39-gacha-battle-message-bar">
           <div class="v39-gacha-battle-message">
             <output aria-live="polite" data-v39-battle-log></output>
@@ -124,6 +128,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         <button type="button" data-v39-battle-end>ターン終了</button>
         <button type="button" data-v39-battle-next hidden>次の対戦へ</button>
       </div>
+      ${allowGroundEditing?groundEditorMarkup:""}
     </section>
     <section id="v39-gacha-battle-history" class="v39-gacha-battle-history" role="dialog" aria-modal="true" aria-label="戦闘ログ" hidden>
       <header><h3>戦闘ログ</h3><button type="button" data-v39-battle-log-close>閉じる</button></header>
@@ -137,6 +142,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         <label>時間帯<select data-v39-battle-period></select></label>
         <label>天候<select data-v39-battle-weather></select></label>
         <label>通常反撃<select data-v39-battle-counter><option value="off">OFF</option><option value="on">ON</option></select></label>
+        ${allowGroundEditing?'<label>接地位置の調整 <input type="checkbox" role="switch" data-v39-ground-toggle></label>':""}
       </form>
     </dialog>`;
 
@@ -220,14 +226,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   for(const entry of [...historyEntries].reverse())addHistory(entry);
   const visualHp=createV39CombatVisualHp(()=>{if(panel.isConnected)render();});
   const isPresenting=()=>effects.busy||motions.size>0;
-  const isBusy=()=>opponentActing||isPresenting();
+  const isBusy=()=>groundEditing||opponentActing||isPresenting();
   const syncControls=()=>{
     const busy=isBusy();
     stage.classList.toggle("v39-gacha-effect-playing",busy);
     endTurn.disabled=busy||finished()||enemyAi&&!living(match.active(0));
     nextBattle.disabled=busy;
     back.disabled=busy;
-    openSettings.disabled=busy;
+    openSettings.disabled=opponentActing||isPresenting();
     if(enemyAi&&panel.isConnected&&!busy&&!finished()&&!living(match.active(1))){
       queueMicrotask(replaceOpponent);
     }
@@ -314,20 +320,31 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     select.value=value;
   }
   const savedField=checkpoint?.field;
-  setOptions(fieldSelect,field.names.map(name=>[name,name]),[savedField,initialField,field.name,field.names[0]].find(name=>field.names.includes(name)));
+  const fieldNames=[...field.names,...(allowShrineFields?field.shrineNames:field.shrineNames.filter(name=>name===initialField))];
+  setOptions(fieldSelect,fieldNames.map(name=>[name,field.visuals?.[name]?.label??name]),
+    [savedField,initialField,field.name,fieldNames[0]].find(name=>fieldNames.includes(name)));
   const periods=["昼","夕方","夜"];
   setOptions(periodSelect,periods.map(name=>[name,name]),periods.includes(checkpoint?.period)?checkpoint.period:field.period??"昼");
   const weatherOptions=[["auto","地形に合わせる"],["none","なし"],...availableWeather.map(name=>[name,name])];
   setOptions(weatherSelect,weatherOptions,weatherOptions.some(([id])=>id===checkpoint?.weather)?checkpoint.weather:"auto");
+  const groundEditor=allowGroundEditing?createV39GachaGroundEditor(panel,field,fieldSelect,()=>{
+    if(!closed&&cameraView)drawCamera(cameraView);
+  },active=>{
+    groundEditing=active;
+    panel.classList.toggle("v39-gacha-ground-adjusting",active);
+    if(active)clearAction();
+    render();
+    if(!active&&!settings.open)openSettings.focus({preventScroll:true});
+  }):null;
   function stopEnvironmentAnimations(){
     for(const {animation,element} of environmentLayers){animation.cancel();element.remove();}
     environmentLayers=[];
   }
   function updateLayers() {
     stopEnvironmentAnimations();
-    match.setField(fieldSelect.value);
     const name=fieldSelect.value;
     const selection=field.visuals?.[name];
+    match.setField(selection?.combatField??name);
     const weather=weatherSelect.value==="auto"?selection?.weather:weatherSelect.value==="none"?null:weatherSelect.value;
     const visualConfig={...field,period:periodSelect.value,visuals:{...field.visuals,[name]:{...selection,weather}}};
     const artwork=resolveV39GachaFieldArtwork(visualConfig,name,import.meta.env.BASE_URL);
@@ -350,6 +367,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     updateStage();
   }
   for(const select of [fieldSelect,periodSelect,weatherSelect])select.addEventListener("change",()=>{
+    if(select===fieldSelect)groundEditor?.sync();
     updateLayers();
     saveCheckpoint();
   });
@@ -385,11 +403,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const {tileWidth,tileHeight,offset}=view;
     const width=stage.clientWidth,height=stage.clientHeight;
     if(!width||!height)return;
-    // The ground band scales with tile height. Crop its excess below the viewport.
-    const verticalOffset=Math.max(height*.06,tileHeight-height*.25);
-    effects.setView({tileWidth,tileHeight,offset,verticalOffset,width,height});
+    const groundHeight=resolveV39GachaGroundHeight(liveField,fieldSelect.value,tileHeight,groundEditor?.surfaceY());
+    // Align the ground surface from each export with the camera's standing line.
+    const verticalOffset=Math.max(height*.06,tileHeight-height*.25)+groundHeight-tileHeight;
+    effects.setView({tileWidth,tileHeight,groundHeight,offset,verticalOffset,width,height});
     stage.style.setProperty("--v39-gacha-tile-width",`${tileWidth}px`);
     stage.style.setProperty("--v39-gacha-tile-height",`${tileHeight}px`);
+    stage.style.setProperty("--v39-gacha-ground-height",`${groundHeight}px`);
+    if(groundEditor)stage.style.setProperty("--v39-gacha-ground-guide-y",`${height-groundHeight+verticalOffset}px`);
     const worldWidth=tileWidth*V39_GACHA_FIELD_TILES;
     world.style.setProperty("--v39-gacha-ground-left",`${Math.min(0,-offset)}px`);
     world.style.setProperty("--v39-gacha-ground-right",`${Math.min(0,worldWidth+offset-width)}px`);
@@ -569,7 +590,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(cleared&&onClear&&!clearRewardName&&!opponentActing)clearRewardName=onClear(battleSnapshot())||"";
     if(decided)result.textContent=cleared?(clearRewardName?`勝ち抜き成功 · ${clearRewardName}を獲得`:'勝ち抜き成功')
       :won?(round?`第${round}戦 勝利`:'勝利'):'敗北';
-    back.textContent=decided?"編成に戻る":"保存して中断";
+    back.textContent=backLabel??(decided?"編成に戻る":"保存して中断");
     showDetail();
     updateStage();
   }
@@ -745,5 +766,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     dispose();
     onNext(match.faction(0).units,match.active(0).id);
   });
+  if(groundEditor)void groundEditor.load();
+  else void fetch(import.meta.env.BASE_URL+"config/v39-gacha-field.json",{cache:"no-cache"})
+    .then(response=>response.ok?response.json():null)
+    .then(config=>{
+      if(!closed&&config?.visuals){
+        liveField=config;
+        if(cameraView)drawCamera(cameraView);
+      }
+    }).catch(()=>{});
   return panel;
 }

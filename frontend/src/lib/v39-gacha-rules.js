@@ -1,8 +1,10 @@
 import battleConfig from "../../../config/v39-gacha-battle-rounds.json";
 import drawConfig from "../../../config/v39-gacha-draw.json";
 import {canV39GachaRaceUseJob} from './v39-gacha-job-rules.js';
-import {classData} from "./game-data-registry.js";
+import {classData,getGameDataRows} from "./game-data-registry.js";
+import {parseV39EnemyClassColumn,parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {getV39PlayableRaceDefinitions,normalizeV39RaceName} from "./v39-race-definitions.js";
+import {getV39SummonEquipmentGroups,resolveV39SummonCatalogComposition} from "./v39-summon-rules.js";
 import {buildV39UnitEntity,getV39InitialJobClasses} from "./v39-unit-creation-rules.js";
 
 export const V39_GACHA_DRAW_COUNT = 6;
@@ -15,52 +17,160 @@ function pickWeighted(rows, getWeight, random) {
   return rows.find(row=>(roll-=getWeight(row))<0)??rows.at(-1);
 }
 
-function getV39GachaPool(rarities) {
+function enemyCatalogRow(row,composition) {
+  const level=composition.minLevel;
+  const {enemyClassGrowthStart,prerequisiteClassLevels}=resolveV39EnemyClassGrowth(composition,level,()=>0);
+  const {race,className}=composition;
+  const levels={
+    [race]:enemyClassGrowthStart.raceLevels,
+    ...prerequisiteClassLevels,
+    ...(className===race?{}:{[className]:enemyClassGrowthStart.classLevels})
+  };
+  return {名称:row.種族名,総Lv:level,sourceDefinitionId:row.ID,
+    クラス構成:Object.entries(levels).map(([name,lv])=>`${name}_${lv}`).join(" ")};
+}
+
+function buildCatalogCandidate(catalog,composition) {
+  const {race,className,levels}=composition;
+  const name=catalog.名称;
+  const fusionAppearanceClass=Object.keys(levels).find(name=>name==="エンジェル"||name==="デヴィル");
+  const fusionGrowth={levelsByClass:levels,baseLevel:Number(catalog.総Lv),recipeName:name,gachaCatalogName:name};
+  return {name,race,className,catalog,fusionGrowth,fusionAppearanceClass,weight:1};
+}
+
+function getCelestialDemonCandidates() {
+  const {families,excludedNames,secondaryRace,overrides,additionalEntries}=drawConfig.celestialDemonCatalog;
+  const secondaryRaceEnemies=getGameDataRows("出現敵").flatMap(row=>{
+    if(row.出現数!=null&&Number(row.出現数)===0)return [];
+    const composition=parseV39EnemyClassComposition(row);
+    return composition&&composition.race!==secondaryRace&&composition.entries?.some(entry=>entry.name===secondaryRace)
+      ?[enemyCatalogRow(row,composition)]:[];
+  });
+  const rows=new Map([...secondaryRaceEnemies,...getGameDataRows("召喚モンスターリスト"),...additionalEntries].map(row=>[row.名称,row]));
+  return [...rows.values()].flatMap(row=>{
+    const name=row.名称;
+    if(excludedNames.includes(name))return [];
+    const override=overrides[name];
+    const catalog=override?{
+      ...row,
+      ...(override.level?{総Lv:override.level}:{}),
+      クラス構成:Object.entries(override.classAliases??{}).reduce(
+        (composition,[source,target])=>composition.replaceAll(`${source}_`,`${target}_`),row.クラス構成)
+    }:row;
+    const composition=resolveV39SummonCatalogComposition(catalog);
+    if(!composition)return [];
+    const {race,levels}=composition;
+    const secondaryDemon=race!==secondaryRace&&Object.hasOwn(levels,secondaryRace);
+    if(!families.includes(row.分類)&&!secondaryDemon)return [];
+    return [buildCatalogCandidate(catalog,composition)];
+  });
+}
+
+function getAdvancedBeastCandidates(speciesType) {
+  const names=new Set(drawConfig.advancedBeasts);
+  const speciesClasses=new Set(classData.filter(row=>row.種類===speciesType&&Number(row.HP)>0).map(row=>row.名前));
+  const matchingRecipes=new Set(getGameDataRows("モンスター合成").filter(row=>names.has(row.合成結果)&&
+    parseV39EnemyClassColumn(row.素材).some(material=>material.valid&&speciesClasses.has(material.name)))
+    .map(row=>row.合成結果));
+  const candidates=new Map();
+  for(const row of getGameDataRows("出現敵")){
+    const name=row.種族名;
+    if(!names.has(name)||candidates.has(name)||Number(row.編成人数??1)!==1||
+      (row.出現数!=null&&Number(row.出現数)===0))continue;
+    const enemy=parseV39EnemyClassComposition(row);
+    if(!enemy?.entries||(!matchingRecipes.has(name)&&!enemy.entries.some(entry=>speciesClasses.has(entry.name))))continue;
+    const catalog=enemyCatalogRow(row,enemy);
+    const composition=resolveV39SummonCatalogComposition(catalog);
+    if(composition)candidates.set(name,buildCatalogCandidate(catalog,composition));
+  }
+  return [...candidates.values()];
+}
+
+function getV39GachaPool({rarities,speciesType,catalogDraw,advancedRate=0,classDraw}={}) {
   const tierOne = row => Number(row.Tire)===1 && Number(row.HP)>0;
   const tierOneSpecies = new Map(classData.filter(tierOne).map(row=>[row.名前,row]));
+  if(catalogDraw){
+    const candidates=getCelestialDemonCandidates();
+    const groups=drawConfig.celestialDemonCatalog.rarityBands.map(({rarity,rate,minLevel=1,maxLevel=Infinity})=>({
+      rarity,rate,candidates:candidates.filter(({fusionGrowth:{baseLevel}})=>baseLevel>=minLevel&&baseLevel<=maxLevel)
+    }));
+    return {groups,tierOneSpecies};
+  }
+  const rates=Object.entries(classDraw?.ratesByTier??{}).filter(([,rate])=>rate>0);
+  const allowedTiers=rates.length?rates.map(([tier])=>Number(tier)):[1,2];
+  const chosenClasses=classDraw?new Map(classData.filter(row=>Number(row.HP)>0&&allowedTiers.includes(Number(row.Tire))&&
+    (classDraw.names?.includes(row.名前)||(classDraw.type&&classDraw.type===row.種類))&&
+    !classDraw.exclude?.includes(row.名前)).map(row=>[row.名前,Number(row.Tire)])):null;
+  if(chosenClasses&&!classDraw.withJobs){
+    const candidates=[...chosenClasses].map(([name,tier])=>({name,race:name,className:name,raceOnly:true,weight:1,tier}));
+    const groups=rates.length?rates.map(([tier,rate])=>({
+      rarity:Number(tier),rate,candidates:candidates.filter(candidate=>candidate.tier===Number(tier))
+    })):[{rarity:2,rate:1,candidates}];
+    return {groups,tierOneSpecies};
+  }
   const jobs = getV39InitialJobClasses().filter(tierOne);
   const races = getV39PlayableRaceDefinitions().filter(row=>tierOneSpecies.has(row.className));
   const jobsByRace=new Map(races.map(row=>[row.className,jobs.filter(job=>canV39GachaRaceUseJob(row.className,job.名前))]));
+  if(chosenClasses){
+    const candidates=races.filter(row=>chosenClasses.has(row.className)&&jobsByRace.get(row.className).length)
+      .map(row=>({race:row.key,name:row.name,jobChoices:jobsByRace.get(row.className),weight:1}));
+    return {groups:[{rarity:2,rate:1,candidates}],tierOneSpecies};
+  }
   const groups = drawConfig.rarityGroups.filter(({rate,rarity})=>rate>0&&(!rarities||rarities.includes(rarity)))
     .map(({rarity,rate,species=[],races:allowedRaces=[],speciesWeights={}})=>({
     rarity,rate,candidates:[
-      ...species.filter(name=>tierOneSpecies.has(name)).map(name=>({race:name,name,className:name,raceOnly:true,weight:speciesWeights[name]??1})),
+      ...species.filter(name=>tierOneSpecies.has(name)&&(!speciesType||tierOneSpecies.get(name).種類===speciesType))
+        .map(name=>({race:name,name,className:name,raceOnly:true,weight:speciesWeights[name]??1})),
       ...races.filter(row=>allowedRaces.includes(row.className)&&jobsByRace.get(row.className).length).map(row=>({
         race:row.key,name:row.name,jobChoices:jobsByRace.get(row.className),weight:speciesWeights[row.className]??1
       }))
     ].filter(({weight})=>weight>0)
   }));
+  if(advancedRate>0){
+    const candidates=getAdvancedBeastCandidates(speciesType);
+    if(candidates.length){
+      groups[0].rate=100-advancedRate;
+      groups.push({rarity:2,rate:advancedRate,candidates});
+    }
+  }
   return {groups,tierOneSpecies};
 }
 
-export function getV39GachaPoolEntries(rarities) {
-  const {groups}=getV39GachaPool(rarities);
+export function getV39GachaPoolEntries(box) {
+  const {groups}=getV39GachaPool(box);
   if(groups.some(group=>!group.candidates.length))return [];
-  return groups.flatMap(({rarity,candidates})=>candidates.map(({name,race,className})=>({
-    name,race,className:className??name,rarity
+  return groups.flatMap(({rarity,candidates})=>candidates.map(({name,race,className,catalog,fusionGrowth,fusionAppearanceClass})=>({
+    name,race,className:className??name,rarity,fusionGrowth,fusionAppearanceClass,sourceDefinitionId:catalog?.sourceDefinitionId
   })));
 }
 
-export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT,rarities}={}) {
-  const {groups,tierOneSpecies}=getV39GachaPool(rarities);
+export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT,forcedRarity,...box}={}) {
+  const pool=getV39GachaPool(box);
+  const {tierOneSpecies}=pool;
+  const groups=forcedRarity==null?pool.groups:pool.groups.filter(group=>group.rarity===forcedRarity);
   if(!groups.length||groups.some(group=>!group.candidates.length))return [];
   const hasGiantFormClass=classData.some(row=>row.名前===giantFormClass);
 
   const pick=rows=>rows[Math.min(rows.length-1,Math.floor(random()*rows.length))];
   return Array.from({length:count},(_,index)=>{
     const group=pickWeighted(groups,row=>row.rate,random);
-    const {race,name,className,raceOnly=false,jobChoices}=pickWeighted(group.candidates,row=>row.weight,random);
+    const {race,name,className,raceOnly=false,jobChoices,catalog,fusionGrowth,fusionAppearanceClass}=pickWeighted(group.candidates,row=>row.weight,random);
     const drawnClass=jobChoices?pick(jobChoices).名前:className;
     const startsAsGiantInsect=raceOnly&&hasGiantFormClass&&tierOneSpecies.get(race)?.種類==="蟲";
     const unit=buildV39UnitEntity({
-      id:`gacha-unit-${index+1}`,name,race,className:drawnClass,level:V39_GACHA_UNIT_LEVEL,
+      id:`gacha-unit-${index+1}`,name,race,className:drawnClass,level:fusionGrowth?.baseLevel??V39_GACHA_UNIT_LEVEL,
       unitType:raceOnly?"通常ユニット":"ヒーロー",isMob:raceOnly,isNamed:false,raceOnly,
+      ...(catalog?{
+        fusionGrowth,fusionAppearanceClass,
+        prerequisiteClassLevels:Object.fromEntries(Object.entries(fusionGrowth.levelsByClass).filter(([key])=>key!==race&&key!==className)),
+        equipment:getV39SummonEquipmentGroups({catalog,spec:{target:name}},{className}).map(({items})=>items[0])
+      }:{}),
       ...(startsAsGiantInsect?{
         prerequisiteClassLevels:{[giantFormClass]:1},
         classGrowthStart:{level:V39_GACHA_UNIT_LEVEL,raceLevels:V39_GACHA_UNIT_LEVEL-1,classLevels:0}
       }:{})
     });
-    return {...unit,gachaRarity:group.rarity};
+    return {...unit,gachaRarity:group.rarity,...(catalog?.sourceDefinitionId?{sourceDefinitionId:catalog.sourceDefinitionId}:{})};
   });
 }
 

@@ -17,7 +17,6 @@ import {renderV39UnitHeading} from './v39-unit-heading.js';
 import {mountV39UnitCreatePanel} from './v39-unit-create-ui.js';
 import {isV39TerritoryUnitGuideActive,renderV39TerritoryUnitListGuide} from '../world/v39-operation-plan-ui.js';
 import {renderV39CompactHeader,renderV39TwoPanes} from '../ui/v39-screen-layout.js';
-import {renderV39IconButton} from '../ui/v39-screen-icons.js';
 
 let activeTab = "character";
 let selectedId = "";
@@ -232,9 +231,9 @@ function unitDetail(unit,current=faction()) {
   const remainingTurns = remainingV39Turns(unit?.deadExpireTurn, currentV39TurnNumber());
   return `<div class="detail-pane squad-detail-pane v39-char-unit-detail">
     <div class="v39-char-unit-head">
-      <div class="squad-detail-minihead v39-char-unit-meta">
-        ${renderV39UnitHeading(unit)}
-      </div>
+      ${rosterView
+        ? renderV39UnitCard(unit,{interactive:false,portrait:true,snapshot:true,collapseUnselected:false,position:""})
+        : `<div class="squad-detail-minihead v39-char-unit-meta">${renderV39UnitHeading(unit)}</div>`}
       ${!rosterView&&activeTab === "corpse" ? `<p>消滅まで ${remainingTurns}ターン / 座標 (${number(unit.x)}, ${number(unit.y)})</p>` : ""}
       ${!rosterView&&activeTab === "dead"&&!storageOf(unit) ? `<p>回収: ${new Date(number(unit?.reserveEntry?.storedAtMs, Date.now())).toLocaleTimeString("ja-JP")}</p>` : ""}
       ${storageOf(unit)?`<p class="v39-char-storage-location">${escapeHtml(storageLabel(unit))}${isDead(unit)?' / 遺体保管・消滅停止':' / 施設格納中'}</p>`:''}
@@ -253,21 +252,18 @@ function squadDetail(squad, current) {
   return `<div class="v39-char-squad-detail">${unitDetail(member,current)}</div>`;
 }
 
-// The roster is read-only. Keep the existing card/detail renderers and keep
-// navigation state local to this modal, not in the game's save data.
+// The roster is read-only. Its selection and detail tab belong to this modal.
 function renderRoster(body) {
   const visible=rosterView.units;
   const selected=visible.find(unit=>unit.id===rosterView.selectedId)||visible[0];
   rosterView.selectedId=selected?.id??"";
-  if(!selected)rosterView.view="list";
   if(!rosterView.initialized||!body.querySelector(".v39-roster-layout")){
     renderedMarkup.delete(body);
     updateMarkup(body,`${renderV39CompactHeader({
-      title:"所持ユニット",titleAttributes:'data-v39-roster-count',
-      leading:renderV39IconButton({icon:"戻る",label:"ユニット一覧へ戻る",className:"v39-list-detail-back",attributes:'data-v39-roster-back hidden'})
+      title:"所持ユニット",titleAttributes:'data-v39-roster-count'
     })}${renderV39TwoPanes('<div class="list-pane" data-v39-list-pane aria-label="所持ユニット一覧"></div>',
       '<div class="v39-roster-detail-host" data-v39-detail-pane aria-label="ユニット詳細"></div>',
-      {className:"v39-list-detail v39-roster-layout"})}`);
+      {className:"v39-roster-layout"})}`);
     rosterView.initialized=true;
   }
   const layout=body.querySelector(".v39-roster-layout");
@@ -292,36 +288,15 @@ function renderRoster(body) {
     if(panel)panel.scrollTop=0;
   }else updateDetailPanel(host,markup,true);
   body.querySelector("[data-v39-roster-count]").textContent=`所持ユニット ${visible.length}体`;
-  body.querySelector("[data-v39-roster-back]").hidden=rosterView.view!=="detail";
-  layout.dataset.view=rosterView.view;
   return true;
 }
 
 function selectRosterUnit(row){
   const id=text(row.dataset.v39CharacterRow);
   if(!rosterView?.units.some(unit=>unit.id===id))return;
-  const list=row.closest("[data-v39-list-pane]");
-  if(!list)return;
-  rosterView.listScroll=list.scrollTop;
   rosterView.selectedId=id;
   rosterView.skillName="";
-  rosterView.view="detail";
   render();
-  // On wide layouts the back button is hidden and the selected row keeps focus.
-  const back=document.querySelector("#characterModal [data-v39-roster-back]");
-  if(back?.getClientRects().length)back.focus({preventScroll:true});
-}
-
-function returnRosterList(){
-  if(!rosterView)return;
-  rosterView.view="list";
-  render();
-  const list=document.querySelector("#characterModal .v39-roster-layout [data-v39-list-pane]");
-  if(!list)return;
-  list.scrollTop=rosterView.listScroll;
-  [...list.querySelectorAll("[data-v39-character-row]")]
-    .find(row=>row.dataset.v39CharacterRow===rosterView.selectedId)?.focus({preventScroll:true});
-  list.scrollTop=rosterView.listScroll;
 }
 
 function render({preserveDrafts=true} = {}) {
@@ -409,7 +384,7 @@ function openCharacterModal(options={}) {
   const modal = document.getElementById("characterModal");
   if (!(modal instanceof HTMLElement)) return false;
   rosterView=Array.isArray(options.roster)
-    ? {units:options.roster,selectedId:options.roster[0]?.id,tab:"status",skillName:"",view:"list",listScroll:0,initialized:false} : null;
+    ? {units:options.roster,selectedId:options.roster[0]?.id,tab:"status",skillName:"",initialized:false} : null;
   if(rosterView){
     const settlement=modal.querySelector("#v39-create-settlement-host");
     if(settlement)settlement.hidden=true;
@@ -466,10 +441,22 @@ function installStyles() {
     #characterModal .modal-tabs button{flex:0 0 auto;white-space:nowrap}
     #characterModal .modal-body:has(.v39-char-squad-toolbar[hidden]),#characterModal .modal-body:has(.v39-roster-layout){grid-template-rows:auto minmax(0,1fr)}
     #characterModal .v39-roster-layout .list-pane{overscroll-behavior:contain;min-height:0}
+    @media (max-width:779.98px), (orientation:portrait) {
+      #characterModal .v39-roster-layout .list-pane{
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        align-content:start;
+      }
+      #characterModal .v39-roster-layout .list-pane > .char-row{grid-column:1/-1}
+    }
     #characterModal .v39-roster-detail-host{min-width:0;min-height:0;overflow:hidden}
+    @media (min-width:780px) and (orientation:landscape) {
+      #characterModal .v39-roster-layout{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+    }
+    #characterModal .v39-roster-detail-host .squad-pos:empty{display:none}
     #characterModal .v39-roster-layout .v39-char-unit-detail{padding:5px;box-sizing:border-box;min-width:0}
     #characterModal .modal-body:has(.v39-roster-layout)>.v39-compact-header{min-height:38px;padding:2px 4px}
-    #characterModal .v39-roster-layout .v39-char-unit-row{box-sizing:border-box}
+    #characterModal .v39-roster-layout .v39-char-unit-row{box-sizing:border-box;min-width:0}
     #characterModal .v39-roster-layout .v39-char-unit-row:focus-visible{outline:2px dashed #fff;outline-offset:-3px}
     #characterModal .v39-char-detail-scroll{height:100%;overflow:auto;padding:8px}
     #characterModal .v39-char-detail-scroll h4{margin:5px 0 7px}
@@ -617,10 +604,6 @@ function install() {
     if (pinnedResistanceElement) {
       pinnedResistanceElement = null;
       hideResistancePopover();
-    }
-    if (rosterView&&element?.closest("#characterModal [data-v39-roster-back]")) {
-      returnRosterList();
-      return;
     }
     if (element?.closest('[data-open="character"]')) {
       const guided=element.closest('#v39-squad-main')&&isV39TerritoryUnitGuideActive();
