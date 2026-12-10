@@ -133,6 +133,43 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 - 受入条件：縦横とも1行のヘッダー、主画面の表示領域拡大、設定からセーブ等に到達、？から設定を開かず対象の説明に到達、メニューの無効/非表示制御・保存結果・閉じた後の状態保持。具体的な操作例はFigmaで確認後に実装する。
 - Figma： [縦持ち拠点](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=8-5)、[横長拠点](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=8-39)、[設定メニュー案](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=10-36)。[独立した？ヘルプ案](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=11-34)。レイヤー構造・ヘッダー寸法確認済み。ゲーム実装・画面動作検証は未実施。
 
+##### Figma画面設計一覧（2026-12-11・共通方針承認済み／各画面初案）
+
+ユーザーは省スペースの共通ヘッダー・設定への管理操作集約・独立した？ヘルプの方針を承認。残りの画面を既存Figmaファイルへ追加。各画面の配置・具体操作はレビュー対象で、実装承認済みとは扱わない。
+
+- 縦持ち390×844、横長1440×720をデザイン例として各20画面（計40フレーム）＋共通のまとめて引く確認ダイアログ1件を追加。以前の拠点・設定・ヘルプ案および旧6フレームを保持。縦横の切替は実装時に共通ルールと現行CSSを参照する。
+- 共通の横型カード・縦型カード・操作ボタンを追加し、既存の設定・？を再利用。実装では共通カード・コンパクトヘッダー・2ペイン・比較・共通ヘルプを再利用し、Figma専用の新しいデータ構造は作らない。
+- 画面内の名前・数値・ボックス名・装備・レシピ・敵・地形等はレイアウト例であり、実際のゲームデータ、条件、費用、抽選率、計算や操作可否を定義しない。立ち絵・アイコンは既存素材の差し込み枠。設定・？の位置は共通方針に従い、演出中・戦闘中・テスト時の利用制限は既存の挙動に従う。
+- 参照：`docs/rules/ui/GAME_UI_LAYOUT_RULES.md`、`docs/現状ゲーム仕様メモ.md` ガチャバトル節、`frontend/src/v39/ui/v39-gacha-screen.js`、`v39-gacha-exploration-dialog.js`。戦闘は既存の12マス、HP/AP、部隊・基本・スキルと既存のログ・戦場設定・対象選択を維持。
+
+| 画面 | 参考ID | 縦持ち | 横長 |
+| --- | --- | --- | --- |
+| 探索先・地域 | R10 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-40) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-107) |
+| 探索先・神域 | R10 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-174) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-223) |
+| 遭遇確認 | R11 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-272) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-325) |
+| 編成 | R05 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-378) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-444) |
+| 編成変更 | R06 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-510) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-579) |
+| ユニット一覧・詳細 | R07 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-648) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-703) |
+| 所持品 | R08 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-758) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-820) |
+| 装備変更 | R09 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-882) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-942) |
+| チケットガチャ選択 | R01 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1002) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1078) |
+| 初回ガチャ結果 | R02 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1154) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1208) |
+| チケットガチャ結果 | R02 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1262) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1295) |
+| 高レア獲得演出 | R03 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1328) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1343) |
+| 合体・レシピ選択 | R12/R13 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1358) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1403) |
+| 合体・素材枠 | R12/R13 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1448) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1486) |
+| 合体・素材候補 | R12/R13 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1524) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1574) |
+| 合体・最終確認 | R12/R13 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1624) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1659) |
+| 探索中・帰還 | R10/R11 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1694) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1732) |
+| 戦闘 | R14 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1770) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1853) |
+| 戦闘・探索報酬 | R15 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1936) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1970) |
+| 初回無料ガチャ | R01 | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=14-801) | [開く](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=14-881) |
+| まとめて引く | R01 | [共通ダイアログ](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=14-960) | 同左 |
+
+- Figma共通部品：[横型カード](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-30)、[縦型カード](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-33)、[操作ボタン](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-38)、[？](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=11-28)、[設定](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=10-26)。
+- 確認事項：各画面の文字量・タップ領域、一覧の選択状態、空/読込/エラー/無効状態、編成・装備・合体の確定前後、初回無料抽選と券抽選の違い、個別演出を閉じる操作と全スキップの区別、戦闘中の利用制限、各ペインの独立スクロール。Figmaの構造確認は実施したが、視覚・操作レビュー、全状態の個別モック、実素材の差し込み、プロトタイプ遷移、ゲーム実装・ビルド・動作検証は未実施。報酬選択など個別の分岐は現行処理を維持し、詳細化時に確認する。
+- 次工程：ユーザーが画面設計を確認し、具体操作の合意後にCodexへ渡す。コードやシートは変更しない。
+
 ##### R01 ガチャボックス選択・排出候補
 
 **参考：ドラゴンクエストタクト／レギュラーSPスカウト**（検討中）
