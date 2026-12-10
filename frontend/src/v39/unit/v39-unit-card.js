@@ -9,6 +9,7 @@ import {resolveMonsterSheetArtwork} from '../../lib/monster-sheet-artwork.js';
 import {resolveV39ActiveTransformationArtwork} from '../../lib/v39-transformation-artwork.js';
 import {resolveV39NamedUnitArtwork} from '../../lib/v39-named-unit-artwork.js';
 import "./v39-unit-card.css";
+import "../ui/v39-selection-state.css";
 import './v39-unit-card-name-fit.js';
 import {v39SquadMoveMode,v39SquadMoveLabel} from '../../lib/v39-squad-coordination.js';
 import {getV39UnitDisplayName} from './v39-unit-heading.js';
@@ -106,12 +107,14 @@ export function renderV39UnitCard(unit, options={}) {
   const element = interactive ? "button" : "div";
   const action = interactive ? ` ${attribute}="${escapeHtml(id)}"` : "";
   if(options.layout==='tile'){
-    const tilePortrait=portrait||
-      `<span class="v39-card-portrait" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}"><span class="v39-card-portrait-image v39-unit-tile-fallback">${badgeIcon}</span><span class="v39-card-portrait-level">${exp.level}</span></span>`;
+    const tilePortrait=(portrait||
+      `<span class="v39-card-portrait" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}"><span class="v39-card-portrait-image v39-unit-tile-fallback">${badgeIcon}</span><span class="v39-card-portrait-level">${exp.level}</span></span>`).replace(/<span class="v39-card-portrait-level"[^>]*>[^<]*<\/span>/,options.showLevel===false?"":`<span class="v39-card-portrait-level">${exp.level}</span>`);
     const dead=options.dead!==false&&(unit.state==="死亡"||((unit.hp!=null||unit.currentHp!=null)&&hp.current<=0));
     const rarity=options.showRarity?(unit.gachaClearReward?"報酬":unit.gachaRarity==null?"合体":`★${unit.gachaRarity}`):"";
     const status=dead?"戦闘不能":options.status;
-    return `<${element} class="v39-unit-tile${options.selected?' selected':''}${dead?' dead':''}"${action}${interactive?' type="button"':''} data-rarity="${escapeHtml(options.showRarity?unit.gachaRarity??"":"")}" title="${escapeHtml(name)} Lv${exp.level}">${tilePortrait}${rarity?`<span class="v39-unit-tile-rarity">${escapeHtml(rarity)}</span>`:""}<b class="v39-unit-tile-name" title="${escapeHtml(name)}">${escapeHtml(name)}</b>${options.meta!=null?`<small class="v39-unit-tile-meta" title="${escapeHtml(options.meta)}">${escapeHtml(options.meta)}</small>`:""}${status?`<small class="v39-unit-tile-status">${escapeHtml(status)}</small>`:""}${options.showVitals===false?"":`<div class="squad-bars" data-v39-gauge="1">${renderV39CardVital("hp","HP",hp,defenses)}${renderV39CardVital("ap","AP",ap)}</div>`}</${element}>`;
+    const tileTitle=options.showLevel===false?name:`${name} Lv${exp.level}`;
+    const displayPortrait=options.showLevel===false?tilePortrait.replace(/ title="[^"]*"| aria-label="[^"]*"/g,""):tilePortrait;
+    return `<${element} class="v39-unit-tile${options.selected?' selected':''}${dead?' dead':''}${options.showLevel===false?' v39-unit-tile-preview':''}"${action}${interactive?` type="button" aria-pressed="${!!options.selected}"`:''} data-rarity="${escapeHtml(options.showRarity?unit.gachaRarity??"":"")}" title="${escapeHtml(tileTitle)}">${displayPortrait}${rarity?`<span class="v39-unit-tile-rarity">${escapeHtml(rarity)}</span>`:""}<b class="v39-unit-tile-name" title="${escapeHtml(name)}">${escapeHtml(name)}</b>${options.meta!=null?`<small class="v39-unit-tile-meta" title="${escapeHtml(options.meta)}">${escapeHtml(options.meta)}</small>`:""}${status?`<small class="v39-unit-tile-status">${escapeHtml(status)}</small>`:""}${options.showVitals===false?"":`<div class="squad-bars" data-v39-gauge="1">${renderV39CardVital("hp","HP",hp,defenses)}${renderV39CardVital("ap","AP",ap)}</div>`}</${element}>`;
   }
   return `<${element} class="squad-card${waited ? " v39-unit-waited" : ""}${options.selected ? " selected" : ""}${options.character ? " v39-char-unit-row" : ""}${options.dead && hp.current<=0 ? " dead" : ""}${options.collapseUnselected !== false ? " v39-card-collapse-unselected" : ""}"${action} style="--v39-waited-brightness:${V39_WAITED_UNIT_BRIGHTNESS}" title="${escapeHtml(name)} Lv${exp.level}${waited ? " / 待機済み" : ""}"><div class="squad-card-top"><div class="squad-main">${badge}${cast ? `<span class="v39-cast-card-mark${cast.ready?' is-ready':''}" title="${escapeHtml(cast.label)}" aria-label="${escapeHtml(cast.label)}">${renderV39CastSymbol(cast.ready)}</span>` : ""}<div class="squad-name-wrap"><b class="squad-name" title="${escapeHtml(name)}">${escapeHtml(name)}</b><small class="squad-pos">${positionLabel}${cast ? ` <span class="v39-cast-state">${cast.label}</span>` : ""}${unit.movementHold ? " ⏸" : ""}${guardLabel}${defenses.map(value=>` <span class="v39-defense-value ${value.kind}">${value.label}${value.remaining}</span>`).join("")}</small></div></div></div>${options.showVitals===false?"":`<div class="squad-bars" data-v39-gauge="1">${renderV39CardVital("hp","HP",hp,defenses)}${renderV39CardVital("ap","AP",ap)}</div>`}</${element}>`;
 }
