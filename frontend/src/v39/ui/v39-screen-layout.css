@@ -4,7 +4,7 @@
 .v39-compact-header .v39-gacha-wallet { flex:0 0 auto; display:flex; align-items:center; gap:2px; padding:2px 4px; white-space:nowrap; }
 .v39-compact-header nav { display:flex; flex:0 0 auto; gap:3px; padding:0; }
 .v39-compact-header nav[hidden] { display:none; }
-.v39-compact-header :is(.v39-icon-button,.v39-screen-help-trigger) { flex:0 0 auto; width:36px; min-width:36px; min-height:36px; padding:2px; }
+.v39-compact-header :is(button.v39-icon-button,button.v39-screen-help-trigger) { flex:0 0 auto; width:36px; min-width:36px; min-height:36px; padding:2px; }
 .v39-two-panes { display:grid; grid-template-rows:repeat(2,minmax(0,1fr)); grid-template-columns:minmax(0,1fr); min-width:0; min-height:0; height:100%; gap:6px; }
 .v39-two-panes > * { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; }
 @media (min-width:780px) and (orientation:landscape) {
