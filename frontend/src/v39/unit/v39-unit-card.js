@@ -100,12 +100,13 @@ export function renderV39UnitCard(unit, options={}) {
   const attribute = options.attribute || (options.character ? "data-v39-character-row" : "data-v39-unit-id");
   const badgeIcon = levelBadgeIconMarkup(unit, options);
   const cast=options.snapshot?null:describeV39Cast(getV39UnitCast(null,unit.id),options.turnNumber??window.getV39TimelineState?.()?.turnNumber);
-  const badge = (options.portrait ? portraitMarkup(unit,exp,expTitle,options.snapshot,options.layout==='tile') : '') || `<span class="squad-exp-ring" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"><span class="squad-icon">${badgeIcon}</span><span class="squad-level-number" aria-hidden="true">${exp.level}</span></span>`;
+  const portrait = (options.portrait || options.layout==='tile') ? portraitMarkup(unit,exp,expTitle,options.snapshot,options.layout==='tile') : '';
+  const badge = portrait || `<span class="squad-exp-ring" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"><span class="squad-icon">${badgeIcon}</span><span class="squad-level-number" aria-hidden="true">${exp.level}</span></span>`;
   const interactive = options.interactive !== false;
   const element = interactive ? "button" : "div";
   const action = interactive ? ` ${attribute}="${escapeHtml(id)}"` : "";
   if(options.layout==='tile'){
-    const tilePortrait=(badge.startsWith('<span class="v39-card-portrait"')?badge:'')||
+    const tilePortrait=portrait||
       `<span class="v39-card-portrait" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}"><span class="v39-card-portrait-image v39-unit-tile-fallback">${badgeIcon}</span><span class="v39-card-portrait-level">${exp.level}</span></span>`;
     const dead=options.dead!==false&&(unit.state==="死亡"||((unit.hp!=null||unit.currentHp!=null)&&hp.current<=0));
     const rarity=options.showRarity?(unit.gachaClearReward?"報酬":unit.gachaRarity==null?"合体":`★${unit.gachaRarity}`):"";
