@@ -122,3 +122,25 @@ export function renderV39EquipmentDisplayRow(item, {slot = item.slotLabel ?? ite
     </span>${interactive ? `<span class="equipment-detail">${detail}</span>` : ""}
   </${tag}>`;
 }
+
+// Shared equipment comparison used by both the main picker and the gacha inventory.
+function equipmentMetrics(item) {
+  if (!item) return new Map();
+  return new Map([
+    ...getV39EquipmentDisplayStats(item),
+    ...Object.entries(item.statusBonus || {}).filter(([name]) => name !== "魔力").map(([name, value]) => [`${name}補正`, value]),
+    ...Object.entries(item.resistanceBonus || {})
+  ].map(([name, value, suffix]) => [name, {value:(Number.isFinite(Number(value)) ? Number(value) : 0), suffix}]));
+}
+
+export function compareV39Equipment(beforeItem, afterItem) {
+  const current = equipmentMetrics(beforeItem);
+  const next = equipmentMetrics(afterItem);
+  return [...new Set([...current.keys(), ...next.keys()])].flatMap(label => {
+    const before = current.get(label)?.value ?? 0;
+    const after = next.get(label)?.value ?? 0;
+    if (before === 0 && after === 0) return [];
+    return [{label, before:beforeItem ? before : null, after:afterItem ? after : null,
+      delta:Math.round((after - before) * 100) / 100, suffix:current.get(label)?.suffix ?? next.get(label)?.suffix}];
+  });
+}
