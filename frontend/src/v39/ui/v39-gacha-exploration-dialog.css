@@ -219,3 +219,21 @@
   .v39-expedition-unit-actions { gap: 4px; }
   .v39-expedition-unit-actions button { padding-inline: 4px; }
 }
+
+.v39-gacha-expedition .v39-gacha-base-header { min-height:38px; padding:2px 6px; gap:4px; flex-wrap:nowrap; }
+.v39-gacha-expedition .v39-expedition-title h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:var(--font-body,14px); }
+.v39-gacha-expedition .v39-gacha-base-header nav { display:flex; padding:0; gap:3px; background:transparent; }
+.v39-gacha-expedition .v39-gacha-base-header nav[hidden] { display:none; }
+.v39-gacha-expedition .v39-gacha-base-header :is(.v39-icon-button,.v39-screen-help-trigger) { min-height:36px; min-width:36px; width:36px; padding:2px; }
+.v39-gacha-expedition .v39-gacha-wallet { padding:2px 4px; gap:2px; }
+.v39-expedition-unit-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.v39-expedition-slot, .v39-expedition-unit { min-width:0; padding:2px; background:transparent; border:0; }
+.v39-expedition-slot { align-content:start; }
+.v39-expedition-slot:not(:has(.v39-unit-tile)) { border:1px dashed var(--exp-border); align-content:center; text-align:center; }
+.v39-expedition-unit { display:grid; gap:3px; align-content:start; align-items:start; }
+.v39-expedition-unit-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:3px; }
+.v39-expedition-unit-actions .v39-icon-button { min-width:36px; min-height:36px; padding:2px; font-size:1.15rem; }
+.v39-expedition-slot > .v39-unit-tile { display:grid; }
+.v39-gacha-expedition .v39-unit-tile .v39-card-portrait { width:min(100%,100px); }
+.v39-gacha-expedition .v39-unit-tile-name { font-size:var(--font-compact,12px); }
+@media(max-width:299px) { .v39-expedition-unit-list,.v39-expedition-slots { grid-template-columns:repeat(2,minmax(0,1fr)); } }
