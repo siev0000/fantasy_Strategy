@@ -9,6 +9,7 @@ import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
 import {installV39ItemListPortraitPreview} from "./v39-item-list-portrait-preview.js";
 import {renderV39EquipmentDisplayRow} from "./v39-equipment-display.js";
 import {renderV39ResourceItemSprite} from "./v39-resource-item-icon.js";
+import {renderV39TwoPanes} from "./v39-screen-layout.js";
 
 if (typeof document !== "undefined") installV39ItemListPortraitPreview();
 
@@ -118,22 +119,24 @@ function renderEnhancementPreview({changes,breakdown=[],effects}){
     ${effects.length?`<p class="v39-enhancement-new-effect">追加効果 ${escapeHtml(effects.join("・"))}</p>`:""}`;
 }
 
-export function renderV39EnhancementScreen({groups = [], choices = [], emptyText = "付与候補がありません", target, choice, capacity, applied, preview, detailMaterials, summary = [], costs = [], status, statusIsError = false, actions = []}) {
+export function renderV39EnhancementScreen({groups = [], choices = [], emptyText = "付与候補がありません", target, choice, capacity, applied, preview, detailMaterials, summary = [], costs = [], status, statusIsError = false, actions = [], equipmentLayout = false, plan = []}) {
   const hasGroups = groups.length > 0;
-  return `<div class="v39-enhancement-screen${hasGroups ? " v39-enhancement-with-groups" : ""}">
-    ${hasGroups ? `<nav class="v39-enhancement-groups" aria-label="部位・改造">${groups.map(button).join("")}</nav>` : ""}
-    <section class="v39-enhancement-candidates" aria-label="付与候補">
-      ${applied?`<div class="v39-enhancement-applied"><strong>付与済み ${escapeHtml(applied.count)}件 · 合計Lv${escapeHtml(applied.used)}</strong>
-        <ul>${applied.entries.map(entry=>`<li><span>${escapeHtml(entry.name)}</span>${entry.level!=null?`<b>Lv${escapeHtml(entry.level)}</b>`:""}</li>`).join("")}</ul></div>`:""}
+  const equipment = equipmentLayout && !hasGroups;
+  const appliedMarkup=applied?`<div class="v39-enhancement-applied"><strong>付与済み ${escapeHtml(applied.count)}件 · 合計Lv${escapeHtml(applied.used)}</strong>
+        <ul>${applied.entries.map(entry=>`<li><span>${escapeHtml(entry.name)}</span>${entry.level!=null?`<b>Lv${escapeHtml(entry.level)}</b>`:""}</li>`).join("")}</ul></div>`:"";
+  const candidates = `<section class="v39-enhancement-candidates" aria-label="付与候補">
+      ${equipment?`<h4 class="v39-enhancement-pane-heading">付与候補 <small>${choices.length}件</small></h4>`:appliedMarkup}
       <div class="v39-enhancement-options">${choices.map(({selected, focused, planned, unavailable, ...option}) => `<div class="v39-enhancement-option${planned?" is-planned":""}${unavailable?" is-unavailable":""}">
-        ${button({...option,selected:focused})}${selected ? '<small>選択済み</small>' : ""}
+        ${button({...option,selected:focused})}${equipment?`<span class="v39-enhancement-option-state">${planned?"追加予定":""}${planned&&unavailable?" · ":""}${unavailable?"付与不可":""}</span>`:selected ? '<small>選択済み</small>' : ""}
       </div>`).join("") || `<p>${escapeHtml(emptyText)}</p>`}</div>
-    </section>
-    <section class="v39-enhancement-details${detailMaterials?" v39-enhancement-details-with-materials":""}" aria-label="付与の詳細">
+    </section>`;
+    const details = `<section class="v39-enhancement-details${detailMaterials?" v39-enhancement-details-with-materials":""}" aria-label="付与の詳細">
       <div class="v39-enhancement-detail-content">
       ${target?.heading ? `<h4>${renderIconLabel(target.icon, target.heading)}</h4>` : ""}
       ${renderLines(target?.lines)}
       ${renderEnhancementCapacity(capacity||undefined)}
+      ${equipment?`<div class="v39-enhancement-plan"><strong>追加予定（確定前） ${plan.length}件</strong>
+        ${plan.length?`<ul>${plan.map(entry=>`<li><span>${escapeHtml(entry.name)}</span>${entry.level!=null?`<b>Lv${escapeHtml(entry.level)}</b>`:""}</li>`).join("")}</ul>`:"<p>追加予定なし</p>"}</div>`:""}
       ${choice ? `${choice.stageNames?.length?`<label class="v39-enhancement-level">
           <b>${escapeHtml(choice.label)}</b>
           <input type="range" min="0" max="${Math.max(1,choice.stageNames.length-1)}" step="1"
@@ -147,16 +150,21 @@ export function renderV39EnhancementScreen({groups = [], choices = [], emptyText
         ${renderV39ItemListCost("必要素材",choice.amounts) || (choice.amounts ? "<p>必要素材なし</p>" : "")}
         ${choice.action ? button(choice.action) : ""}
         ${choice.remove ? button(choice.remove) : ""}` : ""}
-      ${preview?renderEnhancementPreview(preview):""}
+      ${preview?`${equipment?"<h4>付与前 → 付与後（増減）</h4><p class=\"v39-enhancement-preview-note\">追加予定と選択中のLvを含む見込み</p>":""}${renderEnhancementPreview(preview)}`:""}
+      ${equipment?appliedMarkup:""}
       ${renderLines(summary)}
       ${renderCosts(costs)}
       ${status ? `<p role="status"${statusIsError ? ' class="v39-enhancement-warning"' : ""}>${escapeHtml(status)}</p>` : ""}
       </div>
       ${detailMaterials?`<div class="v39-enhancement-materials">
+        ${equipment?'<h4 class="v39-enhancement-pane-heading">合計費用（見込み）</h4>':""}
         ${renderV39ItemListCost("素材",detailMaterials.amounts,{stock:detailMaterials.stock,highlightShortage:true})||"<span>素材なし</span>"}
         ${detailMaterials.points?.length?`<div class="v39-enhancement-point-cost"><b>消費ポイント</b>${detailMaterials.points.map(([label,amount])=>`<span>${escapeHtml(label)} ${escapeHtml(amount)}</span>`).join("")}</div>`:""}
       </div>`:""}
-    </section>
+    </section>`;
+  return `<div class="v39-enhancement-screen${hasGroups ? " v39-enhancement-with-groups" : ""}${equipment?" v39-enhancement-equipment":""}">
+    ${hasGroups ? `<nav class="v39-enhancement-groups" aria-label="部位・改造">${groups.map(button).join("")}</nav>` : ""}
+    ${equipment?renderV39TwoPanes(candidates,details,{className:"v39-enhancement-panes"}):candidates+details}
     <footer class="v39-item-list-actions v39-enhancement-actions">${actions.map(button).join("")}</footer>
   </div>`;
 }

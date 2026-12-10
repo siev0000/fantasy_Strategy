@@ -180,3 +180,49 @@
   color: #322508;
   text-align: center;
 }
+
+/* Equipment opts into the common responsive panes. Golem group layout is
+   unchanged. The retained-markup caller keeps slider and scroll identities. */
+.v39-enhancement-screen.v39-enhancement-equipment {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto;
+  grid-template-areas:"panes" "actions";
+  padding:4px; gap:5px;
+}
+.v39-enhancement-panes { grid-area:panes; gap:5px; overflow:hidden; }
+.v39-enhancement-equipment :is(.v39-enhancement-candidates,.v39-enhancement-details) { padding:5px; }
+.v39-enhancement-equipment .v39-enhancement-pane-heading {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:4px; margin:0 0 4px; font-size:var(--font-body,14px);
+}
+.v39-enhancement-pane-heading small,.v39-enhancement-option-state,.v39-enhancement-preview-note { color:#b5c8cb; font-size:var(--font-compact,12px); }
+.v39-enhancement-equipment .v39-enhancement-options {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:4px;
+}
+.v39-enhancement-equipment .v39-enhancement-option { display:flex; flex-direction:column; align-items:stretch; gap:2px; min-width:0; }
+.v39-enhancement-equipment .v39-enhancement-option button { width:100%; min-height:40px; }
+.v39-enhancement-option-state:empty { display:none; }
+.v39-enhancement-equipment .v39-enhancement-option.is-planned .v39-enhancement-option-state { color:#ffe09a; }
+.v39-enhancement-equipment .v39-enhancement-option.is-unavailable .v39-enhancement-option-state { color:#b5bec2; }
+.v39-enhancement-equipment .v39-enhancement-option button[aria-pressed="true"] { box-shadow:inset 3px 0 #9ce8f1; }
+.v39-enhancement-equipment .v39-enhancement-detail-content { min-width:0; overscroll-behavior:contain; }
+.v39-enhancement-equipment .v39-enhancement-details-with-materials {
+  grid-template-rows:minmax(0,1fr) minmax(0,auto);
+}
+.v39-enhancement-equipment .v39-enhancement-materials {
+  max-height:min(30dvh,130px); overflow:auto; overscroll-behavior:contain;
+}
+.v39-enhancement-plan { padding:4px 6px; border:1px solid #49636b; border-radius:5px; margin-block:4px; }
+.v39-enhancement-plan ul { list-style:none; padding:0; margin:3px 0 0; }
+.v39-enhancement-plan li { display:flex; justify-content:space-between; gap:4px; }
+.v39-enhancement-plan li b { flex:none; }
+.v39-enhancement-plan p { margin:3px 0 0; }
+.v39-enhancement-equipment .v39-enhancement-actions { padding-top:4px; gap:5px; flex-wrap:wrap; }
+.v39-enhancement-equipment .v39-enhancement-actions button { flex:1 1 auto; min-height:40px; }
+@media (max-width:779.98px), (orientation:portrait) {
+  .v39-enhancement-panes { grid-template-rows:minmax(0,2fr) minmax(0,3fr); }
+}
+@media (min-width:780px) and (orientation:landscape) {
+  .v39-enhancement-panes { grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
+  .v39-enhancement-equipment .v39-enhancement-materials { max-height:35dvh; }
+}

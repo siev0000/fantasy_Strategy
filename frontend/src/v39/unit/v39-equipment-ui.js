@@ -359,6 +359,8 @@ function enchantPanel(current) {
       inventoryKey:enchantTargetKey,enchantmentNames
     });
   return renderV39EnhancementScreen({
+    equipmentLayout:true,
+    plan:[...plannedEnchantments].map(([family,name])=>({name,level:queuedByFamily.get(family)?.cost.level})),
     choices:[...new Set([...families.keys(),...plannedEnchantments.keys()])].map(name=>{
       const plannedName=plannedEnchantments.get(name);
       const level=options.find(entry=>entry.name===plannedName)?.cost.level;
