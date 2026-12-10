@@ -2,7 +2,7 @@ import {getGameAudioController} from "../../lib/audio-player.js";
 import { getV39EquipmentSlotCandidates, normalizeV39EquipmentItem, canV39ChangeUnitEquipmentSlot } from "../../lib/v39-equipment-rules.js";
 import { isV39SupportSkill, resolveAttackApCost, resolveAttackPower, resolveAttackRange, resolveAttackRows } from "../../lib/v39-combat-engine.js";
 import { resolveV39CurrentUnitAbilities } from "../../lib/v39-current-unit-abilities.js";
-import { getV39EquipmentDisplayStats, renderV39EquipmentDisplayRow, renderV39EquipmentTile } from "../ui/v39-equipment-display.js";
+import { compareV39Equipment, renderV39EquipmentDisplayRow, renderV39EquipmentTile } from "../ui/v39-equipment-display.js";
 import { V39_EQUIPMENT_SORT_OPTIONS, filterV39EquipmentList, getV39EquipmentListTypes, sortV39EquipmentList } from "../ui/v39-equipment-list-options.js";
 import { applyV39DerivedCharacterData } from "./v39-character-derived-rules.js";
 import { getV39UnitEquipmentStock, changeV39UnitEquipmentFromStock } from "./v39-unit-equipment-access.js";
@@ -80,27 +80,6 @@ function compare(unit, updated, state, nextState) {
   return rows;
 }
 
-function equipmentMetrics(item) {
-  if (!item) return new Map();
-  return new Map([
-    ...getV39EquipmentDisplayStats(item),
-    ...Object.entries(item.statusBonus || {}).filter(([name]) => name !== "魔力").map(([name, value]) => [`${name}補正`, value]),
-    ...Object.entries(item.resistanceBonus || {})
-  ].map(([name, value, suffix]) => [name, {value:numeric(value), suffix}]));
-}
-
-function compareEquipment(beforeItem, afterItem) {
-  const current = equipmentMetrics(beforeItem);
-  const next = equipmentMetrics(afterItem);
-  return [...new Set([...current.keys(), ...next.keys()])].flatMap(label => {
-    const before = current.get(label)?.value ?? 0;
-    const after = next.get(label)?.value ?? 0;
-    if (before === 0 && after === 0) return [];
-    return [{label, before:beforeItem ? before : null, after:afterItem ? after : null,
-      delta:round(after - before), suffix:current.get(label)?.suffix ?? next.get(label)?.suffix}];
-  });
-}
-
 function comparisonTable(rows, label) {
   if (!rows.length) return '<p class="v39-picker-note">数値の変化なし</p>';
   return `<table aria-label="${label}"><thead><tr><th scope="col">項目</th><th scope="col">変更前</th><th scope="col">変更後</th></tr></thead><tbody>${rows.map(({label, before, after, delta, suffix = ""}) => {
@@ -147,7 +126,7 @@ function updateComparison(dialog, c) {
       : null);
     if (selection.draft && preview) next = preview.equipment?.find(item => item.slot === selection.slot);
     if (preview?.derivedCharacter?.ok) rows = selection.comparisonTab === "equipment"
-      ? compareEquipment(c.current, next)
+      ? compareV39Equipment(c.current, next)
       : compare(c.unit, preview, c.state, result.state ?? c.state);
     else error = result.reason || "装備の計算に失敗しました";
   }
