@@ -170,6 +170,11 @@ export function equipV39GachaExplorationReward(progress,units,request) {
   return {...result,units:faction.units.map(unit=>unit.id===request.unitId?applyV39DerivedCharacterData(unit):unit)};
 }
 
+export function previewV39GachaExplorationEquipment(progress,units,request) {
+  if(progress.expedition)return {ok:false,reason:"拠点に帰還してから装備を変更してください。"};
+  return equipV39GachaExplorationReward(structuredClone(progress),structuredClone(units),request);
+}
+
 export function carryV39GachaExplorationUnits(units,battleUnits) {
   const latest=new Map(battleUnits.map(unit=>[unit.id,unit]));
   return units.map(unit=>{
