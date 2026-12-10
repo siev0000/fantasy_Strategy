@@ -1,7 +1,7 @@
 # 公開プロジェクト一覧
 
 公開URL・GitHubリポジトリを忘れないための管理用一覧です。
-最終更新: 2026-10-13
+最終更新: 2026-12-10
 
 ## 実際に使える公開サイト
 
@@ -15,11 +15,21 @@
 | game-project | https://siev0000.github.io/game-project/ | https://github.com/siev0000/game-project | GitHub Pages |
 | RootsOfDualityRPG | https://siev0000.github.io/RootsOfDualityRPG/ | https://github.com/siev0000/RootsOfDualityRPG | GitHub Pages |
 
+## Render 連携済みサービス（設定確認: 2026-12-10）
+
+Render のサービス一覧から確認した公開 URL の設定値です。ブラウザでの応答確認は別途必要です。GitHub Pages の公開先とは区別します。デプロイ対象ブランチ等の詳細は各リポジトリの AGENTS.md を参照してください。
+
+| プロジェクト | Render 公開 URL | 連携・運用情報 |
+|---|---|---|
+| fantasy_Strategy | https://fantasy-strategy.onrender.com | [AGENTS.md](https://github.com/siev0000/fantasy_Strategy/blob/main/AGENTS.md) |
+| my-trpg-app | https://my-trpg-app.onrender.com | [AGENTS.md](https://github.com/siev0000/my-trpg-app/blob/main/AGENTS.md) |
+| RootsOfDuality | https://rootsofduality.onrender.com | [AGENTS.md](https://github.com/siev0000/RootsOfDuality/blob/main/AGENTS.md) |
+| game-project | https://game-project-2krw.onrender.com | [AGENTS.md](https://github.com/siev0000/game-project/blob/main/AGENTS.md) |
+
 ## ソース公開中 / 公開URL未確認
 
 | プロジェクト | GitHub | 状態 |
 |---|---|---|
-| my-trpg-app | https://github.com/siev0000/my-trpg-app | Public / Railway・公開URL未確認 |
 | cardGame | https://github.com/siev0000/cardGame | Public |
 | starter | https://github.com/siev0000/starter | Public |
 
