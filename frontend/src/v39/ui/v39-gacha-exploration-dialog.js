@@ -110,7 +110,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
       const first=assigned&&!dead(unit)&&unit.id!==leader?.id?renderV39IconButton({icon:"先発",label:`${unit.name}を先発にする`,attributes:`data-leader="${esc(unit.id)}" data-pane="${where}"${disabled(locked)}`}):"";
       return member+first;
     };
-    return split(`<section class="v39-expedition-pane">${heading("出撃編成",ids.length+" / "+config.partyLimit+"体")}${locked?'<small>探索中は編成を変更できません。</small>':ids.length>=config.partyLimit?'<small>編成上限に達しています。</small>':""}
+    return split(`<section class="v39-expedition-pane v39-expedition-party-pane">${heading("出撃編成",ids.length+" / "+config.partyLimit+"体")}
       <div class="v39-expedition-presets" role="group" aria-label="編成パターン">${progress.parties.map((_,index)=>
         `<button type="button" class="v39-choice" data-party="${index}" aria-pressed="${index===progress.activeParty}"${disabled(locked)} aria-label="編成${index+1}" title="編成${index+1}">${index+1}</button>`).join("")}</div>
       <ol class="v39-expedition-slots">${Array.from({length:config.partyLimit},(_,index)=>{
@@ -120,7 +120,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
           :`<small>枠 ${index+1}</small><strong>空き</strong>`}</li>`;
       }).join("")}</ol>
       <label class="v39-expedition-revival"><input type="checkbox" data-revival${progress.automaticRevival?" checked":""}${disabled(locked)}>帰還時自動復活</label></section>`,
-      `<section class="v39-expedition-pane">${heading("所持ユニット",units.length+"体")}
+      `<section class="v39-expedition-pane">${heading("所持ユニット",units.length+"体")}${locked?'<small>探索中は編成を変更できません。</small>':ids.length>=config.partyLimit?'<small>編成上限に達しています。</small>':""}
         <div class="v39-expedition-pills" role="group" aria-label="所持ユニットの絞り込み">
           <button type="button" class="v39-choice" data-filter="all" aria-pressed="${!unassignedOnly}">すべて</button>
           <button type="button" class="v39-choice" data-filter="unassigned" aria-pressed="${unassignedOnly}">未編成</button></div>
