@@ -4,7 +4,7 @@ import {getV39UnitCast,describeV39Cast} from '../../lib/v39-casting-rules.js';
 import {resolveV39MaxAp} from '../../lib/v39-control-status.js';
 import {renderV39CastSymbol} from '../../lib/v39-cast-symbol.js';
 import { getRaceIconSrc } from "../../lib/race-icon-library.js";
-import {resolveUnitArtwork,getV39UnitArtworkBrightness} from '../../lib/map-entity-artwork.js';
+import {resolveEnemyArtwork,resolveUnitArtwork,getV39UnitArtworkBrightness} from '../../lib/map-entity-artwork.js';
 import {resolveMonsterSheetArtwork} from '../../lib/monster-sheet-artwork.js';
 import {resolveV39ActiveTransformationArtwork} from '../../lib/v39-transformation-artwork.js';
 import {resolveV39NamedUnitArtwork} from '../../lib/v39-named-unit-artwork.js';
@@ -48,11 +48,12 @@ function levelBadgeIconMarkup(unit, options = {}) {
   return escapeHtml(options.icon ?? unit.icon ?? unit.glyph ?? unit.symbol ?? "◆");
 }
 
-function portraitMarkup(unit, exp, expTitle, snapshot) {
+function portraitMarkup(unit, exp, expTitle, snapshot, tile=false) {
   const state=!snapshot&&typeof window.getV39GameState==='function'?window.getV39GameState({includeWorlds:false}):null;
   const transformation=snapshot?null:resolveV39ActiveTransformationArtwork(unit,state,{normal:true});
   const named=resolveV39NamedUnitArtwork(unit,{normal:true,state});
-  const art=transformation||named||resolveMonsterSheetArtwork(unit)||resolveUnitArtwork(unit);
+  let art=transformation||named||resolveMonsterSheetArtwork(unit)||resolveUnitArtwork(unit);
+  if(tile&&(!art?.src||art.type==='icon'))art=resolveEnemyArtwork(unit)||art;
   const brightness=transformation||named?1:getV39UnitArtworkBrightness(unit);
   if(!art?.src || art.type==='icon')return '';
   const frame=art.sheetFrame;
@@ -99,9 +100,17 @@ export function renderV39UnitCard(unit, options={}) {
   const attribute = options.attribute || (options.character ? "data-v39-character-row" : "data-v39-unit-id");
   const badgeIcon = levelBadgeIconMarkup(unit, options);
   const cast=options.snapshot?null:describeV39Cast(getV39UnitCast(null,unit.id),options.turnNumber??window.getV39TimelineState?.()?.turnNumber);
-  const badge = (options.portrait ? portraitMarkup(unit,exp,expTitle,options.snapshot) : '') || `<span class="squad-exp-ring" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"><span class="squad-icon">${badgeIcon}</span><span class="squad-level-number" aria-hidden="true">${exp.level}</span></span>`;
+  const badge = (options.portrait ? portraitMarkup(unit,exp,expTitle,options.snapshot,options.layout==='tile') : '') || `<span class="squad-exp-ring" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"><span class="squad-icon">${badgeIcon}</span><span class="squad-level-number" aria-hidden="true">${exp.level}</span></span>`;
   const interactive = options.interactive !== false;
   const element = interactive ? "button" : "div";
   const action = interactive ? ` ${attribute}="${escapeHtml(id)}"` : "";
+  if(options.layout==='tile'){
+    const tilePortrait=(badge.startsWith('<span class="v39-card-portrait"')?badge:'')||
+      `<span class="v39-card-portrait" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}"><span class="v39-card-portrait-image v39-unit-tile-fallback">${badgeIcon}</span><span class="v39-card-portrait-level">${exp.level}</span></span>`;
+    const dead=options.dead!==false&&(unit.state==="死亡"||((unit.hp!=null||unit.currentHp!=null)&&hp.current<=0));
+    const rarity=options.showRarity?(unit.gachaClearReward?"報酬":unit.gachaRarity==null?"合体":`★${unit.gachaRarity}`):"";
+    const status=dead?"戦闘不能":options.status;
+    return `<${element} class="v39-unit-tile${options.selected?' selected':''}${dead?' dead':''}"${action}${interactive?' type="button"':''} data-rarity="${escapeHtml(options.showRarity?unit.gachaRarity??"":"")}" title="${escapeHtml(name)} Lv${exp.level}">${tilePortrait}${rarity?`<span class="v39-unit-tile-rarity">${escapeHtml(rarity)}</span>`:""}<b class="v39-unit-tile-name" title="${escapeHtml(name)}">${escapeHtml(name)}</b>${options.meta!=null?`<small class="v39-unit-tile-meta" title="${escapeHtml(options.meta)}">${escapeHtml(options.meta)}</small>`:""}${status?`<small class="v39-unit-tile-status">${escapeHtml(status)}</small>`:""}${options.showVitals===false?"":`<div class="squad-bars" data-v39-gauge="1">${renderV39CardVital("hp","HP",hp,defenses)}${renderV39CardVital("ap","AP",ap)}</div>`}</${element}>`;
+  }
   return `<${element} class="squad-card${waited ? " v39-unit-waited" : ""}${options.selected ? " selected" : ""}${options.character ? " v39-char-unit-row" : ""}${options.dead && hp.current<=0 ? " dead" : ""}${options.collapseUnselected !== false ? " v39-card-collapse-unselected" : ""}"${action} style="--v39-waited-brightness:${V39_WAITED_UNIT_BRIGHTNESS}" title="${escapeHtml(name)} Lv${exp.level}${waited ? " / 待機済み" : ""}"><div class="squad-card-top"><div class="squad-main">${badge}${cast ? `<span class="v39-cast-card-mark${cast.ready?' is-ready':''}" title="${escapeHtml(cast.label)}" aria-label="${escapeHtml(cast.label)}">${renderV39CastSymbol(cast.ready)}</span>` : ""}<div class="squad-name-wrap"><b class="squad-name" title="${escapeHtml(name)}">${escapeHtml(name)}</b><small class="squad-pos">${positionLabel}${cast ? ` <span class="v39-cast-state">${cast.label}</span>` : ""}${unit.movementHold ? " ⏸" : ""}${guardLabel}${defenses.map(value=>` <span class="v39-defense-value ${value.kind}">${value.label}${value.remaining}</span>`).join("")}</small></div></div></div>${options.showVitals===false?"":`<div class="squad-bars" data-v39-gauge="1">${renderV39CardVital("hp","HP",hp,defenses)}${renderV39CardVital("ap","AP",ap)}</div>`}</${element}>`;
 }
