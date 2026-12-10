@@ -262,9 +262,14 @@
 .v39-unit-tile .v39-card-portrait-level { top:2px; left:2px; right:auto; bottom:auto; z-index:1; font-size:var(--font-compact,12px); }
 .v39-unit-tile .v39-card-portrait-level::before { content:"Lv"; }
 .v39-unit-tile-rarity { position:absolute; right:6px; top:6px; padding:1px 3px; border-radius:3px; background:#0b171ce6; color:#f5d48b; font-size:var(--font-compact,12px); }
-.v39-unit-tile-name,.v39-unit-tile-meta { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.v39-unit-tile-meta { min-width:0; white-space:normal; overflow-wrap:anywhere; }
 .v39-unit-tile-preview .v39-card-portrait { background:#334147; }
-.v39-unit-tile-name { font-size:var(--font-body,14px); }
+.v39-unit-tile-name {
+  display:block; min-width:0; max-width:100%; overflow:hidden;
+  white-space:nowrap; text-overflow:ellipsis; overflow-wrap:normal;
+  font-size:calc(var(--v39-tile-name-size,var(--font-body,14px)) * var(--v39-name-fit,1));
+  line-height:1.2;
+}
 .v39-unit-tile-meta,.v39-unit-tile-status { font-size:var(--font-compact,12px); color:#b5c8cb; }
 .v39-unit-tile.dead .v39-card-portrait-image { filter:grayscale(1) brightness(.45); }
 .v39-unit-tile-fallback { display:grid; place-items:center; font-size:2rem; }
