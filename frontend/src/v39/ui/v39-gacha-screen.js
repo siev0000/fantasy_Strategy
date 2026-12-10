@@ -17,7 +17,7 @@ import "../unit/v39-named-weapon-presentation.css";
 import "./v39-gacha-screen.css";
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {renderV39ScreenIcon,renderV39IconButton} from "./v39-screen-icons.js";
-import {renderV39ScreenHelp} from "./v39-screen-help.js";
+import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes} from "./v39-screen-layout.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 
 const revealEffects = {
@@ -115,7 +115,8 @@ function setRevealControls(revealing) {
     if(banner.dataset.box!==box.id){
       const entries=getV39GachaPoolEntries(box.rarities);
       banner.dataset.box=box.id;
-      banner.innerHTML=`<h3>排出ユニット · ${entries.length}種</h3><ul class="v39-gacha-pool-grid">${entries.map(row=>`<li>${renderUnitPortrait(row)}<span class="v39-gacha-pool-rarity">★${row.rarity}</span><b title="${escapeHtml(row.name)}">${escapeHtml(row.name)}</b></li>`).join("")||"<li>抽選できるユニットがありません。</li>"}</ul>`;
+      banner.scrollTop=0;
+      banner.innerHTML=`<h3>排出ユニット · ${entries.length}種</h3><ul class="v39-gacha-pool-grid">${entries.map(row=>`<li>${renderV39UnitCard({...row,gachaRarity:row.rarity},{layout:"tile",snapshot:true,interactive:false,showLevel:false,showVitals:false,showRarity:true,dead:false})}</li>`).join("")||"<li>抽選できるユニットがありません。</li>"}</ul>`;
       screen.querySelector("[data-v39-gacha-pool-list]").innerHTML=entries.length
         ?entries.map(row=>`<li><span aria-label="レア度${row.rarity}">★${row.rarity}</span> ${escapeHtml(row.name)}</li>`).join("")
         :"<li>抽選できるユニットがありません。</li>";
@@ -314,24 +315,16 @@ export function openV39GachaScreen() {
   screen.setAttribute("aria-label","ガチャバトル");
   screen.innerHTML=`
     <div class="v39-gacha-view" data-v39-gacha-setup>
-    <header class="v39-gacha-base-header v39-gacha-setup-header">
-        ${renderV39IconButton({icon:"戻る",label:"拠点へ",attributes:"data-v39-gacha-up hidden"})}
-        <h2 data-v39-gacha-heading></h2>
-        <div class="v39-gacha-wallet" title="チケット" aria-label="チケット"><span aria-hidden="true">${renderV39ScreenIcon("チケット")}</span> <strong data-v39-gacha-wallet></strong></div>
-        ${renderV39IconButton({icon:"保存",label:"セーブ",attributes:"data-v39-gacha-save"})}
-        ${renderV39IconButton({icon:"タイトルへ",label:"タイトルへ",attributes:"data-v39-gacha-back"})}
-        ${renderV39ScreenHelp("ガチャバトル",V39_SCREEN_HELP_COPY.gacha)}
-    </header>
+    ${renderV39CompactHeader({titleAttributes:"data-v39-gacha-heading",leading:renderV39IconButton({icon:"戻る",label:"拠点へ",attributes:"data-v39-gacha-up hidden"}),wallet:renderV39TicketWallet(exploration.tickets,"data-v39-gacha-wallet"),trailing:renderV39IconButton({icon:"保存",label:"セーブ",attributes:"data-v39-gacha-save"})+renderV39IconButton({icon:"タイトルへ",label:"タイトルへ",attributes:"data-v39-gacha-back"}),helpTitle:"ガチャバトル",help:V39_SCREEN_HELP_COPY.gacha})}
     <section class="v39-gacha-field" aria-label="ガチャバトルの表示">
       <section class="v39-gacha-box-screen" data-v39-gacha-page="starter ticket">
-        <nav class="v39-gacha-box-tabs" aria-label="排出ボックス">${V39_GACHA_EXPLORATION.drawBoxes.map(box=>{
+        ${renderV39TwoPanes(`<section class="v39-gacha-box-choices" tabindex="0" aria-label="排出ボックス"><h3>排出ボックス</h3><nav class="v39-gacha-box-tabs" aria-label="排出ボックス">${V39_GACHA_EXPLORATION.drawBoxes.map(box=>{
           const entries=getV39GachaPoolEntries(box.rarities);
           const representativeName={standard:"スライム",beasts:"タイガー","celestials-demons":"エンジェル"}[box.id];
           const representative=entries.find(row=>row.name===representativeName)??entries[0];
           const rarities=[...new Set(entries.map(row=>row.rarity))].sort((a,b)=>a-b);
-          return `<button type="button" data-v39-gacha-box="${escapeHtml(box.id)}" aria-pressed="false">${representative?renderUnitPortrait(representative):'<span aria-hidden="true">◇</span>'}<b>${escapeHtml(box.label)}</b><small>${rarities.map(r=>"★"+r).join(" / ")}</small></button>`;
-        }).join("")}</nav>
-        <div class="v39-gacha-banner" data-v39-gacha-banner></div>
+          return `<button type="button" class="v39-choice" data-v39-gacha-box="${escapeHtml(box.id)}" aria-pressed="false">${representative?renderUnitPortrait(representative):'<span aria-hidden="true">◇</span>'}<b>${escapeHtml(box.label)}</b><small>${rarities.map(r=>"★"+r).join(" / ")}</small></button>`;
+        }).join("")}</nav></section>`,`<section class="v39-gacha-banner" data-v39-gacha-banner tabindex="0" aria-label="排出候補"></section>`,{className:"v39-gacha-box-panes"})}
         ${renderV39IconButton({icon:"一覧",label:"排出一覧（詳細）",attributes:"data-v39-gacha-pool",fallback:"☷"})}
       </section>
       <div class="v39-gacha-results" data-v39-gacha-results data-v39-gacha-page="starterResult ticketResult" aria-live="polite"></div>
