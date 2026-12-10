@@ -5,7 +5,8 @@ const props = defineProps({
   subtitle: { type: String, default: "" },
   wide: { type: Boolean, default: false },
   closeOnBackdrop: { type: Boolean, default: true },
-  variant: { type: String, default: "default" }
+  variant: { type: String, default: "default" },
+  compactHeader: { type: Boolean, default: false }
 });
 
 const emit = defineEmits(["close"]);
@@ -33,7 +34,7 @@ function handleBackdropClick() {
         role="dialog"
         aria-modal="true"
       >
-        <header v-if="variant === 'v39'" class="v39-vue-modal-head">
+        <header v-if="variant === 'v39'" class="v39-vue-modal-head" :class="{ 'v39-compact-header':compactHeader }">
           <div class="v39-vue-modal-title-wrap">
             <h2>{{ title }}</h2>
             <small v-if="subtitle">{{ subtitle }}</small>
@@ -162,4 +163,9 @@ function handleBackdropClick() {
   color: rgba(248, 230, 190, 0.92);
   letter-spacing: 0.01em;
 }
+/* Opt-in: existing BaseModal users keep their original header dimensions. */
+.v39-vue-modal-head.v39-compact-header { min-height:38px; padding:3px 7px; }
+.v39-compact-header .v39-vue-modal-title-wrap { flex:1; min-width:0; }
+.v39-compact-header .v39-vue-modal-title-wrap h2 { font-size:var(--font-body,14px); }
+.v39-compact-header .v39-vue-modal-title-wrap small { overflow-wrap:anywhere; }
 </style>
