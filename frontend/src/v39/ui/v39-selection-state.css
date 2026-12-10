@@ -37,3 +37,9 @@ button[role="tab"][aria-selected="true"] {
 }
 
 .v39-territory-guide-steps { --v39-selection-accent: #efd17b; }
+
+/* Shared choices and vertical cards: left-edge mark distinct from rarity frames. */
+button.v39-choice[aria-pressed="true"], .v39-unit-tile.selected { box-shadow:inset 3px 0 var(--v39-selection-accent,#9ce8f1),inset 0 0 0 1px var(--v39-selection-accent,#9ce8f1) !important; }
+.v39-unit-tile.selected .v39-unit-tile-status::before { content:"✓ "; }
+button.v39-choice[aria-pressed="true"] { outline:1px solid var(--v39-selection-accent,#9ce8f1); outline-offset:-1px; }
+button.v39-choice:focus-visible,button.v39-unit-tile:focus-visible { outline:2px dashed #fff; outline-offset:-3px; }
