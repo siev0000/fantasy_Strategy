@@ -90,6 +90,195 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 
 ### ガチャバトル：横スクロール勝ち抜き戦（2026-11-28）
 
+#### ガチャバトル UI参考画像集（2026-12-11・調査／採用未確定）
+
+- 調査基準：`ui/mobile-responsive-port-20260912` の調査時HEAD `514204fddf4a558b2912475b905998dae8c27070`。AGENTS、docs/README、文書運用、[共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md)、[現状ゲーム仕様メモ](../現状ゲーム仕様メモ.md#ガチャバトル)、`frontend/src/v39/ui/v39-gacha-screen.js`、`v39-gacha-exploration-dialog.js` を確認。既存の[操作導線調査](../ALL_TASKS_UNIFIED.md#ガチャ画面のアイコンと操作導線2026-12-11-調査済み)を補足する参考資料であり、正式仕様・実装タスクの重複管理はしない。
+- 縦持ちを主対象にドラゴンクエストタクトを基本参考、FEHを拠点導線、サマナーズウォー/DQMSLを合体、DQウォークを比較UI、エバーテイルを戦闘の補助参考とする。横画面の画像は構成の参考に限定する。ゲーム固有の装飾・画像・経済・抽選方式・戦闘システムは移植しない。
+- 参考画像は公開されている公式資料・プレイ記録等の外部画像を埋め込み表示し、出典ページも併記する。画像自体をゲーム素材として再配布・転用しない。外部リンクの永続性、GitHub上の画像表示、各ゲームの現在の画面や実際のタップ動作は未検証。画像は検索結果で目視確認した旧版含む資料。リンク切れ時は出典から再調査する。画像生成は行わない。
+- 既存の承認済み共通UIルール（用途別A/B/C、独立スクロール、共通カード/ヘッダー/比較、固定操作、色以外の状態識別）を維持。特に待機拠点と探索/編成タブの表示名を優先。抽選率、分類、編成人数、探索、戦闘、合体、在庫、セーブ形式は変更しない。
+- 以下は画面ごとの調査候補で、実装承認ではない。優先順は R04→R10/R11→R05/R06→R07/R08/R09→R01/R02/R03→R12/R13→R15→R14 の提案。実画面の使い勝手はユーザー確認。Codexのローカル未push変更は未確認。
+- 追加時は参照ID、ゲーム名・画面、画像URL、出典、画像から確認できる要素、採用候補、対象実装を記録。採用可否を明確にする。画像を増やす場合は同一画面の重複を避ける。未確認の細部は追調査する。
+
+##### R01 ガチャボックス選択・排出候補
+
+**参考：ドラゴンクエストタクト／レギュラーSPスカウト**（検討中）
+
+<img src="https://cdn-ak.f.st-hatena.com/images/fotolife/o/orooroKT/20210403/20210403080103.jpg" alt="ドラゴンクエストタクト／レギュラーSPスカウト" width="300" />
+
+[出典ページ](https://www.orooroktgameblog.net/entry/2020/12/20/064544) · [元画像](https://cdn-ak.f.st-hatena.com/images/fotolife/o/orooroKT/20210403/20210403080103.jpg)
+
+- 観察：種類名、提供割合、所持券数が近接する。
+- 採用候補：大きな宣伝バナーは採用せず、上に小型の分類カード、下に排出候補、固定フッターに抽選数・費用・実行ボタン。
+- 関連実装：v39-gacha-screen.js
+
+##### R02 ガチャ結果一覧
+
+**参考：ドラゴンクエストタクト／スカウト結果**（検討中）
+
+<img src="https://stat.ameba.jp/user_images/20220704/13/kuroisannchi/48/7a/j/o0540053415142238376.jpg" alt="ドラゴンクエストタクト／スカウト結果" width="300" />
+
+[出典ページ](https://ameblo.jp/kuroisannchi/entry-12751705271.html) · [元画像](https://stat.ameba.jp/user_images/20220704/13/kuroisannchi/48/7a/j/o0540053415142238376.jpg)
+
+- 観察：取得カードを一度に比較できる。
+- 採用候補：初回6体は3列×2行を基本に、★・Lv・名前・保持クラス、確定/引き直しを明示。券ガチャは既存の抽選数を使用。
+- 関連実装：v39-gacha-screen.js
+
+##### R03 高レア個別演出
+
+**参考：ドラゴンクエストタクト／Sランク獲得**（検討中）
+
+<img src="https://cdn-ak.f.st-hatena.com/images/fotolife/g/gaou2/20210202/20210202134917.png" alt="ドラゴンクエストタクト／Sランク獲得" width="300" />
+
+[出典ページ](https://www.cobalog.com/entry/dqt_bianca) · [元画像](https://cdn-ak.f.st-hatena.com/images/fotolife/g/gaou2/20210202/20210202134917.png)
+
+- 観察：獲得個体とレア度を主役にする演出。
+- 採用候補：★3/★4の立ち絵、名称、★、Lv。『タップで次へ』で現在のモーダルのみ閉じる。全体スキップは結果画面の別操作。参照画像から操作挙動を断定しない。
+- 関連実装：v39-gacha-screen.js
+
+##### R04 待機拠点
+
+**参考：ファイアーエムブレム ヒーローズ／ホーム**（検討中）
+
+<img src="https://new-guide.fire-emblem-heroes.com/ja/img/1010_001.png" alt="ファイアーエムブレム ヒーローズ／ホーム" width="300" />
+
+[出典ページ](https://new-guide.fire-emblem-heroes.com/ja/feh-1010.html) · [元画像](https://new-guide.fire-emblem-heroes.com/ja/img/1010_001.png)
+
+- 観察：アイコンと短い名称を併記して入口を識別できる。
+- 採用候補：上に先発・編成概要、下に3列×2行の編成・探索・ガチャ・合体・ユニット一覧・所持品（既存の操作順に従う）。上下独立スクロール、横長は左右。
+- 関連実装：v39-gacha-screen.js
+
+##### R05 編成一覧
+
+**参考：ドラゴンクエストタクト／パーティ編成**（検討中）
+
+<img src="https://stat.ameba.jp/user_images/20240301/18/soulofnelson/68/54/j/o1080123215407856949.jpg" alt="ドラゴンクエストタクト／パーティ編成" width="300" />
+
+[出典ページ](https://ameblo.jp/soulofnelson/entry-12842696367.html) · [元画像](https://stat.ameba.jp/user_images/20240301/18/soulofnelson/68/54/j/o1080123215407856949.jpg)
+
+- 観察：パーティ切替・個体・装備情報をまとめて比較。
+- 採用候補：3列×2行の6枠、先発/控え/空き枠を明示。プリセット切替、枠選択で変更画面へ。DQの5枠やウェイト制度は持ち込まない。
+- 関連実装：v39-gacha-exploration-dialog.js
+
+##### R06 編成変更・候補一覧
+
+**参考：ドラゴンクエストタクト／なかま選択**（検討中）
+
+<img src="https://assets.st-note.com/img/1767013814-oxvdUZjTDb97f0uqJr8hmOL5.jpg?width=1200" alt="ドラゴンクエストタクト／なかま選択" width="300" />
+
+[出典ページ](https://note.com/syou526/n/n681c1e40a681) · [元画像](https://assets.st-note.com/img/1767013814-oxvdUZjTDb97f0uqJr8hmOL5.jpg?width=1200)
+
+- 観察：一覧で複数候補を比較、並べ替え、固定の確定操作。
+- 採用候補：未編成/すべて切替、選択状態、Lv・HP/AP・クラスを比較。変更前後と能力差分はR09の比較構成を併用し、確定でのみ変更。
+- 関連実装：v39-gacha-exploration-dialog.js
+
+##### R07 所持ユニット一覧・詳細
+
+**参考：サマナーズウォー／モンスター管理**（検討中）
+
+<img src="https://summonerswar.spokland.com/assets/img/updates/update-6.0.4-artifact_management_function.png" alt="サマナーズウォー／モンスター管理" width="300" />
+
+[出典ページ](https://summonerswar.spokland.com/game/update/v6.0.4_update_notice-2020-09-14) · [元画像](https://summonerswar.spokland.com/assets/img/updates/update-6.0.4-artifact_management_function.png)
+
+- 観察：密度の高い一覧と詳細タブを分離。横画面の参考。
+- 採用候補：縦持ちは上に2列の横型カード、下に選択詳細、横長は左右。能力・スキル・装備・成長は既存レンダラーを使う。選択やスクロール位置を保持。
+- 関連実装：v39-gacha-screen.js（所持ユニット導線）
+
+##### R08 所持品・装備中一覧
+
+**参考：ドラゴンクエストタクト／編成と装備**（検討中）
+
+<img src="https://stat.ameba.jp/user_images/20240301/18/soulofnelson/68/54/j/o1080123215407856949.jpg" alt="ドラゴンクエストタクト／編成と装備" width="300" />
+
+[出典ページ](https://ameblo.jp/soulofnelson/entry-12842696367.html) · [元画像](https://stat.ameba.jp/user_images/20240301/18/soulofnelson/68/54/j/o1080123215407856949.jpg)
+
+- 観察：個体と装備部位を小型アイコンで対応付ける（R05と同じ画面）。
+- 採用候補：装備・装備中・発見レシピのタブ、分類/ソート/所持数。部位と装備を関連付け、一覧では大画像を避ける。所持品専用の全画面参考は追加調査。
+- 関連実装：v39-gacha-exploration-dialog.js
+
+##### R09 装備変更・能力比較
+
+**参考：ドラゴンクエストウォーク／こころ変更**（検討中）
+
+<img src="https://livedoor.blogimg.jp/dragonquest_matome/imgs/0/d/0d52fdda.png" alt="ドラゴンクエストウォーク／こころ変更" width="300" />
+
+[出典ページ](https://dragonquest-matomesoku.blog.jp/archives/26380514.html) · [元画像](https://livedoor.blogimg.jp/dragonquest_matome/imgs/0/d/0d52fdda.png)
+
+- 観察：変更前後を横並びで比較し、基本性能と特殊効果を分ける。
+- 採用候補：候補一覧＋装備前後の共通カード、HP等の差分を+/-の数値でも表示。確定/取消固定。こころ固有のコスト制は移植しない。
+- 関連実装：v39-gacha-exploration-dialog.js
+
+##### R10 探索先・地域・神域・深度選択
+
+**参考：ドラゴンクエストタクト／指揮者の神殿の選択**（検討中）
+
+<img src="https://stat.ameba.jp/user_images/20241122/17/soulofnelson/50/76/j/o1080192115512977979.jpg" alt="ドラゴンクエストタクト／指揮者の神殿の選択" width="300" />
+
+[出典ページ](https://ameblo.jp/soulofnelson/entry-12875967880.html) · [元画像](https://stat.ameba.jp/user_images/20241122/17/soulofnelson/50/76/j/o1080192115512977979.jpg)
+
+- 観察：地域ごとの画像付きカードと攻略済み表示。
+- 採用候補：上に地域/神域カードと深度、下に解放条件・敵Lv目安・編成情報。カードは小型化。未解放理由と攻略済みを文字で示し、探索操作は固定。
+- 関連実装：v39-gacha-exploration-dialog.js
+
+##### R11 遭遇・戦闘開始前確認
+
+**参考：ドラゴンクエストタクト／出撃前**（検討中）
+
+<img src="https://cdn-ak.f.st-hatena.com/images/fotolife/C/C0C0R0/20220429/20220429024433.jpg" alt="ドラゴンクエストタクト／出撃前" width="300" />
+
+[出典ページ](https://c0c0r0-heart-full.hatenablog.com/entry/2022/04/29/085644) · [元画像](https://cdn-ak.f.st-hatena.com/images/fotolife/C/C0C0R0/20220429/20220429024433.jpg)
+
+- 観察：ステージ条件・報酬と出撃編成の要点を上下で確認。
+- 採用候補：敵/味方の等分ペイン、双方の名前・Lv・HP/AP・先発/控えを比較。遭遇種別を明示。探索中編成ロックと既存開始条件を維持。
+- 関連実装：v39-gacha-exploration-dialog.js
+
+##### R12 合体・変異・素材選択
+
+**参考：DQMSL／転生情報（旧作資料）**（検討中）
+
+<img src="https://cdn.gamerch.com/contents/wiki/3824/comment/6013255/1.jpg" alt="DQMSL／転生情報（旧作資料）" width="300" />
+
+[出典ページ](https://gamerch.com/dq-msl/entry/492105) · [元画像](https://cdn.gamerch.com/contents/wiki/3824/comment/6013255/1.jpg)
+
+- 観察：素材＋結果の関係、所持数を図で確認。
+- 採用候補：結果選択→必要素材と所持数→個体選択→最終確認。既存項目一覧画面3を再利用し、消費警告・レシピ発見状態を分離。転生条件は移植しない。
+- 関連実装：既存項目一覧画面3
+
+##### R13 合体候補グリッド
+
+**参考：サマナーズウォー／調合魔法陣**（検討中）
+
+<img src="https://assets.st-note.com/production/uploads/images/30592819/rectangle_large_type_2_423fd62dd033480c1f300ca2c226ad18.png?width=1280" alt="サマナーズウォー／調合魔法陣" width="300" />
+
+[出典ページ](https://note.com/chansummoner/n/n8b3a0da7d9f7) · [元画像](https://assets.st-note.com/production/uploads/images/30592819/rectangle_large_type_2_423fd62dd033480c1f300ca2c226ad18.png?width=1280)
+
+- 観察：候補アイコンの一覧と調合枠の対応。
+- 採用候補：選択可能候補と選択済み素材を区別。既存の複数素材・素養条件、素材消費、保存処理を維持。
+- 関連実装：既存項目一覧画面3
+
+##### R14 戦闘操作
+
+**参考：エバーテイル／ターン制戦闘**（検討中）
+
+<img src="https://image.gamer.ne.jp/news/2019/20190401/0077e81c210aabcf0a0de51cc21afbd663e9/o/7.jpg" alt="エバーテイル／ターン制戦闘" width="300" />
+
+[出典ページ](https://www.gamer.ne.jp/news/201904010077/) · [元画像](https://image.gamer.ne.jp/news/2019/20190401/0077e81c210aabcf0a0de51cc21afbd663e9/o/7.jpg)
+
+- 観察：戦場とコマンドの分離、コマンドの費用と使用不可状態。横画面の参考。
+- 採用候補：今回は後順位。既存12マス戦場・HP/AP・控え・スキル操作を維持し、使用条件や消費APの見やすさを参考にする。TU制は導入しない。
+- 関連実装：v39-gacha-battle-preview.js
+
+##### R15 戦闘報酬・探索継続/帰還
+
+**参考：ドラゴンクエストタクト／報酬獲得**（検討中）
+
+<img src="https://stat.ameba.jp/user_images/20231126/22/kuroisannchi/9c/b7/j/o0540070715369618466.jpg?caw=800" alt="ドラゴンクエストタクト／報酬獲得" width="300" />
+
+[出典ページ](https://ameblo.jp/kuroisannchi/entry-12830229760.html) · [元画像](https://stat.ameba.jp/user_images/20231126/22/kuroisannchi/9c/b7/j/o0540070715369618466.jpg?caw=800)
+
+- 観察：アイテム画像と数量をグリッドで表示。
+- 採用候補：今回の報酬と持ち帰り予定を区別し、チケット・装備・レシピ等を既存データから表示。継続/帰還を明示し、報酬確定処理は変更しない。
+- 関連実装：v39-gacha-exploration-dialog.js / v39-gacha-screen.js
+
 #### 地域探索型ガチャバトルのゲームルール（2026-12-08・設計記録）
 
 - 状態：2026-12-08 基本方針・初期対象範囲をユーザー承認済み。決定済み・未実装の事項と暫定値・未確定事項を分けて管理する。以下を実装引き渡し時の設計の入口とし、詳細決定のたびにこの節を更新する。従来の勝ち抜き戦の実装記録は後続の節を参照。未承認の詳細案だけでコード変更を開始したり、実装済みと扱ったりしない。
