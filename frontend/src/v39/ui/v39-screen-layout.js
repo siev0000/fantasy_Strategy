@@ -12,3 +12,20 @@ export function renderV39TicketWallet(count,attributes=""){
 export function renderV39TwoPanes(first,second,{className=""}={}){
   return `<div class="v39-two-panes ${escapeHtml(className)}">${first}${second}</div>`;
 }
+
+// Generic before/after presentation. Callers own the candidate, metric source,
+ // validation, and commit; this component never mutates domain state.
+export function renderV39ChangeComparison({before="",after="",rows=[],beforeLabel="変更前",afterLabel="変更後"}={}){
+  const esc=escapeHtml;
+  const numeric=value=>value!=null&&value!==""&&Number.isFinite(Number(value));
+  const format=value=>numeric(value)?String(Number(value)):"—";
+  const delta=(a,b)=>{
+    if(!numeric(a)||!numeric(b))return "—";
+    const n=Math.round((Number(b)-Number(a))*1000)/1000;
+    return n>0?"+"+n:String(n);
+  };
+  return `<section class="v39-change-comparison" aria-label="変更前後の比較">
+    <div class="v39-change-pair"><div><small>${esc(beforeLabel)}</small>${before}</div><span aria-hidden="true">→</span><div><small>${esc(afterLabel)}</small>${after}</div></div>
+    <table class="v39-change-metrics"><thead><tr><th scope="col">能力</th><th scope="col">変更前</th><th scope="col">変更後</th><th scope="col">増減</th></tr></thead>
+    <tbody>${rows.map(({label,from,to})=>`<tr><th scope="row">${esc(label)}</th><td>${esc(format(from))}</td><td>${esc(format(to))}</td><td>${esc(delta(from,to))}</td></tr>`).join("")}</tbody></table></section>`;
+}
