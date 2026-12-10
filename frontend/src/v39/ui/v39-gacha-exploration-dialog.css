@@ -30,25 +30,10 @@
 }
 .v39-gacha-expedition::backdrop { background: #03080cdb; }
 .v39-gacha-expedition[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
-.v39-gacha-expedition .v39-gacha-base-header,
-.v39-gacha-expedition nav,
-.v39-gacha-expedition-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--exp-bar);
-}
-.v39-gacha-expedition .v39-gacha-base-header { grid-row: 1; min-height: 54px; }
-.v39-expedition-title, .v39-expedition-unit-name, .v39-expedition-footer-copy {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.v39-gacha-expedition .v39-gacha-wallet { margin-inline-start: auto; }
-.v39-gacha-expedition nav { grid-row: 2; padding-top: 0; }
-.v39-gacha-expedition nav button { flex: 1; }
-.v39-gacha-expedition nav[hidden], .v39-gacha-expedition footer[hidden], .v39-gacha-expedition output:empty { display: none; }
+.v39-gacha-expedition .v39-compact-header { grid-row:1; background:var(--exp-bar); }
+.v39-expedition-footer-copy { flex:1; min-width:0; overflow-wrap:anywhere; }
+.v39-gacha-expedition-actions { display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--exp-bar); }
+.v39-gacha-expedition footer[hidden], .v39-gacha-expedition output:empty { display:none; }
 .v39-gacha-expedition :is(h2, h3, p, dl, dd, ul, ol) { margin: 0; }
 .v39-gacha-expedition h2 { font-size: var(--font-size-16, 16px); }
 .v39-gacha-expedition h3 { font-size: var(--font-size-17, 17px); }
@@ -215,12 +200,7 @@
   .v39-expedition-unit-actions button { padding-inline: 4px; }
 }
 
-.v39-gacha-expedition .v39-gacha-base-header { min-height:38px; padding:2px 6px; gap:4px; flex-wrap:nowrap; }
-.v39-gacha-expedition .v39-compact-header h2 { font-size:var(--font-body,14px); }
-.v39-gacha-expedition .v39-gacha-base-header nav { display:flex; padding:0; gap:3px; background:transparent; }
-.v39-gacha-expedition .v39-gacha-base-header nav[hidden] { display:none; }
-.v39-gacha-expedition .v39-gacha-base-header :is(.v39-icon-button,.v39-screen-help-trigger) { min-height:36px; min-width:36px; width:36px; padding:2px; }
-.v39-gacha-expedition .v39-gacha-wallet { padding:2px 4px; gap:2px; }
+.v39-gacha-expedition .v39-compact-header :is(.v39-icon-button,.v39-screen-help-trigger) { min-height:36px; min-width:36px; width:36px; padding:2px; }
 .v39-expedition-unit-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .v39-expedition-slot, .v39-expedition-unit { min-width:0; padding:2px; background:transparent; border:0; }
 .v39-expedition-slot { align-content:start; }
