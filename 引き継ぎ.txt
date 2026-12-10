@@ -1,3 +1,9 @@
+【2026-12-10 JST：モンスター合体UIの段階選択を反映】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。開始HEAD 8ff93ca4f5a30c430dac2d613416ed01e8fa33b3。Codexローカル変更未確認、mainマージなし。
+- 項目一覧画面3の共通ヘッダー・ペイン・横型カードを再利用。レシピ→素材枠と合体結果→候補と詳細→素材選択→最終確認。選択中の結果画像を小型化、完了時の既存演出グリッドは維持。候補閲覧/戻るは素材を変更せず、選択時に枠へ反映。既存inspect/execute/commit・計算・条件・消費・保存・効果音を変更しない。シート/生成JSON変更なし。
+- 変更：frontend/src/v39/unit/v39-fusion-modal.js/CSS、frontend/src/v39/ui/v39-item-list-screen-3.js、docs/rules/ui/GAME_UI_LAYOUT_RULES.md、docs/現状ゲーム仕様メモ.md、docs/ALL_TASKS_UNIFIED.md。構文・表示分岐モック・確定処理差分検査済み。直接clone不可につき全体ビルドと実データ回帰は未実施、実画面はユーザー確認待ち。旧UIテストの操作手順（レシピselectや候補自動表示）は新段階に未対応。
+- 次：ユーザー確認で素材枠の条件/選択済み表示・候補からの戻る/選択・全素材確認・不足理由・通常/派生/ガチャ・演出/連続合体を確認。ローカルではnpm run build:frontと非UI合体成長・条件・保存の回帰を行う。明示依頼のないブラウザ/画面幅/スクショ検査は行わない。問題なければユニット一覧/詳細の改善へ進む（前回引き継ぎの3以降）。
+
 【2026-12-10 JST：ガチャ関連UI改善・所持品/装備変更まで反映】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。更新直前のコードHEAD 31d0422b8b1f4658e7cf4911bd9cdf26f4df2add。Codexローカル未コミット・未push状態未確認。mainマージなし。ユーザーは編成、所持品/装備、合体、一覧/詳細、探索先等の改善方向と順序を承認。今回の実装は所持品/装備までであり、残りは未実装。
 ■ 確定事項・維持する設定

@@ -164,3 +164,34 @@
 .fusion-recipe-card .fusion-portrait{flex:0 0 60px;width:60px;height:60px}
 .fusion-recipe-card small{display:block;font-size:inherit;color:#acd0d4}
 .fusion-recipe-list > div.fusion-recipe-card{padding:6px 10px;border-bottom:1px solid var(--line, #3b565e)}
+
+/* Selection uses the shared responsive panes; the original completion/animation
+   grid and keyframes above are intentionally unchanged. */
+.v39-item-list-screen-3 .v39-compact-header{padding:2px 6px;gap:4px;min-height:38px}
+.v39-item-list-screen-3 .fusion-header-caption{font-size:.78em;flex:none;white-space:nowrap}
+.v39-item-list-screen-3 .v39-compact-header button{font-size:.82em;flex:none;padding:4px 6px}
+.v39-item-list-screen-3.fusion-stage{grid-template-rows:auto minmax(0,1fr) auto}
+.v39-item-list-screen-3 .fusion-stage-body{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.v39-item-list-screen-3 .fusion-stage-body>.fusion-toolbar{flex-wrap:wrap}
+.v39-item-list-screen-3 .fusion-stage-body>.fusion-toolbar>span{min-width:0;overflow-wrap:anywhere}
+.v39-item-list-screen-3 .fusion-stage-body>.fusion-toolbar label{flex:1 1 8rem}
+.v39-item-list-screen-3 .fusion-stage-panes{flex:1;min-height:0;height:auto;padding:4px 6px}
+.v39-item-list-screen-3 .fusion-overview-slots{padding:3px;min-width:0;min-height:0}
+.v39-item-list-screen-3 .fusion-overview-slots h4{margin:2px 0 6px;display:flex;justify-content:space-between;gap:4px}
+.v39-item-list-screen-3 .fusion-slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));align-content:start;gap:5px}
+.v39-item-list-screen-3 .fusion-slot-card{min-width:0;display:grid;gap:4px;text-align:left;padding:5px;border:1px solid #4a6b75;border-radius:6px;background:#14262c}
+.v39-item-list-screen-3 .fusion-slot-label{font-size:.85em;overflow-wrap:anywhere}
+.v39-item-list-screen-3 .fusion-empty-slot{display:grid;place-items:center;min-height:45px;border:1px dashed #58727a;border-radius:4px;color:#adc0c3}
+.v39-item-list-screen-3 .fusion-slot-card .squad-card{pointer-events:none}
+.v39-item-list-screen-3 .fusion-overview-result{display:flex;flex-direction:column;gap:5px}
+.v39-item-list-screen-3 .fusion-overview-result .fusion-preview{flex:none;grid-template-columns:64px minmax(0,1fr);grid-template-rows:repeat(5,auto);align-items:center;justify-items:start;padding:5px;gap:2px 7px;overflow:visible;text-align:left}
+.v39-item-list-screen-3 .fusion-overview-result .fusion-preview-label{position:static;grid-column:1/-1}
+.v39-item-list-screen-3 .fusion-overview-result .fusion-preview>.fusion-portrait{grid-column:1;grid-row:2/5;width:64px;height:64px}
+.v39-item-list-screen-3 .fusion-overview-result .fusion-preview>:is(h3,b,small){grid-column:2;min-width:0;overflow-wrap:anywhere}
+.v39-item-list-screen-3 .fusion-overview-result .fusion-confirm-warning{grid-column:1/-1;text-align:left;margin:3px 0}
+.v39-item-list-screen-3 .fusion-overview-result>.squad-detail-pane{flex:1;min-height:9rem}
+.v39-item-list-screen-3 .fusion-stage-panes>.fusion-material-pane{overflow:hidden}
+.v39-item-list-screen-3 .fusion-stage-panes>.squad-detail-pane{overflow:auto}
+.v39-item-list-screen-3.fusion-stage-candidate .fusion-stage-panes{grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}
+@media(min-width:780px) and (orientation:landscape){.v39-item-list-screen-3.fusion-stage-candidate .fusion-stage-panes{grid-template-rows:minmax(0,1fr)}}
+@media(max-width:600px){.v39-item-list-screen-3.fusion-stage .fusion-header-caption{max-width:7.5rem;overflow:hidden;text-overflow:ellipsis}}

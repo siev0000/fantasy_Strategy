@@ -281,6 +281,8 @@ function render(){
   if(!candidates.some(u=>u.id===session.candidateId))session.candidateId=session.materialIds[session.activeSlot]
     ||candidates.find(u=>!candidateReasons(state,check,u).length)?.id||candidates[0]?.id||'';
   const candidate=candidates.find(u=>u.id===session.candidateId),reasons=candidate?candidateReasons(state,check,candidate):['候補がありません'];
+  const stage=session.created?undefined:session.confirming?'confirm':session.pickingSlot?'candidate':'overview';
+  if(stage==='overview'||stage==='confirm')session.detailSource='result';
   const result=session.created||check.preview,detailUnit=session.created||(session.detailSource==='result'?check.preview:candidate);
   const hidden=!session.created&&unknownResult(check,check.discoveryKey||v39FusionResultKey(recipe?.合成結果));
   const resultLabel=hidden?(evolution?evolutionLabel(check,check.outcome):'？？？'):result?.name||recipe?.合成結果||'レシピを選択';
@@ -302,9 +304,13 @@ function render(){
     ${fusionMethodControls(check)}</div>`;
   const slots=(check.slots||[]).map((name,index)=>({
     id:index,selected:index===session.activeSlot,
-    label:session.mutationRecipe&&check.materials[index]
-      ?`${name} ${check.materials[index].name} Lv${check.materials[index].level}`
-      :`${keepsMain?name:`${index===check.levelRequirement?.mainSlot?'メイン':`素材${index+1}`} ${name}`}${session.materialIds[index]?' ✓':''}`
+    label:keepsMain?name:`${index===check.levelRequirement?.mainSlot?'メイン':`素材${index+1}`} ${name}`,
+    content:(()=>{
+      const unit=units.find(row=>row.id===session.materialIds[index]);
+      return unit?renderV39UnitCard(unit,{interactive:false,portrait:true,snapshot:!!session.source,collapseUnselected:false,
+        name:`${unit.soulStored?'魂 · ':unit.facilityStored?'格納 · ':''}${unit.name}`,dead:unit.soulStored,
+        position:unit.soulStored?'魂 / 合成専用':unit.facilityStored?`${unit.facilityStored.name} (${unit.facilityStored.tileKey})`:undefined}):'';
+    })()
   }));
   const rows=candidates.map(unit=>({
     id:unit.id,reason:candidateReasons(state,check,unit)[0],
@@ -316,12 +322,14 @@ function render(){
     ? [{attribute:'data-fusion-done',label:session.animating?'演出をスキップ':'閉じる'},{attribute:'data-fusion-next',label:'続けて合成'}]
     : session.confirming
       ? [{attribute:'data-fusion-back',label:'戻る'},{attribute:'data-fusion-commit',label:'消費して合体する',disabled:!check.available}]
-      : [{attribute:evolution?'data-fusion-evolution-back':session.mutationRecipe?'data-fusion-outcome-back':'data-fusion-close',label:'戻る'},
-        ...(!evolution?[{attribute:'data-fusion-choose',label:`${expFusion?required:`素材${session.activeSlot+1}`}に選ぶ`,disabled:reasons.length>0}]:[]),
-        {attribute:'data-fusion-confirm',label:'合体を確認',disabled:!check.available}];
+      : stage==='candidate'
+        ? [{attribute:'data-fusion-slot-back',label:'戻る'},
+          ...(!evolution?[{attribute:'data-fusion-choose',label:`${expFusion?required:`素材${session.activeSlot+1}`}に選ぶ`,disabled:reasons.length>0}]:[])]
+        : [{attribute:evolution?'data-fusion-evolution-back':session.mutationRecipe?'data-fusion-outcome-back':'data-fusion-recipe-open',label:'戻る'},
+          {attribute:'data-fusion-confirm',label:'合体を確認',disabled:!check.available}];
   const status=session.created?(keepsMain?'メインを強化しました。':'新しいユニットを作成しました。'):session.message||
     (session.detailSource==='material'&&candidate&&reasons.length?reasons.join(' / '):check.reasons.join(' / ')||check.warnings?.join(' / ')||'合成内容を確認できます');
-  const detailSource=session.created?'':`<div class="fusion-detail-source" role="tablist" aria-label="詳細の対象">
+  const detailSource=stage!=='candidate'?'':`<div class="fusion-detail-source" role="tablist" aria-label="詳細の対象">
     <button data-fusion-source="material" aria-selected="${session.detailSource==='material'}">選択素材</button>
     <button data-fusion-source="result" aria-selected="${session.detailSource==='result'}">合成後</button>
   </div>`;
@@ -339,7 +347,7 @@ function render(){
     candidateScope:session.source?'自分のユニット':isV39FusionTerritoryScope(state,session.playerId,check.actor)?'自領全域':`周囲${resolveV39FusionMaterialRadius(check.actor)}マス`,
     candidates:rows,candidateAttribute:'data-fusion-row',showCandidates:!session.created,
     emptyText:'条件を満たす種族・クラスがありません',
-    detail:detailSource+detailContent,status,actions
+    detail:detailSource+detailContent,status,actions,stage
   }),{preserveInput:true,preserveDetails:section=>!section.hasAttribute('data-v39-empty-section')&&detailKey===session.lastDetailKey});
   if(detailKey!==session.lastDetailKey)host.querySelector('[data-fusion-detail-scroll]')?.scrollTo(0,0);
   session.lastDetailKey=detailKey;
@@ -364,10 +372,12 @@ document.addEventListener('click',event=>{
   const kind=el.closest('[data-fusion-kind]')?.dataset.fusionKind;
   if(kind){
     const nextIsEvolution=kind==='evolution';
+    session.pickingSlot=false;
     if(nextIsEvolution!==usingEvolution())Object.assign(session,{recipeId:nextIsEvolution?V39_EVOLUTION_FUSION_ID:undefined,materialIds:[],outcomeId:'',activeSlot:0,candidateId:'',detailSource:'material',confirming:false,message:''});
     session.pickingRecipe=true;render();return;
   }
   if(el.closest('[data-fusion-recipe-open]')){
+    session.pickingSlot=false;
     if(usingEvolution()){session.materialIds=[];session.outcomeId='';session.confirming=false;}
     session.mutationMainId='';session.pickingRecipe=true;render();return;
   }
@@ -379,6 +389,7 @@ document.addEventListener('click',event=>{
   const recipeButton=el.closest('[data-fusion-pick-recipe]');
   if(recipeButton){
     const recipeId=recipeButton.dataset.fusionPickRecipe;
+    session.pickingSlot=false;
     if(session.source&&recipeId==='gacha-additional-recipes'){
       session.viewingAdditionalRecipes=true;render();return;
     }
@@ -423,7 +434,7 @@ document.addEventListener('click',event=>{
   if(el.closest('[data-fusion-close]')){close();return;}
   if(el.closest('[data-fusion-next]')&&session.created){
     clearTimeout(timer);timer=null;
-    Object.assign(session,{created:null,animating:false,busy:false,confirming:false,animationMaterials:[],acquiredClasses:[],materialIds:[],mutationRecipe:null,outcomeId:'',appearanceClass:'',activeSlot:0,candidateId:'',detailSource:'material',expandedSkillName:'',message:'',lastDetailKey:null});
+    Object.assign(session,{created:null,animating:false,busy:false,confirming:false,pickingSlot:false,animationMaterials:[],acquiredClasses:[],materialIds:[],mutationRecipe:null,outcomeId:'',appearanceClass:'',activeSlot:0,candidateId:'',detailSource:'material',expandedSkillName:'',message:'',lastDetailKey:null});
     if(session.source){session.recipeId=undefined;session.mutationMainId='';session.pickingRecipe=true;}
     else if(usingEvolution())session.pickingRecipe=true;
     render();return;
@@ -442,7 +453,8 @@ document.addEventListener('click',event=>{
   if(technique){session.expandedSkillName=session.expandedSkillName===technique.dataset.v39CharacterSkill?'':technique.dataset.v39CharacterSkill;render();return;}
   if(session.created||session.busy)return;
   const slot=el.closest('[data-fusion-slot]'),candidate=el.closest('[data-fusion-candidate]');
-  if(slot){session.activeSlot=Number(slot.dataset.fusionSlot);session.candidateId=session.materialIds[session.activeSlot]||'';session.detailSource='material';session.confirming=false;session.message='';render();return;}
+  if(slot){session.activeSlot=Number(slot.dataset.fusionSlot);session.candidateId=session.materialIds[session.activeSlot]||'';session.detailSource='material';session.pickingSlot=true;session.confirming=false;session.message='';render();return;}
+  if(el.closest('[data-fusion-slot-back]')){session.pickingSlot=false;session.candidateId=session.materialIds[session.activeSlot]||'';session.detailSource='result';session.message='';render();return;}
   if(candidate){session.candidateId=candidate.dataset.fusionCandidate;session.detailSource='material';render();return;}
   if(el.closest('[data-fusion-choose]')){
     const state=currentState(),check=inspectV39MonsterFusion(state,session),unit=getV39FusionMaterials(check.faction).find(u=>u.id===session.candidateId);
@@ -454,10 +466,11 @@ document.addEventListener('click',event=>{
       session.message='';session.confirming=false;
       const next=(check.slots||[]).findIndex((_,i)=>!session.materialIds[i]);
       if(next>=0){session.activeSlot=next;session.candidateId='';}
+      session.pickingSlot=false;session.detailSource='result';
     }
     render();return;
   }
-  if(el.closest('[data-fusion-confirm]')){if(inspectV39MonsterFusion(currentState(),session).available){session.confirming=true;session.detailSource='result';render();}return;}
+  if(el.closest('[data-fusion-confirm]')){if(inspectV39MonsterFusion(currentState(),session).available){session.pickingSlot=false;session.confirming=true;session.detailSource='result';render();}return;}
   if(el.closest('[data-fusion-back]')){session.confirming=false;render();return;}
   if(el.closest('[data-fusion-commit]')&&session.confirming){
     session.busy=true;
@@ -507,6 +520,6 @@ document.addEventListener('change',event=>{
   if(el.matches('[data-fusion-appearance]'))session.appearanceClass=el.value;
   session.confirming=false;session.message='';render();
 });
-window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(session?.pickingRecipe)backFromRecipePicker();else close();}});
+window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(session?.pickingRecipe)backFromRecipePicker();else if(session?.pickingSlot){session.pickingSlot=false;session.candidateId=session.materialIds[session.activeSlot]||'';session.detailSource='result';session.message='';render();}else close();}});
 for(const name of ['v39:save-loaded','v39:field-generated'])window.addEventListener(name,close);
 window.addEventListener('v39:game-state-changed',()=>{if(session)render();});
