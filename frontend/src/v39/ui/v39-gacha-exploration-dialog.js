@@ -207,7 +207,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
   }
   function stockTiles(rows){
     const matching=sortV39EquipmentList(filterV39EquipmentList(rows,{category:lootCategory,type:lootType}),lootSort);
-    return `<div class="v39-loot-grid v39-equip-grid">${matching.map(row=>renderV39EquipmentTile(row,{selected:lootMode&&row.key===equipmentKey,keyAttribute:"data-loot-item",showName:true})).join("")||"<p>該当する装備がありません。</p>"}</div>`;
+    return `<div class="v39-loot-grid v39-equip-grid">${matching.map(row=>renderV39EquipmentTile(row,{selected:!!lootMode&&row.key===equipmentKey,keyAttribute:"data-loot-item",showName:true,disabled:!!progress.expedition})).join("")||"<p>該当する装備がありません。</p>"}</div>`;
   }
   function equipmentPreview(item){
     return item?renderV39EquipmentDisplayRow(item,{slot:" "})+`<small>${esc([...(item.traits??[]),...(item.enchantments??[])].join("・"))}</small>`:'<div class="v39-change-placeholder">なし</div>';
@@ -254,13 +254,13 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",progre
   }
   function beginLootChange(mode,itemKey="",target=null){
     if(progress.expedition||page!=="loot")return;
-    lootOverviewTop=body.scrollTop;lootMode=mode;equipmentKey=itemKey;lootTarget=target;lootRemove=false;lootComparison="equipment";
+    lootOverviewTop=body.querySelector(".v39-loot-overview")?.scrollTop||body.scrollTop;lootMode=mode;equipmentKey=itemKey;lootTarget=target;lootRemove=false;lootComparison="equipment";
     if(mode==="slot"){lootCategory="";lootType="";}
     render({reset:true});title.focus({preventScroll:true});
   }
   function finishLootChange(){
     lootMode="";lootTarget=null;lootRemove=false;equipmentKey="";
-    render({reset:true});body.scrollTop=lootOverviewTop;title.focus({preventScroll:true});
+    render({reset:true});body.scrollTop=lootOverviewTop;const pane=body.querySelector(".v39-loot-overview");if(pane)pane.scrollTop=lootOverviewTop;title.focus({preventScroll:true});
   }
   function commitLootChange(){
     const c=equipmentContext();
