@@ -15,17 +15,17 @@ export function renderV39TwoPanes(first,second,{className=""}={}){
 
 // Generic before/after presentation. Callers own the candidate, metric source,
  // validation, and commit; this component never mutates domain state.
-export function renderV39ChangeComparison({before="",after="",rows=[],beforeLabel="変更前",afterLabel="変更後"}={}){
+export function renderV39ChangeComparison({before="",after="",rows=[],beforeLabel="変更前",afterLabel="変更後",controls="",emptyText=""}={}){
   const esc=escapeHtml;
   const numeric=value=>value!=null&&value!==""&&Number.isFinite(Number(value));
-  const format=value=>numeric(value)?String(Number(value)):"—";
-  const delta=(a,b)=>{
-    if(!numeric(a)||!numeric(b))return "—";
-    const n=Math.round((Number(b)-Number(a))*1000)/1000;
-    return n>0?"+"+n:String(n);
+  const format=(value,suffix="")=>numeric(value)?String(Number(value))+suffix:"—";
+  const delta=(a,b,suffix="",provided)=>{
+    if(!numeric(provided)&&(!numeric(a)||!numeric(b)))return "—";
+    const n=numeric(provided)?Number(provided):Math.round((Number(b)-Number(a))*1000)/1000;
+    return (n>0?"+"+n:String(n))+suffix;
   };
   return `<section class="v39-change-comparison" aria-label="変更前後の比較">
-    <div class="v39-change-pair"><div><small>${esc(beforeLabel)}</small>${before}</div><span aria-hidden="true">→</span><div><small>${esc(afterLabel)}</small>${after}</div></div>
-    <table class="v39-change-metrics"><thead><tr><th scope="col">能力</th><th scope="col">変更前</th><th scope="col">変更後</th><th scope="col">増減</th></tr></thead>
-    <tbody>${rows.map(({label,from,to})=>`<tr><th scope="row">${esc(label)}</th><td>${esc(format(from))}</td><td>${esc(format(to))}</td><td>${esc(delta(from,to))}</td></tr>`).join("")}</tbody></table></section>`;
+    <div class="v39-change-pair"><div><small>${esc(beforeLabel)}</small>${before}</div><span aria-hidden="true">→</span><div><small>${esc(afterLabel)}</small>${after}</div></div>${controls}
+    ${rows.length?`<table class="v39-change-metrics"><thead><tr><th scope="col">能力</th><th scope="col">変更前</th><th scope="col">変更後</th><th scope="col">増減</th></tr></thead>
+    <tbody>${rows.map(({label,from,to,suffix="",delta:change})=>`<tr><th scope="row">${esc(label)}</th><td>${esc(format(from,suffix))}</td><td>${esc(format(to,suffix))}</td><td>${esc(delta(from,to,suffix,change))}</td></tr>`).join("")}</tbody></table>`:emptyText?`<p>${esc(emptyText)}</p>`:""}</section>`;
 }
