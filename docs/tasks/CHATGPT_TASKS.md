@@ -611,7 +611,7 @@ Figmaは8フレーム追加、共通ヘッダー・ボタンを再利用、立�
 
 ##### 編成変更と敵味方の能力比較（2026-12-11・決定済み・未実装）
 
-ユーザー承認済み。仕様正本は[共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#編成敵味方の能力比較ゲージ2026-12-11-決定済み未実装)。旧表形式・旧Figmaは比較用。2体の全10能力で最大値を1個だけ求め、共通尺度を使う。編成変更と遭遇確認のデザインを共用し、対人戦開始時は既存match frameを使用する（同期方式は実装調査・必要なら別承認）。
+ユーザー承認済み。仕様正本は[共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#編成敵味方の能力比較ゲージ2026-12-11-決定済み未実装)。旧表形式・旧Figmaは比較用。2体の全10能力で最大値を1個だけ求め、共通尺度を使う。編成変更と遭遇確認のデザインを共用し、対人戦開始時は既存match frameを使用する（2026-12-11に開始前両者確認を承認。対人戦の設計引き渡し参照）。
 
 | 画面 | 採用Figma | GitHub構成図 |
 | --- | --- | --- |
@@ -620,7 +620,7 @@ Figmaは8フレーム追加、共通ヘッダー・ボタンを再利用、立�
 | 遭遇・対戦開始比較・縦持ち | [25:1337](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=25-1337) | [SVG](../references/assets/gacha-ui-wireframe-compare-encounter-portrait.svg) |
 | 遭遇・対戦開始比較・横長 | [25:1457](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=25-1457) | [SVG](../references/assets/gacha-ui-wireframe-compare-encounter-landscape.svg) |
 
-受入条件：①例の最大150に対して80は53.33%・125は83.33%・150は100%、全項目共通、対象選択で再計算。②0・欠損・未選択・負値・長い数値、増減色・符号・矢印、縦横スクロールと確定操作。③編成の空き枠/先発/控え/戦闘不能/探索ロック、候補閲覧のみで保存・出撃なし。④遭遇の両編成選択・初期先発、対戦の準備完了後の実編成表示・再接続・戦闘進行の回帰。⑤既存装備差分の表示を壊さない。対戦プロトコル変更の要否と開始待機仕様は未確認。
+受入条件：①例の最大150に対して80は53.33%・125は83.33%・150は100%、全項目共通、対象選択で再計算。②0・欠損・未選択・負値・長い数値、増減色・符号・矢印、縦横スクロールと確定操作。③編成の空き枠/先発/控え/戦闘不能/探索ロック、候補閲覧のみで保存・出撃なし。④遭遇の両編成選択・初期先発、対戦の準備完了後の実編成表示・再接続・戦闘進行の回帰。⑤既存装備差分の表示を壊さない。対戦の開始待機仕様は2026-12-11承認済み（対人戦の設計引き渡し参照）、実装詳細は未確認。
 
 Figma4フレーム・SVG4枚。共通ヘッダー/カード/ボタンを再利用、数値・画像枠は設計例。直下の領域境界と10行を構造確認。実素材、視覚確認、プロトタイプ遷移、実装、ビルド・テストは未実施。Figma原PNG取得はURL発行後のDNS解決失敗により未登録。SVGは独自構成図。実画面はユーザーが確認する。
 
@@ -779,6 +779,52 @@ Figmaは共通ヘルプ・設定・操作ボタンを再利用し、小型部隊
 - 今回の報酬は `rollV39GachaExplorationLoot` の既存の一度の抽選結果、または確定前後の実差分を用いる。累計は `expedition.loot`。入庫済みは `bankV39GachaExplorationLoot` の実結果を参照。装備の品質・キー・個数・既知レシピ重複排除・報酬0件を回帰検証。敗北前までの累計は入庫、敗北戦の新規報酬なし、EXP減少・戦闘不能維持。通常帰還の自動復活ON/OFF・回復値・全滅との差を明示。保存エラー・再試行・再読込で二重適用なし。
 - 勝ち抜きは `onClear` で得た固定報酬と `pendingReward`、`getV39GachaClearRewardChoices` の現行可否/条件を表示。`chooseClearReward` の候補選択を表示のみとし、確定ボタン押下時に可否を再検査して `buildV39GachaClearRewardChoice` と既存 `claimPendingReward` に一回接続。選択変更/未選択/条件未達/連打/セーブ復帰・既存取消禁止・テストモードを回帰検証。固定報酬の二重取得なし。
 - 途中戦の次戦/拠点、中断・終了の既存遷移、対人戦は別設計。計算・報酬内容・保存形式・ゲーム進行を独自変更しない。ビルド・非UIテストはCodex、実画面・操作確認はユーザー。資料図の部隊カードにはHPを例示し、APは実装時に終了時の数値とラベルを追加する（実AP未取得時は断定しない）。
+
+##### 対人戦の設計引き渡し（2026-12-11・決定済み・未実装）
+
+ユーザー承認：2026-12-11「OK」（開始前の両者確認に伴う同期変更も含む）。現行確認コミット `90a388614b96a886c6fdd3634d8ff0de9c9e80da`。[正式UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#対人戦のロビー開始前確認結果2026-12-11-決定済み未実装)。既存の能力比較・戦闘・編成・対戦実装タスクと関連付け、重複タスクを作らない。Figmaは既存の共通ボタン/カード/ヘルプと承認済み比較・戦闘画面を再利用。全12フレームの寸法・フォント・構造を確認。原PNGでなくSVG構成図。画像・名前・部屋番号・人数・数値は例示。実素材・視覚/操作検証・実装は未実施。横長戦闘・結果は承認済み共通戦闘/結果の左右構成を再利用する。
+
+| 画面 | Figma採用ノード | 寸法 | GitHub構成図 |
+| --- | --- | --- | --- |
+| 縦持ち・ロビー | [40:1841](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-1841) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-lobby-portrait.svg) |
+| 横長・ロビー | [40:1872](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-1872) | 1440×720 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-lobby-landscape.svg) |
+| 縦持ち・編成 | [40:1903](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-1903) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-prepare-portrait.svg) |
+| 横長・編成 | [40:1966](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-1966) | 1440×720 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-prepare-landscape.svg) |
+| 縦持ち・開始前比較 | [40:2029](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-2029) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-compare-portrait.svg) |
+| 横長・開始前比較 | [40:2149](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-2149) | 1440×720 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-compare-landscape.svg) |
+| 縦持ち・自分手番 | [40:2297](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-2297) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-own-portrait.svg) |
+| 縦持ち・相手手番 | [40:2418](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-2418) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-opponent-portrait.svg) |
+| 縦持ち・通信中 | [40:2539](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-2539) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-pending-portrait.svg) |
+| 縦持ち・再接続 | [40:2660](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-2660) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-reconnect-portrait.svg) |
+| 縦持ち・交代待ち | [40:2781](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-2781) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-swap-portrait.svg) |
+| 縦持ち・対戦結果 | [40:2902](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=40-2902) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-duel-approved-result-portrait.svg) |
+
+**受入条件**
+
+- `openGachaDuel` のentry、roomView、layoutを既存ヘッダー/カード/編成UIで整理。名前20文字、8桁番号、所持/即席モード・`fields.names`、接続/失敗/満員/再接続、部屋番号コピー成功/失敗の表示。トークンは表示・コピーしない。作成/参加の送信中の重複・古い応答、未接続時の入力保持を回帰。即席ガチャ抽選は既存seed/draft、通常所持はcloneを使用。候補追加/除外・順序/先発・最大6体・戦闘不能・即席のみ合体・準備取消条件を維持。空き枠は表示用、次の追加枠以外を独立操作させない。
+- **開始前同期**：現行serverの `prepare`→`start`→`resolve`→`publish` は両者team確定で初期frameを生成し即戦闘へ進む。改訂後は同じ初期frameを一度生成し、双方の確認状態をサーバーのroundにひも付けて配信。準備中の相手draft/teamは公開しない。両者確定後は比較のみ、編集や行動は不可。確認要求は認証済みルーム・side・round・初期revision・phaseで検証し冪等にする。両者確認と接続がそろった時だけ戦闘へ遷移（同じframeを引継ぎ、再生成・先手再抽選なし）。確認後は「相手の確認待ち」、確認済み表示。比較中の切断/復帰は同じframe/確認状態を復元。既存の5分猶予・退室・解決失敗処理を維持、失敗時は確認を成立させず再準備へ。再戦はround更新時にteam/draft/seed/frame/pending/rematch/開始確認状態を適切に初期化。旧round/重複/不正phaseのaction/確認を拒否。既存の比較データ（全10能力・共通尺度）を使用し、閲覧で戦闘/保存/乱数を進めない。イベント名等は実装詳細、ゲーム計算・ホスト解決方式の変更は対象外。
+- `battleView` はサーバーからの開始可能状態になってから既存 `createV39GachaBattlePreview` へ接続。自分手番/相手手番/通信中/切断/戦闘不能・交代待ち/終了を `duel.frame`、接続状態、pending、既存 `myTurn` / `isBusy` から表示。相手操作中・通信中・再接続中は行動不可、交代待ちでは合法な交代のみ許可。演出・ログ・鏡像・AP/射程・既存の退室確認を維持。開始前の比較に通常戦の戦闘開始ボタンを流用しない（確認完了のみ）。
+- 結果は `room.frame.match.state.players`、`room.side`、`members` の実データから勝敗/引分・生存/総数・名前・再戦希望を表示。両者の再戦意思が揃うまで待機。結果中に切断・再接続・退室・連打しても対戦と通常セーブを汚さない。ランキング/報酬追加なし。
+- `scripts/check-v39-gacha-duel.mjs` 等の既存非UIテストを拡張：両者準備、比較前の非公開、片側確認→行動拒否、両側確認→一度だけ開始、再接続中の確認状態復元、古いround/revision、不正/重複操作、初期解決失敗、退室・再戦、左右鏡像と交代、通常セーブ隔離。ビルド・非UIテストはCodex、2端末/実画面/操作確認はユーザー。同期変更を含むため他の表示工程とは分けて回帰検証する。
+
+##### ガチャUI再設計の採用版一覧（2026-12-11・全12項目の設計承認完了）
+
+以下の各節と正式UIルールがCodex向けの採用版。旧案と実装済みの挙動を混同しない。Figmaが開けない環境は各節のGitHub SVGと文章を参照。既存の進行/保存保護タスクを優先し、共通部品を再利用して段階的に実装する。ゲーム実装・非UIテスト・ユーザーの実画面検証は別工程。開始前の両者確認と追加報酬の選択→確定だけは今回承認した操作/同期変更。ほかのゲーム計算・データ・保存・進行条件を無断変更しない。
+
+| 項目 | 採用設計（同ファイル内の節） |
+| --- | --- |
+| 1 ガチャ選択 | ガチャ選択バナー型の設計引き渡し |
+| 2 結果・個別演出 | ガチャ結果と個別演出の設計引き渡し |
+| 3 能力比較 | 編成変更と敵味方の能力比較 |
+| 4 編成・詳細 | 編成と選択ユニット詳細の設計引き渡し |
+| 5 所持ユニット | 所持ユニット一覧と詳細の設計引き渡し |
+| 6 所持品・装備 | 所持品と装備変更の設計引き渡し |
+| 7 合体 | 合体の素材関係図と結果詳細の設計引き渡し |
+| 8 地域・神域・探索 | 地域・神域と探索中の設計引き渡し |
+| 9 待機拠点 | 待機拠点の再設計 |
+| 10 戦闘 | 戦闘画面の設計引き渡し |
+| 11 結果・報酬 | 戦闘結果・報酬の設計引き渡し |
+| 12 対人戦 | 対人戦の設計引き渡し |
 
 ##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
 

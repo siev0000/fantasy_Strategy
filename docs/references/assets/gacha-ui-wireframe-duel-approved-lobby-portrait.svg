@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="Noto Sans CJK JP,sans-serif"><title>対人戦 縦持ち・ロビー</title><desc>承認済み構成図。画像・名前・数値は仮表示。Figma原PNGではない。Figma 40:1841。</desc>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#101b23" stroke="#101b23"/>
+<text x="14" y="37" font-size="19" text-anchor="start" fill="#edf3f5">対戦</text>
+<rect x="338" y="7" width="40" height="40" rx="6" fill="#30434d" stroke="#526b77"/>
+<text x="358" y="32" font-size="14" text-anchor="middle" fill="#edf3f5">？</text>
+<rect x="12" y="57" width="366" height="34" rx="6" fill="#284538" stroke="#526b77"/>
+<text x="24" y="78" font-size="13" text-anchor="start" fill="#edf3f5">サーバー接続済み</text>
+<text x="12" y="116" font-size="12" text-anchor="start" fill="#edf3f5">プレイヤー名</text>
+<rect x="12" y="125" width="366" height="42" rx="6" fill="#25343e" stroke="#526b77"/>
+<text x="22" y="151" font-size="13" text-anchor="start" fill="#edf3f5">プレイヤー</text>
+<rect x="12" y="179" width="366" height="278" rx="6" fill="#1c2c36" stroke="#526b77"/>
+<text x="24" y="205" font-size="16" text-anchor="start" fill="#edf3f5">部屋を作る</text>
+<rect x="24" y="222" width="342" height="52" rx="6" fill="#293b45" stroke="#d9c28a"/>
+<text x="34" y="241" font-size="13" text-anchor="start" fill="#edf3f5">所持ユニット対戦</text>
+<text x="34" y="260" font-size="11" text-anchor="start" fill="#edf3f5">選択中・所持個体で対戦</text>
+<rect x="24" y="282" width="342" height="52" rx="6" fill="#293b45" stroke="#617987"/>
+<text x="34" y="301" font-size="13" text-anchor="start" fill="#edf3f5">即席ガチャ対戦</text>
+<text x="34" y="320" font-size="11" text-anchor="start" fill="#edf3f5">対戦専用の個体で編成</text>
+<text x="24" y="358" font-size="12" text-anchor="start" fill="#edf3f5">地形</text>
+<rect x="24" y="367" width="342" height="42" rx="6" fill="#25343e" stroke="#526b77"/>
+<text x="34" y="393" font-size="13" text-anchor="start" fill="#edf3f5">森林（例）</text>
+<rect x="24" y="411" width="342" height="36" rx="6" fill="#796136" stroke="#526b77"/>
+<text x="195" y="434" font-size="14" text-anchor="middle" fill="#edf3f5">部屋を作る</text>
+<rect x="12" y="465" width="366" height="172" rx="6" fill="#1c2c36" stroke="#526b77"/>
+<text x="24" y="491" font-size="16" text-anchor="start" fill="#edf3f5">部屋に参加</text>
+<text x="24" y="520" font-size="12" text-anchor="start" fill="#edf3f5">部屋番号</text>
+<rect x="24" y="529" width="342" height="42" rx="6" fill="#25343e" stroke="#526b77"/>
+<text x="34" y="555" font-size="13" text-anchor="start" fill="#edf3f5">8桁</text>
+<rect x="24" y="578" width="342" height="42" rx="6" fill="#30434d" stroke="#526b77"/>
+<text x="195" y="604" font-size="14" text-anchor="middle" fill="#edf3f5">参加する</text>
+<rect x="12" y="788" width="366" height="44" rx="6" fill="#30434d" stroke="#526b77"/>
+<text x="195" y="815" font-size="14" text-anchor="middle" fill="#edf3f5">拠点へ戻る</text>
+</svg>
