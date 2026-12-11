@@ -571,6 +571,30 @@ K01〜K05の詳細と受入条件は[既存の追加修正5件](../ALL_TASKS_UNI
 2. 待機拠点の立ち絵領域の圧縮・共通設定の展開・抽選結果の表示密度は、見た目の変更として個別に確認する。第1工程の保存・復帰、券消費・報酬・素材確定の回帰を既存の非UIテストで確認する。
 3. ユーザー確認は、スマホ縦で片方をスクロールしてももう片方が動かないこと、横長では同じ順で左右に並ぶこと、確定操作に届くこと、演出を2件続けてタップで進められることを対象とする。実画面による確認は未実施。
 
+##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
+
+- 今後は Figma の編集可能なデザイン → ユーザーによる具体画面・操作例の承認 → PNG原書き出し（可能なら縦・横別）と画面別の実装説明をGitHubへ登録 → Codexの既存タスクで実装・非UI検証、の順とする。Figmaだけを実装参照元にしない。画像は見た目の参考、挙動は現行コード・現状仕様・共通UIルール・承認済み変更が優先。画像に例示された値や仮素材を固定実装しない。
+- 保存先は既存の `docs/references/assets/` 直下（現行 `scripts/check-docs.mjs` は未知のサブディレクトリを許容しないため、先のサブフォルダ案は採用しない）。命名は `gacha-ui-<screen>-<portrait|landscape>.png`、オーバーレイは `gacha-ui-<screen>.png`。再構成SVGは別名 `gacha-ui-wireframe-*.svg` とし、原画像と区別する。第三者ゲームの参考画像は前節の出典付き外部リンクを維持し、ゲーム素材として転用しない。
+- PNG出力はFigmaの拠点ノード8:5でエクスポートURL取得まで成功したが、実行環境のDNS解決不可で原ファイル取得に失敗。PNGは未登録。以下は設計記録とFigmaノードの階層・寸法から独自に再構成したSVGワイヤーフレーム（原画像の書き出し・再現ではない）。配置・文字・画像枠・例示値はレビュー用。配色・余白・正確な文字サイズ・絵は原Figmaと一致する保証はない。
+- 初回の対象を入口・探索・編成・ガチャ結果と共通メニューに絞った。残りの横長案、所持品・装備・合体・戦闘・報酬・個別状態は[既存Figma一覧](#figma画面設計一覧2026-12-11共通方針承認済み各画面初案)と画面別の引き継ぎを参照し、承認後に同様の形式で補完する。
+
+| 画面 | Figmaノード | GitHub構成図（SVG） |
+| --- | --- | --- |
+| 待機拠点（縦持ち） | [8:5](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=8-5) | [gacha-ui-wireframe-hub-portrait.svg](../references/assets/gacha-ui-wireframe-hub-portrait.svg) |
+| 待機拠点（横長） | [8:39](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=8-39) | [gacha-ui-wireframe-hub-landscape.svg](../references/assets/gacha-ui-wireframe-hub-landscape.svg) |
+| 探索先・地域（縦持ち） | [13:40](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-40) | [gacha-ui-wireframe-explore-portrait.svg](../references/assets/gacha-ui-wireframe-explore-portrait.svg) |
+| 探索先・地域（横長） | [13:107](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-107) | [gacha-ui-wireframe-explore-landscape.svg](../references/assets/gacha-ui-wireframe-explore-landscape.svg) |
+| 遭遇確認（縦持ち） | [13:272](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-272) | [gacha-ui-wireframe-encounter-portrait.svg](../references/assets/gacha-ui-wireframe-encounter-portrait.svg) |
+| 編成（縦持ち） | [13:378](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-378) | [gacha-ui-wireframe-party-portrait.svg](../references/assets/gacha-ui-wireframe-party-portrait.svg) |
+| 編成変更（縦持ち） | [13:510](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-510) | [gacha-ui-wireframe-party-change-portrait.svg](../references/assets/gacha-ui-wireframe-party-change-portrait.svg) |
+| 初回ガチャ（縦持ち） | [14:801](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=14-801) | [gacha-ui-wireframe-free-gacha-portrait.svg](../references/assets/gacha-ui-wireframe-free-gacha-portrait.svg) |
+| 初回ガチャ結果（縦持ち） | [13:1154](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1154) | [gacha-ui-wireframe-result-portrait.svg](../references/assets/gacha-ui-wireframe-result-portrait.svg) |
+| 高レア獲得演出（縦持ち） | [13:1328](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-1328) | [gacha-ui-wireframe-rare-portrait.svg](../references/assets/gacha-ui-wireframe-rare-portrait.svg) |
+| 設定（オーバーレイ） | [10:36](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=10-36) | [gacha-ui-wireframe-settings.svg](../references/assets/gacha-ui-wireframe-settings.svg) |
+| 拠点の操作案内（オーバーレイ） | [11:34](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=11-34) | [gacha-ui-wireframe-help.svg](../references/assets/gacha-ui-wireframe-help.svg) |
+
+**引き渡し時の必須記録**：画面名、縦／横の設計寸法、Figmaノード、GitHub画像パス、参考ID、対象コード、変更内容、維持するゲーム処理、状態別の表示・操作、受入条件、ユーザー承認状況。画像を登録しただけでは実装・画面承認済みとしない。既存の「着手順と画面確認」およびGBUI/Kタスクへリンクして管理し、重複タスクを作らない。
+
 #### 地域探索型ガチャバトルのゲームルール（2026-12-08・設計記録）
 
 - 状態：2026-12-08 基本方針・初期対象範囲をユーザー承認済み。決定済み・未実装の事項と暫定値・未確定事項を分けて管理する。以下を実装引き渡し時の設計の入口とし、詳細決定のたびにこの節を更新する。従来の勝ち抜き戦の実装記録は後続の節を参照。未承認の詳細案だけでコード変更を開始したり、実装済みと扱ったりしない。

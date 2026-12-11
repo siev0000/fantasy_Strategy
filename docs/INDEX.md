@@ -131,6 +131,18 @@
 ## 参考画像・HTML
 
 - [3864485c-b85b-40df-9c67-a0ca509a8244.png](references/assets/3864485c-b85b-40df-9c67-a0ca509a8244.png) : `references/assets/3864485c-b85b-40df-9c67-a0ca509a8244.png`
+- [gacha-ui-wireframe-encounter-portrait.svg](references/assets/gacha-ui-wireframe-encounter-portrait.svg) : `references/assets/gacha-ui-wireframe-encounter-portrait.svg`
+- [gacha-ui-wireframe-explore-landscape.svg](references/assets/gacha-ui-wireframe-explore-landscape.svg) : `references/assets/gacha-ui-wireframe-explore-landscape.svg`
+- [gacha-ui-wireframe-explore-portrait.svg](references/assets/gacha-ui-wireframe-explore-portrait.svg) : `references/assets/gacha-ui-wireframe-explore-portrait.svg`
+- [gacha-ui-wireframe-free-gacha-portrait.svg](references/assets/gacha-ui-wireframe-free-gacha-portrait.svg) : `references/assets/gacha-ui-wireframe-free-gacha-portrait.svg`
+- [gacha-ui-wireframe-help.svg](references/assets/gacha-ui-wireframe-help.svg) : `references/assets/gacha-ui-wireframe-help.svg`
+- [gacha-ui-wireframe-hub-landscape.svg](references/assets/gacha-ui-wireframe-hub-landscape.svg) : `references/assets/gacha-ui-wireframe-hub-landscape.svg`
+- [gacha-ui-wireframe-hub-portrait.svg](references/assets/gacha-ui-wireframe-hub-portrait.svg) : `references/assets/gacha-ui-wireframe-hub-portrait.svg`
+- [gacha-ui-wireframe-party-change-portrait.svg](references/assets/gacha-ui-wireframe-party-change-portrait.svg) : `references/assets/gacha-ui-wireframe-party-change-portrait.svg`
+- [gacha-ui-wireframe-party-portrait.svg](references/assets/gacha-ui-wireframe-party-portrait.svg) : `references/assets/gacha-ui-wireframe-party-portrait.svg`
+- [gacha-ui-wireframe-rare-portrait.svg](references/assets/gacha-ui-wireframe-rare-portrait.svg) : `references/assets/gacha-ui-wireframe-rare-portrait.svg`
+- [gacha-ui-wireframe-result-portrait.svg](references/assets/gacha-ui-wireframe-result-portrait.svg) : `references/assets/gacha-ui-wireframe-result-portrait.svg`
+- [gacha-ui-wireframe-settings.svg](references/assets/gacha-ui-wireframe-settings.svg) : `references/assets/gacha-ui-wireframe-settings.svg`
 - [negotiation_hub_fixed_layout.html](references/assets/negotiation_hub_fixed_layout.html) : `references/assets/negotiation_hub_fixed_layout.html`
 - [test.html](references/assets/test.html) : `references/assets/test.html`
 - [ui_reference_civ_style_2026-05-03_2.png](references/assets/ui_reference_civ_style_2026-05-03_2.png) : `references/assets/ui_reference_civ_style_2026-05-03_2.png`
