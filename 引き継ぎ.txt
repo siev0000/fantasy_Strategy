@@ -1,3 +1,13 @@
+【2026-12-11 JST：ガチャバトル再開・編成追加指摘／通常蟲原本・生成JSON／身体中心補正（最新）】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。
+開始HEAD b007c13e607279dcf5fa6f11d8bd7d93e68cbb1c、編成追加修正 96cf7b80f15b4b8fec10369e53187b797da25f30。Codexローカルの未コミット・未push差分はアクセス不可、GitHubと同一視しない。mainマージなし。
+- 最新ユーザー指示：編成下部を通常の共通ステータスと同じ表示、上部HP/APは選択中も数値/ラベルなし細線、編成1〜6タブを縮め、先発のみ上部または名前横にマーク（控え文字行なし、戦闘不能維持）。共通詳細親クラス・スクロール構造、overview-slotのCSSセレクタ、28pxタブ・既存先発アイコンを反映。旧Figma・独自能力ゲージは当該部分のみ採用外。比較ゲージ/戦闘操作/編成制限は維持。GitHub ActionsのUI Preview Pages（編成コミット96cf7b80、run 48741145203）でフロントビルド成功、実画面はユーザー担当。
+- 大型敵：v39-gacha-field-rules.js の近接身体範囲の中心を占有両端の論理中心へ統一。旧2マス非対称を再現、1〜4マス/左右/平行移動64組の純粋関数検査。占有マス、整数保存anchor、描画/カメラ中心、移動AP、ダメージ式、共通フィールド計算維持。報告された位置ずれの直接原因であるかは未確認、着弾・移動・突撃の実戦/実画面回帰が残る。
+- 蟲：正式原本 @game_data 出現敵114〜133/203〜222、8種40行120セル。クラス489行と現行クラスJSONに「巨大蟲」ではなく統合後の「ジャイアントフォーム」が存在、Lv1巨大化Ⅰ（CS4041、P、SIZ+100）を確認しF=ジャイアントフォーム_1。元種族Lvを変えないためG/H+1（今回の設計判断）。合成・既に巨大化済み・ワーム/甲殻類等は非対象、クラス/CS無変更。全34列40行の読戻し不一致0。元XLSX、最新XLSXを最新変換器（blob cfb65f4af2020bb1b27a203dacf40d05a8e6e811）でdry-run/生成し、出現敵286件・画像参照29件、警告0/エラー0。差分40行（F/G/HとC計算結果のみ）・ID不変・画像参照完全一致。生成JSON blob 34ed6cf09754a1106f9b5106dd0f72b78e1a5cd7をGitHubへ反映。実装のクラス配分192ケースで種族Lv=総合Lv-1/巨大化クラスLv1を確認。実戦SIZ・敵AI回帰は未実施。テストに固定Lv/取得P確認を追加。
+- ガチャ専用JSON/EXP簡略化：既存修正を重複変更せずコード照合。チェックポイント、破損拒否、未保存確認、旧専用キー削除、攻撃者EXPのみ・内部配分維持。全体回帰未実行、独立LvUP通知未確認。旧セーブ自動復元は再導入しない。
+- 変更先：frontend/src/v39/ui/v39-gacha-exploration-dialog.js/CSS、frontend/src/lib/v39-gacha-field-rules.js、data/source/export/json/出現敵.json、scripts/check-v39-gacha-save.mjs、scripts/check-v39-enemy-data-compatibility.mjs、docs/rules/ui/GAME_UI_LAYOUT_RULES.md、docs/rules/world/敵AI・巣・生態系仕様.md、docs/SPREADSHEET_DATA_WORKFLOW.md、docs/現状ゲーム仕様メモ.md、docs/ALL_TASKS_UNIFIED.md。敵互換テストの旧単一名照合は実際のクラスLv記法解析を使用するよう修正。
+- 次：最新HEADとCodexローカル差分照合→npm run build:front、npm run check:gacha-save、node scripts/check-v39-enemy-data-compatibility.mjs、node scripts/check-v39-gacha-duel.mjs、node scripts/check-v39-gacha-ground-settings.mjs、npm run check:monster-fusion-growth、npm run check:docs。ローカル環境ではclone不可（DNS）につき依存ありの全体回帰未実施。画面・端末幅・スクリーンショットはユーザー確認。確定仕様を変更せず、未確認項目のみ検証する。
+
 【2026-12-11 JST：ガチャ実機指摘の追加修正・未完了作業の引き継ぎ（最新・優先）】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。
 引き継ぎ更新直前HEAD 952088defcb8f4be0fb2bc19b191dd3a4abf523a。Codexローカルの未コミット・未push、配信状態は未確認。mainマージなし。以下の最新ユーザー承認事項は過去の設計・Figma・SVG・旧引き継ぎより優先。今回は引き継ぎファイルのみ変更。

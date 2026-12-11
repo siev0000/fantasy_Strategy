@@ -11,11 +11,14 @@ export function gachaFootprint(siz) {
 export const gachaFootprintLeftOffset=width=>Math.floor((width-1)/2);
 
 export function canV39GachaReachBody(a,b) {
-  const bounds=({anchor,tiles,imageSize})=>{
+  const bounds=({tiles,imageSize})=>{
+    // Occupied tiles use cell-center coordinates. Even-width units retain their
+    // integer left-middle save anchor; only the body is centered on the footprint.
+    const center=(tiles[0].x+tiles.at(-1).x)/2;
     const imageHalf=imageSize/(2*tileWidthRatio);
     return {
-      left:Math.min(tiles[0].x-.5,anchor-imageHalf),
-      right:Math.max(tiles.at(-1).x+.5,anchor+imageHalf)
+      left:Math.min(tiles[0].x-.5,center-imageHalf),
+      right:Math.max(tiles.at(-1).x+.5,center+imageHalf)
     };
   };
   const left=bounds(a),right=bounds(b);

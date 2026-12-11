@@ -12,6 +12,23 @@ Math.random=()=>{randomSeed=(Math.imul(1664525,randomSeed)+1013904223)>>>0;retur
 try {
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  const {createV39GachaMatch}=matchModule;
+ const {gachaFootprint,gachaFootprintLeftOffset,canV39GachaReachBody,fitGachaFighters}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-rules.js');
+ assert.deepEqual([299,300,699,700,1049,1050].map(gachaFootprint),[1,2,2,3,3,4]);
+ const body=(left,width,imageSize)=>({anchor:left+gachaFootprintLeftOffset(width),tiles:Array.from({length:width},(_,i)=>({x:left+i,y:0})),imageSize});
+ assert.equal(canV39GachaReachBody(body(4,2,1.2),body(2,1,.7)),false,'even footprint must not reach farther to its left');
+ assert.equal(canV39GachaReachBody(body(4,2,1.2),body(7,1,.7)),false);
+ for(let width=1;width<=4;width++)for(let gap=0;gap<=3;gap++)for(const imageSize of [.7,1.2,1.6,2.8]){
+   const a=body(5,width,imageSize),left=body(4-gap,1,.7),right=body(5+width+gap,1,.7);
+   const reach=canV39GachaReachBody(a,left);
+   assert.equal(reach,canV39GachaReachBody(a,right),'mirror body reach');
+   assert.equal(reach,canV39GachaReachBody(left,a),'symmetric contact');
+   assert.equal(reach,canV39GachaReachBody(body(7,width,imageSize),body(6-gap,1,.7)),'translated footprint');
+ }
+ // Camera fits sprite spans about the same footprint center; changing the save anchor is unnecessary.
+ const a=fitGachaFighters([{tile:3,width:2,imageSize:1.2},{tile:8,width:1,imageSize:.7}],600,300);
+ const b=fitGachaFighters([{tile:4,width:2,imageSize:1.2},{tile:9,width:1,imageSize:.7}],600,300);
+ assert(Math.abs(a.tileWidth-b.tileWidth)<1e-8);
+ assert(Math.abs(a.offset-b.offset-a.tileWidth)<1e-8);
  const fieldConfig=JSON.parse(readFileSync(new URL('../config/v39-gacha-field.json',import.meta.url),'utf8'));
  const {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-artwork.js');
  const {projectV39GachaEffectCamera}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-effects.js');
@@ -52,6 +69,27 @@ try {
  const freshProgress={clearedDepths:{},shrines:[]};
  assert.equal(exploration.createV39GachaEncounter({final:true},freshProgress,()=>0.5),null);
  assert.equal(exploration.createV39GachaEncounter({final:true},freshProgress,()=>0.5,{testMode:true})?.enemies[0]?.level,50);
+ const {getV39EnemySpawnDefinitions,createV39EventEnemy}=await vite.ssrLoadModule('/src/v39/ai/v39-enemy-spawn.js');
+ const {getGameDataRows}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
+ const giantRows=getGameDataRows('出現敵').filter(row=>row.サブクラス==='ジャイアントフォーム_1');
+ assert.equal(giantRows.length,40);
+ const giantSkill=getGameDataRows('スキル一覧').find(row=>row.名前==='巨大化Ⅰ');
+ assert.equal(giantSkill?.行動,'P');
+ assert.equal(giantSkill?.SIZ,100);
+ const giantDefinitions=new Map(Object.values(exploration.V39_GACHA_EXPLORATION.regions).flatMap(region=>getV39EnemySpawnDefinitions(region.terrain)).map(row=>[row.definitionId,row]));
+ for(const row of giantRows){
+   const def=giantDefinitions.get(row.ID)??getV39EnemySpawnDefinitions(row.出現地形).find(def=>def.definitionId===row.ID);
+   if(row.出現数===0)continue;
+   assert(def,row.ID);
+   for(const level of new Set([def.minLevel,def.maxLevel])){
+     const enemy=createV39EventEnemy({id:'giant-audit-'+row.ID,race:def.race,className:def.className,name:def.name,level,x:0,y:0,metadata:{sourceDefinitionId:def.definitionId},random:()=>.5});
+     assert(enemy?.derivedCharacter?.ok,row.ID);
+     assert.equal(enemy.enemyClassGrowthStart.classLevels,1);
+     assert.equal(enemy.enemyClassGrowthStart.raceLevels,level-1);
+     assert.equal(enemy.derivedCharacter.passiveBaseSkillNames.filter(name=>name==='巨大化Ⅰ').length,1);
+     assert(!enemy.derivedCharacter.passiveBaseSkillNames.some(name=>name==='巨大化Ⅱ'||name==='巨大化Ⅲ'));
+   }
+ }
  const units=rules.drawV39GachaUnits({random:()=>0.1});
  assert.equal(units.length,6);
  let progress={units,selectedId:units[0].id,mixedFusionSpecies:['ベア','ウルフ','ホーク','スライム'],battle:null,pendingReward:''};
