@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="Noto Sans CJK JP, sans-serif"><title>採用版 待機拠点 縦持ち</title><desc>Figma原PNGではない再構成図。背景・立ち絵・数値は仮表示。画面状態とデータは既存処理を参照。</desc>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#111827" stroke="#111827"/>
+<rect x="12" y="12" width="366" height="44" rx="8" fill="#1e293b" stroke="#61758a"/>
+<text x="24" y="40" font-size="16" text-anchor="start" fill="#e8efec">待機拠点</text>
+<text x="235" y="40" font-size="12" text-anchor="end" fill="#e8efec">券：例</text>
+<rect x="262" y="14" width="40" height="40" rx="8" fill="#27374a" stroke="#61758a"/>
+<text x="282" y="40" font-size="16" text-anchor="middle" fill="#e8efec">？</text>
+<rect x="310" y="14" width="60" height="40" rx="8" fill="#27374a" stroke="#61758a"/>
+<text x="340" y="40" font-size="14" text-anchor="middle" fill="#e8efec">設定</text>
+<rect x="12" y="66" width="366" height="302" rx="8" fill="#40554d" stroke="#61758a"/>
+<text x="366" y="91" font-size="13" text-anchor="end" fill="#e8efec">既存村背景（仮）</text>
+<rect x="22" y="76" width="125" height="32" rx="8" fill="#18292f" stroke="#61758a"/>
+<text x="84" y="97" font-size="12" text-anchor="middle" fill="#e8efec">編成1・6体（例）</text>
+<text x="195" y="212" font-size="18" text-anchor="middle" fill="#e8efec">既存先発立ち絵</text>
+<text x="195" y="237" font-size="12" text-anchor="middle" fill="#e8efec">カード枠なし・素材未配置</text>
+<rect x="22" y="322" width="346" height="36" rx="8" fill="#18292f" stroke="#61758a"/>
+<text x="195" y="345" font-size="15" text-anchor="middle" fill="#e8efec">先発ユニット名　Lv.10（例）</text>
+<rect x="12" y="378" width="366" height="452" rx="8" fill="#19262e" stroke="#61758a"/>
+<rect x="24" y="390" width="342" height="48" rx="8" fill="#394b3d" stroke="#89ad90"/>
+<text x="195" y="420" font-size="16" text-anchor="middle" fill="#e8efec">探索に出発できます</text>
+<rect x="24" y="450" width="108.66666666666667" height="82" rx="8" fill="#303b36" stroke="#8f8666"/>
+<text x="78.33333333333334" y="482" font-size="24" text-anchor="middle" fill="#dacaa3">◇</text>
+<text x="78.33333333333334" y="511" font-size="14" text-anchor="middle" fill="#e8efec">編成</text>
+<rect x="140.66666666666669" y="450" width="108.66666666666667" height="82" rx="8" fill="#303b36" stroke="#8f8666"/>
+<text x="195.00000000000003" y="482" font-size="24" text-anchor="middle" fill="#dacaa3">◇</text>
+<text x="195.00000000000003" y="511" font-size="14" text-anchor="middle" fill="#e8efec">探索</text>
+<rect x="257.33333333333337" y="450" width="108.66666666666667" height="82" rx="8" fill="#303b36" stroke="#8f8666"/>
+<text x="311.6666666666667" y="482" font-size="24" text-anchor="middle" fill="#dacaa3">◇</text>
+<text x="311.6666666666667" y="511" font-size="14" text-anchor="middle" fill="#e8efec">ガチャ</text>
+<rect x="24" y="540" width="108.66666666666667" height="82" rx="8" fill="#303b36" stroke="#8f8666"/>
+<text x="78.33333333333334" y="572" font-size="24" text-anchor="middle" fill="#dacaa3">◇</text>
+<text x="78.33333333333334" y="601" font-size="14" text-anchor="middle" fill="#e8efec">合体</text>
+<rect x="140.66666666666669" y="540" width="108.66666666666667" height="82" rx="8" fill="#303b36" stroke="#8f8666"/>
+<text x="195.00000000000003" y="572" font-size="24" text-anchor="middle" fill="#dacaa3">◇</text>
+<text x="195.00000000000003" y="601" font-size="14" text-anchor="middle" fill="#e8efec">ユニット一覧</text>
+<rect x="257.33333333333337" y="540" width="108.66666666666667" height="82" rx="8" fill="#303b36" stroke="#8f8666"/>
+<text x="311.6666666666667" y="572" font-size="24" text-anchor="middle" fill="#dacaa3">◇</text>
+<text x="311.6666666666667" y="601" font-size="14" text-anchor="middle" fill="#e8efec">所持品</text>
+<rect x="24" y="630" width="342" height="44" rx="8" fill="#25343c" stroke="#61758a"/>
+<text x="195" y="657" font-size="15" text-anchor="middle" fill="#e8efec">対戦</text>
+<rect x="24" y="682" width="342" height="44" rx="8" fill="#25343c" stroke="#61758a"/>
+<text x="195" y="709" font-size="14" text-anchor="middle" fill="#e8efec">条件付き操作・テスト操作（表示例）</text>
+<text x="24" y="751" font-size="12" text-anchor="start" fill="#e8efec">※ 状態別に優先操作を切替。実データを使用。</text>
+</svg>

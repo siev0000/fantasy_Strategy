@@ -374,7 +374,7 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 | GBUI-K01 | 地域・深度／高／確認済み | 森・深度4で森を押し直すと最小値0。イベント抽出のNodeテストで再現。同一地域は維持、別地域は従来どおり最小へ。[イベント](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L407-L417) |
 | GBUI-K02 | 編成追加／高／確認済み | 1体編成で5枠目から選択・確定すると実際は末尾の2枠目へ追加。イベントの入力検証と確定処理で再現。次の空き枠のみ操作可能とし、0/1/5/6体・探索ロックを回帰確認。[表示](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L118-L132)・[確定](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L163-L177) |
 | GBUI-K03 | 所持品・装備変更／中／確認済み | 部位起点は一覧と同じ変数の分類・種別を初期化。閉じる・確定後はスクロール数値のみ戻し、フォーカスは見出しへ。分類→装備中→部位→戻ると、残数1の装備の確定後を検証。既存タスクどおり一覧と候補の絞り込み、安定IDによる復帰を分離。[開始・復帰](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L264-L281) |
-| GBUI-K04 | 待機拠点／中／確認済み（CSS） | 縦持ちではヘッダー下を等分。上下の独立スクロールと横長の左右切替は実装済み。上部縮小は残件。先発画像・氏名・出撃数を残しつつ、短い画面で続行ボタンを含む操作への到達を確認。比率はレビュー時に決定。[レイアウト](../../frontend/src/v39/ui/v39-gacha-screen.css#L5-L37) |
+| GBUI-K04 | 待機拠点／中／改訂設計確定・未実装 | 縦持ちではヘッダー下を等分。上下の独立スクロールと横長の左右切替は実装済み。上部縮小は残件。先発画像・氏名・出撃数を残しつつ、短い画面で続行ボタンを含む操作への到達を確認。採用比率は縦40:60目安、横等分。[採用版](#待機拠点の再設計2026-12-11決定済み未実装)。[レイアウト](../../frontend/src/v39/ui/v39-gacha-screen.css#L5-L37) |
 | GBUI-K05 | 戦闘の照準表示／中／確認済み | 黄色の枠と通常の「○マス目」の読み上げ名。攻撃の図形・役割を示す読み上げは未接続。取消・移動切替で対象マークが消えることまで確認する。[マスと案内](../../frontend/src/v39/ui/v39-gacha-battle-preview.js#L494-L511)・[スキル操作](../../frontend/src/v39/ui/v39-gacha-battle-preview.js#L542-L555) |
 | GBUI-K06 | 設定・ヘルプの統一／中／一部コード反映 | 拠点・初回・券ガチャ・結果の共通ヘッダーはセーブとタイトル操作を設定内に集約し、「？」は独立。編成・探索・所持品は「？」のみ、戦闘は別の戦場設定、合体は歪みの直接操作、ユニット一覧は別ヘッダー。Figma 10:36と11:34と照合。画面ごとの許可操作を明示して共通表示を再利用し、探索や戦闘の既存制限と閉じた後の状態を受入条件にする。[拠点設定](../../frontend/src/v39/ui/v39-gacha-screen.js#L359-L374)・[出撃準備](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L20-L27)・[戦闘設定](../../frontend/src/v39/ui/v39-gacha-battle-preview.js#L81-L89) |
 | GBUI-K07 | 設計・資料と実装／中／確認済み | 下の照合表を参照。現状メモ333〜395行には3分類・券1体ずつ・全員Lv10・縦で一覧→詳細・戦闘EXPなし・タイトルから演出中断といった旧記述が残る。現行は9箱、券1〜10回、出典のLvを持つ排出、同時表示、地域探索のEXP、演出中は設定入口を無効化。6分類・Tier2案の未決部分と現行9箱は別々に扱う。[現状メモ](../現状ゲーム仕様メモ.md#ガチャバトル)・[箱設定](../../config/v39-gacha-exploration.json#L3-L21)・[既存の統合検証](../ALL_TASKS_UNIFIED.md#地域探索版の残タスク2026-12-08) |
@@ -708,7 +708,7 @@ Figma8フレームと独自SVG8枚。通常合体の2素材例を収録。派生
 
 Figma6フレームと独自SVG6枚。縦390×844・横1440×720の構造例。現行設定の8地域/4神域/深度3の敵Lv範囲を参照し、攻略状況・個体・報酬は仮表示。地形・守護者は差替枠、実素材未確認。神域の編成確認操作は既存の導線を維持し、固定/概要に重複するボタンは実装時1つへ整理する。原PNGは以前の取得障害により今回は未取得。新規プロトタイプ遷移、実素材・視覚確認、実装、ビルド/テスト未実施。
 
-##### 待機拠点の再設計（2026-12-11・検討中）
+##### 待機拠点の再設計（2026-12-11・決定済み・未実装）
 
 参考R04を再確認。FEヒーローズの[公式ガイド](https://new-guide.fire-emblem-heroes.com/ja/feh-1010.html)は城背景・キャラクター・通常メニューと状況別バナーの分離を参考にする。ドラゴンクエストタクトの[公式掲載ページ](https://www.dragonquest.jp/DQsmaphofes/)のホーム例も参考にする。
 
@@ -716,7 +716,24 @@ Figma6フレームと独自SVG6枚。縦390×844・横1440×720の構造例。�
 
 画像は公開参考の外部埋め込み（掲載時のゲーム版は不明）。バイナリ転載なし。他作品の素材・経済・進行仕様は移植しない。
 
-現行 `frontend/src/v39/ui/v39-gacha-screen.js` / CSS は既存村背景と先発カード、6入口、対戦・勝ち抜き/テスト戦闘・報酬・中断・初回ガチャ検証を備える。縦持ちでヘッダー下が上下等分、横長は左右等分。K04の改善候補として縦持ちは背景/立ち絵約40%・操作約60%を目安に、余白とカード装飾を減らす。先発の透過立ち絵・名前・Lv・先発/編成番号・人数、空状態を維持する。通常時は編成/探索/ガチャ/合体/ユニット一覧/所持品の3列×2行、対戦と既存の条件付き操作は別行。探索中・戦闘中・未受取報酬では既存状態に応じて優先操作をメニュー上部に配置し、ロック・理由・保存保護を維持する。テスト用操作を失わない。横長は左右、独立スクロールを維持。割合は例で固定せず文字・タップ領域と状態通知を優先する。設定/ヘルプ・券数・タイトル復帰の既存処理を維持する。具体案はユーザー確認待ち、Figma・実装未変更。
+現行 `frontend/src/v39/ui/v39-gacha-screen.js` / CSS は既存村背景と先発カード、6入口、対戦・勝ち抜き/テスト戦闘・報酬・中断・初回ガチャ検証を備える。縦持ちでヘッダー下が上下等分、横長は左右等分。K04の改善候補として縦持ちは背景/立ち絵約40%・操作約60%を目安に、余白とカード装飾を減らす。先発の透過立ち絵・名前・Lv・先発/編成番号・人数、空状態を維持する。通常時は編成/探索/ガチャ/合体/ユニット一覧/所持品の3列×2行、対戦と既存の条件付き操作は別行。探索中・戦闘中・未受取報酬では既存状態に応じて優先操作をメニュー上部に配置し、ロック・理由・保存保護を維持する。テスト用操作を失わない。横長は左右、独立スクロールを維持。割合は例で固定せず文字・タップ領域と状態通知を優先する。設定/ヘルプ・券数・タイトル復帰の既存処理を維持する。2026-12-11 ユーザー承認（「進める」）。旧等分案を置き換える採用版をFigmaに追加。実行コードは未変更。
+
+
+**採用版・実装引き渡し（GBUI-K04）**
+
+| 画面 | Figma採用ノード | 寸法 | GitHub構成図 |
+| --- | --- | --- | --- |
+| 縦持ち | [35:1535](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=35-1535) | 390×844 | [採用版SVG](../references/assets/gacha-ui-wireframe-hub-approved-portrait.svg) |
+| 横長 | [35:1588](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=35-1588) | 1440×720 | [採用版SVG](../references/assets/gacha-ui-wireframe-hub-approved-landscape.svg) |
+
+旧8:5／8:39と旧hub SVGは比較用。新SVGは設計から再構成した図でFigma原PNGではない。Figmaでは既存ヘッダーと共通ボタン6個のインスタンスを再利用、立ち絵・村背景は仮枠。原PNGの取得は前回DNS障害があり今回未実施。ユーザーの画面検証方針に従いスクリーンショット・実画面確認は未実施。Figma構造上は縦366×302／366×452、横703×640の2ペインを確認。
+
+正式仕様：[待機拠点の背景・操作優先表示](../rules/ui/GAME_UI_LAYOUT_RULES.md#待機拠点の背景操作優先表示2026-12-11-決定済み未実装)。
+受入条件：
+- 縦はヘッダー下40:60目安、横は左右等分。上/左と下/右が独立スクロール。通常時6入口を極力一画面に収め、短い高さや文字拡大でも全操作へ到達できる。
+- 村背景に先発の既存透過立ち絵を直接表示。名前・Lv・編成番号・人数は現行 `getV39GachaParty` と実個体を参照、未編成・欠損は既存代替表示。例示数値を固定しない。
+- 通常、探索中、戦闘中、報酬待ちの4状態で、同一既存操作を上部に優先表示。探索中はガチャ・合体・対戦を無効、編成等は現行制限を維持。battle/pendingReward時のロックと報酬・中断の例外を維持し、再開/受取を二重実行しない。勝ち抜き・テスト・初回検証、設定/ヘルプ/保存/タイトル復帰を失わない。
+- 状態判定・消費・抽選・編成・保存・報酬付与のロジックは変更しない。既存イベントハンドラと共通描画を再利用。キーボードフォーカス、読み上げ名、無効理由を保持。実装時は関連ビルド・非UI回帰を確認し、見た目/端末確認はユーザー担当。
 
 ##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
 
@@ -727,8 +744,8 @@ Figma6フレームと独自SVG6枚。縦390×844・横1440×720の構造例。�
 
 | 画面 | Figmaノード | GitHub構成図（SVG） |
 | --- | --- | --- |
-| 待機拠点（縦持ち） | [8:5](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=8-5) | [gacha-ui-wireframe-hub-portrait.svg](../references/assets/gacha-ui-wireframe-hub-portrait.svg) |
-| 待機拠点（横長） | [8:39](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=8-39) | [gacha-ui-wireframe-hub-landscape.svg](../references/assets/gacha-ui-wireframe-hub-landscape.svg) |
+| 待機拠点（旧案・縦持ち） | [8:5](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=8-5) | [gacha-ui-wireframe-hub-portrait.svg](../references/assets/gacha-ui-wireframe-hub-portrait.svg) |
+| 待機拠点（旧案・横長） | [8:39](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=8-39) | [gacha-ui-wireframe-hub-landscape.svg](../references/assets/gacha-ui-wireframe-hub-landscape.svg) |
 | 探索先・地域（縦持ち） | [13:40](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-40) | [gacha-ui-wireframe-explore-portrait.svg](../references/assets/gacha-ui-wireframe-explore-portrait.svg) |
 | 探索先・地域（横長） | [13:107](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-107) | [gacha-ui-wireframe-explore-landscape.svg](../references/assets/gacha-ui-wireframe-explore-landscape.svg) |
 | 遭遇確認（縦持ち） | [13:272](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=13-272) | [gacha-ui-wireframe-encounter-portrait.svg](../references/assets/gacha-ui-wireframe-encounter-portrait.svg) |
