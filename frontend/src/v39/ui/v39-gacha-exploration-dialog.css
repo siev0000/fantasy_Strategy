@@ -145,10 +145,8 @@
 .v39-expedition-forecast { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .v39-expedition-forecast dt { color: var(--exp-muted); font-size: var(--font-compact, 12px); }
 .v39-expedition-forecast dd { font-weight: bold; }
-.v39-expedition-pills, .v39-expedition-revival { display: flex; align-items: center; gap: 8px; }
+.v39-expedition-pills { display: flex; align-items: center; gap: 8px; }
 .v39-expedition-pills button { min-width: 82px; }
-.v39-expedition-revival { min-height: 34px; cursor: pointer; }
-.v39-expedition-revival input { width: 18px; height: 18px; accent-color: var(--exp-accent); }
 .v39-expedition-preview {
   position: relative;
   z-index: 0;
@@ -242,10 +240,6 @@
     padding-inline:4px;
   }
   .v39-gacha-expedition-body:has(> .v39-expedition-split > .v39-expedition-party-overview) {
-    padding:4px 6px;
-  }
-  .v39-gacha-expedition[data-view="party"][data-editing="false"] > .v39-gacha-expedition-actions {
-    min-height:0;
     padding:4px 6px;
   }
   .v39-expedition-pane.v39-expedition-party-overview {
@@ -352,7 +346,10 @@
   .v39-expedition-search-layout .v39-expedition-region-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 
-.v39-party-detail>header { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px; }
+.v39-party-detail>header { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px; }
+.v39-party-detail>header .v39-unit-heading { padding:0; }
+.v39-party-detail>header .v39-unit-heading-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.v39-party-detail>header > button { padding:2px 6px; }
 .v39-expedition-pane.v39-party-detail { overflow:hidden; gap:0; }
 .v39-party-detail > header { flex:0 0 auto; margin-bottom:4px; }
 .v39-party-detail > .squad-detail-tabs { flex:0 0 auto; }

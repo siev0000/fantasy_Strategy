@@ -432,6 +432,10 @@ export function openV39GachaScreen({testMode=false}={}) {
     })}
     <dialog class="v39-gacha-reward-choice v39-gacha-menu" aria-labelledby="v39-gacha-settings-title" data-v39-gacha-settings>
       <h2 id="v39-gacha-settings-title">設定</h2>
+      <div data-v39-gacha-page="base" hidden>
+        <label class="v39-gacha-menu-toggle"><input type="checkbox" data-v39-gacha-revival>帰還時自動復活</label>
+        <small data-v39-gacha-revival-lock hidden>探索や戦闘が進行中は変更できません。</small>
+      </div>
       ${renderV39IconButton({icon:"保存",label:"JSON保存",showLabel:true,attributes:"data-v39-gacha-save"})}
       <small data-v39-gacha-save-reason>ユニットを取得するとセーブできます。</small>
       <button type="button" data-v39-gacha-load>JSON読込</button>
@@ -783,8 +787,22 @@ export function openV39GachaScreen({testMode=false}={}) {
     render();
   });
   const settings=setup.querySelector("[data-v39-gacha-settings]");
+  const revivalSetting=settings.querySelector("[data-v39-gacha-revival]");
+  const revivalLock=settings.querySelector("[data-v39-gacha-revival-lock]");
+  function updateRevivalSetting(){
+    const locked=!!(exploration.expedition||battle||pendingReward);
+    revivalSetting.checked=exploration.automaticRevival;
+    revivalSetting.disabled=locked||readingFile;
+    revivalLock.hidden=!locked;
+  }
   setup.querySelector("[data-v39-gacha-settings-open]").addEventListener("click",()=>{
-    if(!reveal)settings.showModal();
+    if(reveal)return;
+    updateRevivalSetting();
+    settings.showModal();
+  });
+  revivalSetting.addEventListener("change",()=>{
+    if(revivalSetting.disabled)return;
+    exploration.automaticRevival=revivalSetting.checked;
   });
   const fileInput=settings.querySelector("[data-v39-gacha-file]");
   const fileStatus=settings.querySelector("[data-v39-gacha-file-status]");
@@ -807,6 +825,7 @@ export function openV39GachaScreen({testMode=false}={}) {
     const host=screen;
     readingFile=true;
     loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=true;
+    updateRevivalSetting();
     fileStatus.textContent="読み込み中…";
     try{
       const progress=parseV39GachaSave(await file.text());
@@ -827,7 +846,10 @@ export function openV39GachaScreen({testMode=false}={}) {
       if(screen===host)fileStatus.textContent="ファイルを読み込めませんでした。";
     }finally{
       readingFile=false;
-      if(screen===host){loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=false;}
+      if(screen===host){
+        loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=false;
+        updateRevivalSetting();
+      }
     }
   });
   resetButton.addEventListener("click",()=>{

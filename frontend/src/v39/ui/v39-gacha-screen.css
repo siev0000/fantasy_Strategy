@@ -488,6 +488,8 @@
 .v39-gacha-context-actions:not(:has(> :not([hidden]))), [data-v39-gacha-restriction]:empty { display:none; }
 [data-v39-gacha-restriction] { color:#ffda84; }
 .v39-gacha-menu button { width:100%; }
+.v39-gacha-menu-toggle { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; }
+.v39-gacha-menu-toggle input { width:18px; height:18px; }
 .v39-gacha-menu .v39-icon-button, .v39-gacha-box-screen > .v39-icon-button {
   grid-auto-flow:column; justify-content:center; gap:8px; padding-inline:10px;
 }
