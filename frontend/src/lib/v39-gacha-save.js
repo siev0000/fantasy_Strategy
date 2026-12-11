@@ -86,3 +86,31 @@ export function replaceV39GachaSave(progress,confirm){
   if(!confirm())return "cancelled";
   return writeV39GachaSave(progress)?"saved":"error";
 }
+
+/** Explicit file saves; the legacy browser slot is never loaded automatically. */
+export function serializeV39GachaSave(progress){
+  const normalized=normalizeV39GachaSave({...progress,version});
+  if(!normalized)throw new Error("無効なガチャセーブです。");
+  return JSON.stringify(normalized);
+}
+export function parseV39GachaSave(text){
+  try{return normalizeV39GachaSave(JSON.parse(text));}catch{return null;}
+}
+export function downloadV39GachaSave(progress){
+  const json=serializeV39GachaSave(progress);
+  const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
+  const link=document.createElement("a");
+  try{
+    link.href=url;
+    link.download="fantasy-strategy-gacha-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";
+    document.body.append(link);
+    link.click();
+  }finally{
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  return json;
+}
+export function clearV39GachaLegacySave(){
+  try{localStorage.removeItem(storageKey);return true;}catch{return false;}
+}
