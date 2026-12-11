@@ -439,7 +439,7 @@ export function openV39GachaScreen({testMode=false}={}) {
       <button type="button" data-v39-gacha-reset>セーブリセット</button>
       <small data-v39-gacha-file-status role="status"></small>
       ${renderV39IconButton({icon:"タイトルへ",label:"タイトルへ",showLabel:true,attributes:"data-v39-gacha-back"})}
-      <form method="dialog"><button autofocus>閉じる</button></form>
+      <form method="dialog"><button autofocus data-v39-gacha-settings-close>閉じる</button></form>
     </dialog>
     <section class="v39-gacha-field" aria-label="ガチャバトルの表示">
       <section class="v39-gacha-box-screen" data-v39-gacha-page="starter ticket">
@@ -535,7 +535,6 @@ export function openV39GachaScreen({testMode=false}={}) {
     }
   });
   loading.querySelector("button").onclick=()=>entry.cancel();
-  function updateSaveNotice(){}
   // Gameplay checkpoints remain in memory. Only an explicit save requests a file download.
   function save({announce=false}={}){
     if(testReturnState||!announce)return true;
@@ -777,7 +776,6 @@ export function openV39GachaScreen({testMode=false}={}) {
   screen.querySelector("[data-v39-gacha-starter-test]").addEventListener("click",()=>{
     if(reveal||testReturnState||setup.hidden)return;
     testReturnState=captureProgress();
-    updateSaveNotice();
     restoreProgress({units:[],selectedId:"",mixedFusionSpecies:[],battle:null,pendingReward:"",
       exploration:normalizeV39GachaExploration(null,[],"")});
     status.textContent="";
@@ -792,6 +790,8 @@ export function openV39GachaScreen({testMode=false}={}) {
   const fileStatus=settings.querySelector("[data-v39-gacha-file-status]");
   const loadButton=settings.querySelector("[data-v39-gacha-load]");
   const resetButton=settings.querySelector("[data-v39-gacha-reset]");
+  const closeSettingsButton=settings.querySelector("[data-v39-gacha-settings-close]");
+  settings.addEventListener("cancel",event=>{if(readingFile)event.preventDefault();});
   setup.querySelector("[data-v39-gacha-save]").addEventListener("click",()=>{
     if(reveal||testReturnState||readingFile||!units.length)return;
     if(save({announce:true}))settings.close();
@@ -806,7 +806,7 @@ export function openV39GachaScreen({testMode=false}={}) {
     if(!file||readingFile||testReturnState||!settings.open)return;
     const host=screen;
     readingFile=true;
-    loadButton.disabled=resetButton.disabled=true;
+    loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=true;
     fileStatus.textContent="読み込み中…";
     try{
       const progress=parseV39GachaSave(await file.text());
@@ -816,8 +816,9 @@ export function openV39GachaScreen({testMode=false}={}) {
         fileStatus.textContent="読み込みを取り消しました。";return;
       }
       entry.cancel();
+      const normalizedJson=serializeV39GachaSave(progress);
       restoreProgress(progress);
-      lastExport=serializeV39GachaSave(captureProgress());
+      lastExport=normalizedJson;
       settings.close();
       status.textContent="セーブJSONを読み込みました。";
       showInitialPage();
@@ -826,7 +827,7 @@ export function openV39GachaScreen({testMode=false}={}) {
       if(screen===host)fileStatus.textContent="ファイルを読み込めませんでした。";
     }finally{
       readingFile=false;
-      if(screen===host){loadButton.disabled=resetButton.disabled=false;}
+      if(screen===host){loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=false;}
     }
   });
   resetButton.addEventListener("click",()=>{
@@ -1013,8 +1014,7 @@ export function openV39GachaScreen({testMode=false}={}) {
     if(testReturnState&&!testMode){
       restoreProgress(testReturnState);
       testReturnState=null;
-      updateSaveNotice();
-      status.textContent="";
+        status.textContent="";
       showGachaPage("base");
       render();
       return;
