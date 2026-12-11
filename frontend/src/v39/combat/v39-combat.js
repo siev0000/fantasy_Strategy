@@ -2053,15 +2053,11 @@ function performAttack(target, session = attackSession, options = {}) {
     reason:ownBlocker ? `味方（${text(ownBlocker.name)}）の遮断で停止・対象に未到達` : "射線上のユニットで停止・ダメージ対象なし"
   } : null;
   const supportCount = supportTargetIds.size;
-  const expText = expResult.awards.length
-    ? ` / EXP ${expResult.awards.map(row => `${row.unitName}+${row.amount}`).join("・")}`
-    : "";
-  const levelUpText = expResult.levelUps.length
-    ? ` / LvUP ${expResult.levelUps.map(row => `${row.unitName} ${row.fromLevel}→${row.toLevel}`).join("・")}`
-    : "";
+  const attackerExp = expResult.awards.find(row => row.unitId === text(attacker.id))?.amount ?? 0;
+  const expText = attackerExp > 0 ? ` / EXP+${attackerExp}` : "";
   const summary = supportSkill
     ? `${text(attacker.name)}：${text(session.skillRow.名前)} / ${forestRestoration?`森HP+${forestHealingReports.reduce((sum,report)=>sum+report.healing,0)} (${forestHealingReports.length}マス)`:healing > 0 ? `回復${healing} × ${supportCount}` : grantedGuard > 0 ? `ガード+${grantedGuard} × ${supportCount}` : `効果付与 × ${supportCount}`} / AP-${apCost}`
-    : `${text(attacker.name)}：${text(session.skillRow.名前)} / ${obstruction?.reason || `合計${total+(areaScale.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""}`} / AP-${apCost}${expText}${levelUpText}${areaScale.groundSummary||''}`;
+    : `${text(attacker.name)}：${text(session.skillRow.名前)} / ${obstruction?.reason || `合計${total+(areaScale.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""}`} / AP-${apCost}${expText}${areaScale.groundSummary||''}`;
   window.dispatchEvent(new CustomEvent("v39:combat-log", {
     detail:{
       summary,
