@@ -12,7 +12,7 @@ import {getV39EquipmentDisplayStats,compareV39Equipment,renderV39EquipmentTile,r
 import {V39_EQUIPMENT_CATEGORIES,V39_EQUIPMENT_SORT_OPTIONS,filterV39EquipmentList,getV39EquipmentListTypes,sortV39EquipmentList} from "./v39-equipment-list-options.js";
 import "./v39-gacha-exploration-dialog.css";
 import {getV39UnitCardVitals,renderV39UnitCard} from "../unit/v39-unit-card.js";
-import {renderV39IconButton} from "./v39-screen-icons.js";
+import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
 import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes,renderV39ChangeComparison} from "./v39-screen-layout.js";
 import {renderV39ScreenHelp} from "./v39-screen-help.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
@@ -65,7 +65,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     return `<header>${renderV39UnitHeading(unit,{state:null})}
       <button data-edit-slot="${index}"${disabled(locked)}>変更</button></header>
       ${renderV39DetailTabs([["status","能力"],["skills","スキル"],["equipment","装備"],["growth","成長"]],detailTab,"data-party-detail")}
-      <div class="v39-party-tab-content">${content}</div>`;
+      <div class="squad-detail-tab-content v39-party-tab-content"><div class="squad-detail-tab-panel">${content}</div></div>`;
   }
   function renderSearch() {
     const expedition=progress.expedition;
@@ -148,12 +148,12 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       <ol class="v39-expedition-slots">${Array.from({length:config.partyLimit},(_,index)=>{
         const unit=byId.get(ids[index]);
         return `<li class="v39-expedition-overview-slot">${unit
-          ?renderV39UnitCard(unit,{layout:"tile",snapshot:true,portrait:true,attribute:"data-view-slot",id:index,interactive:true,showVitals:true,status:role(unit),selected:unit===viewed})
+          ?renderV39UnitCard(unit,{layout:"tile",snapshot:true,portrait:true,attribute:"data-view-slot",id:index,interactive:true,showVitals:true,selected:unit===viewed})+(unit.id===leader?.id?`<span class="v39-expedition-leader-mark" role="img" aria-label="先発" title="先発">${renderV39ScreenIcon("先発")}</span>`:"")
           :`<button type="button" class="v39-expedition-empty-slot" data-edit-slot="${index}"${disabled(!canEditPartySlot(index,ids.length,config.partyLimit,locked))} aria-label="空き枠${index+1}に追加"><strong>＋</strong><small>空き枠</small></button>`}</li>`;
       }).join("")}</ol>
       <small>${locked?"探索中は編成を変更できません。":"詳細の「変更」で入替 · 最初の空き枠で追加"}</small>
       <label class="v39-expedition-revival"><input type="checkbox" data-revival${progress.automaticRevival?" checked":""}${disabled(locked)}>帰還時自動復活</label></section>`,
-      `<section class="v39-expedition-pane v39-party-detail">${partyDetail(viewed,ids.indexOf(viewedId),locked)}</section>`);
+      `<section class="v39-expedition-pane v39-party-detail squad-detail-pane">${partyDetail(viewed,ids.indexOf(viewedId),locked)}</section>`);
   }
   function validCandidate(ids,unit){
     return canEditPartySlot(editIndex,ids.length,config.partyLimit,progress.expedition)&&unit&&!dead(unit)&&!ids.includes(unit.id);

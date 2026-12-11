@@ -136,7 +136,7 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
 }
-.v39-expedition-presets button { padding-inline: 2px; font-size: var(--font-compact, 12px); }
+.v39-gacha-expedition .v39-expedition-presets button { min-height:28px; padding:1px 2px; font-size:var(--font-compact,12px); line-height:1.2; }
 .v39-expedition-region-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .v39-expedition-region-grid button, .v39-expedition-shrines button { min-height: 66px; text-align: start; overflow-wrap: anywhere; }
 .v39-expedition-shrines { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -210,9 +210,9 @@
 .v39-expedition-unit-actions .v39-icon-button { min-width:36px; min-height:36px; padding:2px; font-size:1.15rem; }
 .v39-expedition-slot > .v39-unit-tile { display:grid; }
 /* Formation slots retain their tile layout with the normal compact HP/AP bars. */
-.v39-expedition-slot > .v39-unit-tile :is(.v39-card-vital-label,.v39-card-vital-value) { display:none!important; }
-.v39-expedition-slot > .v39-unit-tile .v39-card-vital { grid-template-columns:minmax(0,1fr)!important; min-height:3px!important; height:3px!important; gap:0!important; }
-.v39-expedition-slot > .v39-unit-tile .v39-card-vital-track { height:3px!important; border-radius:1px!important; }
+.v39-gacha-expedition :is(.v39-expedition-slot,.v39-expedition-overview-slot) > .v39-unit-tile :is(.v39-card-vital-label,.v39-card-vital-value) { display:none!important; }
+.v39-gacha-expedition :is(.v39-expedition-slot,.v39-expedition-overview-slot) > .v39-unit-tile .v39-card-vital { grid-template-columns:minmax(0,1fr)!important; min-height:3px!important; height:3px!important; gap:0!important; }
+.v39-gacha-expedition :is(.v39-expedition-slot,.v39-expedition-overview-slot) > .v39-unit-tile .v39-card-vital-track { height:3px!important; border-radius:1px!important; }
 .v39-gacha-expedition .v39-unit-tile .v39-card-portrait { width:min(100%,100px); }
 .v39-gacha-expedition .v39-unit-tile { --v39-tile-name-size:var(--font-compact,12px); }
 @media(max-width:299px) { .v39-expedition-unit-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -222,7 +222,9 @@
 /* Party overview and selection/compare screens replace the old split roster. */
 .v39-expedition-party-overview { min-height:100%; box-sizing:border-box; }
 .v39-expedition-party-overview .v39-expedition-slots { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.v39-expedition-overview-slot { min-width:0; display:grid; align-items:stretch; }
+.v39-expedition-overview-slot { position:relative; min-width:0; display:grid; align-items:stretch; }
+.v39-expedition-leader-mark { position:absolute; top:5px; left:5px; z-index:2; display:grid; place-items:center; width:20px; height:20px; border:1px solid #d7bd75; border-radius:4px; background:#152329; color:#f4d688; font-size:var(--font-body,14px); pointer-events:none; }
+.v39-expedition-leader-mark > * { max-width:18px; max-height:18px; }
 .v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile { padding:4px; width:100%; }
 .v39-expedition-overview-slot .v39-unit-tile .v39-card-portrait { width:min(100%,104px); }
 .v39-expedition-empty-slot { display:grid; place-content:center; gap:4px; min-height:96px!important; border-style:dashed!important; }
@@ -310,7 +312,11 @@
 }
 
 .v39-party-detail>header { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px; }
-.v39-party-detail .v39-party-tab-content { overflow-wrap:anywhere; }
+.v39-expedition-pane.v39-party-detail { overflow:hidden; gap:0; }
+.v39-party-detail > header { flex:0 0 auto; margin-bottom:4px; }
+.v39-party-detail > .squad-detail-tabs { flex:0 0 auto; }
+.v39-party-detail .v39-party-tab-content { flex:1 1 0; overflow-wrap:anywhere; }
+.v39-party-detail .squad-detail-tab-panel { box-sizing:border-box; }
 .v39-expedition-pane.v39-loot-overview:has(.v39-two-panes){height:100%;display:flex;flex-direction:column;overflow:hidden}
 .v39-loot-overview>.v39-two-panes{flex:1}
 .v39-loot-stats { display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:4px; }
