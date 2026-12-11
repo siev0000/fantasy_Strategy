@@ -1,4 +1,4 @@
-import {buildV39ChargeTravelFrames,buildV39UnitMotionFrames,playV39DomUnitMotion,stopV39DomUnitMotion} from "../../lib/v39-unit-motion.js";
+import {buildV39ChargeTravelFrames,buildV39UnitMotionFrames,getV39UnitMotion,playV39DomUnitMotion,stopV39DomUnitMotion} from "../../lib/v39-unit-motion.js";
 import field from "../../../../config/v39-gacha-field.json";
 import {resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {resolveV39GachaFighterImageSize} from "../../lib/map-entity-size-rules.js";
@@ -262,7 +262,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     motions.get(side)?.cancel();
     stopV39DomUnitMotion(sprites[side]);
     const animation=charge
-      ? playV39DomUnitMotion(sprites[side],buildV39ChargeTravelFrames(offsets,charge,Number.parseFloat(stage.style.getPropertyValue("--v39-gacha-tile-width"))||0),charge.windup+charge.rush,{motion:charge})
+      ? playV39DomUnitMotion(sprites[side],buildV39ChargeTravelFrames(offsets,charge,1),charge.windup+charge.rush,{motion:charge,tileSizeCssVar:"--v39-gacha-tile-width"})
       : sprites[side].animate(offsets.map(delta=>({translate:motionOffset(delta)})),{duration,easing});
     if(!animation)return null;
     motions.set(side,animation);
@@ -306,8 +306,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     playEffect:effects.play,
     onMovement(side,path,destination,{charge}={}){
       if(path.length<2)return;
-      const animation=playMotion(side,path.map(tile=>tile-destination),(path.length-1)*150,"linear",charge);
-      if(animation)movingPath={side,tiles:[Math.min(...path),Math.max(...path)]};
+      // Anchor the sprite and its ghosts at the committed destination before animating.
+      movingPath={side,tiles:[Math.min(...path),Math.max(...path)]};
+      if(charge)updateStage();
+      const animation=playMotion(side,path.map(tile=>tile-destination),(path.length-1)*150,"linear",charge?getV39UnitMotion("charge"):null);
+      if(!animation)movingPath=null;
     },
     onCombatLog(entry,turn){
       effects.presentLog(entry,{state:match.state,mapData:match.map});
@@ -439,8 +442,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     world.style.width=`${worldWidth}px`;
     world.style.transform=`translate(${offset}px,${verticalOffset}px)`;
     for(const [index,fighter] of cameraFighters.entries()){
-      sprites[index].style.left=`${(fighter.tile+fighter.width/2)*tileWidth}px`;
-      sprites[index].style.width=`${fighter.imageSize*tileHeight}px`;
+      // Keep travel and afterimages in tile units even while the camera zooms.
+      sprites[index].style.left=`calc(var(--v39-gacha-tile-width) * ${fighter.tile+fighter.width/2})`;
+      sprites[index].style.width=`calc(var(--v39-gacha-tile-height) * ${fighter.imageSize})`;
     }
   }
 

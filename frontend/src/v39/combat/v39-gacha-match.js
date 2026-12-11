@@ -1,4 +1,4 @@
-import {attackUnitMotion,usesChargeTravel} from "../../lib/v39-unit-motion.js";
+import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
 import {getGameDataRows} from '../../lib/game-data-registry.js';
 import {distributeV39CombatExperience} from '../../lib/v39-unit-experience.js';
 import {buildV39ClassEquipment} from '../../lib/v39-unit-creation-rules.js';
@@ -96,7 +96,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return distributeV39CombatExperience(faction,attackerId,recipientIds.length?pool*expRate:0,{recipientIds,divide:false});
     },
     playV39MapEffect:request=>playEffect?.(chargeMotion&&chargeMotion.id===request.attacker?.id
-      ? {...request,motionCharge:true,motionTravel:chargeMotion.travel} : request,{mapData:map,state}),
+      ? {...request,motionCharge:true,motionTravel:chargeMotion.travel,motionAfterCharge:true} : request,{mapData:map,state}),
     updateV39FieldData(next){Object.assign(map,next);return true;},
     dispatchEvent(event){
       if(event.type==='v39:attack-resolved')combat.handleCounter(event);
@@ -215,8 +215,9 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     select(side);
     if(plan.step)writeFaction(side,plan.step.next);
     const attackerId=active(side).id;
-    const motion=attackUnitMotion("charge",plan.row);
-    const travel=!!plan.step&&usesChargeTravel(motion);
+    // Travel is a separate presentation phase; skill/method overrides belong to the attack.
+    const motion=getV39UnitMotion("charge");
+    const travel=!!plan.step;
     let success;
     chargeMotion={id:attackerId,travel};
     try{

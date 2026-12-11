@@ -15,7 +15,9 @@ export function canV39GachaReachBody(a,b) {
     // Occupied tiles use cell-center coordinates. Even-width units retain their
     // integer left-middle save anchor; only the body is centered on the footprint.
     const center=(tiles[0].x+tiles.at(-1).x)/2;
-    const imageHalf=imageSize/(2*tileWidthRatio);
+    // A single-cell unit cannot extend melee range through artwork padding.
+    // Multi-cell bodies retain the existing occupation/overhang rule.
+    const imageHalf=tiles.length===1?.5:imageSize/(2*tileWidthRatio);
     return {
       left:Math.min(tiles[0].x-.5,center-imageHalf),
       right:Math.max(tiles.at(-1).x+.5,center+imageHalf)

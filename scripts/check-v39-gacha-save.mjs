@@ -17,6 +17,11 @@ try {
  const body=(left,width,imageSize)=>({anchor:left+gachaFootprintLeftOffset(width),tiles:Array.from({length:width},(_,i)=>({x:left+i,y:0})),imageSize});
  assert.equal(canV39GachaReachBody(body(4,2,1.2),body(2,1,.7)),false,'even footprint must not reach farther to its left');
  assert.equal(canV39GachaReachBody(body(4,2,1.2),body(7,1,.7)),false);
+ // SIZ170 artwork is 0.7125 in height units, just wider than a 0.7-wide tile.
+ assert.equal(canV39GachaReachBody(body(2,1,.7125),body(4,1,.7125)),false,'one empty cell requires movement');
+ assert.equal(canV39GachaReachBody(body(2,1,.7125),body(3,1,.7125)),true,'adjacent single-cell units can attack');
+ assert.equal(canV39GachaReachBody(body(4,2,2.8),body(2,1,.7125)),true,'large-body overhang remains reachable');
+ assert.equal(canV39GachaReachBody(body(4,2,2.8),body(7,1,.7125)),true,'large-body overhang is symmetric');
  for(let width=1;width<=4;width++)for(let gap=0;gap<=3;gap++)for(const imageSize of [.7,1.2,1.6,2.8]){
    const a=body(5,width,imageSize),left=body(4-gap,1,.7),right=body(5+width+gap,1,.7);
    const reach=canV39GachaReachBody(a,left);
@@ -423,7 +428,9 @@ try {
  let members=testRoster, selected=ally.id;
  progress={...progress,units:testRoster,selectedId:selected};
  for(let index=0;index<rounds.length;index++){
-  let match=createV39GachaMatch(members,selected,rounds[index],()=>{});
+  let movementEvents=[],effectEvents=[];
+  const presentation={onMovement:(side,path,destination,options)=>movementEvents.push({side,path,destination,options}),playEffect:request=>effectEvents.push(request)};
+  let match=createV39GachaMatch(members,selected,rounds[index],()=>{},presentation);
   match.prepareStart();
   let resumed=false;
   for(let testTurn=0;testTurn<40&&match.faction(1).units.some(u=>u.hp>0);testTurn++){
@@ -436,7 +443,25 @@ try {
    for(const skill of attacks){
      const targets=match.chargeTargets(0,skill);
      const target=match.footprint(enemy).find(tile=>targets.has(tile.x+',0'));
-     if(target&&match.charge(0,skill,target.x))break;
+     if(target){
+       const planned=targets.get(target.x+',0'),before=match.active(0);
+       movementEvents=[];effectEvents=[];
+       if(match.charge(0,skill,target.x)){
+        assert.equal(movementEvents.length,planned.step?1:0,'charge moves only when a step is needed');
+        const request=effectEvents.find(event=>event.attacker?.id===before.id&&event.skillRow?.名前===skill.名前);
+        assert(request,'charge emits its attack effect');
+        assert.equal(request.motionAfterCharge,true,'attack motion must be resolved separately from travel');
+        assert.equal(request.motionTravel,!!planned.step);
+        assert.equal(request.attacker.x,planned.step?planned.step.x:before.x,'attack must use post-move position');
+        if(planned.step){
+         assert.equal(movementEvents[0].destination,planned.step.x);
+         assert.equal(movementEvents[0].path[0],before.x);
+         assert.equal(movementEvents[0].path.at(-1),planned.step.x);
+         assert(movementEvents[0].options.charge,'use shared charge travel even with a skill override');
+        }
+        break;
+       }
+      }
    }
    if(!resumed){
     const checkpoint={match:match.snapshot(),openingPending:false,field:'平地',period:'夜',weather:'none',chargeUnits:[selected],history:['テストログ']};
@@ -446,7 +471,7 @@ try {
     assert.deepEqual(fileRestored.battle,JSON.parse(JSON.stringify(checkpoint&&progress.battle)));
     const restored=save.readV39GachaSave().battle;
     assert.equal(restored.roundIndex,index);
-    match=createV39GachaMatch(restored.members,restored.selectedId,restored.rounds[index],()=>{},{savedMatch:restored.checkpoint.match});
+    match=createV39GachaMatch(restored.members,restored.selectedId,restored.rounds[index],()=>{},{...presentation,savedMatch:restored.checkpoint.match});
     assert.deepEqual(JSON.parse(JSON.stringify(match.snapshot())),JSON.parse(JSON.stringify(checkpoint.match)));
     match.prepareStart();
     assert.deepEqual(JSON.parse(JSON.stringify(match.snapshot())),JSON.parse(JSON.stringify(checkpoint.match)));

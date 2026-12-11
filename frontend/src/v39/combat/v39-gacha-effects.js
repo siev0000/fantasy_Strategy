@@ -108,7 +108,9 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
       try {
         if(closed)return;
         if(request){
-          await announceAttack(request);
+          // Finish charge travel before announcing or starting the individual attack.
+          if(request.motionAfterCharge&&request.motionTravel)await beforeAttack?.(request);
+          if(!closed)await announceAttack(request);
           if(!closed)await beforeAttack?.(request);
         }
         if(closed||(!request&&!entries.length&&!detail?.obstruction)||!await ensureScene()||closed)return;

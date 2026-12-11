@@ -1,3 +1,6 @@
+【2026-12-11 JST：突撃移動と個別攻撃モーションの分離（最新）】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始HEAD cf7791d110b91e92290d15851e4f6fdbcbe64118。ユーザー承認：突撃は通常射程に入るための移動、共通突撃モーションで進み到着後に個別スキル/手段の動作、射程内では個別攻撃のみ。1マス占有の画像はみ出しによる近接射程延長を禁止、複数マス身体範囲維持。移動AP/攻撃AP・ダメージ式・保存形式維持。ガチャmatch/effects/effect-player/preview、身体範囲、共通DOMモーションのオプションを変更。既存の共通突撃の構え・突進時間・高さ・残像は移動に、個別モーションの連結/反復/位相は攻撃に使用。対人戦はサーバーとクライアント双方更新が必要。移動オフセットはCSSマス寸法に追従。ガチャセーブとモーション専用スクリプトに回帰追加。取得ソースの身体判定/突撃分離モック 256 検査およびモーション専用回帰成功。Codexローカル差分・依存あり統合テスト・実画面未確認、ユーザーが画面確認。次に check:gacha-save、check-v39-gacha-duel.mjs、check-v39-unit-motion-special.mjs、build:front を確認する。
+
 【2026-12-11 JST：ガチャバトル再開・編成追加指摘／通常蟲原本・生成JSON／身体中心補正（最新）】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。
 開始HEAD b007c13e607279dcf5fa6f11d8bd7d93e68cbb1c、編成追加修正 96cf7b80f15b4b8fec10369e53187b797da25f30。Codexローカルの未コミット・未push差分はアクセス不可、GitHubと同一視しない。mainマージなし。

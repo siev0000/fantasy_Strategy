@@ -72,3 +72,17 @@ function runStage2(api){
 }
 
 console.log("Stage 2 unit motion checks passed:",runStage2(api));
+
+// Charge paths use tile-relative offsets for the whole zoom, not a snapshot of pixel size.
+{
+ const motion=api.getV39UnitMotion("charge");
+ for(const offsets of [[-3,-2,-1,0],[3,2,1,0]]){
+  const frames=api.buildV39ChargeTravelFrames(offsets,motion,1);
+  if(frames[0].x!==offsets[0]||frames.at(-1).x!==0||frames.at(-1).offset!==1)throw Error("charge path endpoints");
+  let captured;
+  const node={animate(keys){captured=keys;return {finished:Promise.resolve(),cancel(){}};}};
+  api.playV39DomUnitMotion(node,frames,motion.windup+motion.rush,{preview:true,motion,tileSizeCssVar:"--v39-gacha-tile-width"});
+  if(captured[0].translate!==`calc(var(--v39-gacha-tile-width) * ${offsets[0]}) calc(var(--v39-gacha-tile-width) * 0)`||!captured.at(-1).translate.includes(" * 0)"))throw Error("charge offsets must track live tile width");
+ }
+ console.log("Charge travel tile-relative checks passed");
+}

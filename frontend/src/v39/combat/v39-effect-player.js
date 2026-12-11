@@ -309,18 +309,18 @@ export async function playV39MapEffect(request = {}, context) {
   const magic = isV39CastingMagic(request.skillRow);
   const vector={x:endpoint.x-(origin?.x??endpoint.x),y:endpoint.y-(origin?.y??endpoint.y)};
   const attackAction=origin&&request.attacker?.id&&request.skillRow
-    ? resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge,
+    ? resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge&&!request.motionAfterCharge,
       support:isV39SupportSkill(request.skillRow,request.attacker),
       ranged:/射撃|投擲|弓|銃/.test([request.skillRow.攻撃手段,request.skillRow.攻撃タイプ].join(" "))||
         Number(request.skillRow.射撃)>0||Math.hypot(vector.x,vector.y)>HEX_TILE_CONFIG.width*1.2})
     : "";
   const attackMotion=attackUnitMotion(attackAction,request.skillRow,attackCount);
-  const alreadyRushed=request.motionTravel&&attackMotion?.preset==="charge"&&attackMotion.actor==="attacker";
+  const alreadyRushed=!request.motionAfterCharge&&request.motionTravel&&attackMotion?.preset==="charge"&&attackMotion.actor==="attacker";
   const getReactions=()=>(attackAction&&Array.isArray(request.hitEntries)?request.hitEntries:[]).flatMap(entry=>{
     if(!entry.targetId||!Number.isFinite(entry.x)||!Number.isFinite(entry.y)||!tileVisible(entry))return [];
     const action=resolveV39ReactionMotionAction(entry);
     if(!action)return [];
-    const motion=getV39UnitMotion(action==="hit"&&attackAction==="charge"?"chargeHit":action);
+    const motion=getV39UnitMotion(action==="hit"&&(attackAction==="charge"||request.motionAfterCharge&&request.motionTravel)?"chargeHit":action);
     motion.count=entry.hitResults?.length||attackCount;
     return [{entry,motion}];
   });
@@ -457,7 +457,7 @@ export async function playV39MapEffect(request = {}, context) {
           if(presentationKey){
             emit('v39:attack-effect-started',{key:presentationKey});
             const configuredDelay=Math.round(impactDurationMs/attackCount*number(playbackSettings.damageMomentPercent,75)/100);
-            const delay=request.motionTravel?0:attackAction==="charge"&&attackMotion?.phase==="release"&&attackMotion.preset==="charge"
+            const delay=request.motionTravel&&!request.motionAfterCharge?0:attackAction==="charge"&&attackMotion?.phase==="release"&&attackMotion.preset==="charge"
               ?Math.round(attackMotion.duration*.66):configuredDelay;
             impactDueAt=Date.now()+delay;
             impactTimer=setTimeout(markImpactLate,delay);

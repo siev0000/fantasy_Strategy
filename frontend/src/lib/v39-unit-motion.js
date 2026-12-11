@@ -254,15 +254,16 @@ export function buildV39UnitOverlayTracks(frames,duration,motion={}){
   }
   return tracks;
 }
-function domFrames(frames,baseAlpha=1){
+function domFrames(frames,baseAlpha=1,tileSizeCssVar){
+  const length=value=>tileSizeCssVar?`calc(var(${tileSizeCssVar}) * ${value})`:`${value}px`;
   return frames.map(frame=>{
     const {offset,x,y,angle,easing,alpha=1}=frame;
     const sx=axis(frame,"scaleX"),sy=axis(frame,"scaleY");
-    return {offset,translate:`${x}px ${y}px`,rotate:`${angle}deg`,scale:sx===sy?String(sx):`${sx} ${sy}`,opacity:alpha*baseAlpha,easing};
+    return {offset,translate:`${length(x)} ${length(y)}`,rotate:`${angle}deg`,scale:sx===sy?String(sx):`${sx} ${sy}`,opacity:alpha*baseAlpha,easing};
   });
 }
 // Copy artwork only; no interactive elements, data attributes, or IDs.
-function createDomGhost(node){
+function createDomGhost(node,tileSizeCssVar){
   const parent=node.parentElement,doc=node.ownerDocument;
   if(!parent||!doc?.createElement||!globalThis.getComputedStyle)return null;
   const style=globalThis.getComputedStyle(node),isImage=node.tagName==="IMG";
@@ -272,8 +273,8 @@ function createDomGhost(node){
   const ghost=doc.createElement("div"),image=doc.createElement("div");
   ghost.setAttribute("aria-hidden","true");
   ghost.inert=true;
-  Object.assign(ghost.style,{position:"absolute",pointerEvents:"none",left:style.left,right:style.right,top:style.top,bottom:style.bottom,
-    width:style.width,height:style.height,transform:style.transform,transformOrigin:style.transformOrigin,
+  Object.assign(ghost.style,{position:"absolute",pointerEvents:"none",left:tileSizeCssVar?node.style.left||style.left:style.left,right:style.right,top:style.top,bottom:style.bottom,
+    width:tileSizeCssVar?node.style.width||style.width:style.width,height:style.height,transform:style.transform,transformOrigin:style.transformOrigin,
     zIndex:style.zIndex,opacity:"0"});
   Object.assign(image.style,{position:"absolute",inset:"0",pointerEvents:"none",backgroundRepeat:"no-repeat",
     backgroundImage:isImage?'url("'+(node.currentSrc||node.src)+'")':artStyle.backgroundImage,
@@ -288,7 +289,7 @@ function clearDomOverlays(node){domOverlays.get(node)?.();}
 export function stopV39DomUnitMotion(node){
   if(node){playingDom.get(node)?.cancel();clearDomOverlays(node);}
 }
-function playDomOverlays(node,tracks){
+function playDomOverlays(node,tracks,tileSizeCssVar){
   if(!tracks.length)return;
   const running=[];
   let remaining=0;
@@ -300,11 +301,11 @@ function playDomOverlays(node,tracks){
   domOverlays.set(node,clear);
   try{
     for(const track of tracks){
-      const entry=createDomGhost(node);
+      const entry=createDomGhost(node,tileSizeCssVar);
       if(!entry)continue;
       const {ghost,alpha}=entry,item={ghost,animation:null};
       running.push(item);
-      const animation=ghost.animate(domFrames(track.frames,alpha),{duration:track.duration});
+      const animation=ghost.animate(domFrames(track.frames,alpha,tileSizeCssVar),{duration:track.duration});
       item.animation=animation;remaining++;
       animation.finished.catch(()=>{}).finally(()=>{
         ghost.remove();
@@ -314,12 +315,12 @@ function playDomOverlays(node,tracks){
   }catch{clear();}
   if(!remaining)clear();
 }
-export function playV39DomUnitMotion(node,frames,duration,{preview=false,motion={}}={}){
+export function playV39DomUnitMotion(node,frames,duration,{preview=false,motion={},tileSizeCssVar}={}){
   if(!node?.animate||!frames.length||(!preview&&globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches))return null;
   stopV39DomUnitMotion(node);
-  playDomOverlays(node,buildV39UnitOverlayTracks(frames,duration,motion));
+  playDomOverlays(node,buildV39UnitOverlayTracks(frames,duration,motion),tileSizeCssVar);
   let animation;
-  try{animation=node.animate(domFrames(frames),{duration});}catch(error){clearDomOverlays(node);throw error;}
+  try{animation=node.animate(domFrames(frames,1,tileSizeCssVar),{duration});}catch(error){clearDomOverlays(node);throw error;}
   playingDom.set(node,animation);
   animation.finished.catch(()=>{if(playingDom.get(node)===animation)clearDomOverlays(node);}).finally(()=>{
     if(playingDom.get(node)===animation)playingDom.delete(node);
