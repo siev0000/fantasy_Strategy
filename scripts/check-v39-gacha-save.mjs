@@ -55,6 +55,25 @@ try {
  const units=rules.drawV39GachaUnits({random:()=>0.1});
  assert.equal(units.length,6);
  let progress={units,selectedId:units[0].id,mixedFusionSpecies:['ベア','ウルフ','ホーク','スライム'],battle:null,pendingReward:''};
+ {
+  const json=save.serializeV39GachaSave(progress);
+  assert.deepEqual(save.parseV39GachaSave(json),JSON.parse(json));
+  assert.equal(save.parseV39GachaSave("{broken"),null);
+  assert.equal(save.parseV39GachaSave(JSON.stringify({...progress,version:999})),null);
+  assert.equal(save.parseV39GachaSave(JSON.stringify({...progress,version:1,units:[units[0],units[0]]})),null);
+  const zero={...progress,units:units.map((u,i)=>i?u:{...u,hp:0,currentHp:0,ap:0,currentAp:0,state:"死亡"})};
+  const restored=save.parseV39GachaSave(save.serializeV39GachaSave(zero));
+  assert.equal(restored.units[0].hp,0);
+  assert.equal(restored.units[0].ap,0);
+  const original=globalThis.localStorage;
+  const storage=new Map([["v39-gacha-battle-save-v1",json],["unrelated-save","preserve"]]);
+  globalThis.localStorage={removeItem:key=>storage.delete(key)};
+  try{
+   assert.equal(save.clearV39GachaLegacySave(),true);
+   assert.equal(storage.has("v39-gacha-battle-save-v1"),false);
+   assert.equal(storage.get("unrelated-save"),"preserve");
+  }finally{globalThis.localStorage=original;}
+ }
  assert(save.writeV39GachaSave(progress));
  assert.deepEqual(save.readV39GachaSave().units.map(unit=>unit.id),units.map(unit=>unit.id));
  assert.equal(save.readV39GachaSave().exploration.starterConfirmed,true,'legacy roster opens the base');
@@ -370,6 +389,8 @@ try {
     const checkpoint={match:match.snapshot(),openingPending:false,field:'平地',period:'夜',weather:'none',chargeUnits:[selected],history:['テストログ']};
     progress={...progress,battle:{roundIndex:index,members,selectedId:selected,rounds,checkpoint}};
     assert(save.writeV39GachaSave(progress));
+    const fileRestored=save.parseV39GachaSave(save.serializeV39GachaSave(progress));
+    assert.deepEqual(fileRestored.battle,JSON.parse(JSON.stringify(checkpoint&&progress.battle)));
     const restored=save.readV39GachaSave().battle;
     assert.equal(restored.roundIndex,index);
     match=createV39GachaMatch(restored.members,restored.selectedId,restored.rounds[index],()=>{},{savedMatch:restored.checkpoint.match});
