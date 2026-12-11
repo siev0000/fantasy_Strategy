@@ -93,6 +93,7 @@ const V39_SELECTABLE_RACE_KEYS = new Set(
 // ロビー段階で共有するマップ設定JSONの最大サイズ。ワールド状態はまだ保存しない。
 const V39_LOBBY_GAME_SETUP_MAX_BYTES = 12 * 1024;
 const rooms = new Map();
+require("./server/v39-gacha-duel.cjs").installGachaDuel(io,generateRoomId);
 const DEV_WATCH_TARGETS = ["web-vue-dist", "assets", "config", "data"].map(p => path.join(__dirname, p));
 const FRONTEND_INDEX_PATH = path.join(FRONTEND_DIST_DIR, "index.html");
 

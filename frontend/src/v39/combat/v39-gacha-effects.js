@@ -15,7 +15,7 @@ export function projectV39GachaEffectCamera({tileWidth,tileHeight,groundHeight=t
   };
 }
 
-export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetColumn,beforeAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
+export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp,resolveTargetColumn,beforeAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
   let view;
   let game;
   let scene;
@@ -53,6 +53,9 @@ export function createV39GachaEffects(host,onBusyChange,{visualHp,resolveTargetC
             finishBoot=null;
             if(closed){resolve(false);return;}
             scene=this;
+            if(mirrored)this.events.on("addedtoscene",object=>{
+              if(object.type==="Text")object.setFlipX(true);
+            });
             player=new V39AreaEffectPlayer(scene);
             applyView();
             resolve(true);

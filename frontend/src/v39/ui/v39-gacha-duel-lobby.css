@@ -1,0 +1,55 @@
+.v39-duel-lobby {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  min-width:0;
+  min-height:0;
+  background:#0a151a;
+}
+.v39-duel-lobby[hidden] { display:none; }
+.v39-duel-body, .v39-duel-lobby footer {
+  width:min(100%,760px);
+  box-sizing:border-box;
+  margin-inline:auto;
+  padding:12px;
+}
+.v39-duel-body {
+  display:grid;
+  align-content:start;
+  gap:12px;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.v39-duel-body :is(h2,h3,p) { margin:0; }
+.v39-duel-info,.v39-duel-lobby fieldset {
+  display:grid;
+  min-width:0;
+  padding:12px;
+  gap:10px;
+  border:1px solid #426570;
+  border-radius:8px;
+  background:#12262e;
+}
+.v39-duel-lobby legend,.v39-duel-info strong { color:#ffda84; font-weight:bold; }
+.v39-duel-lobby label { display:grid; gap:8px; grid-template-columns:7em minmax(0,1fr); align-items:center; }
+.v39-duel-body :is(input,select),.v39-duel-lobby button[data-duel] {
+  min-width:0;
+  min-height:42px;
+  border:1px solid #527783;
+  background:#19353f;
+  color:#eef9f9;
+  font:inherit;
+  padding:6px 8px;
+  border-radius:6px;
+}
+.v39-duel-lobby button[data-duel]:disabled { opacity:.55; }
+.v39-duel-cards { display:grid; gap:6px; grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr)); }
+.v39-duel-cards .squad-card { min-width:0; width:100%; }
+.v39-duel-lobby footer { border-top:1px solid #426570; }
+.v39-duel-buttons { display:flex; gap:6px; }
+.v39-duel-buttons button { flex:1; }
+.v39-duel-buttons button[data-duel="ready"],.v39-duel-buttons button[data-duel="rematch"] {
+  background:#9ce8f3;
+  color:#102026;
+  font-weight:700;
+}
+.v39-duel-lobby output:not(:empty) { display:block; color:#ffda84; margin-bottom:6px; }

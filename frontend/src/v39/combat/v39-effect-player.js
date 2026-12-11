@@ -19,7 +19,7 @@ import {resolveV39PowerEffectScale,isV39PowerEffectSkillEnabled} from '../../lib
 import {resolveV39PowerAreaScale} from '../../lib/v39-effect-power-scale.js';
 import { MAP_ENTITY_SIZE_RULES } from "../../lib/map-entity-size-rules.js";
 import { resolveV39EffectSequence } from '../../lib/v39-effect-sequence.js';
-import { buildV39UnitMotionFrames, getV39UnitMotion, playV39PhaserUnitMotion,
+import { buildV39UnitMotionFrames, attackUnitMotion, getV39UnitMotion, playV39PhaserUnitMotion,
   resolveV39AttackMotionAction, resolveV39ReactionMotionAction } from "../../lib/v39-unit-motion.js";
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import atmosphereConfig from '../../../../config/v39-atmosphere-display.json';
@@ -314,12 +314,15 @@ export async function playV39MapEffect(request = {}, context) {
       ranged:/射撃|投擲|弓|銃/.test([request.skillRow.攻撃手段,request.skillRow.攻撃タイプ].join(" "))||
         Number(request.skillRow.射撃)>0||Math.hypot(vector.x,vector.y)>HEX_TILE_CONFIG.width*1.2})
     : "";
-  const attackMotion=getV39UnitMotion(attackAction);
+  const attackMotion=attackUnitMotion(attackAction,request.skillRow,attackCount);
   const alreadyRushed=request.motionTravel&&attackMotion?.preset==="charge"&&attackMotion.actor==="attacker";
   const getReactions=()=>(attackAction&&Array.isArray(request.hitEntries)?request.hitEntries:[]).flatMap(entry=>{
     if(!entry.targetId||!Number.isFinite(entry.x)||!Number.isFinite(entry.y)||!tileVisible(entry))return [];
     const action=resolveV39ReactionMotionAction(entry);
-    return action?[{entry,motion:getV39UnitMotion(action==="hit"&&attackAction==="charge"?"chargeHit":action)}]:[];
+    if(!action)return [];
+    const motion=getV39UnitMotion(action==="hit"&&attackAction==="charge"?"chargeHit":action);
+    motion.count=entry.hitResults?.length||attackCount;
+    return [{entry,motion}];
   });
   let impactRequestId;
   const playMotion=(id,motion,direction)=>{

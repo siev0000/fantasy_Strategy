@@ -32,16 +32,57 @@ export function normalizeV39GachaSave(value){
     exploration};
 }
 
+export function inspectV39GachaSave(){
+  try{
+    const raw=localStorage.getItem(storageKey);
+    if(raw===null)return {status:"missing"};
+    const progress=normalizeV39GachaSave(JSON.parse(raw));
+    return progress?{status:"loaded",progress}:{status:"error"};
+  }catch{return {status:"error"};}
+}
+
 export function readV39GachaSave(){
-  try{return normalizeV39GachaSave(JSON.parse(localStorage.getItem(storageKey)||'null'));}
-  catch{return null;}
+  return inspectV39GachaSave().progress??null;
+}
+
+export function createV39GachaSaver({isolated=()=>false}={}){
+  let pending=null;
+  let failed=false;
+  function retry(){
+    if(isolated())return true;
+    if(!failed)return true;
+    if(pending===null)return false;
+    try{
+      localStorage.setItem(storageKey,pending);
+      pending=null;
+      failed=false;
+    }catch{return false;}
+    return true;
+  }
+  return {
+    get failed(){return failed;},
+    get canRetry(){return pending!==null;},
+    save(progress){
+      if(isolated())return true;
+      pending=null;
+      failed=true;
+      try{
+        const payload=normalizeV39GachaSave({...progress,version});
+        if(payload)pending=JSON.stringify(payload);
+      }catch{}
+      return retry();
+    },
+    retry
+  };
 }
 
 export function writeV39GachaSave(progress){
-  try{
-    const payload=normalizeV39GachaSave({...progress,version});
-    if(!payload)return false;
-    localStorage.setItem(storageKey,JSON.stringify(payload));
-    return true;
-  }catch{return false;}
+  return createV39GachaSaver().save(progress);
+}
+
+
+// The recovery screen is the only UI that can replace an unreadable save.
+export function replaceV39GachaSave(progress,confirm){
+  if(!confirm())return "cancelled";
+  return writeV39GachaSave(progress)?"saved":"error";
 }

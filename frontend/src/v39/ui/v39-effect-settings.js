@@ -1,4 +1,5 @@
-import { createV39UnitMotionPreview,installV39UnitMotionControls,v39UnitMotionSettingsMarkup } from "./v39-unit-motion-settings.js";
+import {unitMotionSnapshot,validateUnitMotions,importUnitMotions} from "../../lib/v39-unit-motion.js";
+import { createV39UnitMotionPreview,readMotionPreview,refreshMotionControls,installV39UnitMotionControls,v39UnitMotionSettingsMarkup } from "./v39-unit-motion-settings.js";
 import { resolveEffectSheetLayout, resolveEffectFrameRange, resolveEffectPowerAxes, resolveEffectSourceTransform, resolveEffectImpactPlacement, resolveEffectImpactPercent } from "../../../../配布用/アニメーション再生機能/phaser-effect-player.mjs";
 import { installV39EffectImpactDrag, resolveV39EffectImpactGuide } from './v39-effect-impact-drag.js';
 import { installV39EffectHeaderCollapse } from './v39-effect-header-collapse.js';
@@ -178,7 +179,7 @@ function installStyles() {
     .v39-effect-settings-tab{min-width:0;min-height:42px;border:0;border-right:1px solid #2b3c42;background:#111d22;color:#9eb0b3;padding:5px 3px;font:inherit;font-size:var(--font-secondary);font-weight:800;cursor:pointer}
     .v39-effect-settings-tab:last-child{border-right:0}.v39-effect-settings-tab[aria-selected="true"]{background:#1b343b;color:#eff9f7;box-shadow:inset 0 -2px #70c5d2}
     .v39-unit-motion-preview-result{position:absolute;z-index:16;pointer-events:none;transform:translate(-50%,-50%);font-weight:800;color:#ffd980;text-shadow:0 1px 4px #000}
-    [data-unit-motion-field][hidden]{display:none}
+    [data-unit-motion-name-row][hidden],[data-unit-motion-count-row][hidden],[data-unit-motion-field][hidden]{display:none}
     .v39-effect-settings-lower>.v39-effect-settings-tabs,.v39-effect-settings-lower>.v39-effect-settings-body,.v39-effect-settings-lower>#v39-effect-settings-status{grid-column:2;min-width:0}
     .v39-effect-settings-body{min-height:0;display:flex;flex-direction:column;overflow:hidden}
     .v39-effect-settings-tabpanel{flex:1 1 0;height:auto;min-height:0;overflow:auto;padding:7px;display:grid;gap:7px;align-content:start;overscroll-behavior:contain}
@@ -610,9 +611,9 @@ function playPanelPreview() {
     if (requestId !== previewRequestId || !previewPanelVisible()) return false;
     const stage=element("v39-effect-preview-stage");
     const geometry=effectPreviewGeometry(stage,descriptor);
-    if(activeSettingsTab==="unit"&&!attackPreview){
+    if(activeSettingsTab==="unit"){
       unitMotionPreview?.stop();
-      const action=element("v39-effect-settings-panel").querySelector("[data-unit-motion-action]").value;
+      const action=readMotionPreview(element("v39-effect-settings-panel"));
       unitMotionPreview=createV39UnitMotionPreview(stage,geometry,action,totalDurationMs*previewImpactPercent/100);
       await unitMotionPreview.prepare();
       if(requestId!==previewRequestId||!previewPanelVisible())return false;
@@ -973,7 +974,7 @@ function previewCurrentEffectOnMap() {
 }
 
 function exportJson() {
-  const payload = { ...getV39EffectSettingsSnapshot(), exportedAt:new Date().toISOString() };
+  const payload = { ...getV39EffectSettingsSnapshot(), unitMotions:unitMotionSnapshot(), exportedAt:new Date().toISOString() };
   const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type:"application/json;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -989,7 +990,13 @@ function exportJson() {
 async function importJsonFile(file) {
   if (!(file instanceof File)) return;
   try {
-    const result = importV39EffectSettings(await file.text());
+    const data=JSON.parse(await file.text());
+    if(data?.unitMotions!==undefined)validateUnitMotions(data.unitMotions);
+    const result = importV39EffectSettings(data);
+    if(data.unitMotions!==undefined){
+      importUnitMotions(data.unitMotions);
+      refreshMotionControls(element("v39-effect-settings-panel"));
+    }
     renderSetting();
     setStatus(`JSONを読み込みました。反映 ${result.importedCount}件 / 未登録名をスキップ ${result.skippedCount}件`);
   } catch (error) {

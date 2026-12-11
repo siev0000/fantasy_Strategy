@@ -1,4 +1,4 @@
-import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
+import {attackUnitMotion,usesChargeTravel} from "../../lib/v39-unit-motion.js";
 import {getGameDataRows} from '../../lib/game-data-registry.js';
 import {distributeV39CombatExperience} from '../../lib/v39-unit-experience.js';
 import {buildV39ClassEquipment} from '../../lib/v39-unit-creation-rules.js';
@@ -215,8 +215,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     select(side);
     if(plan.step)writeFaction(side,plan.step.next);
     const attackerId=active(side).id;
-    const motion=getV39UnitMotion("charge");
-    const travel=!!plan.step&&motion.preset==="charge"&&motion.actor==="attacker"&&motion.phase==="release";
+    const motion=attackUnitMotion("charge",plan.row);
+    const travel=!!plan.step&&usesChargeTravel(motion);
     let success;
     chargeMotion={id:attackerId,travel};
     try{
@@ -232,10 +232,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
 
   let firstSide=savedMatch?.firstSide??null;
-  function prepareStart(){
+  function prepareStart({randomTie=false}={}){
     if(firstSide!==null)return firstSide;
     const speed=side=>resolveV39UnitMovementValue(resolveV39CurrentUnitAbilities(active(side),{state,mapData:map}));
-    firstSide=speed(1)>speed(0)?1:0;
+    const difference=speed(1)-speed(0);
+    firstSide=difference>0||(randomTie&&difference===0&&Math.random()<.5)?1:0;
     select(firstSide);
     const fighters=[active(0),active(1)];
     const widths=fighters.map(unit=>footprint(unit).length);

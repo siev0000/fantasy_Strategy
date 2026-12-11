@@ -373,6 +373,10 @@ export function openV39FusionModal(actorId,mode='skill'){
   session={playerId:state.activePlayerId,actorId,mode,turn:state.timeline.turnNumber,world:state.activeWorldId,materialIds:[],activeSlot:0,candidateId:'',detailSource:'material',detailTab:'status',message:'',pickingRecipe:true};
   lock=window.beginV39MapInputLock?.('fusion-modal')??null;render();return true;
 }
+export function closeV39PrebattleFusion(source){
+  if(source&&session?.source===source)close();
+}
+
 export function openV39PrebattleFusion(source){
   if(session)return false;
   const state=source.getState();

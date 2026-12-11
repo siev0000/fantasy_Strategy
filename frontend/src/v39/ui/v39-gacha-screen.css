@@ -1,3 +1,9 @@
+.v39-gacha-screen:has(> .v39-gacha-progress-notice:not([hidden])) { grid-template-rows:auto minmax(0,1fr); }
+.v39-gacha-screen:has(> .v39-gacha-progress-notice:first-child:not([hidden]) + .v39-gacha-progress-notice:not([hidden])) { grid-template-rows:auto auto minmax(0,1fr); }
+.v39-gacha-progress-notice { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:space-between; align-items:center; padding:.25rem .75rem; background:#3e3014; color:#fff2cf; }
+.v39-gacha-progress-notice[hidden] { display:none; }
+.v39-gacha-save-recovery { align-self:start; display:grid; gap:.75rem; padding:1rem; }
+.v39-gacha-save-recovery > :is(h2,p) { margin:0; }
 .v39-gacha-screen {
   position:fixed; inset:0; z-index:80; display:grid;
   background:var(--bg); color:var(--text); padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
@@ -457,3 +463,5 @@
   grid-template-columns:minmax(0,13rem); justify-content:center;
 }
 .v39-gacha-box-tabs button[aria-pressed="true"] b::before { content:"✓ "; color:#9ce8f3; }
+
+.v39-duel-mirrored, .v39-duel-mirrored .v39-gacha-battle-message-bar { scale:-1 1; }

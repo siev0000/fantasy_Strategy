@@ -5,7 +5,7 @@ globalThis.HTMLElement=class {};
 globalThis.window={addEventListener(){},dispatchEvent(){},setTimeout(){}};
 globalThis.document={getElementById:()=>null,addEventListener(){},querySelector:()=>null};
 globalThis.localStorage={data:new Map(),getItem(key){return this.data.get(key)??null},setItem(key,v){this.data.set(key,v)}};
-const vite=await createServer({configFile:false,root:'frontend',server:{middlewareMode:true},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
+const vite=await createServer({configFile:false,root:'frontend',server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
 const originalRandom=Math.random;
 let randomSeed=20261205;
 Math.random=()=>{randomSeed=(Math.imul(1664525,randomSeed)+1013904223)>>>0;return randomSeed/4294967296;};
@@ -58,6 +58,89 @@ try {
  assert(save.writeV39GachaSave(progress));
  assert.deepEqual(save.readV39GachaSave().units.map(unit=>unit.id),units.map(unit=>unit.id));
  assert.equal(save.readV39GachaSave().exploration.starterConfirmed,true,'legacy roster opens the base');
+ {
+  const {createV39GachaEntry}=await vite.ssrLoadModule('/src/lib/v39-gacha-entry.js');
+  const local=globalThis.localStorage;
+  const [[key,legacy]]=local.data;
+  let raw=null,denyRead=false,denyWrite=false,writes=0;
+  globalThis.localStorage={
+   getItem(id){assert.equal(id,key);if(denyRead)throw Error('blocked read');return raw;},
+   setItem(id,value){assert.equal(id,key);if(denyWrite)throw Error('blocked write');writes++;raw=value;}
+  };
+  try{
+   assert.equal(save.inspectV39GachaSave().status,'missing');
+   for(const payload of ['{broken',JSON.stringify({...progress,version:999})]){
+    raw=payload;
+    assert.equal(save.inspectV39GachaSave().status,'error');
+    assert.equal(save.replaceV39GachaSave(progress,()=>false),'cancelled');
+    assert.equal(raw,payload);
+   }
+   raw=legacy;
+   denyRead=true;
+   assert.equal(save.inspectV39GachaSave().status,'error');
+   denyRead=false;
+   assert.equal(save.inspectV39GachaSave().status,'loaded');
+   assert.equal(raw,legacy);
+   let isolated=false;
+   const writer=save.createV39GachaSaver({isolated:()=>isolated});
+   const stored=save.readV39GachaSave();
+   const state={...stored,units:stored.units.slice(1),pendingReward:'報酬',exploration:{...stored.exploration,tickets:3}};
+   denyWrite=true;
+   assert.equal(writer.save(state),false);
+   assert.equal(writer.failed,true);
+   assert.equal(raw,legacy);
+   assert.equal(writer.retry(),false);
+   state.exploration.tickets=2; // The retry must write the captured snapshot.
+   denyWrite=false;
+   isolated=true;
+   assert(writer.save({...stored,units:[]}));
+   assert(writer.retry());
+   assert.equal(writes,0);
+   isolated=false;
+   assert(writer.retry());
+   assert.equal(writer.failed,false);
+   assert(writer.retry());
+   assert.equal(writes,1);
+   const retried=save.readV39GachaSave();
+   assert.equal(retried.exploration.tickets,3);
+   assert.equal(retried.pendingReward,'報酬');
+   assert.deepEqual(retried.units.map(unit=>unit.id),stored.units.slice(1).map(unit=>unit.id));
+   assert.equal(save.replaceV39GachaSave({...stored,units:[]},()=>true),'saved');
+   assert.equal(save.readV39GachaSave().units.length,0);
+  }finally{globalThis.localStorage=local;}
+  for(const battleKind of ['勝ち抜き','探索','検証']){
+   let starts=0,valid=true,errors=0,resolve;
+   const states=[];
+   const entry=createV39GachaEntry(active=>states.push(active));
+   const load=()=>new Promise(done=>{resolve=done;});
+   const open=()=>starts++;
+   const onError=()=>errors++;
+   const run=callback=>entry.run(callback,()=>valid,open,onError);
+   const first=run(load);
+   assert(entry.pending,battleKind);
+   assert.equal(await run(()=>{throw Error('duplicate load');}),false);
+   entry.cancel();
+   const stale=resolve;
+   const second=run(load);
+   stale();
+   assert.equal(await first,false);
+   assert(entry.pending);
+   resolve();
+   assert(await second);
+   const invalid=run(load);
+   valid=false;
+   resolve();
+   assert.equal(await invalid,false);
+   assert.equal(starts,1);
+   valid=true;
+   assert.equal(await run(()=>Promise.reject(Error('offline'))),false);
+   assert.equal(errors,1);
+   assert.equal(entry.pending,false);
+   assert(await run(()=>Promise.resolve()));
+   assert.equal(starts,2);
+   assert.deepEqual(states,[true,false,true,false,true,false,true,false,true,false]);
+  }
+ }
  const [testMode,fusion,fusionGrowth,fusionTargets]=await Promise.all([
   '/src/lib/v39-gacha-test.js','/src/lib/v39-monster-fusion.js',
   '/src/lib/v39-monster-fusion-growth.js','/src/lib/v39-gacha-fusion-recipes.js'
