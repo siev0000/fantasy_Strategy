@@ -691,6 +691,23 @@ Figma4フレーム・SVG4枚。共通ヘッダー/カード/ボタンを再利�
 
 Figma8フレームと独自SVG8枚。通常合体の2素材例を収録。派生進化/経験値合成の前後比較は既存の承認済み能力比較図を再利用し、各方式の専用フレーム・完成演出の新規デザインは未作成。画像枠・値は設計用。領域境界を構造確認。Figma原PNGは以前の取得障害により今回は未取得、実素材・視覚・遷移・実装・ビルド/テスト未確認。
 
+##### 地域・神域と探索中の設計引き渡し（2026-12-11）
+
+**決定済み・未実装**。ユーザー承認済み。仕様正本は[共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#地域神域の探索選択と探索中表示2026-12-11-決定済み未実装)。参考R10/R11と旧案を参照。地域・神域選択の優先表示、画像バナー、進行状況を整理し、遭遇は既に承認された能力比較へつなぐ。
+
+| 画面 | Figma | GitHub構成図 |
+| --- | --- | --- |
+| 地域探索・縦持ち | [34:1465](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=34-1465) | [SVG](../references/assets/gacha-ui-wireframe-exploration-region-portrait.svg) |
+| 地域探索・横長 | [34:1542](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=34-1542) | [SVG](../references/assets/gacha-ui-wireframe-exploration-region-landscape.svg) |
+| 神域探索・縦持ち | [34:1619](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=34-1619) | [SVG](../references/assets/gacha-ui-wireframe-exploration-shrine-portrait.svg) |
+| 神域探索・横長 | [34:1675](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=34-1675) | [SVG](../references/assets/gacha-ui-wireframe-exploration-shrine-landscape.svg) |
+| 探索中・帰還・縦持ち | [34:1731](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=34-1731) | [SVG](../references/assets/gacha-ui-wireframe-exploration-active-portrait.svg) |
+| 探索中・帰還・横長 | [34:1772](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=34-1772) | [SVG](../references/assets/gacha-ui-wireframe-exploration-active-landscape.svg) |
+
+受入条件：設定に追従した地域・深度・敵目安・四神、地域再選択と深度維持(K01)、未攻略/攻略済み/解放状態・編成なし、神域カードの既存開始動線・最終決戦ロック・テスト隔離、探索中の実編成HP/APと持ち帰り予定、終了時継続不可・未決着帰還制限、敵味方比較・GBUI-04/12の進行保護・報酬/保存の回帰。選択・閲覧だけで乱数・消費・進行を変更しない。
+
+Figma6フレームと独自SVG6枚。縦390×844・横1440×720の構造例。現行設定の8地域/4神域/深度3の敵Lv範囲を参照し、攻略状況・個体・報酬は仮表示。地形・守護者は差替枠、実素材未確認。神域の編成確認操作は既存の導線を維持し、固定/概要に重複するボタンは実装時1つへ整理する。原PNGは以前の取得障害により今回は未取得。新規プロトタイプ遷移、実素材・視覚確認、実装、ビルド/テスト未実施。
+
 ##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
 
 - 今後は Figma の編集可能なデザイン → ユーザーによる具体画面・操作例の承認 → PNG原書き出し（可能なら縦・横別）と画面別の実装説明をGitHubへ登録 → Codexの既存タスクで実装・非UI検証、の順とする。Figmaだけを実装参照元にしない。画像は見た目の参考、挙動は現行コード・現状仕様・共通UIルール・承認済み変更が優先。画像に例示された値や仮素材を固定実装しない。
