@@ -5,12 +5,12 @@
   "frames": 12,
   "loop": true,
   "frameDurationMs": 333.3333333333333,
-  "imageFormat": "webp",
-  "webpQuality": 100,
+  "imageFormat": "png",
+  "webpQuality": null,
   "width": 1024,
   "height": 384,
   "files": {
-    "background": "流水・波_背景_シート.webp",
-    "ground": "流水・波_地面_シート.webp"
+    "background": "流水・波_背景_シート.png",
+    "ground": "流水・波_地面_シート.png"
   }
 }

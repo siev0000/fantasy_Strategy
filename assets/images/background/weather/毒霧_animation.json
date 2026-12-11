@@ -5,11 +5,11 @@
   "duration": 2.54,
   "loop": true,
   "frameDurationMs": 211.66666666666666,
-  "imageFormat": "webp",
-  "webpQuality": 100,
+  "imageFormat": "png",
+  "webpQuality": null,
   "width": 1024,
   "height": 384,
   "files": {
-    "weather": "毒霧_シート.webp"
+    "weather": "毒霧_シート.png"
   }
 }

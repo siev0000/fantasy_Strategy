@@ -1,0 +1,3889 @@
+{
+  "schema": 1,
+  "complete": true,
+  "expected": 194,
+  "count": 194,
+  "failed": 0,
+  "imageFormat": "png",
+  "webpQuality": null,
+  "scenes": [
+    {
+      "id": "terrain/base/grassland/day",
+      "path": "terrain/昼",
+      "prefix": "平地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "平地（草原）・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "平地_背景.png",
+        "ground": "平地_地面.png",
+        "settings": "平地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/grassland/sunset",
+      "path": "terrain/夕方",
+      "prefix": "平地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "平地（草原）・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "平地_背景.png",
+        "ground": "平地_地面.png",
+        "settings": "平地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/grassland/night",
+      "path": "terrain/夜",
+      "prefix": "平地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "平地（草原）・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "平地_背景.png",
+        "ground": "平地_地面.png",
+        "settings": "平地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/forest/day",
+      "path": "terrain/昼",
+      "prefix": "森",
+      "category": "terrain",
+      "kind": "static",
+      "label": "森・昼",
+      "baseTerrain": "forest",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "森_背景.png",
+        "ground": "森_地面.png",
+        "settings": "森_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/forest/sunset",
+      "path": "terrain/夕方",
+      "prefix": "森",
+      "category": "terrain",
+      "kind": "static",
+      "label": "森・夕方",
+      "baseTerrain": "forest",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "森_背景.png",
+        "ground": "森_地面.png",
+        "settings": "森_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/forest/night",
+      "path": "terrain/夜",
+      "prefix": "森",
+      "category": "terrain",
+      "kind": "static",
+      "label": "森・夜",
+      "baseTerrain": "forest",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "森_背景.png",
+        "ground": "森_地面.png",
+        "settings": "森_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/hills/day",
+      "path": "terrain/昼",
+      "prefix": "丘陵",
+      "category": "terrain",
+      "kind": "static",
+      "label": "丘陵・昼",
+      "baseTerrain": "hills",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "丘陵_背景.png",
+        "ground": "丘陵_地面.png",
+        "settings": "丘陵_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/hills/sunset",
+      "path": "terrain/夕方",
+      "prefix": "丘陵",
+      "category": "terrain",
+      "kind": "static",
+      "label": "丘陵・夕方",
+      "baseTerrain": "hills",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "丘陵_背景.png",
+        "ground": "丘陵_地面.png",
+        "settings": "丘陵_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/hills/night",
+      "path": "terrain/夜",
+      "prefix": "丘陵",
+      "category": "terrain",
+      "kind": "static",
+      "label": "丘陵・夜",
+      "baseTerrain": "hills",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "丘陵_背景.png",
+        "ground": "丘陵_地面.png",
+        "settings": "丘陵_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/mountain/day",
+      "path": "terrain/昼",
+      "prefix": "山岳",
+      "category": "terrain",
+      "kind": "static",
+      "label": "山岳・昼",
+      "baseTerrain": "mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "山岳_背景.png",
+        "ground": "山岳_地面.png",
+        "settings": "山岳_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/mountain/sunset",
+      "path": "terrain/夕方",
+      "prefix": "山岳",
+      "category": "terrain",
+      "kind": "static",
+      "label": "山岳・夕方",
+      "baseTerrain": "mountain",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "山岳_背景.png",
+        "ground": "山岳_地面.png",
+        "settings": "山岳_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/mountain/night",
+      "path": "terrain/夜",
+      "prefix": "山岳",
+      "category": "terrain",
+      "kind": "static",
+      "label": "山岳・夜",
+      "baseTerrain": "mountain",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "山岳_背景.png",
+        "ground": "山岳_地面.png",
+        "settings": "山岳_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/lake/day",
+      "path": "terrain/昼",
+      "prefix": "湖",
+      "category": "terrain",
+      "kind": "static",
+      "label": "湖・昼",
+      "baseTerrain": "lake",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "湖_背景.png",
+        "ground": "湖_地面.png",
+        "settings": "湖_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/lake/sunset",
+      "path": "terrain/夕方",
+      "prefix": "湖",
+      "category": "terrain",
+      "kind": "static",
+      "label": "湖・夕方",
+      "baseTerrain": "lake",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "湖_背景.png",
+        "ground": "湖_地面.png",
+        "settings": "湖_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/lake/night",
+      "path": "terrain/夜",
+      "prefix": "湖",
+      "category": "terrain",
+      "kind": "static",
+      "label": "湖・夜",
+      "baseTerrain": "lake",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "湖_背景.png",
+        "ground": "湖_地面.png",
+        "settings": "湖_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/river/day",
+      "path": "terrain/昼",
+      "prefix": "河川",
+      "category": "terrain",
+      "kind": "static",
+      "label": "河川・昼",
+      "baseTerrain": "river",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "河川_背景.png",
+        "ground": "河川_地面.png",
+        "settings": "河川_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/river/sunset",
+      "path": "terrain/夕方",
+      "prefix": "河川",
+      "category": "terrain",
+      "kind": "static",
+      "label": "河川・夕方",
+      "baseTerrain": "river",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "河川_背景.png",
+        "ground": "河川_地面.png",
+        "settings": "河川_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/river/night",
+      "path": "terrain/夜",
+      "prefix": "河川",
+      "category": "terrain",
+      "kind": "static",
+      "label": "河川・夜",
+      "baseTerrain": "river",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "河川_背景.png",
+        "ground": "河川_地面.png",
+        "settings": "河川_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/great-river/day",
+      "path": "terrain/昼",
+      "prefix": "大河",
+      "category": "terrain",
+      "kind": "static",
+      "label": "大河・昼",
+      "baseTerrain": "great-river",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "大河_背景.png",
+        "ground": "大河_地面.png",
+        "settings": "大河_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/great-river/sunset",
+      "path": "terrain/夕方",
+      "prefix": "大河",
+      "category": "terrain",
+      "kind": "static",
+      "label": "大河・夕方",
+      "baseTerrain": "great-river",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "大河_背景.png",
+        "ground": "大河_地面.png",
+        "settings": "大河_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/great-river/night",
+      "path": "terrain/夜",
+      "prefix": "大河",
+      "category": "terrain",
+      "kind": "static",
+      "label": "大河・夜",
+      "baseTerrain": "great-river",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "大河_背景.png",
+        "ground": "大河_地面.png",
+        "settings": "大河_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sea/day",
+      "path": "terrain/昼",
+      "prefix": "海",
+      "category": "terrain",
+      "kind": "static",
+      "label": "海・昼",
+      "baseTerrain": "sea",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "海_背景.png",
+        "ground": "海_地面.png",
+        "settings": "海_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sea/sunset",
+      "path": "terrain/夕方",
+      "prefix": "海",
+      "category": "terrain",
+      "kind": "static",
+      "label": "海・夕方",
+      "baseTerrain": "sea",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "海_背景.png",
+        "ground": "海_地面.png",
+        "settings": "海_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sea/night",
+      "path": "terrain/夜",
+      "prefix": "海",
+      "category": "terrain",
+      "kind": "static",
+      "label": "海・夜",
+      "baseTerrain": "sea",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "海_背景.png",
+        "ground": "海_地面.png",
+        "settings": "海_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/wasteland/day",
+      "path": "terrain/昼",
+      "prefix": "荒野",
+      "category": "terrain",
+      "kind": "static",
+      "label": "荒野・昼",
+      "baseTerrain": "wasteland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "荒野_背景.png",
+        "ground": "荒野_地面.png",
+        "settings": "荒野_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/wasteland/sunset",
+      "path": "terrain/夕方",
+      "prefix": "荒野",
+      "category": "terrain",
+      "kind": "static",
+      "label": "荒野・夕方",
+      "baseTerrain": "wasteland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "荒野_背景.png",
+        "ground": "荒野_地面.png",
+        "settings": "荒野_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/wasteland/night",
+      "path": "terrain/夜",
+      "prefix": "荒野",
+      "category": "terrain",
+      "kind": "static",
+      "label": "荒野・夜",
+      "baseTerrain": "wasteland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "荒野_背景.png",
+        "ground": "荒野_地面.png",
+        "settings": "荒野_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/desert/day",
+      "path": "terrain/昼",
+      "prefix": "砂漠",
+      "category": "terrain",
+      "kind": "static",
+      "label": "砂漠・昼",
+      "baseTerrain": "desert",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "砂漠_背景.png",
+        "ground": "砂漠_地面.png",
+        "settings": "砂漠_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/desert/sunset",
+      "path": "terrain/夕方",
+      "prefix": "砂漠",
+      "category": "terrain",
+      "kind": "static",
+      "label": "砂漠・夕方",
+      "baseTerrain": "desert",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "砂漠_背景.png",
+        "ground": "砂漠_地面.png",
+        "settings": "砂漠_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/desert/night",
+      "path": "terrain/夜",
+      "prefix": "砂漠",
+      "category": "terrain",
+      "kind": "static",
+      "label": "砂漠・夜",
+      "baseTerrain": "desert",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "砂漠_背景.png",
+        "ground": "砂漠_地面.png",
+        "settings": "砂漠_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cave/day",
+      "path": "terrain/昼",
+      "prefix": "洞窟",
+      "category": "terrain",
+      "kind": "static",
+      "label": "洞窟・昼",
+      "baseTerrain": "cave",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "洞窟_背景.png",
+        "ground": "洞窟_地面.png",
+        "settings": "洞窟_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cave/sunset",
+      "path": "terrain/夕方",
+      "prefix": "洞窟",
+      "category": "terrain",
+      "kind": "static",
+      "label": "洞窟・夕方",
+      "baseTerrain": "cave",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "洞窟_背景.png",
+        "ground": "洞窟_地面.png",
+        "settings": "洞窟_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cave/night",
+      "path": "terrain/夜",
+      "prefix": "洞窟",
+      "category": "terrain",
+      "kind": "static",
+      "label": "洞窟・夜",
+      "baseTerrain": "cave",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "洞窟_背景.png",
+        "ground": "洞窟_地面.png",
+        "settings": "洞窟_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/snow/day",
+      "path": "terrain/昼",
+      "prefix": "雪原",
+      "category": "terrain",
+      "kind": "static",
+      "label": "雪原・昼",
+      "baseTerrain": "snow",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "雪原_背景.png",
+        "ground": "雪原_地面.png",
+        "settings": "雪原_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/snow/sunset",
+      "path": "terrain/夕方",
+      "prefix": "雪原",
+      "category": "terrain",
+      "kind": "static",
+      "label": "雪原・夕方",
+      "baseTerrain": "snow",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "雪原_背景.png",
+        "ground": "雪原_地面.png",
+        "settings": "雪原_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/snow/night",
+      "path": "terrain/夜",
+      "prefix": "雪原",
+      "category": "terrain",
+      "kind": "static",
+      "label": "雪原・夜",
+      "baseTerrain": "snow",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "雪原_背景.png",
+        "ground": "雪原_地面.png",
+        "settings": "雪原_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/volcano/day",
+      "path": "terrain/昼",
+      "prefix": "火山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "火山・昼",
+      "baseTerrain": "volcano",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "火山_背景.png",
+        "ground": "火山_地面.png",
+        "settings": "火山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/volcano/sunset",
+      "path": "terrain/夕方",
+      "prefix": "火山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "火山・夕方",
+      "baseTerrain": "volcano",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "火山_背景.png",
+        "ground": "火山_地面.png",
+        "settings": "火山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/volcano/night",
+      "path": "terrain/夜",
+      "prefix": "火山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "火山・夜",
+      "baseTerrain": "volcano",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "火山_背景.png",
+        "ground": "火山_地面.png",
+        "settings": "火山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/lava/day",
+      "path": "terrain/昼",
+      "prefix": "溶岩",
+      "category": "terrain",
+      "kind": "static",
+      "label": "溶岩・昼",
+      "baseTerrain": "lava",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "溶岩_背景.png",
+        "ground": "溶岩_地面.png",
+        "settings": "溶岩_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/lava/sunset",
+      "path": "terrain/夕方",
+      "prefix": "溶岩",
+      "category": "terrain",
+      "kind": "static",
+      "label": "溶岩・夕方",
+      "baseTerrain": "lava",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "溶岩_背景.png",
+        "ground": "溶岩_地面.png",
+        "settings": "溶岩_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/lava/night",
+      "path": "terrain/夜",
+      "prefix": "溶岩",
+      "category": "terrain",
+      "kind": "static",
+      "label": "溶岩・夜",
+      "baseTerrain": "lava",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "溶岩_背景.png",
+        "ground": "溶岩_地面.png",
+        "settings": "溶岩_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/underwater/day",
+      "path": "terrain/昼",
+      "prefix": "海域",
+      "category": "terrain",
+      "kind": "static",
+      "label": "海域・昼",
+      "baseTerrain": "underwater",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "海域_背景.png",
+        "ground": "海域_地面.png",
+        "settings": "海域_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/underwater/sunset",
+      "path": "terrain/夕方",
+      "prefix": "海域",
+      "category": "terrain",
+      "kind": "static",
+      "label": "海域・夕方",
+      "baseTerrain": "underwater",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "海域_背景.png",
+        "ground": "海域_地面.png",
+        "settings": "海域_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/underwater/night",
+      "path": "terrain/夜",
+      "prefix": "海域",
+      "category": "terrain",
+      "kind": "static",
+      "label": "海域・夜",
+      "baseTerrain": "underwater",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "海域_背景.png",
+        "ground": "海域_地面.png",
+        "settings": "海域_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree/day",
+      "path": "terrain/昼",
+      "prefix": "黄昏の樹",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・昼",
+      "baseTerrain": "twilight-tree",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹_背景.png",
+        "ground": "黄昏の樹_地面.png",
+        "settings": "黄昏の樹_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree/sunset",
+      "path": "terrain/夕方",
+      "prefix": "黄昏の樹",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・夕方",
+      "baseTerrain": "twilight-tree",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹_背景.png",
+        "ground": "黄昏の樹_地面.png",
+        "settings": "黄昏の樹_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree/night",
+      "path": "terrain/夜",
+      "prefix": "黄昏の樹",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・夜",
+      "baseTerrain": "twilight-tree",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹_背景.png",
+        "ground": "黄昏の樹_地面.png",
+        "settings": "黄昏の樹_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree-top/day",
+      "path": "terrain/昼",
+      "prefix": "黄昏の樹・上部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・上部・昼",
+      "baseTerrain": "twilight-tree-top",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹・上部_背景.png",
+        "ground": "黄昏の樹・上部_地面.png",
+        "settings": "黄昏の樹・上部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree-top/sunset",
+      "path": "terrain/夕方",
+      "prefix": "黄昏の樹・上部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・上部・夕方",
+      "baseTerrain": "twilight-tree-top",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹・上部_背景.png",
+        "ground": "黄昏の樹・上部_地面.png",
+        "settings": "黄昏の樹・上部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree-top/night",
+      "path": "terrain/夜",
+      "prefix": "黄昏の樹・上部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・上部・夜",
+      "baseTerrain": "twilight-tree-top",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹・上部_背景.png",
+        "ground": "黄昏の樹・上部_地面.png",
+        "settings": "黄昏の樹・上部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree-inner/day",
+      "path": "terrain/昼",
+      "prefix": "黄昏の樹・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・内部・昼",
+      "baseTerrain": "twilight-tree-inner",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹・内部_背景.png",
+        "ground": "黄昏の樹・内部_地面.png",
+        "settings": "黄昏の樹・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree-inner/sunset",
+      "path": "terrain/夕方",
+      "prefix": "黄昏の樹・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・内部・夕方",
+      "baseTerrain": "twilight-tree-inner",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹・内部_背景.png",
+        "ground": "黄昏の樹・内部_地面.png",
+        "settings": "黄昏の樹・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/twilight-tree-inner/night",
+      "path": "terrain/夜",
+      "prefix": "黄昏の樹・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "黄昏の樹・内部・夜",
+      "baseTerrain": "twilight-tree-inner",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "黄昏の樹・内部_背景.png",
+        "ground": "黄昏の樹・内部_地面.png",
+        "settings": "黄昏の樹・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain/day",
+      "path": "terrain/昼",
+      "prefix": "太陽の山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・昼",
+      "baseTerrain": "sun-mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "神域本体"
+        }
+      ],
+      "files": {
+        "background": "太陽の山_背景.png",
+        "ground": "太陽の山_地面.png",
+        "prop1": "太陽の山_設置物1.png",
+        "settings": "太陽の山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain/sunset",
+      "path": "terrain/夕方",
+      "prefix": "太陽の山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・夕方",
+      "baseTerrain": "sun-mountain",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "神域本体"
+        }
+      ],
+      "files": {
+        "background": "太陽の山_背景.png",
+        "ground": "太陽の山_地面.png",
+        "prop1": "太陽の山_設置物1.png",
+        "settings": "太陽の山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain/night",
+      "path": "terrain/夜",
+      "prefix": "太陽の山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・夜",
+      "baseTerrain": "sun-mountain",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "神域本体"
+        }
+      ],
+      "files": {
+        "background": "太陽の山_背景.png",
+        "ground": "太陽の山_地面.png",
+        "prop1": "太陽の山_設置物1.png",
+        "settings": "太陽の山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain-summit/day",
+      "path": "terrain/昼",
+      "prefix": "太陽の山・頂上",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・頂上・昼",
+      "baseTerrain": "sun-mountain-summit",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "太陽の山・頂上_背景.png",
+        "ground": "太陽の山・頂上_地面.png",
+        "settings": "太陽の山・頂上_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain-summit/sunset",
+      "path": "terrain/夕方",
+      "prefix": "太陽の山・頂上",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・頂上・夕方",
+      "baseTerrain": "sun-mountain-summit",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "太陽の山・頂上_背景.png",
+        "ground": "太陽の山・頂上_地面.png",
+        "settings": "太陽の山・頂上_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain-summit/night",
+      "path": "terrain/夜",
+      "prefix": "太陽の山・頂上",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・頂上・夜",
+      "baseTerrain": "sun-mountain-summit",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "太陽の山・頂上_背景.png",
+        "ground": "太陽の山・頂上_地面.png",
+        "settings": "太陽の山・頂上_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain-inner/day",
+      "path": "terrain/昼",
+      "prefix": "太陽の山・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・内部・昼",
+      "baseTerrain": "sun-mountain-inner",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "太陽の山・内部_背景.png",
+        "ground": "太陽の山・内部_地面.png",
+        "settings": "太陽の山・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain-inner/sunset",
+      "path": "terrain/夕方",
+      "prefix": "太陽の山・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・内部・夕方",
+      "baseTerrain": "sun-mountain-inner",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "太陽の山・内部_背景.png",
+        "ground": "太陽の山・内部_地面.png",
+        "settings": "太陽の山・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/sun-mountain-inner/night",
+      "path": "terrain/夜",
+      "prefix": "太陽の山・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "太陽の山・内部・夜",
+      "baseTerrain": "sun-mountain-inner",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "太陽の山・内部_背景.png",
+        "ground": "太陽の山・内部_地面.png",
+        "settings": "太陽の山・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/star-crater/day",
+      "path": "terrain/昼",
+      "prefix": "星の火口",
+      "category": "terrain",
+      "kind": "static",
+      "label": "星の火口・昼",
+      "baseTerrain": "star-crater",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "神域本体"
+        }
+      ],
+      "files": {
+        "background": "星の火口_背景.png",
+        "ground": "星の火口_地面.png",
+        "prop1": "星の火口_設置物1.png",
+        "settings": "星の火口_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/star-crater/sunset",
+      "path": "terrain/夕方",
+      "prefix": "星の火口",
+      "category": "terrain",
+      "kind": "static",
+      "label": "星の火口・夕方",
+      "baseTerrain": "star-crater",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "神域本体"
+        }
+      ],
+      "files": {
+        "background": "星の火口_背景.png",
+        "ground": "星の火口_地面.png",
+        "prop1": "星の火口_設置物1.png",
+        "settings": "星の火口_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/star-crater/night",
+      "path": "terrain/夜",
+      "prefix": "星の火口",
+      "category": "terrain",
+      "kind": "static",
+      "label": "星の火口・夜",
+      "baseTerrain": "star-crater",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "神域本体"
+        }
+      ],
+      "files": {
+        "background": "星の火口_背景.png",
+        "ground": "星の火口_地面.png",
+        "prop1": "星の火口_設置物1.png",
+        "settings": "星の火口_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/star-crater-inner/day",
+      "path": "terrain/昼",
+      "prefix": "星の火口・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "星の火口・内部・昼",
+      "baseTerrain": "star-crater-inner",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "星の火口・内部_背景.png",
+        "ground": "星の火口・内部_地面.png",
+        "settings": "星の火口・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/star-crater-inner/sunset",
+      "path": "terrain/夕方",
+      "prefix": "星の火口・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "星の火口・内部・夕方",
+      "baseTerrain": "star-crater-inner",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "星の火口・内部_背景.png",
+        "ground": "星の火口・内部_地面.png",
+        "settings": "星の火口・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/star-crater-inner/night",
+      "path": "terrain/夜",
+      "prefix": "星の火口・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "星の火口・内部・夜",
+      "baseTerrain": "star-crater-inner",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "星の火口・内部_背景.png",
+        "ground": "星の火口・内部_地面.png",
+        "settings": "星の火口・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cosmic-sea/day",
+      "path": "terrain/昼",
+      "prefix": "宇宙の海",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宇宙の海・昼",
+      "baseTerrain": "cosmic-sea",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "宇宙の海_背景.png",
+        "ground": "宇宙の海_地面.png",
+        "settings": "宇宙の海_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cosmic-sea/sunset",
+      "path": "terrain/夕方",
+      "prefix": "宇宙の海",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宇宙の海・夕方",
+      "baseTerrain": "cosmic-sea",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "宇宙の海_背景.png",
+        "ground": "宇宙の海_地面.png",
+        "settings": "宇宙の海_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cosmic-sea/night",
+      "path": "terrain/夜",
+      "prefix": "宇宙の海",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宇宙の海・夜",
+      "baseTerrain": "cosmic-sea",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "宇宙の海_背景.png",
+        "ground": "宇宙の海_地面.png",
+        "settings": "宇宙の海_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cosmic-sea-inner/day",
+      "path": "terrain/昼",
+      "prefix": "宇宙の海・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宇宙の海・内部・昼",
+      "baseTerrain": "cosmic-sea-inner",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "宇宙の海・内部_背景.png",
+        "ground": "宇宙の海・内部_地面.png",
+        "settings": "宇宙の海・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cosmic-sea-inner/sunset",
+      "path": "terrain/夕方",
+      "prefix": "宇宙の海・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宇宙の海・内部・夕方",
+      "baseTerrain": "cosmic-sea-inner",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "宇宙の海・内部_背景.png",
+        "ground": "宇宙の海・内部_地面.png",
+        "settings": "宇宙の海・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/base/cosmic-sea-inner/night",
+      "path": "terrain/夜",
+      "prefix": "宇宙の海・内部",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宇宙の海・内部・夜",
+      "baseTerrain": "cosmic-sea-inner",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "宇宙の海・内部_背景.png",
+        "ground": "宇宙の海・内部_地面.png",
+        "settings": "宇宙の海・内部_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/swamp/day",
+      "path": "terrain/昼",
+      "prefix": "沼地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "沼地・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "沼地_背景.png",
+        "ground": "沼地_地面.png",
+        "prop1": "沼地_設置物1.png",
+        "settings": "沼地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/swamp/sunset",
+      "path": "terrain/夕方",
+      "prefix": "沼地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "沼地・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "沼地_背景.png",
+        "ground": "沼地_地面.png",
+        "prop1": "沼地_設置物1.png",
+        "settings": "沼地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/swamp/night",
+      "path": "terrain/夜",
+      "prefix": "沼地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "沼地・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "沼地_背景.png",
+        "ground": "沼地_地面.png",
+        "prop1": "沼地_設置物1.png",
+        "settings": "沼地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/wetland/day",
+      "path": "terrain/昼",
+      "prefix": "湿地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "湿地・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "湿地_背景.png",
+        "ground": "湿地_地面.png",
+        "prop1": "湿地_設置物1.png",
+        "settings": "湿地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/wetland/sunset",
+      "path": "terrain/夕方",
+      "prefix": "湿地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "湿地・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "湿地_背景.png",
+        "ground": "湿地_地面.png",
+        "prop1": "湿地_設置物1.png",
+        "settings": "湿地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/wetland/night",
+      "path": "terrain/夜",
+      "prefix": "湿地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "湿地・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "湿地_背景.png",
+        "ground": "湿地_地面.png",
+        "prop1": "湿地_設置物1.png",
+        "settings": "湿地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/canyon/day",
+      "path": "terrain/昼",
+      "prefix": "峡谷",
+      "category": "terrain",
+      "kind": "static",
+      "label": "峡谷・昼",
+      "baseTerrain": "mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "峡谷_背景.png",
+        "ground": "峡谷_地面.png",
+        "prop1": "峡谷_設置物1.png",
+        "settings": "峡谷_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/canyon/sunset",
+      "path": "terrain/夕方",
+      "prefix": "峡谷",
+      "category": "terrain",
+      "kind": "static",
+      "label": "峡谷・夕方",
+      "baseTerrain": "mountain",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "峡谷_背景.png",
+        "ground": "峡谷_地面.png",
+        "prop1": "峡谷_設置物1.png",
+        "settings": "峡谷_settings.json"
+      }
+    },
+    {
+      "id": "terrain/special/canyon/night",
+      "path": "terrain/夜",
+      "prefix": "峡谷",
+      "category": "terrain",
+      "kind": "static",
+      "label": "峡谷・夜",
+      "baseTerrain": "mountain",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "峡谷_背景.png",
+        "ground": "峡谷_地面.png",
+        "prop1": "峡谷_設置物1.png",
+        "settings": "峡谷_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/acid-swamp/day",
+      "path": "terrain/昼",
+      "prefix": "酸の沼",
+      "category": "terrain",
+      "kind": "static",
+      "label": "酸の沼・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "酸の沼_背景.png",
+        "ground": "酸の沼_地面.png",
+        "prop1": "酸の沼_設置物1.png",
+        "settings": "酸の沼_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/acid-swamp/sunset",
+      "path": "terrain/夕方",
+      "prefix": "酸の沼",
+      "category": "terrain",
+      "kind": "static",
+      "label": "酸の沼・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "酸の沼_背景.png",
+        "ground": "酸の沼_地面.png",
+        "prop1": "酸の沼_設置物1.png",
+        "settings": "酸の沼_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/acid-swamp/night",
+      "path": "terrain/夜",
+      "prefix": "酸の沼",
+      "category": "terrain",
+      "kind": "static",
+      "label": "酸の沼・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "酸の沼_背景.png",
+        "ground": "酸の沼_地面.png",
+        "prop1": "酸の沼_設置物1.png",
+        "settings": "酸の沼_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/poison-swamp/day",
+      "path": "terrain/昼",
+      "prefix": "毒沼",
+      "category": "terrain",
+      "kind": "static",
+      "label": "毒沼・昼",
+      "baseTerrain": "forest",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "毒沼_背景.png",
+        "ground": "毒沼_地面.png",
+        "settings": "毒沼_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/poison-swamp/sunset",
+      "path": "terrain/夕方",
+      "prefix": "毒沼",
+      "category": "terrain",
+      "kind": "static",
+      "label": "毒沼・夕方",
+      "baseTerrain": "forest",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "毒沼_背景.png",
+        "ground": "毒沼_地面.png",
+        "settings": "毒沼_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/poison-swamp/night",
+      "path": "terrain/夜",
+      "prefix": "毒沼",
+      "category": "terrain",
+      "kind": "static",
+      "label": "毒沼・夜",
+      "baseTerrain": "forest",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "毒沼_背景.png",
+        "ground": "毒沼_地面.png",
+        "settings": "毒沼_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/fog-valley/day",
+      "path": "terrain/昼",
+      "prefix": "常霧の谷",
+      "category": "terrain",
+      "kind": "static",
+      "label": "常霧の谷・昼",
+      "baseTerrain": "mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "常霧の谷_背景.png",
+        "ground": "常霧の谷_地面.png",
+        "prop1": "常霧の谷_設置物1.png",
+        "settings": "常霧の谷_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/fog-valley/sunset",
+      "path": "terrain/夕方",
+      "prefix": "常霧の谷",
+      "category": "terrain",
+      "kind": "static",
+      "label": "常霧の谷・夕方",
+      "baseTerrain": "mountain",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "常霧の谷_背景.png",
+        "ground": "常霧の谷_地面.png",
+        "prop1": "常霧の谷_設置物1.png",
+        "settings": "常霧の谷_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/fog-valley/night",
+      "path": "terrain/夜",
+      "prefix": "常霧の谷",
+      "category": "terrain",
+      "kind": "static",
+      "label": "常霧の谷・夜",
+      "baseTerrain": "mountain",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "常霧の谷_背景.png",
+        "ground": "常霧の谷_地面.png",
+        "prop1": "常霧の谷_設置物1.png",
+        "settings": "常霧の谷_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/fumarole/day",
+      "path": "terrain/昼",
+      "prefix": "噴気地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "噴気地帯・昼",
+      "baseTerrain": "volcano",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "噴気"
+        }
+      ],
+      "files": {
+        "background": "噴気地帯_背景.png",
+        "ground": "噴気地帯_地面.png",
+        "prop1": "噴気地帯_設置物1.png",
+        "settings": "噴気地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/fumarole/sunset",
+      "path": "terrain/夕方",
+      "prefix": "噴気地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "噴気地帯・夕方",
+      "baseTerrain": "volcano",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "噴気"
+        }
+      ],
+      "files": {
+        "background": "噴気地帯_背景.png",
+        "ground": "噴気地帯_地面.png",
+        "prop1": "噴気地帯_設置物1.png",
+        "settings": "噴気地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/fumarole/night",
+      "path": "terrain/夜",
+      "prefix": "噴気地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "噴気地帯・夜",
+      "baseTerrain": "volcano",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "噴気"
+        }
+      ],
+      "files": {
+        "background": "噴気地帯_背景.png",
+        "ground": "噴気地帯_地面.png",
+        "prop1": "噴気地帯_設置物1.png",
+        "settings": "噴気地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/extreme-cold/day",
+      "path": "terrain/昼",
+      "prefix": "極寒地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "極寒地帯・昼",
+      "baseTerrain": "snow",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "極寒地帯_背景.png",
+        "ground": "極寒地帯_地面.png",
+        "settings": "極寒地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/extreme-cold/sunset",
+      "path": "terrain/夕方",
+      "prefix": "極寒地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "極寒地帯・夕方",
+      "baseTerrain": "snow",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "極寒地帯_背景.png",
+        "ground": "極寒地帯_地面.png",
+        "settings": "極寒地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/extreme-cold/night",
+      "path": "terrain/夜",
+      "prefix": "極寒地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "極寒地帯・夜",
+      "baseTerrain": "snow",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "極寒地帯_背景.png",
+        "ground": "極寒地帯_地面.png",
+        "settings": "極寒地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/miasma/day",
+      "path": "terrain/昼",
+      "prefix": "瘴気地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "瘴気地帯・昼",
+      "baseTerrain": "cave",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "瘴気地帯_背景.png",
+        "ground": "瘴気地帯_地面.png",
+        "settings": "瘴気地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/miasma/sunset",
+      "path": "terrain/夕方",
+      "prefix": "瘴気地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "瘴気地帯・夕方",
+      "baseTerrain": "cave",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "瘴気地帯_背景.png",
+        "ground": "瘴気地帯_地面.png",
+        "settings": "瘴気地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/miasma/night",
+      "path": "terrain/夜",
+      "prefix": "瘴気地帯",
+      "category": "terrain",
+      "kind": "static",
+      "label": "瘴気地帯・夜",
+      "baseTerrain": "cave",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "瘴気地帯_背景.png",
+        "ground": "瘴気地帯_地面.png",
+        "settings": "瘴気地帯_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/death-fog/day",
+      "path": "terrain/昼",
+      "prefix": "死の霧",
+      "category": "terrain",
+      "kind": "static",
+      "label": "死の霧・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "死の霧_背景.png",
+        "ground": "死の霧_地面.png",
+        "settings": "死の霧_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/death-fog/sunset",
+      "path": "terrain/夕方",
+      "prefix": "死の霧",
+      "category": "terrain",
+      "kind": "static",
+      "label": "死の霧・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "死の霧_背景.png",
+        "ground": "死の霧_地面.png",
+        "settings": "死の霧_settings.json"
+      }
+    },
+    {
+      "id": "terrain/environment/death-fog/night",
+      "path": "terrain/夜",
+      "prefix": "死の霧",
+      "category": "terrain",
+      "kind": "static",
+      "label": "死の霧・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "死の霧_背景.png",
+        "ground": "死の霧_地面.png",
+        "settings": "死の霧_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/herbs/day",
+      "path": "terrain/昼",
+      "prefix": "薬草の群生地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "薬草の群生地・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "薬草の群生地_背景.png",
+        "ground": "薬草の群生地_地面.png",
+        "prop1": "薬草の群生地_設置物1.png",
+        "settings": "薬草の群生地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/herbs/sunset",
+      "path": "terrain/夕方",
+      "prefix": "薬草の群生地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "薬草の群生地・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "薬草の群生地_背景.png",
+        "ground": "薬草の群生地_地面.png",
+        "prop1": "薬草の群生地_設置物1.png",
+        "settings": "薬草の群生地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/herbs/night",
+      "path": "terrain/夜",
+      "prefix": "薬草の群生地",
+      "category": "terrain",
+      "kind": "static",
+      "label": "薬草の群生地・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "薬草の群生地_背景.png",
+        "ground": "薬草の群生地_地面.png",
+        "prop1": "薬草の群生地_設置物1.png",
+        "settings": "薬草の群生地_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/gold-mine/day",
+      "path": "terrain/昼",
+      "prefix": "金山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "金山・昼",
+      "baseTerrain": "mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "金山_背景.png",
+        "ground": "金山_地面.png",
+        "prop1": "金山_設置物1.png",
+        "settings": "金山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/gold-mine/sunset",
+      "path": "terrain/夕方",
+      "prefix": "金山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "金山・夕方",
+      "baseTerrain": "mountain",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "金山_背景.png",
+        "ground": "金山_地面.png",
+        "prop1": "金山_設置物1.png",
+        "settings": "金山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/gold-mine/night",
+      "path": "terrain/夜",
+      "prefix": "金山",
+      "category": "terrain",
+      "kind": "static",
+      "label": "金山・夜",
+      "baseTerrain": "mountain",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "金山_背景.png",
+        "ground": "金山_地面.png",
+        "prop1": "金山_設置物1.png",
+        "settings": "金山_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/silver-vein/day",
+      "path": "terrain/昼",
+      "prefix": "銀鉱脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "銀鉱脈・昼",
+      "baseTerrain": "cave",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "銀鉱脈_背景.png",
+        "ground": "銀鉱脈_地面.png",
+        "prop1": "銀鉱脈_設置物1.png",
+        "settings": "銀鉱脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/silver-vein/sunset",
+      "path": "terrain/夕方",
+      "prefix": "銀鉱脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "銀鉱脈・夕方",
+      "baseTerrain": "cave",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "銀鉱脈_背景.png",
+        "ground": "銀鉱脈_地面.png",
+        "prop1": "銀鉱脈_設置物1.png",
+        "settings": "銀鉱脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/silver-vein/night",
+      "path": "terrain/夜",
+      "prefix": "銀鉱脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "銀鉱脈・夜",
+      "baseTerrain": "cave",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "銀鉱脈_背景.png",
+        "ground": "銀鉱脈_地面.png",
+        "prop1": "銀鉱脈_設置物1.png",
+        "settings": "銀鉱脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/gem-vein/day",
+      "path": "terrain/昼",
+      "prefix": "宝石脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宝石脈・昼",
+      "baseTerrain": "cave",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "宝石脈_背景.png",
+        "ground": "宝石脈_地面.png",
+        "prop1": "宝石脈_設置物1.png",
+        "settings": "宝石脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/gem-vein/sunset",
+      "path": "terrain/夕方",
+      "prefix": "宝石脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宝石脈・夕方",
+      "baseTerrain": "cave",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "宝石脈_背景.png",
+        "ground": "宝石脈_地面.png",
+        "prop1": "宝石脈_設置物1.png",
+        "settings": "宝石脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/gem-vein/night",
+      "path": "terrain/夜",
+      "prefix": "宝石脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "宝石脈・夜",
+      "baseTerrain": "cave",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "宝石脈_背景.png",
+        "ground": "宝石脈_地面.png",
+        "prop1": "宝石脈_設置物1.png",
+        "settings": "宝石脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/spring/day",
+      "path": "terrain/昼",
+      "prefix": "水脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "水脈・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "水脈_背景.png",
+        "ground": "水脈_地面.png",
+        "prop1": "水脈_設置物1.png",
+        "settings": "水脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/spring/sunset",
+      "path": "terrain/夕方",
+      "prefix": "水脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "水脈・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "水脈_背景.png",
+        "ground": "水脈_地面.png",
+        "prop1": "水脈_設置物1.png",
+        "settings": "水脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/spring/night",
+      "path": "terrain/夜",
+      "prefix": "水脈",
+      "category": "terrain",
+      "kind": "static",
+      "label": "水脈・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "水脈_背景.png",
+        "ground": "水脈_地面.png",
+        "prop1": "水脈_設置物1.png",
+        "settings": "水脈_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/battlefield/day",
+      "path": "terrain/昼",
+      "prefix": "戦場後",
+      "category": "terrain",
+      "kind": "static",
+      "label": "戦場後・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "戦場後_背景.png",
+        "ground": "戦場後_地面.png",
+        "prop1": "戦場後_設置物1.png",
+        "settings": "戦場後_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/battlefield/sunset",
+      "path": "terrain/夕方",
+      "prefix": "戦場後",
+      "category": "terrain",
+      "kind": "static",
+      "label": "戦場後・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "戦場後_背景.png",
+        "ground": "戦場後_地面.png",
+        "prop1": "戦場後_設置物1.png",
+        "settings": "戦場後_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/battlefield/night",
+      "path": "terrain/夜",
+      "prefix": "戦場後",
+      "category": "terrain",
+      "kind": "static",
+      "label": "戦場後・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "戦場後_背景.png",
+        "ground": "戦場後_地面.png",
+        "prop1": "戦場後_設置物1.png",
+        "settings": "戦場後_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-1/day",
+      "path": "terrain/昼",
+      "prefix": "道路1",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路1・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路1_背景.png",
+        "ground": "道路1_地面.png",
+        "settings": "道路1_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-1/sunset",
+      "path": "terrain/夕方",
+      "prefix": "道路1",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路1・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路1_背景.png",
+        "ground": "道路1_地面.png",
+        "settings": "道路1_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-1/night",
+      "path": "terrain/夜",
+      "prefix": "道路1",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路1・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路1_背景.png",
+        "ground": "道路1_地面.png",
+        "settings": "道路1_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-2/day",
+      "path": "terrain/昼",
+      "prefix": "道路2",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路2・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路2_背景.png",
+        "ground": "道路2_地面.png",
+        "settings": "道路2_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-2/sunset",
+      "path": "terrain/夕方",
+      "prefix": "道路2",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路2・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路2_背景.png",
+        "ground": "道路2_地面.png",
+        "settings": "道路2_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-2/night",
+      "path": "terrain/夜",
+      "prefix": "道路2",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路2・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路2_背景.png",
+        "ground": "道路2_地面.png",
+        "settings": "道路2_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-3/day",
+      "path": "terrain/昼",
+      "prefix": "道路3",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路3・昼",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路3_背景.png",
+        "ground": "道路3_地面.png",
+        "settings": "道路3_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-3/sunset",
+      "path": "terrain/夕方",
+      "prefix": "道路3",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路3・夕方",
+      "baseTerrain": "grassland",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路3_背景.png",
+        "ground": "道路3_地面.png",
+        "settings": "道路3_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/road-3/night",
+      "path": "terrain/夜",
+      "prefix": "道路3",
+      "category": "terrain",
+      "kind": "static",
+      "label": "道路3・夜",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "道路3_背景.png",
+        "ground": "道路3_地面.png",
+        "settings": "道路3_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/rock-field/day",
+      "path": "terrain/昼",
+      "prefix": "岩場",
+      "category": "terrain",
+      "kind": "static",
+      "label": "岩場・昼",
+      "baseTerrain": "mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "岩場_背景.png",
+        "ground": "岩場_地面.png",
+        "prop1": "岩場_設置物1.png",
+        "settings": "岩場_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/rock-field/sunset",
+      "path": "terrain/夕方",
+      "prefix": "岩場",
+      "category": "terrain",
+      "kind": "static",
+      "label": "岩場・夕方",
+      "baseTerrain": "mountain",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "岩場_背景.png",
+        "ground": "岩場_地面.png",
+        "prop1": "岩場_設置物1.png",
+        "settings": "岩場_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/rock-field/night",
+      "path": "terrain/夜",
+      "prefix": "岩場",
+      "category": "terrain",
+      "kind": "static",
+      "label": "岩場・夜",
+      "baseTerrain": "mountain",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "岩場_背景.png",
+        "ground": "岩場_地面.png",
+        "prop1": "岩場_設置物1.png",
+        "settings": "岩場_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/rock-wall/day",
+      "path": "terrain/昼",
+      "prefix": "岩壁",
+      "category": "terrain",
+      "kind": "static",
+      "label": "岩壁・昼",
+      "baseTerrain": "cave",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "岩壁_背景.png",
+        "ground": "岩壁_地面.png",
+        "prop1": "岩壁_設置物1.png",
+        "settings": "岩壁_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/rock-wall/sunset",
+      "path": "terrain/夕方",
+      "prefix": "岩壁",
+      "category": "terrain",
+      "kind": "static",
+      "label": "岩壁・夕方",
+      "baseTerrain": "cave",
+      "period": "sunset",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "岩壁_背景.png",
+        "ground": "岩壁_地面.png",
+        "prop1": "岩壁_設置物1.png",
+        "settings": "岩壁_settings.json"
+      }
+    },
+    {
+      "id": "terrain/extras/rock-wall/night",
+      "path": "terrain/夜",
+      "prefix": "岩壁",
+      "category": "terrain",
+      "kind": "static",
+      "label": "岩壁・夜",
+      "baseTerrain": "cave",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "岩壁_背景.png",
+        "ground": "岩壁_地面.png",
+        "prop1": "岩壁_設置物1.png",
+        "settings": "岩壁_settings.json"
+      }
+    },
+    {
+      "id": "scenery/settlement/village",
+      "path": "scenery/settlement/village",
+      "prefix": "村",
+      "category": "settlement",
+      "kind": "static",
+      "label": "村",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "建物・人工物"
+        }
+      ],
+      "files": {
+        "background": "村_背景.png",
+        "ground": "村_地面.png",
+        "prop1": "村_設置物1.png",
+        "settings": "村_settings.json"
+      }
+    },
+    {
+      "id": "scenery/settlement/town",
+      "path": "scenery/settlement/town",
+      "prefix": "街",
+      "category": "settlement",
+      "kind": "static",
+      "label": "街",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "建物・人工物"
+        }
+      ],
+      "files": {
+        "background": "街_背景.png",
+        "ground": "街_地面.png",
+        "prop1": "街_設置物1.png",
+        "settings": "街_settings.json"
+      }
+    },
+    {
+      "id": "scenery/settlement/city",
+      "path": "scenery/settlement/city",
+      "prefix": "都市",
+      "category": "settlement",
+      "kind": "static",
+      "label": "都市",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "建物・人工物"
+        }
+      ],
+      "files": {
+        "background": "都市_背景.png",
+        "ground": "都市_地面.png",
+        "prop1": "都市_設置物1.png",
+        "settings": "都市_settings.json"
+      }
+    },
+    {
+      "id": "scenery/settlement/castle",
+      "path": "scenery/settlement/castle",
+      "prefix": "城",
+      "category": "settlement",
+      "kind": "static",
+      "label": "城",
+      "baseTerrain": "hills",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "建物・人工物"
+        }
+      ],
+      "files": {
+        "background": "城_背景.png",
+        "ground": "城_地面.png",
+        "prop1": "城_設置物1.png",
+        "settings": "城_settings.json"
+      }
+    },
+    {
+      "id": "scenery/settlement/wall",
+      "path": "scenery/settlement/wall",
+      "prefix": "城壁",
+      "category": "settlement",
+      "kind": "static",
+      "label": "城壁",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "建物・人工物"
+        }
+      ],
+      "files": {
+        "background": "城壁_背景.png",
+        "ground": "城壁_地面.png",
+        "prop1": "城壁_設置物1.png",
+        "settings": "城壁_settings.json"
+      }
+    },
+    {
+      "id": "scenery/settlement/ruins",
+      "path": "scenery/settlement/ruins",
+      "prefix": "廃墟",
+      "category": "settlement",
+      "kind": "static",
+      "label": "廃墟",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "建物・人工物"
+        }
+      ],
+      "files": {
+        "background": "廃墟_背景.png",
+        "ground": "廃墟_地面.png",
+        "prop1": "廃墟_設置物1.png",
+        "settings": "廃墟_settings.json"
+      }
+    },
+    {
+      "id": "scenery/settlement/bridge",
+      "path": "scenery/settlement/bridge",
+      "prefix": "橋",
+      "category": "settlement",
+      "kind": "static",
+      "label": "橋",
+      "baseTerrain": "river",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "建物・人工物"
+        }
+      ],
+      "files": {
+        "background": "橋_背景.png",
+        "ground": "橋_地面.png",
+        "prop1": "橋_設置物1.png",
+        "settings": "橋_settings.json"
+      }
+    },
+    {
+      "id": "scenery/settlement/harbor",
+      "path": "scenery/settlement/harbor",
+      "prefix": "港",
+      "category": "settlement",
+      "kind": "static",
+      "label": "港",
+      "baseTerrain": "sea",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "建物・人工物"
+        }
+      ],
+      "files": {
+        "background": "港_背景.png",
+        "ground": "港_地面.png",
+        "prop1": "港_設置物1.png",
+        "settings": "港_settings.json"
+      }
+    },
+    {
+      "id": "scenery/interior/house",
+      "path": "scenery/interior/house",
+      "prefix": "民家",
+      "category": "interior",
+      "kind": "static",
+      "label": "民家",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "民家_背景.png",
+        "ground": "民家_地面.png",
+        "settings": "民家_settings.json"
+      }
+    },
+    {
+      "id": "scenery/interior/tavern",
+      "path": "scenery/interior/tavern",
+      "prefix": "酒場",
+      "category": "interior",
+      "kind": "static",
+      "label": "酒場",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "酒場_背景.png",
+        "ground": "酒場_地面.png",
+        "settings": "酒場_settings.json"
+      }
+    },
+    {
+      "id": "scenery/interior/temple",
+      "path": "scenery/interior/temple",
+      "prefix": "神殿",
+      "category": "interior",
+      "kind": "static",
+      "label": "神殿",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "神殿_背景.png",
+        "ground": "神殿_地面.png",
+        "settings": "神殿_settings.json"
+      }
+    },
+    {
+      "id": "scenery/interior/palace",
+      "path": "scenery/interior/palace",
+      "prefix": "城内",
+      "category": "interior",
+      "kind": "static",
+      "label": "城内",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "城内_背景.png",
+        "ground": "城内_地面.png",
+        "settings": "城内_settings.json"
+      }
+    },
+    {
+      "id": "scenery/interior/dungeon",
+      "path": "scenery/interior/dungeon",
+      "prefix": "地下牢",
+      "category": "interior",
+      "kind": "static",
+      "label": "地下牢",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "地下牢_背景.png",
+        "ground": "地下牢_地面.png",
+        "settings": "地下牢_settings.json"
+      }
+    },
+    {
+      "id": "scenery/interior/shop",
+      "path": "scenery/interior/shop",
+      "prefix": "商店",
+      "category": "interior",
+      "kind": "static",
+      "label": "商店",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "商店_背景.png",
+        "ground": "商店_地面.png",
+        "settings": "商店_settings.json"
+      }
+    },
+    {
+      "id": "scenery/interior/library",
+      "path": "scenery/interior/library",
+      "prefix": "図書館",
+      "category": "interior",
+      "kind": "static",
+      "label": "図書館",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "図書館_背景.png",
+        "ground": "図書館_地面.png",
+        "settings": "図書館_settings.json"
+      }
+    },
+    {
+      "id": "scenery/interior/forge",
+      "path": "scenery/interior/forge",
+      "prefix": "鍛冶場",
+      "category": "interior",
+      "kind": "static",
+      "label": "鍛冶場",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "鍛冶場_背景.png",
+        "ground": "鍛冶場_地面.png",
+        "settings": "鍛冶場_settings.json"
+      }
+    },
+    {
+      "id": "scenery/season/spring",
+      "path": "scenery/season/spring",
+      "prefix": "春",
+      "category": "season",
+      "kind": "static",
+      "label": "春",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "春_背景.png",
+        "ground": "春_地面.png",
+        "settings": "春_settings.json"
+      }
+    },
+    {
+      "id": "scenery/season/summer",
+      "path": "scenery/season/summer",
+      "prefix": "夏",
+      "category": "season",
+      "kind": "static",
+      "label": "夏",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "夏_背景.png",
+        "ground": "夏_地面.png",
+        "settings": "夏_settings.json"
+      }
+    },
+    {
+      "id": "scenery/season/autumn",
+      "path": "scenery/season/autumn",
+      "prefix": "秋",
+      "category": "season",
+      "kind": "static",
+      "label": "秋",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "秋_背景.png",
+        "ground": "秋_地面.png",
+        "settings": "秋_settings.json"
+      }
+    },
+    {
+      "id": "scenery/season/winter",
+      "path": "scenery/season/winter",
+      "prefix": "冬",
+      "category": "season",
+      "kind": "static",
+      "label": "冬",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "冬_背景.png",
+        "ground": "冬_地面.png",
+        "settings": "冬_settings.json"
+      }
+    },
+    {
+      "id": "scenery/altitude/highland",
+      "path": "scenery/altitude/highland",
+      "prefix": "高山",
+      "category": "altitude",
+      "kind": "static",
+      "label": "高山",
+      "baseTerrain": "mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "高山_背景.png",
+        "ground": "高山_地面.png",
+        "settings": "高山_settings.json"
+      }
+    },
+    {
+      "id": "scenery/altitude/clouds",
+      "path": "scenery/altitude/clouds",
+      "prefix": "雲上",
+      "category": "altitude",
+      "kind": "static",
+      "label": "雲上",
+      "baseTerrain": "mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "雲上_背景.png",
+        "ground": "雲上_地面.png",
+        "settings": "雲上_settings.json"
+      }
+    },
+    {
+      "id": "scenery/altitude/sky",
+      "path": "scenery/altitude/sky",
+      "prefix": "天空",
+      "category": "altitude",
+      "kind": "static",
+      "label": "天空",
+      "baseTerrain": "hills",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "天空_背景.png",
+        "ground": "天空_地面.png",
+        "settings": "天空_settings.json"
+      }
+    },
+    {
+      "id": "scenery/celestial/sun",
+      "path": "scenery/celestial/sun",
+      "prefix": "太陽",
+      "category": "celestial",
+      "kind": "static",
+      "label": "太陽",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "太陽_背景.png",
+        "ground": "太陽_地面.png",
+        "settings": "太陽_settings.json"
+      }
+    },
+    {
+      "id": "scenery/celestial/moon",
+      "path": "scenery/celestial/moon",
+      "prefix": "月",
+      "category": "celestial",
+      "kind": "static",
+      "label": "月",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "月_背景.png",
+        "ground": "月_地面.png",
+        "settings": "月_settings.json"
+      }
+    },
+    {
+      "id": "scenery/celestial/stars",
+      "path": "scenery/celestial/stars",
+      "prefix": "星空",
+      "category": "celestial",
+      "kind": "static",
+      "label": "星空",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "星空_背景.png",
+        "ground": "星空_地面.png",
+        "settings": "星空_settings.json"
+      }
+    },
+    {
+      "id": "scenery/celestial/twomoons",
+      "path": "scenery/celestial/twomoons",
+      "prefix": "二つの月",
+      "category": "celestial",
+      "kind": "static",
+      "label": "二つの月",
+      "baseTerrain": "grassland",
+      "period": "night",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "二つの月_背景.png",
+        "ground": "二つの月_地面.png",
+        "settings": "二つの月_settings.json"
+      }
+    },
+    {
+      "id": "scenery/props/trees",
+      "path": "scenery/props/trees",
+      "prefix": "木",
+      "category": "props",
+      "kind": "static",
+      "label": "木",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "樹木"
+        }
+      ],
+      "files": {
+        "background": "木_背景.png",
+        "ground": "木_地面.png",
+        "prop1": "木_設置物1.png",
+        "settings": "木_settings.json"
+      }
+    },
+    {
+      "id": "scenery/props/rocks",
+      "path": "scenery/props/rocks",
+      "prefix": "岩",
+      "category": "props",
+      "kind": "static",
+      "label": "岩",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "岩_背景.png",
+        "ground": "岩_地面.png",
+        "prop1": "岩_設置物1.png",
+        "settings": "岩_settings.json"
+      }
+    },
+    {
+      "id": "scenery/props/flowers",
+      "path": "scenery/props/flowers",
+      "prefix": "花",
+      "category": "props",
+      "kind": "static",
+      "label": "花",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "草花・湿地植生"
+        }
+      ],
+      "files": {
+        "background": "花_背景.png",
+        "ground": "花_地面.png",
+        "prop1": "花_設置物1.png",
+        "settings": "花_settings.json"
+      }
+    },
+    {
+      "id": "scenery/props/crystals",
+      "path": "scenery/props/crystals",
+      "prefix": "結晶",
+      "category": "props",
+      "kind": "static",
+      "label": "結晶",
+      "baseTerrain": "cave",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [
+        {
+          "key": "prop1",
+          "label": "岩・鉱石・大型装飾"
+        }
+      ],
+      "files": {
+        "background": "結晶_背景.png",
+        "ground": "結晶_地面.png",
+        "prop1": "結晶_設置物1.png",
+        "settings": "結晶_settings.json"
+      }
+    },
+    {
+      "id": "scenery/motion/wind",
+      "path": "scenery/motion/wind",
+      "prefix": "草木の揺れ",
+      "category": "motion",
+      "kind": "animated",
+      "label": "草木の揺れ",
+      "baseTerrain": "forest",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "草木の揺れ_背景_シート.png",
+        "ground": "草木の揺れ_地面_シート.png",
+        "animation": "草木の揺れ_animation.json",
+        "settings": "草木の揺れ_settings.json"
+      }
+    },
+    {
+      "id": "scenery/motion/water",
+      "path": "scenery/motion/water",
+      "prefix": "流水・波",
+      "category": "motion",
+      "kind": "animated",
+      "label": "流水・波",
+      "baseTerrain": "river",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "流水・波_背景_シート.png",
+        "ground": "流水・波_地面_シート.png",
+        "animation": "流水・波_animation.json",
+        "settings": "流水・波_settings.json"
+      }
+    },
+    {
+      "id": "scenery/motion/lava",
+      "path": "scenery/motion/lava",
+      "prefix": "溶岩",
+      "category": "motion",
+      "kind": "animated",
+      "label": "溶岩",
+      "baseTerrain": "lava",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "溶岩_背景_シート.png",
+        "ground": "溶岩_地面_シート.png",
+        "animation": "溶岩_animation.json",
+        "settings": "溶岩_settings.json"
+      }
+    },
+    {
+      "id": "scenery/motion/cloud",
+      "path": "scenery/motion/cloud",
+      "prefix": "雲の流れ",
+      "category": "motion",
+      "kind": "animated",
+      "label": "雲の流れ",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "雲の流れ_背景_シート.png",
+        "ground": "雲の流れ_地面_シート.png",
+        "animation": "雲の流れ_animation.json",
+        "settings": "雲の流れ_settings.json"
+      }
+    },
+    {
+      "id": "scenery/motion/auto",
+      "path": "scenery/motion/auto",
+      "prefix": "地形に合わせる",
+      "category": "motion",
+      "kind": "animated",
+      "label": "地形に合わせる",
+      "baseTerrain": "mountain",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "地形に合わせる_背景_シート.png",
+        "ground": "地形に合わせる_地面_シート.png",
+        "animation": "地形に合わせる_animation.json",
+        "settings": "地形に合わせる_settings.json"
+      }
+    },
+    {
+      "id": "scenery/disaster/fire",
+      "path": "scenery/disaster/fire",
+      "prefix": "山火事",
+      "category": "disaster",
+      "kind": "animated",
+      "label": "山火事",
+      "baseTerrain": "forest",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "山火事_背景_シート.png",
+        "ground": "山火事_地面_シート.png",
+        "animation": "山火事_animation.json",
+        "settings": "山火事_settings.json"
+      }
+    },
+    {
+      "id": "scenery/disaster/flood",
+      "path": "scenery/disaster/flood",
+      "prefix": "洪水",
+      "category": "disaster",
+      "kind": "animated",
+      "label": "洪水",
+      "baseTerrain": "river",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "洪水_背景_シート.png",
+        "ground": "洪水_地面_シート.png",
+        "animation": "洪水_animation.json",
+        "settings": "洪水_settings.json"
+      }
+    },
+    {
+      "id": "scenery/disaster/typhoon",
+      "path": "scenery/disaster/typhoon",
+      "prefix": "台風",
+      "category": "disaster",
+      "kind": "animated",
+      "label": "台風",
+      "baseTerrain": "sea",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "台風_背景_シート.png",
+        "ground": "台風_地面_シート.png",
+        "animation": "台風_animation.json",
+        "settings": "台風_settings.json"
+      }
+    },
+    {
+      "id": "scenery/disaster/eruption",
+      "path": "scenery/disaster/eruption",
+      "prefix": "噴火",
+      "category": "disaster",
+      "kind": "animated",
+      "label": "噴火",
+      "baseTerrain": "volcano",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "background": "噴火_背景_シート.png",
+        "ground": "噴火_地面_シート.png",
+        "animation": "噴火_animation.json",
+        "settings": "噴火_settings.json"
+      }
+    },
+    {
+      "id": "weather/clouds",
+      "path": "weather",
+      "prefix": "曇り",
+      "category": "weather",
+      "kind": "weather",
+      "label": "曇り",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "曇り.png",
+        "sheet": "曇り_シート.png",
+        "animation": "曇り_animation.json",
+        "settings": "曇り_settings.json"
+      }
+    },
+    {
+      "id": "weather/rain",
+      "path": "weather",
+      "prefix": "雨",
+      "category": "weather",
+      "kind": "weather",
+      "label": "雨",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "雨.png",
+        "sheet": "雨_シート.png",
+        "animation": "雨_animation.json",
+        "settings": "雨_settings.json"
+      }
+    },
+    {
+      "id": "weather/fog",
+      "path": "weather",
+      "prefix": "霧",
+      "category": "weather",
+      "kind": "weather",
+      "label": "霧・冷霧",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "霧.png",
+        "sheet": "霧_シート.png",
+        "animation": "霧_animation.json",
+        "settings": "霧_settings.json"
+      }
+    },
+    {
+      "id": "weather/snow",
+      "path": "weather",
+      "prefix": "雪",
+      "category": "weather",
+      "kind": "weather",
+      "label": "雪",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "雪.png",
+        "sheet": "雪_シート.png",
+        "animation": "雪_animation.json",
+        "settings": "雪_settings.json"
+      }
+    },
+    {
+      "id": "weather/snowfall",
+      "path": "weather",
+      "prefix": "雪景色",
+      "category": "weather",
+      "kind": "weather",
+      "label": "雪景色",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "雪景色.png",
+        "sheet": "雪景色_シート.png",
+        "animation": "雪景色_animation.json",
+        "settings": "雪景色_settings.json"
+      }
+    },
+    {
+      "id": "weather/blizzard",
+      "path": "weather",
+      "prefix": "吹雪",
+      "category": "weather",
+      "kind": "weather",
+      "label": "吹雪",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "吹雪.png",
+        "sheet": "吹雪_シート.png",
+        "animation": "吹雪_animation.json",
+        "settings": "吹雪_settings.json"
+      }
+    },
+    {
+      "id": "weather/ground-snow",
+      "path": "weather",
+      "prefix": "地吹雪",
+      "category": "weather",
+      "kind": "weather",
+      "label": "地吹雪",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "地吹雪.png",
+        "sheet": "地吹雪_シート.png",
+        "animation": "地吹雪_animation.json",
+        "settings": "地吹雪_settings.json"
+      }
+    },
+    {
+      "id": "weather/wind",
+      "path": "weather",
+      "prefix": "強風",
+      "category": "weather",
+      "kind": "weather",
+      "label": "強風",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "強風.png",
+        "sheet": "強風_シート.png",
+        "animation": "強風_animation.json",
+        "settings": "強風_settings.json"
+      }
+    },
+    {
+      "id": "weather/storm",
+      "path": "weather",
+      "prefix": "大嵐",
+      "category": "weather",
+      "kind": "weather",
+      "label": "大嵐",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "大嵐.png",
+        "sheet": "大嵐_シート.png",
+        "animation": "大嵐_animation.json",
+        "settings": "大嵐_settings.json"
+      }
+    },
+    {
+      "id": "weather/rainstorm",
+      "path": "weather",
+      "prefix": "暴風雨",
+      "category": "weather",
+      "kind": "weather",
+      "label": "暴風雨",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "暴風雨.png",
+        "sheet": "暴風雨_シート.png",
+        "animation": "暴風雨_animation.json",
+        "settings": "暴風雨_settings.json"
+      }
+    },
+    {
+      "id": "weather/sandstorm",
+      "path": "weather",
+      "prefix": "砂嵐",
+      "category": "weather",
+      "kind": "weather",
+      "label": "砂嵐",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "砂嵐.png",
+        "sheet": "砂嵐_シート.png",
+        "animation": "砂嵐_animation.json",
+        "settings": "砂嵐_settings.json"
+      }
+    },
+    {
+      "id": "weather/duststorm",
+      "path": "weather",
+      "prefix": "砂塵暴風",
+      "category": "weather",
+      "kind": "weather",
+      "label": "砂塵暴風",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "砂塵暴風.png",
+        "sheet": "砂塵暴風_シート.png",
+        "animation": "砂塵暴風_animation.json",
+        "settings": "砂塵暴風_settings.json"
+      }
+    },
+    {
+      "id": "weather/thundercloud",
+      "path": "weather",
+      "prefix": "雷雲",
+      "category": "weather",
+      "kind": "weather",
+      "label": "雷雲",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "雷雲.png",
+        "sheet": "雷雲_シート.png",
+        "animation": "雷雲_animation.json",
+        "settings": "雷雲_settings.json"
+      }
+    },
+    {
+      "id": "weather/thunder-rain",
+      "path": "weather",
+      "prefix": "雷雨",
+      "category": "weather",
+      "kind": "weather",
+      "label": "雷雨",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "雷雨.png",
+        "sheet": "雷雨_シート.png",
+        "animation": "雷雨_animation.json",
+        "settings": "雷雨_settings.json"
+      }
+    },
+    {
+      "id": "weather/supercell",
+      "path": "weather",
+      "prefix": "巨大積乱雲",
+      "category": "weather",
+      "kind": "weather",
+      "label": "巨大積乱雲",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "巨大積乱雲.png",
+        "sheet": "巨大積乱雲_シート.png",
+        "animation": "巨大積乱雲_animation.json",
+        "settings": "巨大積乱雲_settings.json"
+      }
+    },
+    {
+      "id": "weather/poison-fog",
+      "path": "weather",
+      "prefix": "毒霧",
+      "category": "weather",
+      "kind": "weather",
+      "label": "毒霧",
+      "baseTerrain": "grassland",
+      "period": "day",
+      "width": 1024,
+      "height": 384,
+      "props": [],
+      "files": {
+        "still": "毒霧.png",
+        "sheet": "毒霧_シート.png",
+        "animation": "毒霧_animation.json",
+        "settings": "毒霧_settings.json"
+      }
+    }
+  ],
+  "failures": []
+}

@@ -28,6 +28,8 @@
   "weatherOpacity": 75,
   "weatherSpeed": 1,
   "weatherVisible": true,
+  "shrineArtMode": "generated",
+  "shrineGroundVariant": "flat",
   "settlement": "none",
   "interior": "none",
   "season": "winter",
@@ -44,6 +46,6 @@
   "tintGround": "#ffffff",
   "tintBackground": "#ffffff",
   "tintSky": "#ffffff",
-  "imageFormat": "webp",
+  "imageFormat": "png",
   "webpQuality": 100
 }
