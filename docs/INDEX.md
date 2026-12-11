@@ -131,6 +131,10 @@
 ## 参考画像・HTML
 
 - [3864485c-b85b-40df-9c67-a0ca509a8244.png](references/assets/3864485c-b85b-40df-9c67-a0ca509a8244.png) : `references/assets/3864485c-b85b-40df-9c67-a0ca509a8244.png`
+- [gacha-ui-wireframe-banner-free-landscape.svg](references/assets/gacha-ui-wireframe-banner-free-landscape.svg) : `references/assets/gacha-ui-wireframe-banner-free-landscape.svg`
+- [gacha-ui-wireframe-banner-free-portrait.svg](references/assets/gacha-ui-wireframe-banner-free-portrait.svg) : `references/assets/gacha-ui-wireframe-banner-free-portrait.svg`
+- [gacha-ui-wireframe-banner-ticket-landscape.svg](references/assets/gacha-ui-wireframe-banner-ticket-landscape.svg) : `references/assets/gacha-ui-wireframe-banner-ticket-landscape.svg`
+- [gacha-ui-wireframe-banner-ticket-portrait.svg](references/assets/gacha-ui-wireframe-banner-ticket-portrait.svg) : `references/assets/gacha-ui-wireframe-banner-ticket-portrait.svg`
 - [gacha-ui-wireframe-encounter-portrait.svg](references/assets/gacha-ui-wireframe-encounter-portrait.svg) : `references/assets/gacha-ui-wireframe-encounter-portrait.svg`
 - [gacha-ui-wireframe-explore-landscape.svg](references/assets/gacha-ui-wireframe-explore-landscape.svg) : `references/assets/gacha-ui-wireframe-explore-landscape.svg`
 - [gacha-ui-wireframe-explore-portrait.svg](references/assets/gacha-ui-wireframe-explore-portrait.svg) : `references/assets/gacha-ui-wireframe-explore-portrait.svg`
