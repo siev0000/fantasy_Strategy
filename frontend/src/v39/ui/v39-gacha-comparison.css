@@ -10,42 +10,8 @@
 .v39-versus>div{display:flex;flex-direction:column;gap:5px;min-width:0}
 .v39-team-comparison>section{overflow:auto;min-height:0;min-width:0}
 .v39-team-comparison h3{margin:4px 0;text-align:center}
-.v39-team-comparison--compact > .v39-team-comparison-values {
-  container-type:inline-size;
-  gap:4px;
-  padding:6px;
-}
-.v39-team-comparison--compact .v39-team-comparison-names {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:6px;
-  margin:0;
-  font-size:var(--font-secondary,.875rem);
-  overflow-wrap:anywhere;
-}
-.v39-team-comparison--compact .v39-gauges.versus {
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:3px 8px;
-  padding:0;
-}
-.v39-team-comparison--compact .v39-gauges.versus > div {
-  grid-template-columns:minmax(0,1fr) 3.4em minmax(0,1fr);
-  gap:2px;
-  font-size:max(.75rem,var(--font-compact,.75rem));
-  line-height:1.25;
-}
-.v39-team-comparison--compact .v39-gauges.versus b {
-  align-self:stretch;
-  align-content:center;
-  padding:2px 3px;
-  font-size:inherit;
-}
-@container (max-width:16rem) {
-  .v39-team-comparison--compact .v39-gauges.versus { grid-template-columns:minmax(0,1fr); }
-}
-@media (max-width:779.98px), (orientation:portrait) {
-  .v39-two-panes.v39-team-comparison--compact { grid-template-rows:minmax(0,1fr) fit-content(50%); }
-}
+.v39-gacha-expedition .v39-team-comparison .v39-gauges.versus { row-gap:2px; }
+.v39-gacha-expedition .v39-team-comparison .v39-gauges.versus b { padding-block:1px; }
 .v39-duel-body:has(.v39-team-comparison){display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
 .v39-duel-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .v39-duel-slots>span{padding:6px;background:#162e37;border-radius:5px;overflow-wrap:anywhere}
