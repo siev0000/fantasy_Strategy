@@ -590,6 +590,31 @@ Figmaは共通ヘッダー・操作ボタンを再利用した編集可能な4�
 
 実装対象：既存の `v39-gacha-screen.js` / CSS、必要に応じ共通ヘルプ・確率表示・テスト。既存工程内のGBUI-14/16に関連付け、他画面や抽選・戦闘のゲームルールは変更しない。ビルド・非UIテストはCodex、実画面確認はユーザー。
 
+##### ガチャ結果と個別演出の設計引き渡し（2026-12-11）
+
+**決定済み・未実装**。ユーザー承認済み。 [共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#ガチャ結果個別獲得演出2026-12-11-決定済み未実装) を正本とする。旧結果・個別演出Figmaと旧SVGは比較用に保持する。参考は既存のR02/R03（結果グリッドと高レア立ち絵を分離）。新採用案は以下。
+
+| 画面 | Figma | GitHub構成図 |
+| --- | --- | --- |
+| 初回無料結果・縦持ち | [23:1045](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=23-1045) | [SVG](../references/assets/gacha-ui-wireframe-result-v2-starter-portrait.svg) |
+| 初回無料結果・横長 | [23:1106](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=23-1106) | [SVG](../references/assets/gacha-ui-wireframe-result-v2-starter-landscape.svg) |
+| 券複数結果・縦持ち | [23:1166](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=23-1166) | [SVG](../references/assets/gacha-ui-wireframe-result-v2-ticket-multi-portrait.svg) |
+| 券複数結果・横長 | [23:1225](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=23-1225) | [SVG](../references/assets/gacha-ui-wireframe-result-v2-ticket-multi-landscape.svg) |
+| 券単発結果・縦持ち | [23:1283](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=23-1283) | [SVG](../references/assets/gacha-ui-wireframe-result-v2-ticket-single-portrait.svg) |
+| 券単発結果・横長 | [23:1306](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=23-1306) | [SVG](../references/assets/gacha-ui-wireframe-result-v2-ticket-single-landscape.svg) |
+| 高レア演出（初回・券共通）・縦持ち | [23:1329](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=23-1329) | [SVG](../references/assets/gacha-ui-wireframe-result-v2-rare-portrait.svg) |
+| 高レア演出（初回・券共通）・横長 | [23:1346](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=23-1346) | [SVG](../references/assets/gacha-ui-wireframe-result-v2-rare-landscape.svg) |
+
+実装受入条件：初回6体の全結果と確定・引き直し・前結果復帰、券単発/複数で今回取得分を表示、狭幅2列・標準縦3列・十分な横幅6列の確認、長い名前/クラス、レア度と実Lvの一致、個別タップ/Escで次の1件・全スキップで残り全件、演出中の開始防止、元の抽選/消費/保存保護とフォーカスを回帰確認。GBUI-05/06/13の既存項目で追跡する。
+
+Figmaは8フレーム追加、共通ヘッダー・ボタンを再利用、立ち絵は差替枠、カードは共通構造の編集可能な設計例。直下の内容境界を確認済み。視覚確認、実素材の差し込み、採用案のプロトタイプ遷移、ゲーム実装、ビルド・テストは未実施。Figma原PNGの取得はエクスポートURL発行まで成功、実行環境のDNS解決不可により失敗。上記SVGは独自の構成図であり原PNGを置換登録したものではない。ブラウザでのゲーム実画面確認はユーザー。
+
+##### 編成変更と敵味方の能力比較（2026-12-11・追加検討）
+
+- ユーザー指示：編成変更の能力名・数値を大きく、上昇を緑・低下を赤、余った幅にゲージを追加。**2体の比較対象となる全ステータスの最大値を1個だけ求め、全項目で共通のゲージ尺度にする。** 項目ごとに最大値を決めない。ユーザー説明ではLv10のHP/攻撃などの最大は150前後だが、150を固定上限にしない。表示値・比較対象は現行データに従い、例示値を固定実装しない。
+- 現行 `renderV39ChangeComparison` は装備変更でも共有。編成変更の10項目は最大HP/最大AP/攻撃/防御/魔力/精神/命中/速度/SIZ/移動。項目の単位が異なることを考慮し、SIZ等も同一尺度で描くか数値のみとするかは具体案確認。欠損・未選択・全0・負値は別扱い。増減の符号/矢印も表示し、色のみに依存させない。文字16px、数値18px前後と左右ゲージの例は検討案。装備の負値・割合・性能の意味が異なる比較へ自動適用しない。
+- 探索の既存遭遇確認・対戦開始時にも敵味方の能力差を示す案。探索は `v39-gacha-exploration-dialog.js` の renderEncounter の編成データ、対戦は `v39-gacha-duel-lobby.js` の両者準備後の初期match frameを候補とする。対戦は準備中の敵編成を公開しない。既存遭遇の開始操作、通信・再接続・ターン・保存を維持する。先発対先発を初期表示、控え選択で任意個体比較する案をレビューする。具体配置・操作例・Figma・実装は未承認/未実施。編成総合戦力の新規計算式は作らない。
+
 ##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
 
 - 今後は Figma の編集可能なデザイン → ユーザーによる具体画面・操作例の承認 → PNG原書き出し（可能なら縦・横別）と画面別の実装説明をGitHubへ登録 → Codexの既存タスクで実装・非UI検証、の順とする。Figmaだけを実装参照元にしない。画像は見た目の参考、挙動は現行コード・現状仕様・共通UIルール・承認済み変更が優先。画像に例示された値や仮素材を固定実装しない。
