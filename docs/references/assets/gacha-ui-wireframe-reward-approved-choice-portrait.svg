@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="Noto Sans CJK JP,sans-serif"><title>報酬 縦持ち・勝ち抜き追加報酬</title><desc>採用構成図。画像・数値は仮表示。Figma原PNGではない。</desc>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#101b23" stroke="#101b23"/>
+<text x="12" y="33" font-size="14" text-anchor="start" fill="#edf3f5">3戦勝ち抜き</text>
+<rect x="338" y="8" width="40" height="40" rx="6" fill="#30434d" stroke="#526b77"/>
+<text x="358" y="33" font-size="14" text-anchor="middle" fill="#edf3f5">？</text>
+<rect x="12" y="55" width="366" height="66" rx="6" fill="#51482d" stroke="#c4af74"/>
+<text x="195" y="83" font-size="23" text-anchor="middle" fill="#f8df9f">勝ち抜き成功</text>
+<text x="195" y="109" font-size="12" text-anchor="middle" fill="#edf3f5">3 / 3戦 クリア</text>
+<rect x="12" y="130" width="366" height="184" rx="6" fill="#1c2c36" stroke="#526b77"/>
+<text x="24" y="155" font-size="14" text-anchor="start" fill="#edf3f5">獲得済み</text>
+<rect x="145" y="166" width="100" height="87" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="195" y="210" font-size="13" text-anchor="middle" fill="#edf3f5">立ち絵</text>
+<text x="195" y="282" font-size="16" text-anchor="middle" fill="#edf3f5">ストーンゴーレム Lv.10</text>
+<text x="12" y="349" font-size="16" text-anchor="start" fill="#edf3f5">追加報酬を1種類選択</text>
+<rect x="12" y="358" width="179" height="166" rx="6" fill="#354942" stroke="#c6dca8"/>
+<rect x="70.5" y="368" width="62" height="62" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="101.5" y="404" font-size="11" text-anchor="middle" fill="#edf3f5">画像</text>
+<text x="101.5" y="456" font-size="13" text-anchor="middle" fill="#edf3f5">ブラックプディング</text>
+<text x="101.5" y="481" font-size="12" text-anchor="middle" fill="#edf3f5">Lv.10 ×1</text>
+<text x="101.5" y="508" font-size="11" text-anchor="middle" fill="#edf3f5">選択中</text>
+<rect x="199" y="358" width="179" height="166" rx="6" fill="#293b45" stroke="#617987"/>
+<rect x="257.5" y="368" width="62" height="62" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="288.5" y="404" font-size="11" text-anchor="middle" fill="#edf3f5">画像</text>
+<text x="288.5" y="456" font-size="13" text-anchor="middle" fill="#edf3f5">ヴァンパイア</text>
+<text x="288.5" y="481" font-size="12" text-anchor="middle" fill="#edf3f5">Lv.10 ×1</text>
+<text x="288.5" y="508" font-size="11" text-anchor="middle" fill="#edf3f5">選択する</text>
+<rect x="12" y="534" width="179" height="166" rx="6" fill="#293b45" stroke="#617987"/>
+<rect x="70.5" y="544" width="62" height="62" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="101.5" y="580" font-size="11" text-anchor="middle" fill="#edf3f5">画像</text>
+<text x="101.5" y="632" font-size="13" text-anchor="middle" fill="#edf3f5">フェイ</text>
+<text x="101.5" y="657" font-size="12" text-anchor="middle" fill="#edf3f5">Lv.10 ×1</text>
+<text x="101.5" y="684" font-size="11" text-anchor="middle" fill="#edf3f5">選択する</text>
+<rect x="199" y="534" width="179" height="166" rx="6" fill="#293b45" stroke="#617987"/>
+<rect x="257.5" y="544" width="62" height="62" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="288.5" y="580" font-size="11" text-anchor="middle" fill="#edf3f5">条件未達</text>
+<text x="288.5" y="632" font-size="13" text-anchor="middle" fill="#edf3f5">ショゴスタイプ</text>
+<text x="288.5" y="657" font-size="12" text-anchor="middle" fill="#edf3f5">Lv.10 ×2</text>
+<text x="288.5" y="684" font-size="11" text-anchor="middle" fill="#edf3f5">異種族合体 2 / 4（例）</text>
+<rect x="12" y="788" width="366" height="44" rx="6" fill="#796136" stroke="#526b77"/>
+<text x="195" y="815" font-size="14" text-anchor="middle" fill="#edf3f5">選択した報酬を受け取る</text>
+</svg>

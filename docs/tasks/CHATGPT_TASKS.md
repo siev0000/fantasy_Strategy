@@ -460,7 +460,7 @@ K01〜K05の詳細と受入条件は[既存の追加修正5件](../ALL_TASKS_UNI
 - 期待・修正案：Escape・戻る・閉じるの段階を共通化し、最終確認の取消では素材の概要へ戻る。明示的な全体終了と、成立済み演出のスキップは表示も動作も区別。
 - 影響・検証：共用の通常合体・派生進化・ガチャ、ヘルプとキーボード。確認取消で素材とEXPの消費0、二重確定で1回、演出スキップ後も結果が参照できることを確認。[確認と実行](../../frontend/src/v39/unit/v39-fusion-modal.js#L489-L525)・[キー処理](../../frontend/src/v39/unit/v39-fusion-modal.js#L545-L555)
 
-**GBUI-12｜帰還・敗北時に入庫したものを追いにくい｜中｜改善提案**
+**GBUI-12｜帰還・敗北時に入庫したものを追いにくい｜中｜改訂設計確定・未実装**
 
 - 発生：券、装備、レシピを持ち帰る。または報酬を積んだ後に全滅。
 - 現在・原因：探索結果は累計の予定品を出すが味方の現HPや今回増分は表示しない。通常帰還は拠点の通知に券だけ、全滅で過去分が入庫しても通知は戦闘不能・EXP減少が主体。探索勝利時も「編成に戻る」と表示するが、実際は探索結果を開く。勝ち抜きは別の追加報酬選択。
@@ -759,6 +759,26 @@ Figmaは共通ヘルプ・設定・操作ボタンを再利用し、小型部隊
 - GBUI-08：戦場設定変更後に現在の可否・射程・経路・APを再評価、無効選択を解除。地形・時間帯・天候・通常反撃・接地調整の既存制約/チェックポイントを維持。通常反撃は共通設定であることを説明。
 - GBUI-15：再描画時は可能な範囲で同じ個体・タブ・スキル・操作にフォーカスとスクロールを復元、消滅/無効化時は安全な近傍へ。選択操作・戦闘演出中・相手手番・通信中・再接続・終了時の既存ロック維持。戦闘中断/次戦/報酬への既存遷移は維持、報酬画面の文言詳細はR15で扱う。
 - ビルド・非UIテストと関連する回帰検証をCodexで実施。見た目/操作/端末幅確認はユーザー担当。戦闘計算・保存形式・報酬付与・対戦プロトコル・データ変更なし。
+
+##### 戦闘結果・報酬の設計引き渡し（2026-12-11・決定済み・未実装）
+
+ユーザー承認：2026-12-11「OK次」。R15・GBUI-12、GBUI-01（保存保護）、GBUI-04（探索進行保護）と関連付け、重複タスクを作らない。現行確認コミット `b8b7b24cc959b497b9cf60d2f4dd50c5d195358d`。[正式UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#戦闘結果探索報酬の表示2026-12-11-決定済み未実装)。旧Figma 13:1936／13:1970は比較用。R15の参考出典は維持。Figmaは共通操作ボタン、ヘルプ、横型カードの部品を使用し、部隊結果・報酬カードのレイアウトは編集可能な仮枠。実装では既存共通ユニットカード・報酬アイコンを再利用。背景・画像・数値・報酬・条件進捗は例。原PNGではなくSVG構成図を登録。構造・寸法・フォント確認済み、視覚検証・実素材・実装未実施。
+
+| 画面 | Figma採用ノード | 寸法 | GitHub構成図 |
+| --- | --- | --- | --- |
+| 縦持ち・探索勝利 | [38:1797](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=38-1797) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-reward-approved-portrait.svg) |
+| 横長・探索勝利 | [38:1887](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=38-1887) | 1440×720 | [SVG](../references/assets/gacha-ui-wireframe-reward-approved-landscape.svg) |
+| 縦持ち・神域等攻略 | [38:1977](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=38-1977) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-reward-approved-shrine-portrait.svg) |
+| 縦持ち・全滅 | [38:2065](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=38-2065) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-reward-approved-defeat-portrait.svg) |
+| 縦持ち・帰還完了 | [38:2132](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=38-2132) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-reward-approved-return-portrait.svg) |
+| 縦持ち・勝ち抜き追加報酬 | [38:2205](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=38-2205) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-reward-approved-choice-portrait.svg) |
+
+**受入条件**
+- 探索勝利・神域/最終決戦・全滅・通常帰還・勝ち抜き・テストを区別。探索結果は `renderSearch`、既存の `expedition.finished` / `encounter` と `returnToBase`・`settleV39GachaExplorationBattle` を再利用。戦闘中断や未決着遭遇の帰還制限を変えない。縦横で部隊/報酬の独立スクロール・固定フッター、長い名称や0件・複数報酬でも確認できる。
+- `getV39GachaParty` は生存者のみを返すため、結果には `expedition.partyIds` とユニットID、終了チェックポイントを用いる。戦闘前・終了・帰還後の実データを比較し、EXP/Lv/HP/AP・戦闘不能と実際の回復/復活結果を示す。現行 `carryV39GachaExplorationUnits` は戦闘APを持ち越さないため終了時APと探索/帰還時APを混同しない。EXP獲得値等の履歴が復帰時に取得不能なら未確認を表示。必要な結果情報を既存確定処理から読み取り専用で取り出す。新規の永続化が必要なら保存互換性を確認し、別途設計を詰める。
+- 今回の報酬は `rollV39GachaExplorationLoot` の既存の一度の抽選結果、または確定前後の実差分を用いる。累計は `expedition.loot`。入庫済みは `bankV39GachaExplorationLoot` の実結果を参照。装備の品質・キー・個数・既知レシピ重複排除・報酬0件を回帰検証。敗北前までの累計は入庫、敗北戦の新規報酬なし、EXP減少・戦闘不能維持。通常帰還の自動復活ON/OFF・回復値・全滅との差を明示。保存エラー・再試行・再読込で二重適用なし。
+- 勝ち抜きは `onClear` で得た固定報酬と `pendingReward`、`getV39GachaClearRewardChoices` の現行可否/条件を表示。`chooseClearReward` の候補選択を表示のみとし、確定ボタン押下時に可否を再検査して `buildV39GachaClearRewardChoice` と既存 `claimPendingReward` に一回接続。選択変更/未選択/条件未達/連打/セーブ復帰・既存取消禁止・テストモードを回帰検証。固定報酬の二重取得なし。
+- 途中戦の次戦/拠点、中断・終了の既存遷移、対人戦は別設計。計算・報酬内容・保存形式・ゲーム進行を独自変更しない。ビルド・非UIテストはCodex、実画面・操作確認はユーザー。資料図の部隊カードにはHPを例示し、APは実装時に終了時の数値とラベルを追加する（実AP未取得時は断定しない）。
 
 ##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
 

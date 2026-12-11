@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="Noto Sans CJK JP,sans-serif"><title>報酬 縦持ち・探索勝利</title><desc>採用構成図。画像・数値は仮表示。Figma原PNGではない。</desc>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#101b23" stroke="#101b23"/>
+<text x="12" y="33" font-size="14" text-anchor="start" fill="#edf3f5">森林・深度3（例）</text>
+<rect x="338" y="8" width="40" height="40" rx="6" fill="#30434d" stroke="#526b77"/>
+<text x="358" y="33" font-size="14" text-anchor="middle" fill="#edf3f5">？</text>
+<rect x="12" y="55" width="366" height="66" rx="6" fill="#51482d" stroke="#c4af74"/>
+<text x="195" y="83" font-size="23" text-anchor="middle" fill="#f8df9f">VICTORY</text>
+<text x="195" y="109" font-size="12" text-anchor="middle" fill="#edf3f5">戦闘勝利</text>
+<rect x="12" y="130" width="366" height="265" rx="6" fill="#1c2c36" stroke="#526b77"/>
+<text x="22" y="151" font-size="15" text-anchor="start" fill="#edf3f5">部隊の戦闘結果</text>
+<text x="22" y="173" font-size="12" text-anchor="start" fill="#edf3f5">生存5 / 6体</text>
+<rect x="22" y="183" width="110" height="99" rx="6" fill="#293f48" stroke="#617987"/>
+<rect x="28" y="189" width="30" height="32" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="63" y="200" font-size="10" text-anchor="start" fill="#edf3f5">騎士</text>
+<text x="63" y="215" font-size="10" text-anchor="start" fill="#edf3f5">Lv.11</text>
+<text x="28" y="236" font-size="10" text-anchor="start" fill="#edf3f5">HP 240/800</text>
+<rect x="28" y="241" width="98" height="5" rx="2" fill="#4e5960" stroke="#4e5960"/>
+<rect x="28" y="241" width="29.4" height="5" rx="2" fill="#8bc7a1" stroke="#8bc7a1"/>
+<text x="77" y="266" font-size="11" text-anchor="middle" fill="#e8d69c">LEVEL UP</text>
+<rect x="140" y="183" width="110" height="99" rx="6" fill="#293f48" stroke="#617987"/>
+<rect x="146" y="189" width="30" height="32" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="181" y="200" font-size="10" text-anchor="start" fill="#edf3f5">魔術師</text>
+<text x="181" y="215" font-size="10" text-anchor="start" fill="#edf3f5">Lv.10</text>
+<text x="146" y="236" font-size="10" text-anchor="start" fill="#edf3f5">HP 560/800</text>
+<rect x="146" y="241" width="98" height="5" rx="2" fill="#4e5960" stroke="#4e5960"/>
+<rect x="146" y="241" width="68.6" height="5" rx="2" fill="#8bc7a1" stroke="#8bc7a1"/>
+<text x="195" y="266" font-size="11" text-anchor="middle" fill="#e8d69c">EXP +120</text>
+<rect x="258" y="183" width="110" height="99" rx="6" fill="#293f48" stroke="#617987"/>
+<rect x="264" y="189" width="30" height="32" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="299" y="200" font-size="10" text-anchor="start" fill="#edf3f5">狼</text>
+<text x="299" y="215" font-size="10" text-anchor="start" fill="#edf3f5">Lv.10</text>
+<text x="264" y="236" font-size="10" text-anchor="start" fill="#edf3f5">HP 480/800</text>
+<rect x="264" y="241" width="98" height="5" rx="2" fill="#4e5960" stroke="#4e5960"/>
+<rect x="264" y="241" width="58.8" height="5" rx="2" fill="#8bc7a1" stroke="#8bc7a1"/>
+<text x="313" y="266" font-size="11" text-anchor="middle" fill="#e8d69c">EXP +120</text>
+<rect x="22" y="288" width="110" height="99" rx="6" fill="#293f48" stroke="#617987"/>
+<rect x="28" y="294" width="30" height="32" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="63" y="305" font-size="10" text-anchor="start" fill="#edf3f5">神官</text>
+<text x="63" y="320" font-size="10" text-anchor="start" fill="#edf3f5">Lv.10</text>
+<text x="28" y="341" font-size="10" text-anchor="start" fill="#edf3f5">HP 720/800</text>
+<rect x="28" y="346" width="98" height="5" rx="2" fill="#4e5960" stroke="#4e5960"/>
+<rect x="28" y="346" width="88.2" height="5" rx="2" fill="#8bc7a1" stroke="#8bc7a1"/>
+<text x="77" y="371" font-size="11" text-anchor="middle" fill="#e8d69c">EXP +120</text>
+<rect x="140" y="288" width="110" height="99" rx="6" fill="#293f48" stroke="#617987"/>
+<rect x="146" y="294" width="30" height="32" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="181" y="305" font-size="10" text-anchor="start" fill="#edf3f5">弓兵</text>
+<text x="181" y="320" font-size="10" text-anchor="start" fill="#edf3f5">Lv.10</text>
+<text x="146" y="341" font-size="10" text-anchor="start" fill="#edf3f5">HP 350/800</text>
+<rect x="146" y="346" width="98" height="5" rx="2" fill="#4e5960" stroke="#4e5960"/>
+<rect x="146" y="346" width="42.875" height="5" rx="2" fill="#8bc7a1" stroke="#8bc7a1"/>
+<text x="195" y="371" font-size="11" text-anchor="middle" fill="#e8d69c">EXP +120</text>
+<rect x="258" y="288" width="110" height="99" rx="6" fill="#343139" stroke="#8c7777"/>
+<rect x="264" y="294" width="30" height="32" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="299" y="305" font-size="10" text-anchor="start" fill="#edf3f5">戦士</text>
+<text x="299" y="320" font-size="10" text-anchor="start" fill="#edf3f5">Lv.10</text>
+<text x="264" y="341" font-size="10" text-anchor="start" fill="#edf3f5">HP 0 / 800</text>
+<rect x="264" y="346" width="98" height="5" rx="2" fill="#4e5960" stroke="#4e5960"/>
+<text x="313" y="371" font-size="11" text-anchor="middle" fill="#efb5ae">戦闘不能</text>
+<rect x="12" y="403" width="366" height="371" rx="6" fill="#1c2c36" stroke="#526b77"/>
+<text x="22" y="428" font-size="15" text-anchor="start" fill="#edf3f5">今回の獲得報酬</text>
+<text x="22" y="449" font-size="11" text-anchor="start" fill="#dacc9e">帰還時に確定</text>
+<rect x="22" y="457" width="110" height="86" rx="6" fill="#293b45" stroke="#526b77"/>
+<rect x="57" y="463" width="40" height="31" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="77" y="485" font-size="15" text-anchor="middle" fill="#edf3f5">券</text>
+<text x="77" y="512" font-size="11" text-anchor="middle" fill="#edf3f5">チケット</text>
+<text x="77" y="533" font-size="12" text-anchor="middle" fill="#edf3f5">×3</text>
+<rect x="140" y="457" width="110" height="86" rx="6" fill="#293b45" stroke="#526b77"/>
+<rect x="175" y="463" width="40" height="31" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="195" y="485" font-size="15" text-anchor="middle" fill="#edf3f5">装</text>
+<text x="195" y="512" font-size="11" text-anchor="middle" fill="#edf3f5">鉄の剣</text>
+<text x="195" y="533" font-size="12" text-anchor="middle" fill="#edf3f5">×1</text>
+<rect x="258" y="457" width="110" height="86" rx="6" fill="#293b45" stroke="#526b77"/>
+<rect x="293" y="463" width="40" height="31" rx="6" fill="#465c68" stroke="#526b77"/>
+<text x="313" y="485" font-size="15" text-anchor="middle" fill="#edf3f5">書</text>
+<text x="313" y="512" font-size="11" text-anchor="middle" fill="#edf3f5">合成情報</text>
+<text x="313" y="533" font-size="12" text-anchor="middle" fill="#edf3f5">×1</text>
+<text x="22" y="571" font-size="15" text-anchor="start" fill="#edf3f5">持ち帰り予定（累計）</text>
+<rect x="22" y="583" width="346" height="38" rx="6" fill="#293b45" stroke="#526b77"/>
+<text x="30" y="607" font-size="13" text-anchor="start" fill="#edf3f5">チケット　8枚</text>
+<rect x="22" y="625" width="346" height="38" rx="6" fill="#293b45" stroke="#526b77"/>
+<text x="30" y="649" font-size="13" text-anchor="start" fill="#edf3f5">装備　3個</text>
+<rect x="22" y="667" width="346" height="38" rx="6" fill="#293b45" stroke="#526b77"/>
+<text x="30" y="691" font-size="13" text-anchor="start" fill="#edf3f5">合成情報　2件</text>
+<text x="22" y="730" font-size="11" text-anchor="start" fill="#e8c4a6">戦闘不能者が1体います</text>
+<rect x="12" y="788" width="179" height="44" rx="6" fill="#30434d" stroke="#526b77"/>
+<text x="101.5" y="815" font-size="14" text-anchor="middle" fill="#edf3f5">拠点へ帰還</text>
+<rect x="199" y="788" width="179" height="44" rx="6" fill="#796136" stroke="#526b77"/>
+<text x="288.5" y="815" font-size="14" text-anchor="middle" fill="#edf3f5">探索を続ける</text>
+</svg>
