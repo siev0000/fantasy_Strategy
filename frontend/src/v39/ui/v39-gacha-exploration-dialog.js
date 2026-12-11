@@ -2,6 +2,7 @@ import {EQUIPMENT_SLOT_KEYS} from "../../constants/unitCommon.js";
 import {canEditPartySlot,abilityKeys} from "../../lib/v39-gacha-presentation.js";
 import {abilityGauges,teamComparison,selectComparison} from "./v39-gacha-comparison.js";
 import {renderV39UnitAbility,renderV39DetailTabs,renderV39UnitEquipment,renderV39UnitGrowth} from "../unit/v39-unit-detail.js";
+import {renderV39UnitHeading} from "../unit/v39-unit-heading.js";
 import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
 import {escapeHtml as esc} from "../../lib/escape-html.js";
 import {createV39GachaEncounter,equipV39GachaExplorationReward,previewV39GachaExplorationEquipment,getV39GachaExplorationRecipes,getV39GachaParty,
@@ -60,8 +61,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     const content=detailTab==="equipment"?renderV39UnitEquipment(unit)+`<button data-action="party-equipment"${disabled(locked||dead(unit))}>装備変更</button>`
       :detailTab==="growth"?renderV39UnitGrowth(unit)
       :detailTab==="skills"?`<div class="technique-list">${renderV39UnitSkills(unit,{...display,expandedName:skillName})}</div>`
-      :renderV39UnitAbility(unit,{...display,statusMarkup:abilityGauges(unit)});
-    return `<header>${renderV39UnitCard(unit,{portrait:true,snapshot:true,interactive:false,collapseUnselected:false,position:[unit.className,unit.gachaRarity?"★"+unit.gachaRarity:"合体"].filter(Boolean).join(" · ")})}
+      :renderV39UnitAbility(unit,display);
+    return `<header>${renderV39UnitHeading(unit,{state:null})}
       <button data-edit-slot="${index}"${disabled(locked)}>変更</button></header>
       ${renderV39DetailTabs([["status","能力"],["skills","スキル"],["equipment","装備"],["growth","成長"]],detailTab,"data-party-detail")}
       <div class="v39-party-tab-content">${content}</div>`;
