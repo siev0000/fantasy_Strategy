@@ -52,7 +52,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
   let viewedId="",detailTab="status",skillName="",stockSelection="",savedFilters,ownerId=initialUnitId,fromParty=false;
   if(ownerId)lootTab="equipped";
   function renderEncounter(encounter){
-    return teamComparison([party(),encounter.enemies],comparison,`${encounter.region} · 深度${encounter.depth} · ${encounter.label}`);
+    return teamComparison([party(),encounter.enemies],comparison,`${encounter.region} · 深度${encounter.depth} · ${encounter.label}`,{compact:true});
   }
   function partyDetail(unit,index,locked){
     if(!unit)return "<p>空き枠からユニットを追加してください。</p>";
