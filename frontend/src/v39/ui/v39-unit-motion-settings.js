@@ -18,6 +18,7 @@ export const v39UnitMotionSettingsMarkup=`
   <div data-unit-motion-steps></div>
   <button type="button" data-unit-motion-add>＋ 動きをつなぐ</button>
   <label><input type="checkbox" data-unit-motion-repeat> 攻撃回数分くり返す</label>
+  <label><input type="checkbox" data-unit-motion-trail> 残像を表示する</label>
   <label class="v39-effect-setting-row" data-unit-motion-count-row hidden>プレビュー回数<input type="number" min="1" max="100" value="2" data-unit-motion-count></label>
   <label class="v39-effect-setting-row">タイミング<select data-unit-motion-value="phase">${options(Object.entries(V39_UNIT_MOTION_PHASES))}</select></label>
   ${Object.entries(V39_UNIT_MOTION_FIELDS).map(([key,{label,min,max,step}])=>`
@@ -92,6 +93,8 @@ export function refreshMotionControls(panel){
   });
   find(panel,"add").disabled=motion.sequence.length>=7||motion.preset==="none";
   find(panel,"repeat").checked=motion.repeat;
+  find(panel,"trail").checked=motion.trail;
+  for(const name of ["trailCount","trailOpacity","trailInterval"])find(panel,"field="+name).hidden=!motion.trail;
   find(panel,"count-row").hidden=!motion.repeat;
   for(const name of ["windup","rush"])find(panel,"field="+name).hidden=action!=="charge"||!usesChargeTravel(motion);
 }
@@ -133,6 +136,7 @@ export function installV39UnitMotionControls(panel,stopPreview,report){
     if(field)current[field]=target.value===""?current[field]:target.value;
     else if(target.dataset.motionStep!==undefined)current.sequence[Number(target.dataset.motionStep)]=target.value;
     else if(target===find(panel,"repeat"))current.repeat=target.checked;
+    else if(target===find(panel,"trail"))current.trail=target.checked;
     else return render();
     save(current);
   });
@@ -152,7 +156,7 @@ export function createV39UnitMotionPreview(stage,geometry,{action,motion},impact
   let impactShown=false;
   const playPhase=phase=>previews.filter(item=>item.phase===phase).map(item=>{
     const node=item.actor==="attacker"?attack:target;
-    return playV39DomUnitMotion(node,buildV39UnitMotionFrames(item,vector,tileSize),item.duration,{preview:true})?.finished.catch(()=>{});
+    return playV39DomUnitMotion(node,buildV39UnitMotionFrames(item,vector,tileSize),item.duration,{preview:true,motion:item})?.finished.catch(()=>{});
   });
   const impact=()=>{
     if(impactShown)return;
@@ -183,7 +187,7 @@ export function createV39UnitMotionPreview(stage,geometry,{action,motion},impact
           return {...frame,offset:frame.offset*travelTime/total,x:vector.x*fraction,y:y+vector.y*fraction};
         });
         frames.push({...frames.at(-1),offset:(travelTime+impactDelay)/total},{offset:1,x:0,y:0,angle:0});
-        const animation=playV39DomUnitMotion(attack,frames,total,{preview:true});
+        const animation=playV39DomUnitMotion(attack,frames,total,{preview:true,motion});
         if(animation)await Promise.race([animation.finished.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,travelTime))]);
       }
       await Promise.all(playPhase("prepare"));

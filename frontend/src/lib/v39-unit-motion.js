@@ -44,7 +44,10 @@ const presets = {
   emerge:{label:"地中から出現",poses:[[0,0,0],[.16,0,-1,0,.7,0],[.33,0,-1,0,.7,0],[.55,0,1.4,0,1.05,1],[.78,0,0],[1,0,0]]},
   flicker:{label:"明滅",poses:[[0,0,0],[.2,0,0,0,1,.35],[.4,0,0],[.6,0,0,0,1,.35],[.8,0,0],[1,0,0]]},
   tremor:{label:"痙攣",poses:[[0,0,0],[.1,0,.08,6],[.2,0,-.08,-5],[.3,0,.06,5],[.4,0,-.06,-4],[.5,0,.04,4],[.6,0,-.04,-3],[.7,0,.02,2],[.8,0,-.02,-1],[1,0,0]]},
-  knockdownRecover:{label:"転倒・復帰",poses:[[0,0,0],[.22,0,-.5,85],[.38,0,-.55,90],[.65,0,-.55,90],[.88,0,0,0],[1,0,0]]}
+  knockdownRecover:{label:"転倒・復帰",poses:[[0,0,0],[.22,0,-.5,85],[.38,0,-.55,90],[.65,0,-.55,90],[.88,0,0,0],[1,0,0]]},
+  stretch:{label:"伸び縮み",poses:[[0,0,0],[.25,0,.15,0,1,1,.72,1.35],[.6,0,-.12,0,1,1,1.25,.75],[1,0,0]]},
+  squash:{label:"押し潰し",poses:[[0,0,0],[.32,0,-.25,0,1,1,1.4,.55],[.55,0,-.25,0,1,1,1.4,.55],[.8,0,.15,0,1,1,.88,1.18],[1,0,0]]},
+  splitMerge:{label:"分裂・合体",poses:[[0,0,0],[.25,0,0,0,.9,1,.9,.9,1],[.65,0,0,0,.9,1,.9,.9,1],[1,0,0]]}
 };
 
 export const V39_UNIT_MOTION_PRESETS=Object.entries(presets).map(([id,{label}])=>({id,label}));
@@ -56,7 +59,12 @@ export const V39_UNIT_MOTION_FIELDS={
   height:{label:"跳ね・沈み（マスの%）",min:0,max:100,step:1},
   duration:{label:"動作時間（ms）",min:50,max:900,step:10},
   windup:{label:"突撃の構え（ms）",min:0,max:500,step:10},
-  rush:{label:"突撃の移動時間（ms）",min:80,max:900,step:10}
+  rush:{label:"突撃の移動時間（ms）",min:80,max:900,step:10},
+  stretchX:{label:"横変形（%）",min:50,max:160,step:5},
+  stretchY:{label:"縦変形（%）",min:50,max:160,step:5},
+  trailCount:{label:"残像数",min:1,max:8,step:1},
+  trailOpacity:{label:"残像の不透明度（%）",min:10,max:100,step:5},
+  trailInterval:{label:"残像間隔（ms）",min:10,max:100,step:10}
 };
 const definitions={
   melee:["近接武器","lunge","release","attacker",35,21,310],
@@ -75,7 +83,7 @@ const definitions={
 };
 export const V39_UNIT_MOTION_ACTIONS=Object.fromEntries(Object.entries(definitions).map(([id,[label]])=>[id,label]));
 const defaults=Object.fromEntries(Object.entries(definitions).map(([id,[,preset,phase,actor,distance,height,duration]])=>[
-  id,{preset,phase,actor,distance,height,duration,windup:120,rush:220}
+  id,{preset,phase,actor,distance,height,duration,windup:120,rush:220,stretchX:100,stretchY:100,trailCount:4,trailOpacity:45,trailInterval:40}
 ]));
 const bodyMethods=new Set(["角","牙","爪","尾","翼","針","肉体","素手","装甲"]);
 let saved;
@@ -101,6 +109,7 @@ export function getV39UnitMotion(action,key=action) {
   }
   motion.sequence=Array.isArray(raw.sequence)?raw.sequence.filter(validPreset).slice(0,7):[];
   motion.repeat=raw.repeat===true;
+  motion.trail=raw.trail===true;
   return motion;
 }
 
@@ -178,15 +187,21 @@ export function buildV39UnitMotionFrames(motion, vector, tileSize) {
   for(let i=0;i<length;i++){
     const id=steps[i%steps.length];
     const poses=presets[id].poses;
-    for(const [t,x,y,angle=0,scale=1,alpha=1] of poses){
+    for(const [t,x,y,angle=0,scale=1,alpha=1,sx=scale,sy=scale,split=0] of poses){
       if(i&&t===0){
         if(["spin","somersault","multiSpin","invertedHold"].includes(steps[(i-1)%steps.length]))frames.push({offset:i/length,x:0,y:0,angle:0,scale:1,alpha:1});
         continue;
       }
       const reset=i<length-1&&t===1;
       const rotation=angle*(dx<0?-1:1)*(["windupStrike","stagger"].includes(id)?motion.distance/25:1);
-      frames.push({offset:(i+t)/length,x:reset?0:x*distance*dx,y:reset?0:x*distance*dy-y*height,
-        angle:reset&&id==="fall"?0:rotation,scale:reset?1:scale,alpha:reset?1:alpha});
+      const frame={offset:(i+t)/length,x:reset?0:x*distance*dx,y:reset?0:x*distance*dy-y*height,
+        angle:reset&&id==="fall"?0:rotation,scale:reset?1:scale,alpha:reset?1:alpha};
+      const envelope=t===0||t===1?0:Math.sin(Math.PI*t);
+      const scaleX=reset?1:sx*(1+((motion.stretchX??100)/100-1)*envelope);
+      const scaleY=reset?1:sy*(1+((motion.stretchY??100)/100-1)*envelope);
+      if(scaleX!==frame.scale||scaleY!==frame.scale){frame.scaleX=scaleX;frame.scaleY=scaleY;}
+      if(split&&!reset){frame.splitDistance=split*tileSize*.35;frame.splitAlpha=split*.8;}
+      frames.push(frame);
     }
   }
   return frames;
@@ -204,62 +219,189 @@ export function buildV39ChargeTravelFrames(offsets,motion,tileSize) {
   ];
 }
 
-const playingDom=new WeakMap();
-export function stopV39DomUnitMotion(node) {
-  if(node)playingDom.get(node)?.cancel();
+// Overlay frames are visual-only and never extend the main motion's completion promise.
+function axis(frame,key){return frame[key]??frame.scale??1;}
+export function sampleV39UnitMotionFrame(frames,progress){
+  const index=frames.findIndex(frame=>frame.offset>=progress);
+  const to=frames[index<0?frames.length-1:index],from=frames[Math.max(0,index-1)]??to;
+  const ratio=index<0||to.offset===from.offset?1:Math.max(0,Math.min(1,(progress-from.offset)/(to.offset-from.offset)));
+  const lerp=(a,b)=>a+(b-a)*ratio;
+  return {x:lerp(from.x,to.x),y:lerp(from.y,to.y),angle:lerp(from.angle,to.angle),
+    scaleX:lerp(axis(from,"scaleX"),axis(to,"scaleX")),scaleY:lerp(axis(from,"scaleY"),axis(to,"scaleY")),
+    alpha:lerp(from.alpha??1,to.alpha??1)};
 }
-export function playV39DomUnitMotion(node,frames,duration,{preview=false}={}) {
+function bounded(value,fallback,min,max){
+  return value==null||!Number.isFinite(Number(value))?fallback:Math.max(min,Math.min(max,Math.round(Number(value))));
+}
+export function buildV39UnitOverlayTracks(frames,duration,motion={}){
+  if(!frames.length||!(duration>0))return [];
+  const tracks=[];
+  if(motion.trail===true){
+    const count=bounded(motion.trailCount,4,1,8),opacity=bounded(motion.trailOpacity,45,10,100)/100;
+    const interval=bounded(motion.trailInterval,40,10,100);
+    for(let i=count;i>=1;i--){
+      const delay=i*interval,fade=interval*2,total=duration+delay+fade;
+      const strength=opacity*(count-i+1)/count;
+      // Each track reproduces an earlier pose, including scale, rotation and transparency.
+      const shifted=frames.map(frame=>({...frame,offset:(delay+frame.offset*duration)/total,alpha:(frame.alpha??1)*strength}));
+      tracks.push({duration:total,frames:[{...shifted[0],offset:0,alpha:0},{...shifted[0],alpha:0},...shifted,{...shifted.at(-1),offset:1,alpha:0}]});
+    }
+  }
+  if(frames.some(frame=>frame.splitDistance)){
+    for(const sign of [-1,1]){
+      tracks.push({duration,frames:frames.map(frame=>({...frame,x:frame.x+sign*(frame.splitDistance??0),alpha:(frame.alpha??1)*(frame.splitAlpha??0)}))});
+    }
+  }
+  return tracks;
+}
+function domFrames(frames,baseAlpha=1){
+  return frames.map(frame=>{
+    const {offset,x,y,angle,easing,alpha=1}=frame;
+    const sx=axis(frame,"scaleX"),sy=axis(frame,"scaleY");
+    return {offset,translate:`${x}px ${y}px`,rotate:`${angle}deg`,scale:sx===sy?String(sx):`${sx} ${sy}`,opacity:alpha*baseAlpha,easing};
+  });
+}
+// Copy artwork only; no interactive elements, data attributes, or IDs.
+function createDomGhost(node){
+  const parent=node.parentElement,doc=node.ownerDocument;
+  if(!parent||!doc?.createElement||!globalThis.getComputedStyle)return null;
+  const style=globalThis.getComputedStyle(node),isImage=node.tagName==="IMG";
+  const art=isImage?node:node.firstElementChild;
+  if(!art)return null;
+  const artStyle=globalThis.getComputedStyle(art);
+  const ghost=doc.createElement("div"),image=doc.createElement("div");
+  ghost.setAttribute("aria-hidden","true");
+  ghost.inert=true;
+  Object.assign(ghost.style,{position:"absolute",pointerEvents:"none",left:style.left,right:style.right,top:style.top,bottom:style.bottom,
+    width:style.width,height:style.height,transform:style.transform,transformOrigin:style.transformOrigin,
+    zIndex:style.zIndex,opacity:"0"});
+  Object.assign(image.style,{position:"absolute",inset:"0",pointerEvents:"none",backgroundRepeat:"no-repeat",
+    backgroundImage:isImage?'url("'+(node.currentSrc||node.src)+'")':artStyle.backgroundImage,
+    backgroundSize:isImage?"contain":artStyle.backgroundSize,backgroundPosition:isImage?"center":artStyle.backgroundPosition,
+    transform:isImage?"none":artStyle.transform,scale:isImage?"none":artStyle.scale,transformOrigin:artStyle.transformOrigin});
+  ghost.append(image);
+  parent.insertBefore(ghost,node);
+  return {ghost,alpha:Number.isFinite(Number(style.opacity))?Number(style.opacity):1};
+}
+const playingDom=new WeakMap(),domOverlays=new WeakMap();
+function clearDomOverlays(node){domOverlays.get(node)?.();}
+export function stopV39DomUnitMotion(node){
+  if(node){playingDom.get(node)?.cancel();clearDomOverlays(node);}
+}
+function playDomOverlays(node,tracks){
+  if(!tracks.length)return;
+  const running=[];
+  let remaining=0;
+  const clear=()=>{
+    if(domOverlays.get(node)===clear)domOverlays.delete(node);
+    for(const {ghost,animation} of running){animation?.cancel();ghost.remove();}
+    running.length=0;
+  };
+  domOverlays.set(node,clear);
+  try{
+    for(const track of tracks){
+      const entry=createDomGhost(node);
+      if(!entry)continue;
+      const {ghost,alpha}=entry,item={ghost,animation:null};
+      running.push(item);
+      const animation=ghost.animate(domFrames(track.frames,alpha),{duration:track.duration});
+      item.animation=animation;remaining++;
+      animation.finished.catch(()=>{}).finally(()=>{
+        ghost.remove();
+        if(--remaining===0&&domOverlays.get(node)===clear)domOverlays.delete(node);
+      });
+    }
+  }catch{clear();}
+  if(!remaining)clear();
+}
+export function playV39DomUnitMotion(node,frames,duration,{preview=false,motion={}}={}){
   if(!node?.animate||!frames.length||(!preview&&globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches))return null;
   stopV39DomUnitMotion(node);
-  const animation=node.animate(frames.map(({offset,x,y,angle,easing,scale=1,alpha=1})=>({
-    offset,translate:`${x}px ${y}px`,rotate:`${angle}deg`,scale:String(scale),opacity:alpha,easing
-  })),{duration});
+  playDomOverlays(node,buildV39UnitOverlayTracks(frames,duration,motion));
+  let animation;
+  try{animation=node.animate(domFrames(frames),{duration});}catch(error){clearDomOverlays(node);throw error;}
   playingDom.set(node,animation);
-  animation.finished.catch(()=>{}).finally(()=>{if(playingDom.get(node)===animation)playingDom.delete(node);});
+  animation.finished.catch(()=>{if(playingDom.get(node)===animation)clearDomOverlays(node);}).finally(()=>{
+    if(playingDom.get(node)===animation)playingDom.delete(node);
+  });
   return animation;
 }
-
-const playingPhaser=new WeakMap();
-export function playV39PhaserUnitMotion(marker,frames,duration) {
-  const node=marker?.list?.find(child=>child.type==="Image"||child.type==="Sprite")??marker;
+const playingPhaser=new WeakMap(),phaserOverlays=new WeakMap();
+function createPhaserGhost(node){
+  const scene=node.scene;
+  if(!scene?.add?.image||!node.texture)return null;
+  const ghost=scene.add.image(node.x,node.y,node.texture.key,node.frame?.name);
+  try{
+    ghost.v39MotionGhost=true;
+    ghost.setOrigin(node.originX,node.originY);
+    ghost.setFlip(node.flipX,node.flipY);
+    if(node.isTinted)ghost.setTint(node.tintTopLeft,node.tintTopRight,node.tintBottomLeft,node.tintBottomRight);
+    ghost.setAlpha(0);
+    if(node.parentContainer)node.parentContainer.addAt(ghost,node.parentContainer.getIndex(node)+1);
+    else ghost.setDepth(node.depth);
+    return ghost;
+  }catch{ghost.destroy();return null;}
+}
+function playPhaserOverlays(node,tracks,base){
+  if(!tracks.length)return null;
+  const scene=node.scene,items=[];
+  let tween;
+  const clear=()=>{
+    if(phaserOverlays.get(node)!==clear)return;
+    phaserOverlays.delete(node);
+    scene.events?.off("sleep",clear);scene.events?.off("shutdown",clear);node.off?.("destroy",clear);
+    tween?.stop();
+    for(const {ghost} of items)if(ghost.scene)ghost.destroy();
+  };
+  phaserOverlays.set(node,clear);
+  scene.events?.once("sleep",clear);scene.events?.once("shutdown",clear);node.once?.("destroy",clear);
+  try{
+    for(const track of tracks){const ghost=createPhaserGhost(node);if(ghost)items.push({ghost,track});}
+    if(!items.length){clear();return null;}
+    const total=Math.max(...items.map(({track})=>track.duration));
+    tween=scene.tweens.addCounter({from:0,to:total,duration:total,onComplete:clear,onStop:clear,onUpdate(active){
+      if(!node.scene){clear();return;}
+      const elapsed=active.getValue();
+      for(const {ghost,track} of items){
+        if(!ghost.scene)continue;
+        const frame=sampleV39UnitMotionFrame(track.frames,Math.min(1,elapsed/track.duration));
+        ghost.setPosition(base.x+frame.x,base.y+frame.y);
+        ghost.setAngle(base.angle+frame.angle);
+        ghost.setScale(base.scaleX*frame.scaleX,base.scaleY*frame.scaleY);
+        ghost.setAlpha(base.alpha*frame.alpha);
+      }
+    }});
+  }catch{clear();}
+  return clear;
+}
+export function playV39PhaserUnitMotion(marker,frames,duration,{motion={}}={}){
+  const node=marker?.list?.find(child=>!child.v39MotionGhost&&(child.type==="Image"||child.type==="Sprite"))??marker;
   const scene=node?.scene;
   if(!scene?.tweens||!frames.length||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)return null;
-  playingPhaser.get(node)?.();
-  const x=node.x,y=node.y,angle=node.angle;
-  const {scaleX,scaleY,alpha}=node;
-  let tween,settle;
+  playingPhaser.get(node)?.();phaserOverlays.get(node)?.();
+  const x=node.x,y=node.y,angle=node.angle,{scaleX,scaleY,alpha}=node;
+  let tween,settle,clearOverlay;
   const done=new Promise(resolve=>{settle=resolve;});
   const finish=()=>{
-    if(playingPhaser.get(node)!==finish)return;
+    if(playingPhaser.get(node)!==cancel)return;
     playingPhaser.delete(node);
-    scene.events?.off("sleep",finish);
-    scene.events?.off("shutdown",finish);
-    node.off?.("destroy",finish);
-    tween?.stop();
-    if(node.scene){
-      node.setPosition(x,y);
-      node.setAngle(angle);
-      node.setScale(scaleX,scaleY);
-      node.setAlpha(alpha);
-    }
+    scene.events?.off("sleep",cancel);scene.events?.off("shutdown",cancel);node.off?.("destroy",cancel);
+    if(node.scene){node.setPosition(x,y);node.setAngle(angle);node.setScale(scaleX,scaleY);node.setAlpha(alpha);}
     settle();
   };
-  playingPhaser.set(node,finish);
-  scene.events?.once("sleep",finish);
-  scene.events?.once("shutdown",finish);
-  node.once?.("destroy",finish);
-  tween=scene.tweens.addCounter({from:0,to:1,duration,onComplete:finish,onStop:finish,onUpdate(active){
-    if(!node.scene){finish();return;}
-    const progress=active.getValue();
-    const index=frames.findIndex(frame=>frame.offset>=progress);
-    if(index<1)return;
-    const from=frames[index-1],to=frames[index];
-    const ratio=(progress-from.offset)/(to.offset-from.offset);
-    node.setPosition(x+from.x+(to.x-from.x)*ratio,y+from.y+(to.y-from.y)*ratio);
-    node.setAngle(angle+from.angle+(to.angle-from.angle)*ratio);
-    const scale=from.scale+(to.scale-from.scale)*ratio;
-    node.setScale(scaleX*scale,scaleY*scale);
-    node.setAlpha(alpha*(from.alpha+(to.alpha-from.alpha)*ratio));
+  const cancel=()=>{
+    clearOverlay?.();
+    if(playingPhaser.get(node)!==cancel)return;
+    finish();tween?.stop();
+  };
+  playingPhaser.set(node,cancel);
+  scene.events?.once("sleep",cancel);scene.events?.once("shutdown",cancel);node.once?.("destroy",cancel);
+  clearOverlay=playPhaserOverlays(node,buildV39UnitOverlayTracks(frames,duration,motion),{x,y,angle,scaleX,scaleY,alpha});
+  tween=scene.tweens.addCounter({from:0,to:1,duration,onComplete:finish,onStop:cancel,onUpdate(active){
+    if(!node.scene){cancel();return;}
+    const frame=sampleV39UnitMotionFrame(frames,active.getValue());
+    node.setPosition(x+frame.x,y+frame.y);node.setAngle(angle+frame.angle);
+    node.setScale(scaleX*frame.scaleX,scaleY*frame.scaleY);node.setAlpha(alpha*frame.alpha);
   }});
-  return {finished:done,cancel:finish};
+  return {finished:done,cancel};
 }

@@ -330,7 +330,7 @@ export async function playV39MapEffect(request = {}, context) {
       (id===request.attacker?.id&&request.hideAttackerMotion))return null;
     if(context)return context.playUnitMotion?.(id,motion,direction);
     const marker=window.getV39MapEntityMarker?.(id);
-    return playV39PhaserUnitMotion(marker,buildV39UnitMotionFrames(motion,direction,HEX_TILE_CONFIG.width),motion.duration);
+    return playV39PhaserUnitMotion(marker,buildV39UnitMotionFrames(motion,direction,HEX_TILE_CONFIG.width),motion.duration,{motion});
   };
   function playPhase(phase){
     const motions=[];

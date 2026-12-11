@@ -33,3 +33,42 @@ for(const preset of ["hoverHold","invertedHold"])check(build({...baseMotion,pres
 return assertions;
 }
 console.log("Special unit motion checks passed:",run(api));
+
+
+function runStage2(api){
+ const {getV39UnitMotion:get,buildV39UnitMotionFrames:build,buildV39UnitOverlayTracks:overlay,sampleV39UnitMotionFrame:sample,validateUnitMotions:validate}=api;
+ let n=0;const check=(ok,m)=>{n++;if(!ok)throw Error(m);};
+ const m=get("melee"),v={x:1,y:0},f=build(m,v,100);
+ check(!m.trail&&m.trailCount===4&&m.trailOpacity===45&&m.trailInterval===40,"default trail off");
+ check(overlay(f,300,m).length===0,"off no overlay");
+ for(const preset of ["stretch","squash","splitMerge"]){
+  const p={...m,preset},frames=build(p,v,100);
+  validate({"skill:test":p});
+  check(frames.at(-1).scale===1&&frames.at(-1).alpha===1&&frames.at(-1).x===0&&frames.at(-1).y===0,"neutral "+preset);
+  check(frames.every(k=>Object.values(k).every(Number.isFinite)),"finite "+preset);
+  if(preset!=="splitMerge")check(frames.some(k=>k.scaleX!==undefined&&k.scaleX!==k.scaleY),"independent scale");
+  else{
+   const t=overlay(frames,300,p);
+   check(t.length===2&&t[0].frames.some(k=>k.x<0)&&t[1].frames.some(k=>k.x>0),"two split images");
+   check(t.every(k=>k.frames[0].alpha===0&&k.frames.at(-1).alpha===0),"split hidden endpoints");
+  }
+ }
+ const deformed=build({...m,stretchX:140,stretchY:65},v,100);
+ check(deformed.some(k=>k.scaleX>1&&k.scaleY<1),"overlay deformation");
+ check(deformed[0].scale===1&&deformed.at(-1).scale===1,"deformation resets");
+ const chain=build({...m,preset:"multiSpin",sequence:["squash","splitMerge"],repeat:true,count:3},v,100);
+ for(const count of [1,4,8,99]){
+  const t=overlay(chain,400,{trail:true,trailCount:count,trailOpacity:45,trailInterval:40});
+  check(t.length===Math.min(8,count)+2,"bounded trail + split");
+  check(t.every(k=>k.frames[0].alpha===0&&k.frames.at(-1).alpha===0),"transparent endpoints");
+  check(t.every(k=>k.frames.every((p,i,a)=>!i||p.offset>=a[i-1].offset)),"monotonic tracks");
+  check(t.every(k=>[0,.1,.25,.5,.8,1].every(p=>Object.values(sample(k.frames,p)).every(Number.isFinite))),"finite interpolation");
+  check(t[0].duration>400,"fade after main");
+ }
+ const ghost=overlay(f,300,{trail:true,trailCount:4,trailOpacity:45,trailInterval:40});
+ check(Math.max(...ghost[0].frames.map(k=>k.alpha))<Math.max(...ghost[3].frames.map(k=>k.alpha)),"old ghost more transparent");
+ check(overlay([],300,{trail:true}).length===0,"none no overlay");
+ return n;
+}
+
+console.log("Stage 2 unit motion checks passed:",runStage2(api));
