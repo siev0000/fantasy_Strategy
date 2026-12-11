@@ -1,3 +1,26 @@
+【2026-12-11 JST：ガチャ実機指摘の追加修正・未完了作業の引き継ぎ（最新・優先）】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。
+引き継ぎ更新直前HEAD 952088defcb8f4be0fb2bc19b191dd3a4abf523a。Codexローカルの未コミット・未push、配信状態は未確認。mainマージなし。以下の最新ユーザー承認事項は過去の設計・Figma・SVG・旧引き継ぎより優先。今回は引き継ぎファイルのみ変更。
+
+■ 確定仕様・GitHubコード反映済み（最新差分の実行確認は未実施）
+1. 戦闘下段の横一列一覧は見切れが生じるため撤回。フィールド戦闘同様の左縦一覧40%・右詳細60%を維持、双方独立スクロール。戦場/操作の縦上下・横左右は維持。CSS 826c5ff、スクロール復元 scrollTop 03dc6a2、UIルール b5faed4、統合タスク672f37d。対象 frontend/src/v39/ui/v39-gacha-screen.css、v39-gacha-battle-preview.js、docs/rules/ui/GAME_UI_LAYOUT_RULES.md、docs/ALL_TASKS_UNIFIED.md。
+2. ガチャ専用セーブを手動JSONに変更。起動時は初回ガチャ、自動localStorage復元/書込なし。設定からJSON保存・読込・確認付きリセット。リセットはガチャ進行と旧専用キー v39-gacha-battle-save-v1 のみ削除。ダウンロード済みファイル、本編セーブ、共通設定、対人戦、テスト隔離は維持。戦闘の保存して中断は確定チェックポイント入りJSON出力。version 1正規化を再利用、破損/非対応版は拒否、未保存破棄確認。ブラウザ側の実ファイル保存完了は保証不能。コミット cad2c439 / 52339e8e / 28d17482 / c08a5597 / 2d785f40 / f81e35bb / daef37fc。対象 frontend/src/lib/v39-gacha-save.js、frontend/src/v39/ui/v39-gacha-screen.js、v39-screen-help-copy.js、scripts/check-v39-gacha-save.mjs、docs/現状ゲーム仕様メモ.md、docs/ALL_TASKS_UNIFIED.md。旧localStorage APIは互換テスト用に残る。追加テスト未実行。読込・再開・チェックポイント・未保存警告・異常データ保護を検証する。
+3. 共通攻撃ログのEXPは攻撃者本人の獲得量だけ「EXP+30」等で表示、0は非表示。配分先・サブ・個別LvUP名は攻撃ログから除外。計算/配分/イベントdetail.experience内部記録は維持。frontend/src/v39/combat/v39-combat.js 54eac831。独立LvUP通知があるかは実行未確認。ガチャ/フィールド回帰と仕様書・タスク反映が残る。
+4. 編成詳細は選択ユニット名と変更操作を残し、上部カードと重複する立ち絵・HP/AP・専用ヘッダー表示を削除。独自能力ゲージを撤回し共通renderV39UnitAbilityの通常表示、能力/スキル/装備/成長を維持。比較画面のみ能力ゲージを残す。frontend/src/v39/ui/v39-gacha-exploration-dialog.js cd5db3df、UIルール203f3681。注意：追加import renderV39UnitHeading from "../unit/v39-unit-heading.js" は存在/実際のexport/表示内容を未検証。最優先でビルドと照合し、必要なら既存の名前のみの安全な表示へ修正。新規画面なし、上部3×2編成枠、選択、探索ロック、独立スクロール維持。
+5. 編成カードのHP/APは選択中も細線のみ（数値/ラベルなし）。戦闘一覧は未選択が通常プレイと同じ細線、選択中は数値付き。戦場上部HUDは変更なし。v39-gacha-battle-preview.js の collapseUnselected:false を解除 e549ce11。v39-gacha-exploration-dialog.css の編成枠直下タイルに3pxバー/ラベル・数値非表示 952088de。カードの実際の親要素（overview-slot含む）とCSS適用範囲を確認。選択状態・HP/AP計算・画像サイズ維持。比較・他画面への副作用未確認。UIルール/統合タスク更新は残る。
+6. HP即全快/APが減らない疑いはユーザーの再試行でHP/AP減少を確認し、修正対象から除外。別問題として表示・位置ずれを対応。無関係な戦闘計算を変更しない。
+
+■ 承認済み・未反映（次回実装）
+A. 大型敵の位置ずれ（ステゴサウルスのユーザー画像で報告）。調査でガチャの描画・カメラは占有マス全体中心、近接身体範囲は整数anchor.x使用で2/4マス占有時に0.5マス差が生じ得ることを確認。直接原因は未確定、コード変更なし。frontend/src/lib/v39-gacha-field-rules.js の gachaFootprint / gachaFootprintLeftOffset / canV39GachaReachBody / fitGachaFighters、frontend/src/v39/combat/v39-gacha-match.js の map.resolveUnitFootprint / canReachMeleeBody、frontend/src/v39/ui/v39-gacha-battle-preview.js の fighterFootprint / drawCamera / resolveTargetColumn / movingPath、frontend/src/v39/combat/v39-gacha-effects.js を確認。SIZ閾値300/700/1050で1〜4マス、偶数幅の保存整数anchorは左側中央、描画は tile+width/2（境界原点）、論理マス中心は tile+(width-1)/2（マス中心原点）。両座標系の0.5差を混同しない。既に中心化済みの箇所は再変更しない。対人戦own=1の鏡像、画像透明余白・接地、CSSの黄色対象範囲の高さ、攻撃選択範囲も切り分け。画像自体の縮小、個別モンスター固定補正、占有数/保存座標/移動AP/ダメージ式の変更は禁止。中心不一致を実証する小テストから修正、1/2/3/4マス・左右反転・移動・突撃・照準/着弾を回帰。
+B. 蟲系敵の標準巨大化。ユーザー承認は既存「巨大蟲」Lv1をサブクラスに追加し巨大化Ⅰ SIZ+100、Ⅱ/Ⅲは追加しない。基礎種族維持、既存巨大蟲重複なし、プレイヤー側通常ガチャ排出は変更しない。原本 game_data https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit の「出現敵」sheetId 44113556、A:Hヘッダー確認済み、E種族/Fサブクラス/G・H総合Lv範囲。通常蟲8種（ビートル、マンティス、ビー、アント、スコーピオン、センティピード、スタッグビートル、スパイダー）の候補行114〜133・203〜222（40行、地形・軍隊の区別は全列で再確認）。A1:H300の読取のみ、他の行や合成・ワーム/甲殻類等の範囲は未確定、全対象を再調査。合成敵に蟲が基礎種族/サブクラスとして入る場合を無差別に変更しない。既にジャイアントフォームを持つ敵も確認する。docs/CLASS_SKILL_RULES.md に巨大蟲Lv1/4/9=巨大化Ⅰ/Ⅱ/Ⅲ各SIZ+100の記載あり。最新原本のクラス・CS・用語辞書/スキル一覧の実定義、既存パッシブ実行接続を確認。Fへ巨大蟲_1を追加する場合、E/Fの個別Lv合計とG/H範囲の共通部分、既存総合Lv帯の意図を維持できるか検討（単純追加で総合Lvが1増える、下限Lv1の定義は元種族Lv1を維持するなら総合Lv2以上が必要）。既存式・チェック用C列・J列等を確認、必要最小限のみ編集し読戻し。未確定の対象範囲やLv調整は設計判断として区別。ガチャ探索敵生成が出現敵を参照するか、configや独立生成経路がないか確認。原本変更・XLSX取得・JSON生成・実行検証は全て未実施。生成JSONだけ手編集しない。docs/SPREADSHEET_DATA_WORKFLOW.md の「出現敵のクラスLv指定」に従う。変換器の実際のオプションを確認して出現敵を再生成、scripts/check-v39-enemy-data-compatibility.mjs とガチャ探索の実生成でSIZ+100一度だけ適用を確認する。
+
+■ 再開手順・検証
+1. AGENTS.md、docs/README.md、本ファイルの最新節、docs/ALL_TASKS_UNIFIED.md、UIルール、最新GitHub HEADとローカル差分を確認し、Codex未pushを上書きしない。前回までのFigma横一覧や独自能力ゲージは当該箇所のみ最新指示で置換。Figma自体は未更新。
+2. npm run build:front を優先し、編成詳細importの存在/構文、HP/APカードCSS、セーブ関連の不具合を修正。npm run check:gacha-save、npm run check:docs、関連ガチャ対人戦・共通カード・敵データの非UIテスト（package.jsonで正確なコマンド確認）を実行。ユーザーが画面・操作・端末幅を確認する規則を維持し、無断スクリーンショット/ブラウザUI検査は行わない。
+3. 未反映A/Bを完了、原本→最新版XLSX→変換→生成JSON→実行検証の順で進める。実装/検証結果を既存の統合タスクと現行ルールへ追記し、重複タスクを増やさない。
+4. 適用スキルは development-support（code-workflow/ui-design/testing-debugging/save-data-compatibility/handoff-management）、game-production（strategy-project-workflow）、原本編集時 google-sheets。実際に参照したもののみ報告。
+今回のコード変更後の全体ビルド・回帰テスト・実画面・Figma・配信状態は未確認。引き継ぎ保存以外の変更は行わない。
+
 【2026-12-11 ガチャバトルUI再設計の採用版をコードに反映】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。作業開始 c5be4721。docs/tasks/CHATGPT_TASKS.md の採用版12項目と対応SVGを参照。進捗は docs/ALL_TASKS_UNIFIED.md「ガチャUI再設計の採用版反映」。
 - 保存保護を維持し、同じ地域の深度保持、編成の連続追加、装備変更前のフィルタ復帰、遭遇確定の注意を反映。ガチャの候補例は抽選乱数を使わず、提供割合は通常抽選のグループと候補の重みを参照。
