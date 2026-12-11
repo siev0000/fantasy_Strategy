@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 1440 720" font-family="Noto Sans CJK JP, sans-serif"><title>採用版 戦闘 横長・スキル</title><desc>Figma原PNGではない構成図。背景・立ち絵・数値・射程・マスは仮表示。実際は既存の判定・状態を使用。</desc>
+<rect x="0" y="0" width="1440" height="720" rx="0" fill="#101b23" stroke="#101b23"/>
+<rect x="12" y="12" width="704" height="696" rx="6" fill="#1b2b34" stroke="#71818b"/>
+<rect x="724" y="12" width="704" height="696" rx="6" fill="#1b2b34" stroke="#71818b"/>
+<text x="20" y="42" font-size="15" text-anchor="start" fill="#edf3f5">第1戦 / 3</text>
+<rect x="552" y="15" width="48" height="40" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="576" y="40" font-size="14" text-anchor="middle" fill="#edf3f5">ログ</text>
+<rect x="604" y="15" width="40" height="40" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="624" y="40" font-size="14" text-anchor="middle" fill="#edf3f5">？</text>
+<rect x="648" y="15" width="60" height="40" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="678" y="40" font-size="14" text-anchor="middle" fill="#edf3f5">設定</text>
+<rect x="20" y="61" width="340" height="76" rx="6" fill="#22333e" stroke="#739da8"/>
+<text x="28" y="78" font-size="12" text-anchor="start" fill="#edf3f5">味方：騎士</text>
+<text x="28" y="95" font-size="11" text-anchor="start" fill="#edf3f5">HP 820/1000</text>
+<rect x="28" y="101" width="324" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="28" y="101" width="265.68" height="5" rx="2" fill="#87cda1" stroke="#87cda1"/>
+<text x="28" y="119" font-size="11" text-anchor="start" fill="#edf3f5">AP 75/100</text>
+<rect x="28" y="126" width="324" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="28" y="126" width="243" height="5" rx="2" fill="#7cbbdc" stroke="#7cbbdc"/>
+<rect x="368" y="61" width="340" height="76" rx="6" fill="#22333e" stroke="#bc8881"/>
+<text x="376" y="78" font-size="12" text-anchor="start" fill="#edf3f5">敵：魔獣</text>
+<text x="376" y="95" font-size="11" text-anchor="start" fill="#edf3f5">HP 640/1000</text>
+<rect x="376" y="101" width="324" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="376" y="101" width="207.36" height="5" rx="2" fill="#87cda1" stroke="#87cda1"/>
+<text x="376" y="119" font-size="11" text-anchor="start" fill="#edf3f5">AP 60/100</text>
+<rect x="376" y="126" width="324" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="376" y="126" width="194.4" height="5" rx="2" fill="#7cbbdc" stroke="#7cbbdc"/>
+<rect x="20" y="144" width="688" height="522" rx="6" fill="#405956" stroke="#71818b"/>
+<text x="364" y="168" font-size="13" text-anchor="middle" fill="#edf3f5">既存背景・戦闘演出（仮）</text>
+<rect x="116.32000000000001" y="331" width="96.32000000000001" height="64" rx="6" fill="#547481" stroke="#71818b"/>
+<text x="164.48000000000002" y="367" font-size="12" text-anchor="middle" fill="#edf3f5">味方</text>
+<rect x="515.3599999999999" y="331" width="96.32000000000001" height="64" rx="6" fill="#805954" stroke="#71818b"/>
+<text x="563.5199999999999" y="367" font-size="12" text-anchor="middle" fill="#edf3f5">敵</text>
+<rect x="24" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="51.875" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">1</text>
+<rect x="80.75" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="108.625" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">2</text>
+<rect x="137.5" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="165.375" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">3</text>
+<rect x="194.25" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="222.125" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">4</text>
+<rect x="251" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="278.875" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">5</text>
+<rect x="307.75" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="335.625" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">6</text>
+<rect x="364.5" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="392.375" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">7</text>
+<rect x="421.25" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="449.125" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">8</text>
+<rect x="478" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="505.875" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">9</text>
+<rect x="534.75" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="562.625" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">10</text>
+<rect x="591.5" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="619.375" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">11</text>
+<rect x="648.25" y="621" width="55.75" height="34" rx="2" fill="#333d39" stroke="#9da99e"/>
+<text x="676.125" y="642" font-size="9" text-anchor="middle" fill="#edf3f5">12</text>
+<text x="364" y="696" font-size="12" text-anchor="middle" fill="#edf3f5">T1　行動を選択してください</text>
+<text x="732" y="33" font-size="12" text-anchor="start" fill="#edf3f5">出撃中・控えユニット</text>
+<rect x="732" y="40" width="111.33333333333333" height="68" rx="6" fill="#4b645d" stroke="#cce8b7"/>
+<text x="787.6666666666666" y="57" font-size="11" text-anchor="middle" fill="#a8bbc5">画像</text>
+<rect x="737" y="65" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="737" y="65" width="83.09333333333332" height="5" rx="2" fill="#87cda1" stroke="#87cda1"/>
+<rect x="737" y="74" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="737" y="74" width="76" height="5" rx="2" fill="#7cbbdc" stroke="#7cbbdc"/>
+<text x="787.6666666666666" y="99" font-size="10" text-anchor="middle" fill="#edf3f5">出撃中</text>
+<rect x="847.3333333333334" y="40" width="111.33333333333333" height="68" rx="6" fill="#243640" stroke="#687e88"/>
+<text x="903" y="57" font-size="11" text-anchor="middle" fill="#a8bbc5">画像</text>
+<rect x="852.3333333333334" y="65" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="852.3333333333334" y="65" width="83.09333333333332" height="5" rx="2" fill="#87cda1" stroke="#87cda1"/>
+<rect x="852.3333333333334" y="74" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="852.3333333333334" y="74" width="76" height="5" rx="2" fill="#7cbbdc" stroke="#7cbbdc"/>
+<text x="903" y="99" font-size="10" text-anchor="middle" fill="#edf3f5">控え1</text>
+<rect x="962.6666666666666" y="40" width="111.33333333333333" height="68" rx="6" fill="#243640" stroke="#687e88"/>
+<text x="1018.3333333333333" y="57" font-size="11" text-anchor="middle" fill="#a8bbc5">画像</text>
+<rect x="967.6666666666666" y="65" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="967.6666666666666" y="65" width="83.09333333333332" height="5" rx="2" fill="#87cda1" stroke="#87cda1"/>
+<rect x="967.6666666666666" y="74" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="967.6666666666666" y="74" width="76" height="5" rx="2" fill="#7cbbdc" stroke="#7cbbdc"/>
+<text x="1018.3333333333333" y="99" font-size="10" text-anchor="middle" fill="#edf3f5">控え2</text>
+<rect x="1078" y="40" width="111.33333333333333" height="68" rx="6" fill="#243640" stroke="#687e88"/>
+<text x="1133.6666666666667" y="57" font-size="11" text-anchor="middle" fill="#a8bbc5">画像</text>
+<rect x="1083" y="65" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="1083" y="65" width="83.09333333333332" height="5" rx="2" fill="#87cda1" stroke="#87cda1"/>
+<rect x="1083" y="74" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="1083" y="74" width="76" height="5" rx="2" fill="#7cbbdc" stroke="#7cbbdc"/>
+<text x="1133.6666666666667" y="99" font-size="10" text-anchor="middle" fill="#edf3f5">控え3</text>
+<rect x="1193.3333333333333" y="40" width="111.33333333333333" height="68" rx="6" fill="#243640" stroke="#687e88"/>
+<text x="1249" y="57" font-size="11" text-anchor="middle" fill="#a8bbc5">画像</text>
+<rect x="1198.3333333333333" y="65" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="1198.3333333333333" y="65" width="83.09333333333332" height="5" rx="2" fill="#87cda1" stroke="#87cda1"/>
+<rect x="1198.3333333333333" y="74" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="1198.3333333333333" y="74" width="76" height="5" rx="2" fill="#7cbbdc" stroke="#7cbbdc"/>
+<text x="1249" y="99" font-size="10" text-anchor="middle" fill="#edf3f5">控え4</text>
+<rect x="1308.6666666666665" y="40" width="111.33333333333333" height="68" rx="6" fill="#243640" stroke="#687e88"/>
+<text x="1364.3333333333333" y="57" font-size="11" text-anchor="middle" fill="#a8bbc5">画像</text>
+<rect x="1313.6666666666665" y="65" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="1313.6666666666665" y="65" width="83.09333333333332" height="5" rx="2" fill="#87cda1" stroke="#87cda1"/>
+<rect x="1313.6666666666665" y="74" width="101.33333333333333" height="5" rx="2" fill="#47535a" stroke="#47535a"/>
+<rect x="1313.6666666666665" y="74" width="76" height="5" rx="2" fill="#7cbbdc" stroke="#7cbbdc"/>
+<text x="1364.3333333333333" y="99" font-size="10" text-anchor="middle" fill="#edf3f5">控え5</text>
+<text x="732" y="132" font-size="15" text-anchor="start" fill="#edf3f5">騎士　Lv.10（例）</text>
+<rect x="732" y="141" width="169" height="35" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="816.5" y="163.5" font-size="14" text-anchor="middle" fill="#edf3f5">能力</text>
+<rect x="905" y="141" width="169" height="35" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="989.5" y="163.5" font-size="14" text-anchor="middle" fill="#edf3f5">基本</text>
+<rect x="1078" y="141" width="169" height="35" rx="6" fill="#796136" stroke="#71818b"/>
+<text x="1162.5" y="163.5" font-size="14" text-anchor="middle" fill="#edf3f5">スキル</text>
+<rect x="1251" y="141" width="169" height="35" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="1335.5" y="163.5" font-size="14" text-anchor="middle" fill="#edf3f5">装備</text>
+<rect x="732" y="186" width="688" height="468" rx="6" fill="#182730" stroke="#71818b"/>
+<rect x="732" y="186" width="688" height="42" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="1076" y="212" font-size="14" text-anchor="middle" fill="#edf3f5">通常攻撃　AP20　射程1</text>
+<rect x="732" y="234" width="688" height="42" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="1076" y="260" font-size="14" text-anchor="middle" fill="#edf3f5">強撃　AP40　射程1</text>
+<rect x="732" y="282" width="688" height="42" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="1076" y="308" font-size="14" text-anchor="middle" fill="#edf3f5">遠距離攻撃　AP80　不足</text>
+<text x="740" y="352" font-size="12" text-anchor="start" fill="#edf3f5">※ 例示。実際の計算結果・使用不可理由を表示</text>
+<rect x="732" y="662" width="340" height="38" rx="6" fill="#30414b" stroke="#71818b"/>
+<text x="902" y="686" font-size="14" text-anchor="middle" fill="#edf3f5">保存して中断</text>
+<rect x="1080" y="662" width="340" height="38" rx="6" fill="#796136" stroke="#71818b"/>
+<text x="1250" y="686" font-size="14" text-anchor="middle" fill="#edf3f5">T1 終了</text>
+</svg>

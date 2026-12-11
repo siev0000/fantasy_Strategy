@@ -375,7 +375,7 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 | GBUI-K02 | 編成追加／高／確認済み | 1体編成で5枠目から選択・確定すると実際は末尾の2枠目へ追加。イベントの入力検証と確定処理で再現。次の空き枠のみ操作可能とし、0/1/5/6体・探索ロックを回帰確認。[表示](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L118-L132)・[確定](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L163-L177) |
 | GBUI-K03 | 所持品・装備変更／中／確認済み | 部位起点は一覧と同じ変数の分類・種別を初期化。閉じる・確定後はスクロール数値のみ戻し、フォーカスは見出しへ。分類→装備中→部位→戻ると、残数1の装備の確定後を検証。既存タスクどおり一覧と候補の絞り込み、安定IDによる復帰を分離。[開始・復帰](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L264-L281) |
 | GBUI-K04 | 待機拠点／中／改訂設計確定・未実装 | 縦持ちではヘッダー下を等分。上下の独立スクロールと横長の左右切替は実装済み。上部縮小は残件。先発画像・氏名・出撃数を残しつつ、短い画面で続行ボタンを含む操作への到達を確認。採用比率は縦40:60目安、横等分。[採用版](#待機拠点の再設計2026-12-11決定済み未実装)。[レイアウト](../../frontend/src/v39/ui/v39-gacha-screen.css#L5-L37) |
-| GBUI-K05 | 戦闘の照準表示／中／確認済み | 黄色の枠と通常の「○マス目」の読み上げ名。攻撃の図形・役割を示す読み上げは未接続。取消・移動切替で対象マークが消えることまで確認する。[マスと案内](../../frontend/src/v39/ui/v39-gacha-battle-preview.js#L494-L511)・[スキル操作](../../frontend/src/v39/ui/v39-gacha-battle-preview.js#L542-L555) |
+| GBUI-K05 | 戦闘の照準表示／中／改訂設計確定・未実装 | 黄色の枠と通常の「○マス目」の読み上げ名。攻撃の図形・役割を示す読み上げは未接続。取消・移動切替で対象マークが消えることまで確認する。[マスと案内](../../frontend/src/v39/ui/v39-gacha-battle-preview.js#L494-L511)・[スキル操作](../../frontend/src/v39/ui/v39-gacha-battle-preview.js#L542-L555) |
 | GBUI-K06 | 設定・ヘルプの統一／中／一部コード反映 | 拠点・初回・券ガチャ・結果の共通ヘッダーはセーブとタイトル操作を設定内に集約し、「？」は独立。編成・探索・所持品は「？」のみ、戦闘は別の戦場設定、合体は歪みの直接操作、ユニット一覧は別ヘッダー。Figma 10:36と11:34と照合。画面ごとの許可操作を明示して共通表示を再利用し、探索や戦闘の既存制限と閉じた後の状態を受入条件にする。[拠点設定](../../frontend/src/v39/ui/v39-gacha-screen.js#L359-L374)・[出撃準備](../../frontend/src/v39/ui/v39-gacha-exploration-dialog.js#L20-L27)・[戦闘設定](../../frontend/src/v39/ui/v39-gacha-battle-preview.js#L81-L89) |
 | GBUI-K07 | 設計・資料と実装／中／確認済み | 下の照合表を参照。現状メモ333〜395行には3分類・券1体ずつ・全員Lv10・縦で一覧→詳細・戦闘EXPなし・タイトルから演出中断といった旧記述が残る。現行は9箱、券1〜10回、出典のLvを持つ排出、同時表示、地域探索のEXP、演出中は設定入口を無効化。6分類・Tier2案の未決部分と現行9箱は別々に扱う。[現状メモ](../現状ゲーム仕様メモ.md#ガチャバトル)・[箱設定](../../config/v39-gacha-exploration.json#L3-L21)・[既存の統合検証](../ALL_TASKS_UNIFIED.md#地域探索版の残タスク2026-12-08) |
 
@@ -734,6 +734,31 @@ Figma6フレームと独自SVG6枚。縦390×844・横1440×720の構造例。�
 - 村背景に先発の既存透過立ち絵を直接表示。名前・Lv・編成番号・人数は現行 `getV39GachaParty` と実個体を参照、未編成・欠損は既存代替表示。例示数値を固定しない。
 - 通常、探索中、戦闘中、報酬待ちの4状態で、同一既存操作を上部に優先表示。探索中はガチャ・合体・対戦を無効、編成等は現行制限を維持。battle/pendingReward時のロックと報酬・中断の例外を維持し、再開/受取を二重実行しない。勝ち抜き・テスト・初回検証、設定/ヘルプ/保存/タイトル復帰を失わない。
 - 状態判定・消費・抽選・編成・保存・報酬付与のロジックは変更しない。既存イベントハンドラと共通描画を再利用。キーボードフォーカス、読み上げ名、無効理由を保持。実装時は関連ビルド・非UI回帰を確認し、見た目/端末確認はユーザー担当。
+
+##### 戦闘画面の設計引き渡し（2026-12-11・決定済み・未実装）
+
+ユーザー承認：2026-12-11「OK」。R14の改訂、既存 GBUI-K05／GBUI-07／GBUI-08／GBUI-15（共通ヘルプ・設定はK06）に関連付ける。現行確認コミット `fd953e499b6f328fb635a6197561375a71bf6fbc`。 [正式UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#ガチャバトルの戦場行動領域2026-12-11-決定済み未実装) を正本とする。旧Figma 13:1770／13:1853、18:1037／18:1130は比較用。参考R14の出典は維持し、他ゲームの戦闘仕様は導入しない。
+
+| 画面 | Figma採用ノード | 寸法 | GitHub構成図 |
+| --- | --- | --- | --- |
+| 縦持ち・通常 | [37:1570](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=37-1570) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-battle-approved-portrait.svg) |
+| 横長・スキル | [37:1691](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=37-1691) | 1440×720 | [SVG](../references/assets/gacha-ui-wireframe-battle-approved-landscape.svg) |
+| 縦持ち・攻撃照準 | [37:1815](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=37-1815) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-battle-approved-attack-portrait.svg) |
+| 縦持ち・移動確認 | [37:1937](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=37-1937) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-battle-approved-move-portrait.svg) |
+| 縦持ち・交代 | [37:2060](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=37-2060) | 390×844 | [SVG](../references/assets/gacha-ui-wireframe-battle-approved-swap-portrait.svg) |
+
+Figmaは共通ヘルプ・設定・操作ボタンを再利用し、小型部隊カードの部品（37:1563）を追加。各画面で12マス・部隊6枠・4タブ・縦横等分のレイヤー構造確認済み。背景/画像/数値/射程/対象位置は仮表示。SVGは構成再現でありFigma原PNGではない。原PNG取得・画面視覚確認・実装は未実施。旧案に戻さない。
+
+**実装受入条件（既存タスクを更新し重複作成しない）**
+
+- 縦は上下、横は左右50:50目安。下/右の味方部隊帯（出撃1体＋控え、実人数に追従、横スクロール可能）と詳細のスクロールを分離し、詳細を全幅にする。4タブ・固定フッターを維持。長名/戦闘不能/画像欠損/編成1体・6体でも選択可。敵はHUD/戦場から閲覧し、制御権限は既存の `canControl`、`myTurn`、`isBusy` を維持。
+- HUD/カードは既存 `visualHp.visualUnit`、`getV39UnitCardVitals`／共通ゲージで描画。表示のために戦闘進行・乱数・チェックポイントを変えない。基本タブを初期表示。控えの選択は交代確定ではない。
+- 攻撃：既存 `attackActions`、`match.canAim`、`match.range`／`chargeTargets`、`resolveAttackApCost` と既存スキル描画から現在AP・消費・射程・可否を表示。マスのタップで既存 `match.attack`／`match.charge` または対戦commandを1回だけ実行。不可理由は確認できる判定から表示（不明な場合は断定しない）。突撃は移動AP＋攻撃APの条件を維持。
+- 移動：`match.movement` と既存 `pathTo`、`renderV39MoveConfirmation`、`formatV39MoveSummary` で選択→経路・費用・残AP→確定。取消で位置・AP非変更。交代：`match.swapPosition`、`swapCost` を参照、AP不足／同T制限／配置不可／戦闘不能候補の理由を区別。出撃個体の戦闘不能時は現行無料交代を保持。AP境界・同T再交代・複数マスを非UI回帰。
+- K05：攻撃照準・移動候補・経路・目的地を形と文字（読み上げ）で区別。データの `targetPositions`・`moveMode`・`attackRow` 等を利用し、実際の戦場マスと一致させる。選択取消・タブ切替・行動後・ターン終了・対戦フレーム更新で古い表示を解除。PvP鏡像時のマス番号と対象も一致。
+- GBUI-08：戦場設定変更後に現在の可否・射程・経路・APを再評価、無効選択を解除。地形・時間帯・天候・通常反撃・接地調整の既存制約/チェックポイントを維持。通常反撃は共通設定であることを説明。
+- GBUI-15：再描画時は可能な範囲で同じ個体・タブ・スキル・操作にフォーカスとスクロールを復元、消滅/無効化時は安全な近傍へ。選択操作・戦闘演出中・相手手番・通信中・再接続・終了時の既存ロック維持。戦闘中断/次戦/報酬への既存遷移は維持、報酬画面の文言詳細はR15で扱う。
+- ビルド・非UIテストと関連する回帰検証をCodexで実施。見た目/操作/端末幅確認はユーザー担当。戦闘計算・保存形式・報酬付与・対戦プロトコル・データ変更なし。
 
 ##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
 
