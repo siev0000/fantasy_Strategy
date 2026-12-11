@@ -659,6 +659,19 @@ Figma4フレーム・SVG4枚。共通ヘッダー/カード/ボタンを再利�
 - サマナーズウォー：クロニクルの[公式ルーン管理解説](https://community.summonerswar.com/chronicles/ja-gb/board/50/63125?MainGotoPage=1)は装着候補によるステータス変化の事前確認を説明。装備変更プレビューの参考にする。
 - 現行の `v39-gacha-exploration-dialog.js` は装備/装備中/レシピ一覧、候補の分類・装備種・ソート、装備差分/能力・技能の2タブ、`previewV39GachaExplorationEquipment` による複製プレビューを実装済み。既存の計算・確定/取消・在庫・ロックを維持し、読みやすさ・差分・復帰動線を設計する。上記画像は出典付き外部埋込、バイナリ転載なし。
 
+##### 所持品と装備変更の設計引き渡し（2026-12-11）
+
+**決定済み・未実装**。「続き」を直前案からの進行として扱う。仕様正本は[共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#所持品の装備詳細装備変更比較2026-12-11-決定済み未実装)。旧Figma・旧案は比較用。参考R08/R09および前節の装備比較参考を使用。
+
+| 画面 | Figma | GitHub構成図 |
+| --- | --- | --- |
+| 所持品・選択装備詳細・縦持ち | [30:1311](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=30-1311) | [SVG](../references/assets/gacha-ui-wireframe-inventory-detail-portrait.svg) |
+| 所持品・選択装備詳細・横長 | [30:1408](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=30-1408) | [SVG](../references/assets/gacha-ui-wireframe-inventory-detail-landscape.svg) |
+| 装備変更・能力比較・縦持ち | [30:1597](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=30-1597) | [SVG](../references/assets/gacha-ui-wireframe-equipment-compare-portrait.svg) |
+| 装備変更・能力比較・横長 | [30:1683](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=30-1683) | [SVG](../references/assets/gacha-ui-wireframe-equipment-compare-landscape.svg) |
+
+受入条件：一覧タップで性能閲覧のみ、装備選択→対象/部位→変更比較、装備中の部位起点、装備タブからの入口、装備差分と能力・技能のタブ切替、全10基礎能力の共通最大値（変動なし項目も最大値に含める）、技能/耐性/付与の差分、取消で状態不変、装備可否・探索ロック、所持数消費/返却・外す・保存失敗保護、K03のフィルタ/スクロール復帰。Figma4フレームとSVG4枚。能力・技能タブの見本を収録、装備差分タブは既存部品と仕様を参照（別フレーム未作成）。構造上の領域境界を確認、実素材・視覚・遷移・ゲーム実装・ビルド/テスト未確認。前回までの原PNG取得経路の障害があるため今回は独自SVGで引き渡し、原PNG未取得。
+
 ##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
 
 - 今後は Figma の編集可能なデザイン → ユーザーによる具体画面・操作例の承認 → PNG原書き出し（可能なら縦・横別）と画面別の実装説明をGitHubへ登録 → Codexの既存タスクで実装・非UI検証、の順とする。Figmaだけを実装参照元にしない。画像は見た目の参考、挙動は現行コード・現状仕様・共通UIルール・承認済み変更が優先。画像に例示された値や仮素材を固定実装しない。
