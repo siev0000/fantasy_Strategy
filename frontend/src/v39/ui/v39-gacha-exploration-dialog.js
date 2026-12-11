@@ -164,10 +164,10 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     const placeholder=text=>`<div class="v39-change-placeholder">${esc(text)}</div>`;
     const comparisonCard=unit=>unitCard(unit,role(unit));
     return `<div class="v39-change-layout v39-expedition-change-layout">
-      <section class="v39-expedition-pane v39-change-candidates">${heading("所持ユニット",visible.length+"体")}
+      <section class="v39-expedition-pane v39-change-candidates"><div class="v39-party-candidate-toolbar">${heading("所持ユニット",visible.length+"体")}
         <div class="v39-expedition-pills" role="group" aria-label="所持ユニットの絞り込み">
           <button type="button" class="v39-choice" data-filter="all" aria-pressed="${!unassignedOnly}">すべて</button>
-          <button type="button" class="v39-choice" data-filter="unassigned" aria-pressed="${unassignedOnly}">未編成</button></div>
+          <button type="button" class="v39-choice" data-filter="unassigned" aria-pressed="${unassignedOnly}">未編成</button></div></div>
         <ul class="v39-expedition-unit-list">${visible.map(unit=>`<li class="v39-expedition-unit">${renderV39UnitCard(unit,{layout:"tile",snapshot:true,portrait:true,attribute:"data-change-candidate",showVitals:true,meta:unit.raceOnly?null:unit.className,status:unit.id===candidateId?"選択中 · "+role(unit):role(unit),selected:unit.id===candidateId})}</li>`).join("")||"<li>該当するユニットがいません。</li>"}</ul></section>
       ${renderV39ChangeComparison({before:before?comparisonCard(before):placeholder("空き枠"),after:after?comparisonCard(after):placeholder("候補を選択"),gauges:abilityGauges(before,after,"change")})}
     </div>`;

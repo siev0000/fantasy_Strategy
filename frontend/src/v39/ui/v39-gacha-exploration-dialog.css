@@ -267,6 +267,24 @@
 .v39-gacha-expedition[data-editing="true"] .v39-gacha-expedition-body { overflow:hidden; }
 .v39-expedition-change-layout { grid-template-rows:minmax(0,1fr) minmax(0,auto); }
 .v39-expedition-change-layout .v39-change-comparison { max-height: min(56dvh,340px); }
+.v39-change-candidates:has(> .v39-party-candidate-toolbar) { scroll-padding-block-start:5rem; }
+.v39-party-candidate-toolbar {
+  position:sticky;
+  top:0;
+  z-index:3;
+  display:grid;
+  gap:4px;
+  padding-bottom:4px;
+  background:var(--exp-pane);
+}
+@media (max-width:779.98px), (orientation:portrait) {
+  .v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout {
+    grid-template-rows:minmax(0,1fr) fit-content(36%);
+  }
+  .v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout .v39-change-pair .v39-unit-tile {
+    --v39-comparison-portrait-width:min(100%,64px);
+  }
+}
 .v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout .v39-gauges.change > div,
 .v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout .v39-change-pair > div > small {
   font-size:var(--font-secondary,13px);
