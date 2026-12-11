@@ -31,7 +31,20 @@ const presets = {
   stagger: {label:"のけぞる", poses:[[0,0,0,0],[.26,1,.4,12],[.55,.65,.25,8],[1,0,0,0]]},
   shake: {label:"揺れる", poses:[[0,0,0],[.18,.9,0],[.36,-.7,0],[.54,.5,0],[.72,-.25,0],[1,0,0]]},
   brace: {label:"踏ん張る", poses:[[0,0,0],[.25,.16,-1],[.6,.12,-.65],[1,0,0]]},
-  evade: {label:"跳んでかわす", poses:[[0,0,0],[.40,1,1],[.65,.8,.4],[1,0,0]]}
+  evade: {label:"跳んでかわす", poses:[[0,0,0],[.40,1,1],[.65,.8,.4],[1,0,0]]},
+  // Special presentation only: no forward travel, no changes to battle coordinates.
+  somersault:{label:"宙返り",poses:[[0,0,0],[.12,0,-.25],[.3,0,.9,90],[.5,0,1.5,180],[.72,0,.8,270],[.92,0,0,360],[1,0,0,360]]},
+  multiSpin:{label:"連続回転",poses:[[0,0,0],[.25,0,0,180],[.5,0,0,360],[.75,0,0,540],[1,0,0,720]]},
+  invertedHold:{label:"反転静止",poses:[[0,0,0],[.28,0,.5,180],[.65,0,.5,180],[.9,0,0,360],[1,0,0,360]]},
+  pendulum:{label:"振り子",poses:[[0,0,0],[.2,0,0,-30],[.45,0,0,30],[.68,0,0,-18],[.85,0,0,8],[1,0,0]]},
+  pulse:{label:"脈動",poses:[[0,0,0],[.2,0,0,0,1.18],[.36,0,0,0,.94],[.58,0,0,0,1.18],[.75,0,0,0,.94],[1,0,0]]},
+  hoverHold:{label:"空中静止",poses:[[0,0,0],[.24,0,1.4],[.72,0,1.4],[1,0,0]]},
+  verticalDrop:{label:"垂直落下",poses:[[0,0,0],[.14,0,-.2],[.43,0,1.8],[.63,0,1.8],[.76,0,0],[.84,0,-.2,0,.92],[1,0,0]]},
+  burrow:{label:"地中潜行",poses:[[0,0,0],[.23,0,-.5,0,.85,.7],[.42,0,-1,0,.65,0],[.68,0,-1,0,.65,0],[.88,0,-.3,0,.88,.8],[1,0,0]]},
+  emerge:{label:"地中から出現",poses:[[0,0,0],[.16,0,-1,0,.7,0],[.33,0,-1,0,.7,0],[.55,0,1.4,0,1.05,1],[.78,0,0],[1,0,0]]},
+  flicker:{label:"明滅",poses:[[0,0,0],[.2,0,0,0,1,.35],[.4,0,0],[.6,0,0,0,1,.35],[.8,0,0],[1,0,0]]},
+  tremor:{label:"痙攣",poses:[[0,0,0],[.1,0,.08,6],[.2,0,-.08,-5],[.3,0,.06,5],[.4,0,-.06,-4],[.5,0,.04,4],[.6,0,-.04,-3],[.7,0,.02,2],[.8,0,-.02,-1],[1,0,0]]},
+  knockdownRecover:{label:"転倒・復帰",poses:[[0,0,0],[.22,0,-.5,85],[.38,0,-.55,90],[.65,0,-.55,90],[.88,0,0,0],[1,0,0]]}
 };
 
 export const V39_UNIT_MOTION_PRESETS=Object.entries(presets).map(([id,{label}])=>({id,label}));
@@ -167,7 +180,7 @@ export function buildV39UnitMotionFrames(motion, vector, tileSize) {
     const poses=presets[id].poses;
     for(const [t,x,y,angle=0,scale=1,alpha=1] of poses){
       if(i&&t===0){
-        if(steps[(i-1)%steps.length]==="spin")frames.push({offset:i/length,x:0,y:0,angle:0,scale:1,alpha:1});
+        if(["spin","somersault","multiSpin","invertedHold"].includes(steps[(i-1)%steps.length]))frames.push({offset:i/length,x:0,y:0,angle:0,scale:1,alpha:1});
         continue;
       }
       const reset=i<length-1&&t===1;
