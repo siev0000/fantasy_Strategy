@@ -601,13 +601,13 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       hp.innerHTML=renderV39CardVital('hp','HP',values.hp);
       ap.innerHTML=renderV39CardVital('ap','AP',values.ap);
     });
-    const left=list.scrollLeft;
+    const top=list.scrollTop;
     list.innerHTML=[current[0],...match.faction(own).units.filter(u=>u.id!==current[0].id)].map((member,i)=>renderV39UnitCard(member,{
       attribute:i?"data-v39-battle-reserve":"data-v39-battle-fighter",id:i?member.id:own,
       portrait:true,snapshot:true,showGuard:true,collapseUnselected:false,selected:i?member.id===selectedReserveId:!selectedReserveId&&selected===own,
       position:!living(member)?"戦闘不能":i?"控え":"出撃中",dead:!living(member)
     })).join("");
-    list.scrollLeft=left;
+    list.scrollTop=top;
     syncControls();
     endTurn.textContent=`T${match.turn()} 終了`;
     if(duel){
