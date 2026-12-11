@@ -227,8 +227,49 @@
 .v39-expedition-leader-mark > * { max-width:18px; max-height:18px; }
 .v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile { padding:4px; width:100%; }
 .v39-expedition-overview-slot .v39-unit-tile .v39-card-portrait { width:min(100%,104px); }
-.v39-expedition-empty-slot { display:grid; place-content:center; gap:4px; min-height:96px!important; border-style:dashed!important; }
+.v39-gacha-expedition .v39-expedition-empty-slot { display:grid; place-content:center; gap:4px; min-height:96px; border-style:dashed; }
 .v39-expedition-empty-slot strong { font-size:1.5rem; }
+@media (max-width:779.98px), (orientation:portrait) {
+  .v39-two-panes.v39-expedition-split:has(> .v39-expedition-party-overview) {
+    grid-template-rows:fit-content(60%) minmax(0,1fr);
+  }
+  .v39-gacha-expedition[data-view="party"][data-editing="false"] > .v39-compact-header {
+    gap:3px;
+    padding:1px 4px;
+  }
+  .v39-gacha-expedition[data-view="party"][data-editing="false"] .v39-compact-header .v39-gacha-expedition-tabs button.v39-icon-button {
+    gap:3px;
+    padding-inline:4px;
+  }
+  .v39-gacha-expedition-body:has(> .v39-expedition-split > .v39-expedition-party-overview) {
+    padding:4px 6px;
+  }
+  .v39-gacha-expedition[data-view="party"][data-editing="false"] > .v39-gacha-expedition-actions {
+    min-height:0;
+    padding:4px 6px;
+  }
+  .v39-expedition-pane.v39-expedition-party-overview {
+    min-height:0;
+    gap:4px;
+    padding:4px;
+  }
+  .v39-expedition-party-overview :is(.v39-expedition-presets,.v39-expedition-slots) { gap:4px; }
+  .v39-expedition-party-overview .v39-expedition-count { padding-block:1px; }
+  .v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile {
+    min-height:44px;
+    padding:2px 3px;
+  }
+  .v39-gacha-expedition .v39-expedition-overview-slot .v39-card-portrait {
+    width:min(100%,clamp(36px,9dvh,72px));
+  }
+  .v39-expedition-party-overview .v39-expedition-leader-mark { left:auto; right:3px; top:3px; }
+  .v39-gacha-expedition .v39-expedition-party-overview .v39-expedition-empty-slot {
+    gap:2px;
+    min-height:44px;
+    padding:2px;
+  }
+  .v39-expedition-party-overview .v39-expedition-empty-slot strong { line-height:1; }
+}
 .v39-gacha-expedition[data-editing="true"] .v39-gacha-expedition-body { overflow:hidden; }
 .v39-expedition-change-layout { grid-template-rows:minmax(0,1fr) minmax(0,auto); }
 .v39-expedition-change-layout .v39-change-comparison { max-height: min(56dvh,340px); }
