@@ -672,6 +672,25 @@ Figma4フレーム・SVG4枚。共通ヘッダー/カード/ボタンを再利�
 
 受入条件：一覧タップで性能閲覧のみ、装備選択→対象/部位→変更比較、装備中の部位起点、装備タブからの入口、装備差分と能力・技能のタブ切替、全10基礎能力の共通最大値（変動なし項目も最大値に含める）、技能/耐性/付与の差分、取消で状態不変、装備可否・探索ロック、所持数消費/返却・外す・保存失敗保護、K03のフィルタ/スクロール復帰。Figma4フレームとSVG4枚。能力・技能タブの見本を収録、装備差分タブは既存部品と仕様を参照（別フレーム未作成）。構造上の領域境界を確認、実素材・視覚・遷移・ゲーム実装・ビルド/テスト未確認。前回までの原PNG取得経路の障害があるため今回は独自SVGで引き渡し、原PNG未取得。
 
+##### 合体の素材関係図と結果詳細の設計引き渡し（2026-12-11）
+
+**決定済み・未実装**。ユーザー承認済み。仕様正本は[共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#合体の素材関係図結果詳細2026-12-11-決定済み未実装)。参考R12/R13を使用。旧案は比較用。合体方式の分類タブは既存入口を整理する表示案であり、レシピの公開条件を変更しない。
+
+| 画面 | Figma | GitHub構成図 |
+| --- | --- | --- |
+| レシピ選択・縦持ち | [32:1383](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=32-1383) | [SVG](../references/assets/gacha-ui-wireframe-fusion-recipe-portrait.svg) |
+| レシピ選択・横長 | [32:1428](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=32-1428) | [SVG](../references/assets/gacha-ui-wireframe-fusion-recipe-landscape.svg) |
+| 素材枠と結果・縦持ち | [32:1471](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=32-1471) | [SVG](../references/assets/gacha-ui-wireframe-fusion-overview-portrait.svg) |
+| 素材枠と結果・横長 | [32:1572](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=32-1572) | [SVG](../references/assets/gacha-ui-wireframe-fusion-overview-landscape.svg) |
+| 素材候補・詳細・縦持ち | [32:1673](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=32-1673) | [SVG](../references/assets/gacha-ui-wireframe-fusion-candidate-portrait.svg) |
+| 素材候補・詳細・横長 | [32:1769](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=32-1769) | [SVG](../references/assets/gacha-ui-wireframe-fusion-candidate-landscape.svg) |
+| 最終確認・縦持ち | [32:1874](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=32-1874) | [SVG](../references/assets/gacha-ui-wireframe-fusion-confirm-portrait.svg) |
+| 最終確認・横長 | [32:1975](https://www.figma.com/design/BjJdMVmsoMB2alfJiNs9Uy?node-id=32-1975) | [SVG](../references/assets/gacha-ui-wireframe-fusion-confirm-landscape.svg) |
+
+受入条件：既存レシピ・追加レシピ・メイン強化・経験値合成・派生進化の入口、未発見情報の非公開、素材枠数/条件/重複拒否、選択素材と結果の詳細切替、通常合体の単体共通ゲージ、メイン維持型の前後比較、Lv/EXP/継承・装備の既存プレビュー、消費対象と警告、取消/Esc・二重確定・保存・演出・続けて合成・テスト隔離の回帰。GBUI-11と既存合体UIタスクに関連付ける。
+
+Figma8フレームと独自SVG8枚。通常合体の2素材例を収録。派生進化/経験値合成の前後比較は既存の承認済み能力比較図を再利用し、各方式の専用フレーム・完成演出の新規デザインは未作成。画像枠・値は設計用。領域境界を構造確認。Figma原PNGは以前の取得障害により今回は未取得、実素材・視覚・遷移・実装・ビルド/テスト未確認。
+
 ##### Figma非依存の画像引き渡し（2026-12-11・運用方針承認、画面案レビュー待ち）
 
 - 今後は Figma の編集可能なデザイン → ユーザーによる具体画面・操作例の承認 → PNG原書き出し（可能なら縦・横別）と画面別の実装説明をGitHubへ登録 → Codexの既存タスクで実装・非UI検証、の順とする。Figmaだけを実装参照元にしない。画像は見た目の参考、挙動は現行コード・現状仕様・共通UIルール・承認済み変更が優先。画像に例示された値や仮素材を固定実装しない。
