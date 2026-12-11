@@ -15,7 +15,7 @@ export function renderV39TwoPanes(first,second,{className=""}={}){
 
 // Generic before/after presentation. Callers own the candidate, metric source,
  // validation, and commit; this component never mutates domain state.
-export function renderV39ChangeComparison({before="",after="",rows=[],beforeLabel="変更前",afterLabel="変更後",controls="",emptyText=""}={}){
+export function renderV39ChangeComparison({before="",after="",rows=[],gauges="",beforeLabel="変更前",afterLabel="変更後",controls="",emptyText=""}={}){
   const esc=escapeHtml;
   const numeric=value=>value!=null&&value!==""&&Number.isFinite(Number(value));
   const format=(value,suffix="")=>numeric(value)?String(Number(value))+suffix:"—";
@@ -25,7 +25,7 @@ export function renderV39ChangeComparison({before="",after="",rows=[],beforeLabe
     return (n>0?"+"+n:String(n))+suffix;
   };
   return `<section class="v39-change-comparison" aria-label="変更前後の比較">
-    <div class="v39-change-pair"><div><small>${esc(beforeLabel)}</small>${before}</div><span aria-hidden="true">→</span><div><small>${esc(afterLabel)}</small>${after}</div></div>${controls}
+    <div class="v39-change-pair"><div><small>${esc(beforeLabel)}</small>${before}</div><span aria-hidden="true">→</span><div><small>${esc(afterLabel)}</small>${after}</div></div>${controls}${gauges}
     ${rows.length?`<table class="v39-change-metrics"><thead><tr><th scope="col">能力</th><th scope="col">変更前</th><th scope="col">変更後</th><th scope="col">増減</th></tr></thead>
     <tbody>${rows.map(({label,from,to,suffix="",delta:change})=>`<tr><th scope="row">${esc(label)}</th><td>${esc(format(from,suffix))}</td><td>${esc(format(to,suffix))}</td><td>${esc(delta(from,to,suffix,change))}</td></tr>`).join("")}</tbody></table>`:emptyText?`<p>${esc(emptyText)}</p>`:""}</section>`;
 }

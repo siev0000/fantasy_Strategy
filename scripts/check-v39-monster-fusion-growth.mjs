@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-const moduleUrl=source=>`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
-// Use the production EXP formula, but isolate this arithmetic test from UI/data imports.
-const experience=readFileSync('frontend/src/lib/v39-unit-experience.js','utf8');
-const start=experience.indexOf('export function resolveV39UnitExpNeed('),end=experience.indexOf('export function resolveV39UnitTotalExpForLevel(');
-const exp=moduleUrl(`const number=(value,fallback=0)=>Number.isFinite(Number(value))?Number(value):fallback;const V39_UNIT_EXP_LEVEL_SPLIT=15;
-export const resolveV39UnitRaceCategory=()=>"other";
-${experience.slice(start,end)}`);
-const rules=await import(moduleUrl(readFileSync('frontend/src/lib/v39-monster-fusion-growth.js','utf8').replace("'./v39-unit-experience.js'",JSON.stringify(exp))));
+import {createServer} from "vite";
+// Load production rules, including JSON dependencies, without a browser.
+const vite=await createServer({root:"frontend",configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}});
+const rules=await vite.ssrLoadModule("/src/lib/v39-monster-fusion-growth.js").finally(()=>vite.close());
 const unit=(id,race,level)=>({id,race,className:race,level,derivedCharacter:{ok:true,race,className:race,raceLevels:Math.ceil(level/2),classLevels:Math.floor(level/2),prerequisiteClassLevels:{}}});
 const calculate=(a,b,acquiredClasses=['幻獣'])=>rules.calculateV39MonsterFusionGrowth({materials:[unit('a','ホース',a),unit('b','デヴィル',b)],requiredClasses:['ホース','デヴィル'],acquiredClasses});
 let result=calculate(10,10);assert(result.ok);assert.equal(result.sourceLevel,20);assert.equal(result.level,12);assert.equal(result.levelsByClass.幻獣,1);

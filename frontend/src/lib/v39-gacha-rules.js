@@ -139,9 +139,14 @@ function getV39GachaPool({rarities,speciesType,catalogDraw,advancedRate=0,classD
 export function getV39GachaPoolEntries(box) {
   const {groups}=getV39GachaPool(box);
   if(groups.some(group=>!group.candidates.length))return [];
-  return groups.flatMap(({rarity,candidates})=>candidates.map(({name,race,className,catalog,fusionGrowth,fusionAppearanceClass})=>({
+  const total=groups.reduce((sum,g)=>sum+Number(g.rate),0);
+  return groups.flatMap(({rarity,candidates,rate})=>{
+    const weights=candidates.reduce((sum,c)=>sum+Number(c.weight),0);
+    return candidates.map(({name,race,className,catalog,fusionGrowth,fusionAppearanceClass,weight})=>({
+    probability:total&&weights?Number(rate)/total*Number(weight)/weights:null,
     name,race,className:className??name,rarity,fusionGrowth,fusionAppearanceClass,sourceDefinitionId:catalog?.sourceDefinitionId
-  })));
+  }));
+  });
 }
 
 export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT,forcedRarity,...box}={}) {

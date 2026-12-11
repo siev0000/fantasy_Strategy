@@ -1,3 +1,4 @@
+import {abilityGauges} from "../ui/v39-gacha-comparison.js";
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {getV39OfferingPopulationSources,inspectV39SpecialVillageReincarnation,resolveV39SpecialVillage} from '../../lib/v39-special-villages.js';
 import {isV39VillageContactUnit} from '../../lib/v39-village-contacts.js';
@@ -135,13 +136,13 @@ function rowsForTab(current) {
 
 function statusPanel(unit) {
   const stored=storageOf(unit);
-  return `<div class="squad-detail-tab-panel v39-char-detail-scroll">${renderV39UnitAbility(unit, {mapData:stored||rosterView?null:window.__v39FieldRuntime?.mapData,state:rosterView?null:undefined,interactive:!stored&&!rosterView})}</div>`;
+  return `<div class="squad-detail-tab-panel v39-char-detail-scroll">${renderV39UnitAbility(unit, {statusMarkup:rosterView?abilityGauges(unit):undefined,mapData:stored||rosterView?null:window.__v39FieldRuntime?.mapData,state:rosterView?null:undefined,interactive:!stored&&!rosterView})}</div>`;
 }
 function skillsPanel(unit) {
   return `<div class="squad-detail-tab-panel v39-char-detail-scroll"><div class="technique-list v39-char-technique-list">${renderV39UnitSkills(unit, {mapData:storageOf(unit)||rosterView?null:window.__v39FieldRuntime?.mapData,state:rosterView?null:undefined,expandedName:rosterView?.skillName??expandedSkillName})}</div></div>`;
 }
 function equipmentPanel(unit) {
-  if(rosterView)return `<div class="squad-detail-tab-panel v39-char-detail-scroll">${renderV39UnitEquipment(unit)}</div>`;
+  if(rosterView)return `<div class="squad-detail-tab-panel v39-char-detail-scroll">${rosterView.equip?`<button data-roster-equip ${isDead(unit)?"disabled":""}>装備変更</button>`:""}${renderV39UnitEquipment(unit)}</div>`;
   if(storageOf(unit))return `<div class="squad-detail-tab-panel v39-char-detail-scroll"><p class="v39-char-note">保管中は閲覧のみです。変更する場合は施設から取り出してください。</p>${renderV39UnitEquipment(unit)}</div>`;
   const fixed = isDead(unit) || !EQUIPMENT_SLOT_KEYS.some(slot=>canV39ChangeUnitEquipmentSlot(unit,slot));
   return `<div class="squad-detail-tab-panel v39-char-detail-scroll">
@@ -254,18 +255,55 @@ function squadDetail(squad, current) {
 
 // The roster is read-only. Its selection and detail tab belong to this modal.
 function renderRoster(body) {
-  const visible=rosterView.units;
+  const {units,filters,party}=rosterView;
+  const visible=units.filter(u=>u.name.toLowerCase().includes(filters.search.trim().toLowerCase())&&
+    (!filters.race||u.race===filters.race)&&(!filters.className||u.className===filters.className)&&
+    (!filters.star||String(u.gachaRarity??"合体")===filters.star)&&
+    (!filters.life||isDead(u)===(filters.life==="dead"))&&(!filters.state||party.includes(u.id)===(filters.state==="party")));
+  const metric=u=>Number(u[filters.sort]??u.status?.[filters.sort]??0);
+  if(filters.sort)visible.sort((a,b)=>metric(b)-metric(a));
+  const select=(key,label,values)=>`<select aria-label="${label}" data-roster-filter="${key}"><option value="">${label}</option>${values.map(([id,name])=>`<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join("")}</select>`;
+  const options=key=>[...new Set(units.map(u=>u[key]).filter(Boolean))].map(v=>[v,v]);
   const selected=visible.find(unit=>unit.id===rosterView.selectedId)||visible[0];
+  if(rosterView.selectedId!==selected?.id)rosterView.skillName="";
   rosterView.selectedId=selected?.id??"";
   if(!rosterView.initialized||!body.querySelector(".v39-roster-layout")){
     renderedMarkup.delete(body);
     updateMarkup(body,renderV39TwoPanes(
-      '<div class="list-pane" data-v39-list-pane aria-label="所持ユニット一覧"></div>',
+      `<section class="v39-roster-browser"><form class="v39-roster-filters">
+         <input type="search" placeholder="名前検索" aria-label="名前検索" data-roster-filter="search">
+         ${select("sort","並べ替え",[["level","Lv順"],["gachaRarity","★順"],["maxHp","最大HP"],["maxAp","最大AP"],...["攻撃","防御","魔力","精神","命中","速度","SIZ","移動"].map(k=>[k,k+"順"])])}
+         <details><summary>絞り込み</summary><small>編成状態は選択中の編成のみ</small>${select("race","種族",options("race"))}${select("className","クラス",options("className"))}
+         ${select("star","レア度",[...new Set(units.map(u=>String(u.gachaRarity??"合体")))].map(v=>[v,v==="合体"?v:"★"+v]))}
+         ${select("life","生存状態",[["alive","生存"],["dead","戦闘不能"]])}${select("state","編成状態",[["party","編成中"],["bench","未編成"]])}
+         <button type="reset">解除</button></details><output></output></form>
+         <div class="list-pane" data-v39-list-pane aria-label="所持ユニット一覧"></div></section>`,
       '<div class="v39-roster-detail-host" data-v39-detail-pane aria-label="ユニット詳細"></div>',
       {className:"v39-roster-layout"}));
+    const form=body.querySelector(".v39-roster-filters");
+    form.onsubmit=e=>e.preventDefault();
+    form.oninput=e=>{
+      const key=e.target.dataset.rosterFilter;
+      if(!key)return;
+      filters[key]=e.target.value;
+      renderRoster(body);
+      body.querySelector("[data-v39-list-pane]").scrollTop=0;
+    };
+    form.onreset=()=>{for(const k in filters)filters[k]="";renderRoster(body);};
+    body.querySelector("[data-v39-detail-pane]").onclick=e=>{
+      if(!e.target.closest("[data-roster-equip]"))return;
+      const view=rosterView;
+      view.equip?.(view.selectedId,next=>{
+        if(rosterView!==view)return;
+        view.units=next;
+        body.querySelector("[data-v39-detail-pane]").dataset.detailKey="";
+        renderRoster(body);
+      });
+    };
     rosterView.initialized=true;
   }
   const layout=body.querySelector(".v39-roster-layout");
+  layout.querySelector("output").textContent=`${visible.length} / ${units.length}体`;
   const list=layout.querySelector("[data-v39-list-pane]");
   const host=layout.querySelector("[data-v39-detail-pane]");
   const entries=visible.map(unit=>[`roster:${unit.id}`,renderV39UnitCard(unit,{
@@ -273,12 +311,13 @@ function renderRoster(body) {
     dead:isDead(unit),
     position:[
       unit.gachaRarity==null?"合体":`★${unit.gachaRarity}`,
+      party.includes(unit.id)?"編成中":"未編成",
       isDead(unit)?"戦闘不能":"",
       unit===selected?"選択中":"",
       unit.raceOnly?"":unit.className
     ].filter(Boolean).join(" · ")
   })]);
-  if(!entries.length)entries.push(["empty",'<div class="char-row">所持ユニットがいません。</div>']);
+  if(!entries.length)entries.push(["empty",'<div class="char-row">条件に合うユニットがいません。</div>']);
   updateList(list,entries);
   for(const row of list.querySelectorAll("[data-v39-character-row]")){
     row.setAttribute("aria-pressed",String(row.dataset.v39CharacterRow===rosterView.selectedId));
@@ -388,7 +427,7 @@ function openCharacterModal(options={}) {
   const modal = document.getElementById("characterModal");
   if (!(modal instanceof HTMLElement)) return false;
   rosterView=Array.isArray(options.roster)
-    ? {units:options.roster,selectedId:options.roster[0]?.id,tab:"status",skillName:"",initialized:false} : null;
+    ? {units:options.roster,filters:{search:""},party:options.party??[],equip:options.equip,selectedId:options.roster[0]?.id,tab:"status",skillName:"",initialized:false} : null;
   const heading=modal.querySelector(".modal-head h2");
   if(heading)heading.textContent=rosterView?`ユニット一覧 ${rosterView.units.length}体`:"ユニット一覧";
   if(rosterView){

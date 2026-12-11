@@ -192,7 +192,29 @@ try {
  assert.deepEqual(exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count:7,forcedRarity:100}),[]);
  assert.equal(batchProgress.tickets,7);
  assert.deepEqual([...localStorage.data],normalStorage);
+ const {comparisonValues,canEditPartySlot,bannerExamples}=await vite.ssrLoadModule('/src/lib/v39-gacha-presentation.js');
+ for(const count of [0,1,5,6]){
+   for(let slot=0;slot<6;slot++){
+     assert.equal(canEditPartySlot(slot,count,6,false),slot<=count);
+     assert.equal(canEditPartySlot(slot,count,6,true),false);
+   }
+ }
+ assert(!canEditPartySlot(6,6,6,false));
+ const gauges=comparisonValues({status:{攻撃:10,速度:-3,防御:NaN}},{status:{SIZ:200}},()=>({ap:{max:100}}));
+ assert.equal(gauges.max,200);
+ assert.equal(gauges.percent(gauges.left[2]),5);
+ assert.equal(gauges.left[3],null);
+ assert.equal(gauges.percent(-3),0);
+ assert.equal(comparisonValues({status:{移動:0}},null,()=>({ap:{max:100}})).percent(0),0);
  const pools=new Map(exploration.V39_GACHA_EXPLORATION.drawBoxes.map(box=>[box.id,rules.getV39GachaPoolEntries(box)]));
+ for(const box of exploration.V39_GACHA_EXPLORATION.drawBoxes){
+   const pool=pools.get(box.id),original=structuredClone(pool);
+   const picks=bannerExamples(pool,box.representative);
+   assert.equal(new Set(picks.map(row=>row.name)).size,Math.min(5,new Set(pool.map(row=>row.name)).size));
+   if(pool.some(row=>row.name===box.representative))assert.equal(picks[0].name,box.representative);
+   assert.deepEqual(pool,original);
+   if(pool.length)assert(Math.abs(pool.reduce((sum,row)=>sum+row.probability,0)-1)<1e-9,box.id);
+ }
  for(const [id,required,excluded] of [
   ['ancients',['パキケファロサウルス','マンモス'],['インペリアルマンモス','ライオン']],
   ['demihumans',['ゴブリン','オーガ'],['ビーストマン','只人']]

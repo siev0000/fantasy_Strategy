@@ -14,7 +14,7 @@ function actionButton({attribute, label, ariaLabel, pressed, disabled = false}) 
 export function renderV39ItemListScreen3({
   title, titleId, closeAction, headerAction, caption, recipes, recipeAttribute, preview = "", controls = "", slots = [],
   slotAttribute, candidates = [], candidateAttribute, candidateHeading, candidateScope, emptyText, detail = "",
-  status, actions = [], showCandidates = true, stage
+  status, actions = [], showCandidates = true, stage, relationship = false
 }) {
   const headingId = escapeHtml(titleId);
   const backButton=action=>action.label==="戻る"?renderV39IconButton({icon:"戻る",label:"戻る",attributes:dataAttribute(action.attribute)}):actionButton(action);
@@ -44,10 +44,12 @@ export function renderV39ItemListScreen3({
     }).join("")}</div></section>`;
     const candidatePane=`<section class="fusion-material-pane"><div class="fusion-list-heading">${escapeHtml(candidateHeading)}<small>${escapeHtml(candidateScope)}</small></div><div class="squad-member-list" data-fusion-candidates>${rows||(emptyText?`<div class="squad-empty">${escapeHtml(emptyText)}</div>`:"")}</div></section>`;
     const detailPane=`<section class="squad-detail-pane">${detail}</section>`;
+    const diagram=relationship&&!choosing;
+    const materials=diagram?`<div class="fusion-overview-result v39-fusion-diagram">${slotList}${preview}</div>`:slotList;
     const resultPane=`<section class="fusion-overview-result" aria-label="合体結果">${preview}${detailPane}</section>`;
     return `<section class="v39-item-list-screen-3 fusion-stage fusion-stage-${stage}" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
       ${header}<div class="fusion-stage-body">${choosing||confirming?"":controls}
-      ${renderV39TwoPanes(choosing?candidatePane:slotList,choosing?detailPane:resultPane,{className:"fusion-stage-panes"})}</div>
+      ${renderV39TwoPanes(choosing?candidatePane:materials,choosing||diagram?detailPane:resultPane,{className:"fusion-stage-panes"})}</div>
       <footer><div class="fusion-status" role="status">${escapeHtml(status)}</div><div class="fusion-footer-buttons">${actions.map(backButton).join("")}</div></footer>
     </section>`;
   }

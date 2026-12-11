@@ -71,7 +71,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let pending=false;
   const myTurn=()=>!duel||(!pending&&duel.connected&&duel.frame.side===own);
   let selectedReserveId="";
-  let activeTab="status";
+  let activeTab="basic";
   let expandedSkill="";
   let attackRow=null;
   const chargeUnits=new Set(checkpoint?.chargeUnits);
@@ -388,7 +388,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   }
   for(const select of [fieldSelect,periodSelect,weatherSelect])select.addEventListener("change",()=>{
     if(select===fieldSelect)groundEditor?.sync();
+    clearAction();
     updateLayers();
+    render();
     saveCheckpoint();
   });
   updateLayers();
@@ -516,6 +518,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const movePath=new Set(moveAnchor
       ?pathTo(movement.plan,movement.group,{x:Number(moveAnchor.split(",")[0]),y:0}).map(point=>point.x)
       :[]);
+    const route=[...movePath];
     for(const [tile,button] of tiles.entries()){
       const occupied=fighters.findIndex(fighter=>living(fighter.unit)&&fighter.occupiedTiles.includes(tile));
       button.dataset.occupant=occupied<0?"":String(occupied);
@@ -525,6 +528,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       button.classList.toggle("v39-gacha-target-edge-right",targetable&&(moveMode||!canSelect(tile+1)));
       button.classList.toggle("v39-gacha-move-path",movePath.has(tile));
       button.classList.toggle("v39-gacha-destination",tile===moveTile);
+      const number=own===1?tiles.length-tile:tile+1;
+      const kind=tile===moveTile?"目的地":movePath.has(tile)?"移動経路":targetable?moveMode?"移動可能":"攻撃可能":occupied>=0?fighters[occupied].unit.name:"";
+      const delta=(route.at(-1)-route[0])*(own===1?-1:1);
+      button.dataset.marker=tile===moveTile?"◎":movePath.has(tile)?delta>0?"→":"←":targetable?moveMode?"◇":"⌖":"";
+      button.setAttribute("aria-label",(kind?kind+"・":"")+number+"マス目");
       button.disabled=selectingTarget?!targetable:occupied<0;
     }
   }
@@ -537,13 +545,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   function renderBasicActions(unit,reserve){
     if(reserve){
-      const unavailable=finished()||!myTurn()||match.swapPosition(own,reserve)===null;
+      const reason=finished()?"戦闘終了":!living(reserve)?"戦闘不能":!myTurn()?"自分の手番を待っています":match.swapPosition(own,reserve)===null?"交代に必要なAPまたは配置先がありません":"";
+      const unavailable=!!reason;
       const cost="AP "+match.swapCost(own);
-      return '<div class="v39-gacha-basic-actions">'+actionRow('swap','交代',cost,{disabled:unavailable})+'</div>';
+      return '<div class="v39-gacha-basic-actions">'+actionRow('swap','交代',cost,{disabled:unavailable})+reason+'</div>';
     }
     if(!moveMode){
       const disabled=finished()||!living(unit)||!canControl(selected);
-      return '<div class="v39-gacha-basic-actions">'
+      return '<div class="v39-gacha-basic-actions">'+(disabled?(finished()?'戦闘終了':!living(unit)?'戦闘不能':selected!==own?'敵の情報を閲覧中':'手番・通信を待っています'):'')
         +actionRow('move','移動','',{disabled})
         +actionRow('charge','突撃',chargeEnabled()?'ON':'OFF',{disabled,pressed:chargeEnabled()})
         +'</div>';
@@ -567,7 +576,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       &&!match.chargeActions(selected).some(row=>row.名前===expandedSkill);
     const content=activeTab==="skills"
       ? `${unavailable?'<p>突撃は武器・肉体攻撃で使えます。</p>':''}
-        ${attackRow?'<p>黄色い枠内で攻撃先を選んでください。</p>':''}
+        ${attackRow?'<p>照準（⌖）のマスを押すと攻撃します。</p>':''}
         ${attackRow?'<button type="button" data-v39-battle-cancel>取消</button>':''}
         <div class="technique-list">${renderV39UnitSkills(current,{...displayOptions,expandedName:expandedSkill,interactive:!reserve&&canControl(selected),
           fieldActions:false,selectedAttackName:attackRow?.名前,availableAttackNames:new Set(possibleAttacks.map(row=>row.名前))})}</div>`
@@ -592,14 +601,13 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       hp.innerHTML=renderV39CardVital('hp','HP',values.hp);
       ap.innerHTML=renderV39CardVital('ap','AP',values.ap);
     });
-    list.innerHTML=current.map((unit,i)=>renderV39UnitCard(unit,{
-      attribute:"data-v39-battle-fighter",id:sides[i],portrait:true,snapshot:true,showGuard:true,
-      selected:!selectedReserveId&&sides[i]===selected,collapseUnselected:false,position:i===0?"味方":enemyAi||duel?`敵 · 控え ${match.faction(1-own).units.filter(member=>member.id!==unit.id&&living(member)).length}体`:"敵"
-    })).join("")+`<div class="v39-gacha-reserves"><b>控え</b>${match.faction(own).units.filter(member=>member.id!==match.active(own).id)
-      .map(member=>renderV39UnitCard(member,{
-        attribute:"data-v39-battle-reserve",portrait:true,snapshot:true,collapseUnselected:false,selected:member.id===selectedReserveId,
-        position:living(member)?'交代候補':'戦闘不能',dead:!living(member)
-      })).join("")}</div>`;
+    const left=list.scrollLeft;
+    list.innerHTML=[current[0],...match.faction(own).units.filter(u=>u.id!==current[0].id)].map((member,i)=>renderV39UnitCard(member,{
+      attribute:i?"data-v39-battle-reserve":"data-v39-battle-fighter",id:i?member.id:own,
+      portrait:true,snapshot:true,showGuard:true,collapseUnselected:false,selected:i?member.id===selectedReserveId:!selectedReserveId&&selected===own,
+      position:!living(member)?"戦闘不能":i?"控え":"出撃中",dead:!living(member)
+    })).join("");
+    list.scrollLeft=left;
     syncControls();
     endTurn.textContent=`T${match.turn()} 終了`;
     if(duel){
@@ -619,7 +627,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       :won?(round?`第${round}戦 勝利`:'勝利'):'敗北';
     if(duel&&decided&&!sides.some(side=>match.faction(side).units.some(living)))result.textContent="引き分け";
     if(duel)back.textContent=decided?"結果へ":"退室";
-    else back.textContent=backLabel??(decided?"編成に戻る":"保存して中断");
+    else back.textContent=backLabel??(decided?exploration?"探索結果へ":cleared?"報酬へ":"拠点へ":"保存して中断");
     showDetail();
     updateStage();
   }
@@ -633,11 +641,19 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   function selectFighter(index) {
     selectedReserveId="";
     selected=index;
+    activeTab=index===own?"basic":"status";
     expandedSkill="";
     clearAction();
     render();
   }
 
+  for(const el of panel.querySelectorAll("[data-v39-gacha-hud-side]")){
+    el.tabIndex=0;
+    el.setAttribute("role","button");
+    const inspect=()=>{if(!isBusy()&&!attackRow&&!moveMode)selectFighter(sides[Number(el.dataset.v39GachaHudSide)]);};
+    el.onclick=inspect;
+    el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();inspect();}};
+  }
   list.addEventListener("click",event=>{
     if(isBusy())return;
     const reserve=event.target.closest("[data-v39-battle-reserve]");

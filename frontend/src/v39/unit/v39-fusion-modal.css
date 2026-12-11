@@ -196,3 +196,10 @@
 .v39-item-list-screen-3.fusion-stage-candidate .fusion-stage-panes{grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}
 @media(min-width:780px) and (orientation:landscape){.v39-item-list-screen-3.fusion-stage-candidate .fusion-stage-panes{grid-template-rows:minmax(0,1fr)}}
 @media(max-width:600px){.v39-item-list-screen-3.fusion-stage .fusion-header-caption{max-width:7.5rem;overflow:hidden;text-overflow:ellipsis}}
+
+.v39-item-list-screen-3 .v39-fusion-diagram .fusion-overview-slots{flex:none}
+.v39-item-list-screen-3 .v39-fusion-diagram .fusion-slot-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:12px}
+.v39-fusion-diagram .fusion-slot-card{position:relative}
+.v39-fusion-diagram .fusion-slot-card::after{content:"";position:absolute;top:100%;left:50%;height:8px;border-left:1px solid #cfac5a}
+.v39-fusion-diagram .v39-fusion-flow{border-top:1px solid #cfac5a;margin-inline:8%;padding-top:6px}
+.v39-item-list-screen-3.fusion-recipe-picker:has(.fusion-kind-tabs):has(.fusion-test-materials){grid-template-rows:auto auto auto minmax(0,1fr)}

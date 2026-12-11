@@ -83,12 +83,33 @@ try{
     const starting=[host,guest].map(client=>wait(client,"room",data=>data.frame));
     for(const [side,client] of [host,guest].entries()){
       const draft={units:[...teams[side],...drawV39GachaUnits({count:6-teams[side].length})],ids:["same"]};
+      const partial=side===0?wait(guest,"room",r=>r.members[0].ready):null;
       client.emit("prepare",{round:1,team:teams[side],draft});
+      if(partial){
+        const lobby=await partial;
+        assert.equal(lobby.frame,null);
+        assert(!("team" in lobby.members[0])&&!("draft" in lobby.members[0]));
+      }
     }
     const [left,right]=await Promise.all(starting);
     assert.deepEqual(left.frame,right.frame);
     let frame=left.frame;
     assert.equal(frame.side,0);
+    assert.equal(left.started,false);
+    const approval={round:left.round,revision:frame.revision};
+    async function rejectCommand(event,payload){
+      const denied=wait(host,"notice");
+      host.emit(event,payload);
+      await denied;
+    }
+    await rejectCommand("prepare",{round:left.round,team:null});
+    await rejectCommand("confirm",{...approval,round:0});
+    await rejectCommand("confirm",{...approval,revision:0});
+    const one=wait(guest,"room",r=>r.members[0].confirmed);
+    host.emit("confirm",approval);
+    assert.equal((await one).started,false);
+    await rejectCommand("confirm",approval);
+    await rejectCommand("action",{...approval,command:{type:"end"}});
     const invalid=wait(guest,"notice");
     guest.emit("action",{round:1,revision:1,command:{type:"end"}});
     await invalid;
@@ -98,7 +119,13 @@ try{
     guest=connect();
     const resumed=wait(guest,"room");
     guest.emit("enter",auth);
-    assert.deepEqual((await resumed).frame,frame);
+    const restored=await resumed;
+    assert.deepEqual(restored.frame,frame);
+    assert.deepEqual(restored.members.map(m=>m.confirmed),[true,false]);
+    const approvals=[host,guest].map(client=>wait(client,"room",r=>r.started));
+    guest.emit("confirm",approval);
+    for(const r of await Promise.all(approvals))assert.deepEqual(r.frame,frame);
+    await rejectCommand("confirm",approval);
     async function act(command){
       const revision=frame.revision;
       const waiting=[host,guest].map(client=>wait(client,"room",r=>r.frame?.revision===revision+1));
@@ -151,6 +178,7 @@ try{
     guest.emit("rematch");
     const reset=await next;
     assert.equal(reset.frame,null);
+    assert(!reset.started&&reset.members.every(m=>!m.confirmed));
     assert.notEqual(reset.seed,left.seed);
     const done=wait(host,"closed");
     guest.emit("leave");

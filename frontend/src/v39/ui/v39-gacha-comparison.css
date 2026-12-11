@@ -1,0 +1,25 @@
+.v39-gauges{display:grid;gap:4px;padding:5px 0;inline-size:100%;font-variant-numeric:tabular-nums}
+.v39-gauges>div{display:grid;grid-template-columns:minmax(0,1fr) 4.2em minmax(0,1fr);align-items:center;gap:4px;text-align:center;color:#e8f4fa;font-size:16px;overflow-wrap:anywhere}
+.v39-gauges.single>div{grid-template-columns:4.2em minmax(0,1fr)}
+.v39-gauges.change>div{grid-template-columns:minmax(0,1fr) 4em minmax(0,1fr) minmax(3em,auto)}
+.v39-gauges b{font-size:18px;padding:3px 5px;background:linear-gradient(to right,#256377 var(--amount),#152930 var(--amount));border-radius:4px;text-align:left;text-shadow:0 1px 2px #000}
+.v39-gauges .gauge-left{background:linear-gradient(to left,#295a83 var(--amount),#152930 var(--amount));text-align:right}
+.v39-gauges.versus .gauge-right{background:linear-gradient(to right,#8b4048 var(--amount),#152930 var(--amount))}
+.v39-gauges .gain{color:#74e5a5}.v39-gauges .loss{color:#ff9696}
+.v39-versus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.v39-versus>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.v39-team-comparison>section{overflow:auto;min-height:0;min-width:0}
+.v39-team-comparison h3{margin:4px 0;text-align:center}
+.v39-duel-body:has(.v39-team-comparison){display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.v39-duel-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.v39-duel-slots>span{padding:6px;background:#162e37;border-radius:5px;overflow-wrap:anywhere}
+
+.v39-roster-layout .v39-roster-browser{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.v39-roster-filters{display:flex;align-items:center;flex-wrap:wrap;gap:5px;max-height:40dvh;overflow:auto;padding:4px}
+.v39-roster-filters :is(input,select,button){background:#142830;color:#f1fbff;min-height:36px;max-width:100%;border:1px solid #45636d;border-radius:6px;padding:4px}
+.v39-roster-filters input{min-width:80px;flex:1}
+.v39-roster-filters details[open]{flex-basis:100%}
+.v39-roster-filters summary{cursor:pointer;padding:6px}
+.v39-fusion-flow{text-align:center;color:#f9d685;font-weight:700;padding:4px}
+.v39-duel-entry{display:grid;gap:10px}
+@media(min-width:780px) and (orientation:landscape){.v39-duel-entry{grid-template-columns:repeat(2,minmax(0,1fr))}}

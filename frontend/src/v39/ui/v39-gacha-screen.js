@@ -1,8 +1,10 @@
+import {bannerExamples} from "../../lib/v39-gacha-presentation.js";
+import {renderV39EquipmentIcon} from "./v39-equipment-display.js";
 import { escapeHtml } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
   carryV39GachaRoster,collectV39GachaMixedFusionSpecies,drawV39GachaUnits,getV39GachaClearRewardChoices,getV39GachaPoolEntries,
-  V39_GACHA_DRAW_COUNT,V39_GACHA_UNIT_LEVEL} from "../../lib/v39-gacha-rules.js";
+  V39_GACHA_DRAW_COUNT} from "../../lib/v39-gacha-rules.js";
 import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {createV39GachaEntry} from "../../lib/v39-gacha-entry.js";
@@ -79,6 +81,7 @@ function showGachaPage(page) {
 function render(revealing=false,revealIds,displayUnits=units) {
   const result=screen.querySelector("[data-v39-gacha-results]");
   const showResults=screen.querySelector("[data-v39-gacha-setup]").dataset.page.endsWith("Result");
+  result.dataset.count=String(displayUnits.length);
   result.innerHTML=showResults?displayUnits.map(unit=>`<div class="v39-gacha-slot"${revealing&&revealIds.has(unit.id)?" data-pending":""}>${renderResultCard(unit,true)}</div>`).join(""):"";
   result.scrollTop=0;
   setRevealControls(revealing);
@@ -98,7 +101,7 @@ function setRevealControls(revealing) {
   result.setAttribute("aria-busy",String(revealing));
   screen.querySelector("[data-v39-gacha-wallet]").textContent=testMode?"∞":`${exploration.tickets}枚`;
   const heading=page==="base"?"待機拠点"
-    :page==="ticket"?"チケットガチャ":page.endsWith("Result")?"ガチャ結果":"初回ガチャ";
+    :page==="ticket"?"チケットガチャ":page.endsWith("Result")?page==="starterResult"?"初回ガチャ結果":"チケットガチャ結果":"初回ガチャ";
   screen.querySelector("[data-v39-gacha-heading]").textContent=heading+(testReturnState?"（テスト）":"");
   screen.querySelector("[data-v39-gacha-up]").hidden=page!=="ticket";
   screen.querySelector("[data-v39-gacha-review]").hidden=page!=="starter"||!units.length;
@@ -123,9 +126,11 @@ function setRevealControls(revealing) {
       const entries=getV39GachaPoolEntries(box);
       banner.dataset.box=box.id;
       banner.scrollTop=0;
-      banner.innerHTML=`<h3>${escapeHtml(box.label)} · 排出候補 ${entries.length}種</h3><ul class="v39-gacha-pool-grid">${entries.map(row=>`<li>${renderV39UnitCard({...row,gachaRarity:row.rarity},{layout:"tile",snapshot:true,interactive:false,showLevel:false,showVitals:false,showRarity:true,dead:false})}</li>`).join("")||"<li>抽選できるユニットがありません。</li>"}</ul>`;
+      const picks=bannerExamples(entries,box.representative);
+      banner.innerHTML=`<h3>${escapeHtml(box.label)} · 排出候補 ${entries.length}種</h3>
+        <div class="v39-banner-art">${picks.map((r,i)=>`<div style="--offset:${[0,-1,1,-2,2][i]};--size:${[100,85,85,75,75][i]}%;z-index:${5-i}" title="${escapeHtml(r.name)}">${renderUnitPortrait(r)}</div>`).join("")||"抽選できるユニットがありません。"}</div>`;
       screen.querySelector("[data-v39-gacha-pool-list]").innerHTML=entries.length
-        ?entries.map(row=>`<li><span aria-label="レア度${row.rarity}">★${row.rarity}</span> ${escapeHtml(row.name)}</li>`).join("")
+        ?entries.map(row=>`<li><span aria-label="レア度${row.rarity}">★${row.rarity}</span> ${escapeHtml(row.name)} <small data-rate>${Number.isFinite(row.probability)?(row.probability*100).toLocaleString("ja-JP",{maximumSignificantDigits:4})+"%":"確率未設定"}</small></li>`).join("")
         :"<li>抽選できるユニットがありません。</li>";
       screen.querySelector("[data-v39-gacha-pool-title]").textContent=`${box.label}の排出一覧`;
       screen.querySelector("[data-v39-gacha-pool]").disabled=!entries.length;
@@ -149,10 +154,10 @@ function setRevealControls(revealing) {
   battleButton.textContent=battle?.kind==="exploration"?"探索戦闘を再開":testMode?"テスト戦闘":battle?`第${battle.roundIndex+1}戦を再開`:"3戦勝ち抜き";
   const explore=screen.querySelector("[data-v39-gacha-explore]");
   explore.disabled=locked||!units.length;
-  const exploreLabel=exploration.expedition?"探索を再開・帰還":"探索先を選ぶ";
+  const exploreLabel=exploration.expedition?.encounter?"遭遇を再開":exploration.expedition?"探索を再開・帰還":"探索先を選ぶ";
   explore.title=exploreLabel;
   explore.setAttribute("aria-label",exploreLabel);
-  explore.querySelector(".v39-icon-label").textContent=exploration.expedition?"再開・帰還":"探索";
+  explore.querySelector(".v39-icon-label").textContent=exploration.expedition?.encounter?"遭遇を再開":exploration.expedition?"再開・帰還":"探索";
   const notice=screen.querySelector("[data-v39-gacha-restriction]");
   notice.textContent="";
   if(page==="base"){
@@ -178,9 +183,18 @@ function setRevealControls(revealing) {
     if(testField)testField.disabled=locked||!!exploration.expedition;
     const party=getV39GachaParty(exploration,units);
     const leader=party[0];
-    screen.querySelector("[data-v39-gacha-leader]").innerHTML=leader?renderV39UnitCard(leader,{layout:"tile",portrait:true,snapshot:true,interactive:false,showVitals:false,status:"先発"}):"";
+    const priority=battle?battleButton:pendingReward?screen.querySelector("[data-v39-gacha-reward]"):exploration.expedition?explore:null;
+    const resume=screen.querySelector("[data-v39-resume-slot]");
+    for(const button of [battleButton,screen.querySelector("[data-v39-gacha-reward]")]){
+      if(!button._home){button._home=document.createComment("home");button.before(button._home);}
+      if(button===priority)resume.append(button);
+      else if(button.parentNode===resume)button._home.after(button);
+    }
+    resume.hidden=!priority||priority===explore;
+    explore.classList.toggle("v39-resume",priority===explore);
+    screen.querySelector("[data-v39-gacha-leader]").innerHTML=leader?renderUnitPortrait(leader):"";
     screen.querySelector("[data-v39-gacha-party-summary]").textContent=leader
-      ? `編成${exploration.activeParty+1} · ${party.length}体`:"出撃ユニットを編成してください。";
+      ? `編成${exploration.activeParty+1} · ${party.length}体　先発 ${leader.name} Lv${leader.level}`:"出撃ユニットを編成してください。";
   }
   screen.querySelector("[data-v39-gacha-abandon]").hidden=!battle||!!pendingReward||battle.kind==="exploration";
   screen.querySelector("[data-v39-gacha-reward]").hidden=!pendingReward||!!battle;
@@ -240,7 +254,7 @@ async function revealSlot(slot, rarity, signal) {
   }
 }
 
-async function revealRareUnit(host, unit, signal) {
+async function revealRareUnit(host, unit, signal, skip) {
   if(signal.aborted)return;
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-rare-reveal";
@@ -253,10 +267,11 @@ async function revealRareUnit(host, unit, signal) {
     </div>
     <strong id="v39-gacha-rare-name"></strong>
     <p class="v39-gacha-rare-details"></p>
-    <button type="button" autofocus>タップで次へ</button>`;
+    <button type="button" autofocus>タップで次へ</button><button type="button" data-skip-all>全スキップ</button>`;
+  dialog.querySelector("[data-skip-all]").onclick=e=>{e.stopPropagation();skip();};
   dialog.querySelector("strong").textContent=unit.name;
   dialog.querySelector("p").textContent=[
-    `★${unit.gachaRarity}`,unit.raceOnly?"":unit.className,`Lv${V39_GACHA_UNIT_LEVEL}`
+    `★${unit.gachaRarity}`,unit.raceOnly?"":unit.className,`Lv${unit.level??"—"}`
   ].filter(Boolean).join(" / ");
   const stage=dialog.querySelector(".v39-gacha-rare-stage");
   const portrait=stage.querySelector(".v39-named-reveal-portrait");
@@ -305,36 +320,80 @@ async function revealRareUnit(host, unit, signal) {
   }
 }
 
+function lootSummary(loot,title){
+  const labels=[`チケット ${loot?.tickets??0}枚`,
+    ...(loot?.items??[]).map(row=>`${row.name} ${row.qualityLabel??""} ×${row.count??1}`),
+    ...(loot?.recipes??[]).map(name=>"合成情報 · "+name)];
+  return `<h3>${escapeHtml(title)}</h3><ul>${labels.map((label,i)=>`<li>${loot?.items?.[i-1]?renderV39EquipmentIcon(loot.items[i-1].item??loot.items[i-1]):""}${escapeHtml(label)}</li>`).join("")}</ul>`;
+}
+
+function showBankedResult(host,expedition,roster,previous,lostExp,battleEnd=[]){
+  const dialog=document.createElement("dialog");
+  dialog.className="v39-gacha-reward-choice v39-bank-result";
+  const members=expedition.partyIds.map(id=>roster.find(u=>u.id===id)).filter(Boolean);
+  const defeat=lostExp!==undefined;
+  const label=defeat?"敗北 · 部隊が全滅しました":"帰還完了";
+  dialog.setAttribute("aria-label",label);
+  dialog.innerHTML=`<h2>${escapeHtml(expedition.region)} · 深度${expedition.depth}　${label}</h2>
+    ${renderV39TwoPanes(`<section><h3>生存 ${members.filter(u=>u.hp>0).length} / ${members.length}体</h3>${members.map(u=>{
+      const before=previous.find(v=>v.id===u.id);
+      const state=u.hp<=0?"戦闘不能":before?.hp<=0?"自動復活":defeat?"生存":"回復";
+      const end=battleEnd.find(v=>v.id===u.id);
+      const change=Number.isFinite(u.totalExp)&&Number.isFinite(before?.totalExp)?u.totalExp-before.totalExp:null;
+      const position=[state,defeat&&change!=null?"EXP "+(change>0?"+":"")+change:"",before&&u.level>before.level?`Lv${before.level} → ${u.level}`:""].filter(Boolean).join(" · ");
+      return renderV39UnitCard(end?{...u,hp:end.hp,ap:end.ap}:u,{interactive:false,snapshot:true,portrait:true,collapseUnselected:false,position});
+    }).join("")}</section>`,`<section>${defeat?`<p>今回の新規報酬なし · EXP −${escapeHtml(lostExp)}</p>`:""}${lootSummary(expedition.loot,defeat?"前戦までの入庫済み報酬":"入庫済み報酬")}</section>`)}
+    <form method="dialog"><button autofocus>拠点へ</button></form>`;
+  dialog.onclose=()=>dialog.remove();
+  host.append(dialog);
+  dialog.showModal();
+}
+
 function chooseClearReward(host,claim) {
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-reward-choice";
   dialog.setAttribute("aria-labelledby","v39-gacha-reward-choice-title");
   dialog.innerHTML='<h2 id="v39-gacha-reward-choice-title">追加報酬を選ぶ</h2>';
   const choices=getV39GachaClearRewardChoices(mixedFusionSpecies.size);
+  let selected=null, claimed=false;
+  const earned=document.createElement("p");
+  earned.textContent=`3戦勝ち抜き · 獲得済み ${pendingReward}`;
+  dialog.append(earned);
+  const fixed=units.findLast(unit=>unit.name===pendingReward);
+  if(fixed)earned.insertAdjacentHTML("beforeend",renderV39UnitCard(fixed,{portrait:true,interactive:false,snapshot:true,showVitals:false,position:"獲得済み"}));
+  const confirm=document.createElement("button");
+  confirm.disabled=true;
+  confirm.textContent="選択した報酬を受け取る";
   for(const choice of choices){
     const button=document.createElement("button");
     button.type="button";
     button.disabled=!choice.available;
-    button.textContent=`${choice.species} Lv${choice.level} ×${choice.count}`;
+    button.setAttribute("aria-pressed","false");
+    button.innerHTML=`${renderUnitPortrait({name:choice.species,race:choice.species,className:choice.species})}<span>${escapeHtml(choice.species)} Lv${choice.level} ×${choice.count}</span>`;
     if(!choice.available){
       const condition=document.createElement("small");
       condition.textContent=`異種族合体に使った種族 ${mixedFusionSpecies.size}/${choice.mixedSpeciesRequired}`;
       button.append(condition);
-    }else{
-      const action=document.createElement("small");
-      action.textContent="この報酬を受け取る";
-      button.append(action);
-      button.addEventListener("click",()=>{
-        if(!dialog.open)return;
-        const rewards=buildV39GachaClearRewardChoice(units,choice.id,mixedFusionSpecies.size);
-        if(!rewards.length)return;
-        dialog.close();
-        dialog.remove();
-        claim(rewards);
-      });
     }
+    button.onclick=()=>{
+      selected=choice.id;
+      for(const row of dialog.querySelectorAll("[aria-pressed]"))row.setAttribute("aria-pressed",String(row===button));
+      confirm.disabled=false;
+      confirm.setAttribute("aria-label",choice.species+"を受け取る");
+    };
     dialog.append(button);
   }
+  confirm.onclick=()=>{
+    if(claimed||!pendingReward||battle||!dialog.open||
+      !getV39GachaClearRewardChoices(mixedFusionSpecies.size).some(c=>c.id===selected&&c.available))return;
+    claimed=true;
+    const rewards=buildV39GachaClearRewardChoice(units,selected,mixedFusionSpecies.size);
+    if(!rewards.length){claimed=false;return;}
+    dialog.close();
+    dialog.remove();
+    claim(rewards);
+  };
+  dialog.append(confirm);
   dialog.addEventListener("cancel",event=>event.preventDefault());
   host.append(dialog);
   dialog.showModal();
@@ -377,13 +436,9 @@ export function openV39GachaScreen({testMode=false}={}) {
     <section class="v39-gacha-field" aria-label="ガチャバトルの表示">
       <section class="v39-gacha-box-screen" data-v39-gacha-page="starter ticket">
         ${renderV39TwoPanes(`<section class="v39-gacha-box-choices" tabindex="0" aria-label="排出ボックス"><div class="v39-gacha-section-title"><h3>排出ボックス</h3>${renderV39ScreenHelp("排出ボックス",V39_SCREEN_HELP_COPY.gachaDrawBox)}</div><nav class="v39-gacha-box-tabs" aria-label="排出ボックス">${V39_GACHA_EXPLORATION.drawBoxes.map(box=>{
-          const entries=getV39GachaPoolEntries(box);
-          const representativeName=box.representative;
-          const representative=entries.find(row=>row.name===representativeName)??entries[0];
-          const rarities=[...new Set(entries.map(row=>row.rarity))].sort((a,b)=>a-b);
-          return `<button type="button" class="v39-choice" data-v39-gacha-box="${escapeHtml(box.id)}" aria-pressed="false">${representative?renderUnitPortrait(representative):'<span aria-hidden="true">◇</span>'}<b>${escapeHtml(box.label)}</b><small>${rarities.map(r=>"★"+r).join(" / ")}</small></button>`;
+          return `<button type="button" class="v39-choice" data-v39-gacha-box="${escapeHtml(box.id)}" aria-pressed="false"><b>${escapeHtml(box.label)}</b></button>`;
         }).join("")}</nav></section>`,`<section class="v39-gacha-banner" data-v39-gacha-banner tabindex="0" aria-label="排出候補"></section>`,{className:"v39-gacha-box-panes"})}
-        ${renderV39IconButton({icon:"一覧",label:"排出候補を見る",showLabel:true,attributes:"data-v39-gacha-pool",fallback:"☷"})}
+        <div class="v39-pool-actions"><button data-probabilities>提供割合</button>${renderV39IconButton({icon:"一覧",label:"排出候補一覧",showLabel:true,attributes:"data-v39-gacha-pool",fallback:"☷"})}</div>
       </section>
       <div class="v39-gacha-results" data-v39-gacha-results data-v39-gacha-page="starterResult ticketResult" aria-live="polite"></div>
       <section class="v39-gacha-base-scene" data-v39-gacha-page="base" style="--gacha-base-background:url(&quot;${escapeHtml(baseBackground)}&quot;)">
@@ -407,6 +462,7 @@ export function openV39GachaScreen({testMode=false}={}) {
         <button type="button" class="v39-gacha-primary" data-v39-gacha-confirm hidden>この${V39_GACHA_DRAW_COUNT}体で始める</button>
         <button type="button" class="v39-gacha-primary v39-gacha-wide" data-v39-gacha-ticket-done hidden>拠点に戻る</button>
       </div>
+      <div data-v39-resume-slot data-v39-gacha-page="base" hidden></div>
       <nav class="v39-gacha-actions v39-gacha-base-actions" data-v39-gacha-page="base" aria-label="拠点の操作">
         ${renderV39IconButton({icon:"部隊",label:"編成",attributes:"data-v39-gacha-base-dialog=\"party\"",showLabel:true,fallback:"👥"})}
         ${renderV39IconButton({icon:"探索",label:"探索",showLabel:true,attributes:"data-v39-gacha-explore"})}
@@ -561,7 +617,7 @@ export function openV39GachaScreen({testMode=false}={}) {
         await revealSlot(slot,unit.gachaRarity,current.signal);
         if(current.signal.aborted)return;
         slot.removeAttribute("data-pending");
-        if(unit.gachaRarity>=3)await revealRareUnit(screen,unit,current.signal);
+        if(unit.gachaRarity>=3)await revealRareUnit(screen,unit,current.signal,finishReveal);
         else getGameAudioController().playSe("gachaReveal");
         if(unit.gachaRarity===1){
           const fade=slot.firstElementChild.animate([{opacity:0},{opacity:1}],{duration:180,easing:"ease-out"});
@@ -583,8 +639,16 @@ export function openV39GachaScreen({testMode=false}={}) {
       setRevealControls(false);
     });
   }
+  function openPool(rates){
+    const dialog=screen.querySelector("[data-v39-gacha-pool-dialog]");
+    const box=V39_GACHA_EXPLORATION.drawBoxes.find(r=>r.id===exploration.drawBox);
+    dialog.querySelector("h2").textContent=box.label+(rates?" · 1回あたりの提供割合（通常抽選・職業抽選前、概算表示）":" · 排出候補一覧");
+    for(const row of dialog.querySelectorAll("[data-rate]"))row.hidden=!rates;
+    dialog.showModal();
+  }
+  screen.querySelector("[data-probabilities]").onclick=()=>openPool(true);
   screen.querySelector("[data-v39-gacha-pool]").addEventListener("click",()=>{
-    screen.querySelector("[data-v39-gacha-pool-dialog]").showModal();
+    openPool(false);
   });
   screen.querySelector("[data-v39-gacha-result-back]").addEventListener("click",()=>showGachaPage("starter"));
   screen.querySelector("[data-v39-gacha-review]").addEventListener("click",()=>{
@@ -661,9 +725,9 @@ export function openV39GachaScreen({testMode=false}={}) {
     batchDialog.close();
     drawTickets(count);
   });
-  function openBaseDialog(initialTab){
+  function openBaseDialog(initialTab,{initialUnitId,onClosed,lastResult}={}){
     if(entry.pending||reveal||battle||pendingReward)return;
-    openV39GachaExplorationDialog(screen,{initialTab,testMode,
+    openV39GachaExplorationDialog(screen,{initialTab,testMode,initialUnitId,onClosed,lastResult,
       progress:exploration,units,save:()=>{save();setRevealControls(false);},
       updateUnits(next){units=next;save();render();},
       start(){
@@ -676,11 +740,14 @@ export function openV39GachaScreen({testMode=false}={}) {
         battleButton.click();
       },
       returnToBase(){
-        const tickets=exploration.expedition?.loot?.tickets??0;
+        const returning=exploration.expedition,previous=units;
+        if(!returning||returning.encounter)return;
+        const tickets=returning.loot?.tickets??0;
         units=returnV39GachaExploration(exploration,units);
         status.textContent=`拠点へ帰還しました。${tickets?` チケット${tickets}枚を獲得。`:""}`;
         save();
         render();
+        showBankedResult(screen,returning,units,previous);
       }
     });
   }
@@ -730,7 +797,7 @@ export function openV39GachaScreen({testMode=false}={}) {
     render();
   });
   function claimPendingReward(){
-    if(!pendingReward||battle)return;
+    if(!pendingReward||battle||screen.querySelector("#v39-gacha-reward-choice-title"))return;
     const name=pendingReward;
     chooseClearReward(screen,rewards=>{
       units=[...units,...rewards];
@@ -771,11 +838,20 @@ export function openV39GachaScreen({testMode=false}={}) {
           const activeCheckpoint=shrine&&encounter.field!==initialField&&checkpoint?.field===encounter.field
             ?{...checkpoint,field:initialField}:checkpoint;
           const preview=createV39GachaBattlePreview(members,initialId,rounds[index],({checkpoint:latest,keepBattle})=>{
+            let summary,loss,battleEnd;
+            const previous=units;
             if(keepBattle)battle={...battle,checkpoint:latest};
             else{
+              const prior=expedition.loot;
               const allies=latest.match.state.players[0].factionState.units;
+              battleEnd=allies;
               const outcome=settleV39GachaExplorationBattle(exploration,units,allies);
               units=outcome.units;
+              if(outcome.won){
+                const total=expedition.loot;
+                summary={battleEnd,previous,html:lootSummary({tickets:total.tickets-(prior?.tickets??0),items:total.items.slice(prior?.items?.length??0),
+                  recipes:total.recipes.filter(r=>!prior?.recipes?.includes(r))},"今回獲得 · 帰還時に入庫")};
+              }else loss=outcome.lostExp;
               status.textContent=outcome.won?"勝利。地域探索から続けるか、帰還して報酬を受け取れます。"
                 :`全滅しました。戦闘不能は維持されます。${outcome.lostExp?` 出撃部隊のEXPを合計${Math.round(outcome.lostExp)}減らしました。`:""}`;
               battle=null;
@@ -784,7 +860,8 @@ export function openV39GachaScreen({testMode=false}={}) {
             preview.remove();
             setup.hidden=false;
             render();
-            if(!keepBattle&&exploration.expedition)openBaseDialog("search");
+            if(!keepBattle&&exploration.expedition)openBaseDialog("search",{lastResult:summary});
+            else if(!keepBattle)showBankedResult(screen,expedition,units,previous,loss,battleEnd);
           },{enemyAi:true,exploration:true,initialField,checkpoint:activeCheckpoint,
             allowShrineFields:testMode,allowGroundEditing:testMode,
             onCheckpoint(latest){battle={...battle,checkpoint:latest};save();}});
@@ -876,7 +953,8 @@ export function openV39GachaScreen({testMode=false}={}) {
     });
   });
   screen.querySelector("[data-v39-gacha-list]").addEventListener("click",()=>{
-    if(units.length)window.openV39CharacterModal?.({roster:units});
+    if(units.length)window.openV39CharacterModal?.({roster:units,party:exploration.parties[exploration.activeParty],
+      equip:battle||pendingReward||exploration.expedition?null:(initialUnitId,onClosed)=>openBaseDialog("loot",{initialUnitId,onClosed})});
   });
   setup.querySelector("[data-v39-gacha-back]").addEventListener("click",()=>{
     if(reveal)return;

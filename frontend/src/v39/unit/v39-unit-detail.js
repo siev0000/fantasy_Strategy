@@ -226,7 +226,7 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   return section('強化・保護',buffs)+section('状態異常・弱体',debuffs);
 }
 
-export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, statusOnly = false, interactive = false } = {}) {
+export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, statusMarkup, statusOnly = false, interactive = false } = {}) {
   const {current:adjusted,baseline,deltas}=resolveV39UnitAbilityDisplay(unit,{mapData,state});
   const baselineWeather=resolveV39UnitWeatherMovement(baseline,mapData);
   const weatherMovement=resolveV39UnitWeatherMovement(adjusted,mapData);
@@ -275,7 +275,7 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, s
     const value=Math.round((Number(bodyLevels[name])||0)*V39_BODY_WEAPON_BALANCE.levelDivisor*10)/10;
     return value===0?[]:[`<div class="detail-stat"><span>${name}</span>${valueHtml(value)}</div>`];
   }).join(''):'';
-  return status
+  return (statusMarkup?statusMarkup+`<details><summary>ステータス詳細</summary>${status}</details>`:status)
     + (bodyStats?renderV39DetailSection('肉体',`<div class="squad-detail-stats v39-char-status-grid">${bodyStats}</div>`):'')
     + renderV39DetailSection("技能", `<div class="proficiency-grid"${id("detailProficiencyList")}>${skills || empty("技能データなし")}</div>`,{empty:!skills})
     + renderV39DetailSection("軽減・耐性", `<div class="v39-resistance-grid"${id("detailResistanceList")}>${resistances || empty("軽減・耐性データなし")}</div>`,{empty:!resistances})

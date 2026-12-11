@@ -1,3 +1,4 @@
+import {teamComparison,selectComparison} from "./v39-gacha-comparison.js";
 import {io} from "socket.io-client";
 import {escapeHtml as esc} from "../../lib/escape-html.js";
 import {drawV39GachaUnits} from "../../lib/v39-gacha-rules.js";
@@ -79,7 +80,7 @@ export function openGachaDuel(screen,owned,party,onExit){
   }
   function entry(){
     layout("対戦",`<label>プレイヤー名<input maxlength="20" value="プレイヤー" data-name></label>
-      <fieldset><legend>部屋を作る</legend>
+      <div class="v39-duel-entry"><fieldset><legend>部屋を作る</legend>
         <label>モード<select data-mode><option value="owned">所持ユニット対戦</option><option value="draw">即席ガチャ対戦</option></select></label>
         <label>地形<select data-field>${fields.names.map(name=>`<option>${esc(name)}</option>`).join("")}</select></label>
         <button data-duel="create">部屋を作る</button>
@@ -87,7 +88,7 @@ export function openGachaDuel(screen,owned,party,onExit){
       <fieldset><legend>部屋に参加</legend>
         <label>部屋番号<input inputmode="numeric" maxlength="8" placeholder="8桁" data-code></label>
         <button data-duel="join">参加する</button>
-      </fieldset>`,"");
+      </fieldset></div>`,"");
     notice(credentials?"対戦に再接続しています。":"サーバーに接続しています。");
   }
   function sendParty(ready){
@@ -95,17 +96,29 @@ export function openGachaDuel(screen,owned,party,onExit){
     const draft=room.mode==="draw"?{units:roster,ids}:{ids};
     socket.emit("prepare",{round:room.round,draft,team:ready?team:null});
   }
+  const comparison=[];
+  const teams=()=>[room.side,1-room.side].map(i=>{
+    const {units,selectedUnitId}=room.frame.match.state.players[i].factionState;
+    return [...units].sort((a,b)=>Number(b.id===selectedUnitId)-Number(a.id===selectedUnitId));
+  });
   function roomView(){
     const self=room.members[room.side];
     const other=room.members[1-room.side];
-    const label=member=>!member.online?"再接続待ち":member.ready?"準備完了":"編成中";
+    const label=member=>!member.online?"再接続待ち":member.confirmed?"確認済み":member.ready?"準備完了":"編成中";
     const info=`<div class="v39-duel-info"><strong>${modes[room.mode]} · ${esc(room.field)}</strong>
       <span>${esc(self.name)}（自分） · ${label(self)}</span>
       <span>${other?esc(other.name)+" · "+label(other):"対戦相手の参加待ち"}</span></div>`;
+    if(room.frame&&!room.started){
+      const offline=!other?.online||!socket.connected;
+      layout("対戦開始前確認",info+teamComparison(teams(),comparison,"出撃編成 · 比較のみ"),
+        `<button data-duel="confirm" ${offline||self.confirmed?"disabled":""}>${self.confirmed?"確認済み":"対戦開始を確認"}</button>`);
+      notice(offline?"再接続待ち":self.confirmed?"相手の確認を待っています":"両者が確認すると開始します。");
+      return;
+    }
     if(resultOpen){
       const alive=room.frame.match.state.players.map(p=>p.factionState.units.some(living));
       const result=alive[0]===alive[1]?"引き分け":alive[room.side]?"勝利":"敗北";
-      layout("対戦結果",`<h2>${result}</h2><p>${esc(self.name)} VS ${esc(other.name)}</p>
+      layout("対戦結果",`<h2>${result}</h2>${teams().map((team,i)=>`<p>${esc((i?other:self).name)} · 生存 ${team.filter(living).length} / ${team.length}体</p>`).join("")}
         <p>${other.rematch?"相手が再戦を希望しています。":"同じモードと地形で再戦できます。"}</p>`,
         `<button data-duel="rematch" ${self.rematch?"disabled":""}>${self.rematch?"再戦待ち":"再戦する"}</button>`);
       return;
@@ -117,8 +130,9 @@ export function openGachaDuel(screen,owned,party,onExit){
         selected:index>=0,interactive:!self.ready&&living(unit),collapseUnselected:false,
         position:living(unit)?status:"戦闘不能",dead:!living(unit)});
     }).join("");
-    layout("部屋 "+room.id,`${info}<h3>出撃編成 ${ids.length} / 6</h3>
-      <p>${self.ready?"相手の準備が整うと対戦を開始します。":"選んだ順に出撃します。もう一度押すと外れます。"}</p>
+    layout("部屋 "+room.id,`${info}<button data-duel="copy">部屋番号をコピー</button>
+      <div class="v39-duel-slots">${Array.from({length:6},(_,i)=>`<span>${i+1} · ${esc(roster.find(u=>u.id===ids[i])?.name??"空き")}</span>`).join("")}</div><h3>出撃編成 ${ids.length} / 6</h3>
+      <p>${self.ready?"両者の準備後に編成を確認します。":"選んだ順に出撃します。もう一度押すと外れます。"}</p>
       <div class="v39-duel-cards">${cards||"出撃できるユニットがいません。"}</div>`,
       (room.mode==="draw"?`<button data-duel="fusion" ${self.ready||roster.length<2?"disabled":""}>合体</button>`:"")+
       `<button data-duel="ready" ${ids.length?"":"disabled"}>${self.ready?"準備を取り消す":"準備完了"}</button>`);
@@ -149,17 +163,18 @@ export function openGachaDuel(screen,owned,party,onExit){
   }
   socket.on("connect",()=>{
     if(credentials)socket.emit("enter",credentials);
-    else notice("");
+    else notice("サーバー接続済み");
   });
   socket.on("connect_error",()=>notice("対戦サーバーに接続できません。再試行中です。"));
   socket.on("disconnect",()=>{
     if(duel)duel.connected=false;
+    if(room&&!room.started)roomView();
     notice("切断されました。再接続しています。");
   });
   socket.on("joined",remember);
   socket.on("closed",exit);
   socket.on("notice",message=>{
-    if(waitingReady&&room&&!room.frame)roomView();
+    if(room&&(!room.started||waitingReady))roomView();
     waitingReady=false;
     notice(message);
   });
@@ -174,6 +189,7 @@ export function openGachaDuel(screen,owned,party,onExit){
   });
   socket.on("room",next=>{
     if(room?.round!==next.round){
+      comparison.length=0;
       disposeBattle();
       resultOpen=false;
       const draw=next.mode==="draw";
@@ -182,7 +198,7 @@ export function openGachaDuel(screen,owned,party,onExit){
     }
     waitingReady=false;
     room=next;
-    if(room.frame&&!resultOpen)battleView(room.events);
+    if(room.frame&&room.started&&!resultOpen)battleView(room.events);
     else roomView();
   });
   panel.addEventListener("click",event=>{
@@ -194,7 +210,22 @@ export function openGachaDuel(screen,owned,party,onExit){
     if(!room){
       if(credentials||!["create","join"].includes(action))return;
       const value=key=>panel.querySelector("[data-"+key+"]").value.trim();
+      if(action==="join"&&!/^\d{8}$/.test(value("code"))){notice("部屋番号を8桁の数字で入力してください。");return;}
       socket.emit("enter",{name:value("name"),create:action==="create",mode:value("mode"),field:value("field"),id:value("code")});
+      return;
+    }
+    if(action==="copy"){
+      if(!navigator.clipboard){notice("部屋番号を手動でコピーしてください。");return;}
+      navigator.clipboard.writeText(String(room.id)).then(()=>notice("部屋番号をコピーしました。"),()=>notice("部屋番号を手動でコピーしてください。"));
+      return;
+    }
+    if(room.frame&&!room.started){
+      if(selectComparison(button,teams(),comparison)){roomView();return;}
+      if(action==="confirm"&&!room.members[room.side].confirmed&&room.members.every(m=>m.online)){
+        button.disabled=true;
+        notice("確認を送信中です。");
+        socket.emit("confirm",{round:room.round,revision:room.frame.revision});
+      }
       return;
     }
     if(action==="rematch"){socket.emit("rematch");return;}
