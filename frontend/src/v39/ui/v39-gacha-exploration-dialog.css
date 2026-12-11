@@ -284,10 +284,10 @@
 .v39-change-comparison .v39-expedition-pills { flex-wrap:wrap; margin:4px 0; }
 .v39-change-comparison > p { margin:4px 0; }
 
-.v39-expedition-search-layout > .v39-expedition-choices { min-height:0; }
+.v39-two-panes.v39-expedition-search-layout { grid-template-rows:minmax(0,3fr) minmax(0,2fr); }
 .v39-expedition-search-layout .v39-expedition-pills { gap:4px; }
 .v39-expedition-search-layout .v39-expedition-pills button { flex:1; min-width:0; min-height:36px; }
-.v39-expedition-search-layout .v39-expedition-region-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.v39-expedition-search-layout .v39-expedition-region-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .v39-expedition-search-layout .v39-expedition-region-grid button,
 .v39-expedition-search-layout .v39-expedition-shrines button { padding:4px; gap:2px; min-width:0; display:grid; align-content:start; }
 .v39-expedition-search-layout .v39-expedition-shrines img { width:100%; aspect-ratio: 3/1; object-fit:cover; border-radius:4px; }
@@ -300,8 +300,9 @@
 .v39-expedition-search-layout .v39-expedition-party-summary { padding:4px 6px; gap:4px; }
 .v39-expedition-search-layout .v39-expedition-party-summary > div { min-width:0; }
 .v39-expedition-search-layout .v39-expedition-party-summary button { flex:0 0 auto; min-height:36px; padding:3px 6px; font-size:var(--font-secondary,13px); }
-@media (max-width:380px) {
-  .v39-expedition-search-layout .v39-expedition-region-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media (min-width:780px) and (orientation:landscape) {
+  .v39-two-panes.v39-expedition-search-layout { grid-template-columns:minmax(0,2fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  .v39-expedition-search-layout .v39-expedition-region-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 
 .v39-party-detail>header { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px; }

@@ -128,7 +128,9 @@ function setRevealControls(revealing) {
       banner.scrollTop=0;
       const picks=bannerExamples(entries,box.representative);
       banner.innerHTML=`<h3>${escapeHtml(box.label)} · 排出候補 ${entries.length}種</h3>
-        <div class="v39-banner-art">${picks.map((r,i)=>`<div style="--offset:${[0,-1,1,-2,2][i]};--size:${[100,85,85,75,75][i]}%;z-index:${5-i}" title="${escapeHtml(r.name)}">${renderUnitPortrait(r)}</div>`).join("")||"抽選できるユニットがありません。"}</div>`;
+        ${picks.length?`<div class="v39-banner-art" data-count="${picks.length}">${picks.map(unit=>
+          `<div class="v39-banner-portrait" title="${escapeHtml(unit.name)}">${renderUnitPortrait(unit)}</div>`
+        ).join("")}</div>`:"<p>抽選できるユニットがありません。</p>"}`;
       screen.querySelector("[data-v39-gacha-pool-list]").innerHTML=entries.length
         ?entries.map(row=>`<li><span aria-label="レア度${row.rarity}">★${row.rarity}</span> ${escapeHtml(row.name)} <small data-rate>${Number.isFinite(row.probability)?(row.probability*100).toLocaleString("ja-JP",{maximumSignificantDigits:4})+"%":"確率未設定"}</small></li>`).join("")
         :"<li>抽選できるユニットがありません。</li>";
@@ -157,7 +159,7 @@ function setRevealControls(revealing) {
   const exploreLabel=exploration.expedition?.encounter?"遭遇を再開":exploration.expedition?"探索を再開・帰還":"探索先を選ぶ";
   explore.title=exploreLabel;
   explore.setAttribute("aria-label",exploreLabel);
-  explore.querySelector(".v39-icon-label").textContent=exploration.expedition?.encounter?"遭遇を再開":exploration.expedition?"再開・帰還":"探索";
+  explore.querySelector(".v39-icon-label").textContent=exploration.expedition?exploreLabel:"探索";
   const notice=screen.querySelector("[data-v39-gacha-restriction]");
   notice.textContent="";
   if(page==="base"){
@@ -185,13 +187,14 @@ function setRevealControls(revealing) {
     const leader=party[0];
     const priority=battle?battleButton:pendingReward?screen.querySelector("[data-v39-gacha-reward]"):exploration.expedition?explore:null;
     const resume=screen.querySelector("[data-v39-resume-slot]");
-    for(const button of [battleButton,screen.querySelector("[data-v39-gacha-reward]")]){
+    for(const button of [battleButton,screen.querySelector("[data-v39-gacha-reward]"),explore]){
       if(!button._home){button._home=document.createComment("home");button.before(button._home);}
-      if(button===priority)resume.append(button);
+      if(button===priority){
+        if(button.parentNode!==resume)resume.append(button);
+      }
       else if(button.parentNode===resume)button._home.after(button);
     }
-    resume.hidden=!priority||priority===explore;
-    explore.classList.toggle("v39-resume",priority===explore);
+    resume.hidden=!priority;
     screen.querySelector("[data-v39-gacha-leader]").innerHTML=leader?renderUnitPortrait(leader):"";
     screen.querySelector("[data-v39-gacha-party-summary]").textContent=leader
       ? `編成${exploration.activeParty+1} · ${party.length}体　先発 ${leader.name} Lv${leader.level}`:"出撃ユニットを編成してください。";

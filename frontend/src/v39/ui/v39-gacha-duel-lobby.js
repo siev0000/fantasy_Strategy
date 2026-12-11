@@ -8,7 +8,7 @@ import {resolveGachaDuel} from "../combat/v39-gacha-duel.js";
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {openV39PrebattleFusion,closeV39PrebattleFusion} from "../unit/v39-fusion-modal.js";
 import {createV39GachaBattlePreview} from "./v39-gacha-battle-preview.js";
-import {renderV39CompactHeader} from "./v39-screen-layout.js";
+import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import "./v39-gacha-duel-lobby.css";
 
@@ -71,12 +71,21 @@ export function openGachaDuel(screen,owned,party,onExit){
   }
   function layout(title,body,actions){
     const previous=panel.querySelector(".v39-duel-body")?.scrollTop??0;
+    const paneSelector=".v39-duel-preparation > section";
+    const paneTops=Array.from(panel.querySelectorAll(paneSelector),pane=>pane.scrollTop);
+    const active=document.activeElement;
+    const focusedUnit=panel.contains(active)?active.dataset.duelUnit:null;
     panel.innerHTML=`${renderV39CompactHeader({title,helpTitle:"対戦",help:V39_SCREEN_HELP_COPY.gachaDuel})}
       <div class="v39-duel-body">${body}</div>
       <footer><output role="status"></output><div class="v39-duel-buttons">
         <button data-duel="leave">${room?"退室":"拠点へ"}</button>${actions}
       </div></footer>`;
     panel.querySelector(".v39-duel-body").scrollTop=previous;
+    panel.querySelectorAll(paneSelector).forEach((pane,index)=>{pane.scrollTop=paneTops[index]??0;});
+    if(focusedUnit){
+      Array.from(panel.querySelectorAll("button[data-duel-unit]:enabled"))
+        .find(button=>button.dataset.duelUnit===focusedUnit)?.focus({preventScroll:true});
+    }
   }
   function entry(){
     layout("対戦",`<label>プレイヤー名<input maxlength="20" value="プレイヤー" data-name></label>
@@ -130,10 +139,18 @@ export function openGachaDuel(screen,owned,party,onExit){
         selected:index>=0,interactive:!self.ready&&living(unit),collapseUnselected:false,
         position:living(unit)?status:"戦闘不能",dead:!living(unit)});
     }).join("");
-    layout("部屋 "+room.id,`${info}<button data-duel="copy">部屋番号をコピー</button>
-      <div class="v39-duel-slots">${Array.from({length:6},(_,i)=>`<span>${i+1} · ${esc(roster.find(u=>u.id===ids[i])?.name??"空き")}</span>`).join("")}</div><h3>出撃編成 ${ids.length} / 6</h3>
-      <p>${self.ready?"両者の準備後に編成を確認します。":"選んだ順に出撃します。もう一度押すと外れます。"}</p>
-      <div class="v39-duel-cards">${cards||"出撃できるユニットがいません。"}</div>`,
+    const slots=Array.from({length:6},(_,i)=>{
+      const unit=roster.find(u=>u.id===ids[i]);
+      const label=unit?`${i===0?"先発":"控え"} · ${esc(unit.name)}`:"空き";
+      return `<span>${i+1} · ${label}</span>`;
+    }).join("");
+    layout("部屋 "+room.id,`<div class="v39-duel-room-info">${info}<button data-duel="copy">部屋番号をコピー</button></div>
+      ${renderV39TwoPanes(`<section aria-label="出撃編成" tabindex="0"><h3>出撃編成 ${ids.length} / 6</h3>
+        <div class="v39-duel-slots">${slots}</div>
+        <p>${self.ready?"両者の準備後に編成を確認します。":"選んだ順に出撃します。もう一度押すと外れます。"}</p></section>`,
+        `<section aria-label="出撃候補" tabindex="0"><h3>出撃候補</h3>
+        <div class="v39-duel-cards">${cards||"出撃できるユニットがいません。"}</div></section>`,
+        {className:"v39-duel-preparation"})}`,
       (room.mode==="draw"?`<button data-duel="fusion" ${self.ready||roster.length<2?"disabled":""}>合体</button>`:"")+
       `<button data-duel="ready" ${ids.length?"":"disabled"}>${self.ready?"準備を取り消す":"準備完了"}</button>`);
   }
