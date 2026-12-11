@@ -331,6 +331,14 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
       names.add(name);
     }
   }
+  // Learned unarmed skills also grant the existing basic unarmed attack passive.
+  if (!names.has("素手") && techniques.some(technique => text((technique.source || technique).攻撃手段) === "素手")) {
+    const unarmed = skillByName.get("素手");
+    if (unarmed && text(unarmed.行動).toUpperCase() === "P") {
+      techniques.push(techniqueFromRow("素手", unarmed));
+      names.add("素手");
+    }
+  }
   const basePassives=getV39PassiveRows({techniques}).filter(row=>!isV39ConditionalPassive(row)
     ||pilot&&row.条件==='搭乗'&&!row.条件系統&&!row.攻撃手段&&!row.発動);
   const passiveBonuses=collectV39PassiveBonuses(basePassives);
