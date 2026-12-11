@@ -5,10 +5,18 @@ function values(unit,vitals){
   const raw=[unit.maxHp??unit.status?.HP,unit.maxAp==null&&unit.apMax==null&&unit.status?.AP==null?null:ap.max,...abilityKeys.slice(2).map(k=>unit.status?.[k]??unit[k]??(k==="移動"?unit.movement??unit.move:undefined))];
   return raw.map(n=>n==null||n===""||!Number.isFinite(Number(n))?null:Number(n));
 }
-export function comparisonValues(unit,other,vitals){
+export function comparisonValues(unit,other,vitals,{encounter=false}={}){
   const left=values(unit,vitals),right=values(other,vitals);
-  const max=Math.max(0,...left,...right);
-  return {left,right,max,percent:value=>max&&value>0?value/max*100:0};
+  const excludedFromCommonScale=["最大AP","SIZ","移動"];
+  const max=Math.max(0,...abilityKeys.flatMap((key,index)=>
+    encounter&&excludedFromCommonScale.includes(key)?[]:[left[index]??0,right[index]??0]
+  ));
+  const movementIndex=abilityKeys.indexOf("移動");
+  const scales=encounter?{SIZ:750,移動:Math.max(0,left[movementIndex]??0,right[movementIndex]??0)}:{};
+  return {left,right,max,percent(value,key){
+    const scale=scales[key]??max;
+    return scale>0&&value>0?Math.min(100,value/scale*100):0;
+  }};
 }
 
 export function canEditPartySlot(index,count,limit,locked){

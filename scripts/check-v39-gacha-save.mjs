@@ -225,6 +225,21 @@ try {
  assert.equal(gauges.left[3],null);
  assert.equal(gauges.percent(-3),0);
  assert.equal(comparisonValues({status:{移動:0}},null,()=>({ap:{max:100}})).percent(0),0);
+ const {teamComparison}=await vite.ssrLoadModule('/src/v39/ui/v39-gacha-comparison.js');
+ const encounterAlly={id:'ally',name:'味方',hp:50,maxHp:50,maxAp:1000,status:{攻撃:10,SIZ:375,移動:40}};
+ const encounterEnemy={id:'enemy',name:'敵',hp:25,maxHp:25,maxAp:2000,status:{攻撃:25,SIZ:900,移動:80}};
+ const encounterGauges=comparisonValues(encounterAlly,encounterEnemy,()=>({ap:{max:2000}}),{encounter:true});
+ assert.equal(encounterGauges.max,50);
+ assert.equal(encounterGauges.percent(10,"攻撃"),20);
+ assert.equal(encounterGauges.percent(375,"SIZ"),50);
+ assert.equal(encounterGauges.percent(900,"SIZ"),100);
+ assert.equal(encounterGauges.percent(40,"移動"),50);
+ assert.equal(encounterGauges.percent(80,"移動"),100);
+ assert.equal(comparisonValues(null,{move:0},()=>({ap:{max:0}}),{encounter:true}).percent(0,"移動"),0);
+ const encounterMarkup=teamComparison([[encounterAlly],[encounterEnemy]],[],"遭遇確認",{encounter:true});
+ assert.doesNotMatch(encounterMarkup,/<span>最大AP<\/span>/);
+ assert.equal((encounterMarkup.match(/class="gauge-left /g)||[]).length,9);
+ assert.match(teamComparison([[encounterAlly],[encounterEnemy]],[],"対戦開始前確認"),/<span>最大AP<\/span>/);
  const pools=new Map(exploration.V39_GACHA_EXPLORATION.drawBoxes.map(box=>[box.id,rules.getV39GachaPoolEntries(box)]));
  for(const box of exploration.V39_GACHA_EXPLORATION.drawBoxes){
    const pool=pools.get(box.id),original=structuredClone(pool);
