@@ -416,7 +416,8 @@
 .v39-gacha-battle-panes {
   display:grid; grid-template-columns:minmax(0,4fr) minmax(0,6fr); gap:6px; min-height:0; height:100%;
 }
-.v39-gacha-battle-panes > .squad-list-pane { min-width:0; min-height:0; overflow:auto; align-content:start; }
+.v39-gacha-battle-panes > .squad-list-pane { display:flex; flex-direction:column; flex-wrap:nowrap; gap:5px; min-width:0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; align-items:stretch; align-content:start; }
+.v39-gacha-battle-panes > .squad-list-pane > .squad-card { flex:0 0 auto; min-width:0; }
 .v39-gacha-battle-panes > .squad-detail-pane {
   display:grid; grid-template-rows:auto auto minmax(0,1fr); min-width:0; min-height:0; overflow:hidden;
 }
@@ -470,9 +471,6 @@
 .v39-gacha-battle-hud-unit:focus-visible { outline:2px solid #a8ecfe; }
 .v39-gacha-battle-grid button::after { content:attr(data-marker);color:#fff1a1;font-size:22px;text-shadow:0 1px 3px #000; }
 .v39-gacha-battle-grid .v39-gacha-move-path::after { color:#95fff2; }
-.v39-gacha-battle-footer .v39-gacha-battle-panes { grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,auto) minmax(0,1fr); }
-.v39-gacha-battle-panes > [data-v39-battle-list] { display:flex;gap:5px;max-height:min(100px,14dvh);align-items:flex-start;overscroll-behavior:contain; }
-.v39-gacha-battle-panes [data-v39-battle-list]>.squad-card { flex:0 0 clamp(126px,28%,180px);min-width:0; }
 .v39-gacha-battle-panes .squad-detail-tab-panel { height:100%;overflow:auto;overscroll-behavior:contain; }
 @media (orientation:landscape) and (min-width:780px){
  .v39-gacha-view.v39-gacha-battle-view { grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr); }
@@ -505,6 +503,5 @@
 [data-v39-resume-slot]{width:100%}
 .v39-gacha-results { background:radial-gradient(ellipse,#183945,transparent 80%); }
 .v39-gacha-results[data-count="2"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.v39-gacha-battle-view .v39-gacha-battle-panes>.squad-list-pane { flex-direction:row;flex-wrap:nowrap; }
 .v39-gacha-ground-adjusting .v39-gacha-battle-panes.squad-content-split { display:none; }
 .v39-gacha-reward-choice li img { width:28px;height:28px;object-fit:contain; }
