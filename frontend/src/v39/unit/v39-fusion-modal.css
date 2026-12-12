@@ -3,7 +3,7 @@
 .v39-item-list-screen-3 header,.v39-item-list-screen-3 footer{background:#11282e;padding:5px 8px;min-width:0}
 .v39-item-list-screen-3 header{display:flex;align-items:center;gap:8px;border-bottom:1px solid #3a555c}
 .v39-item-list-screen-3 header h3{flex:1;font-size:1.1em;margin:0}.v39-item-list-screen-3 header span{color:#a8c3c7}
-.v39-item-list-screen-3 button:not(.squad-card):not(.squad-detail-tab){font:inherit;color:inherit;background:#18343c;border:1px solid #4a6b75;border-radius:5px;padding:6px 9px;cursor:pointer}
+.v39-item-list-screen-3 button:not(.squad-card,.squad-detail-tab,.v39-unit-icon-card){font:inherit;color:inherit;background:#18343c;border:1px solid #4a6b75;border-radius:5px;padding:6px 9px;cursor:pointer}
 .v39-item-list-screen-3 button:disabled{opacity:.45;cursor:default}
 .v39-item-list-screen-3 header button { white-space:nowrap; }
 .v39-item-list-screen-3 button[aria-pressed=true],.v39-item-list-screen-3 button[aria-selected=true]{background:#25464d;border-color:#8dcfd1;color:#fff}

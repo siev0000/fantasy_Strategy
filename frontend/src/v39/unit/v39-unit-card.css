@@ -315,6 +315,7 @@
   border-color:var(--v39-selection-accent,#9ce8f1);background:#1a3b44;
 }
 .v39-unit-icon-grid > button.v39-unit-icon-card .v39-card-portrait { width:100%;padding:0;background:none; }
+.v39-unit-icon-card .v39-card-portrait-image { background-color:transparent; }
 .v39-unit-icon-card .v39-card-portrait-level { top:0;left:0; }
 .v39-unit-icon-card.unavailable .v39-card-portrait-image { filter:grayscale(1) brightness(.45); }
 .v39-unit-party-mark {
