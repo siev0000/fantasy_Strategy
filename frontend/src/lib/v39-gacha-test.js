@@ -3,9 +3,10 @@ import {createV39EquipmentEntry} from "./v39-equipment-rules.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {buildV39UnitEntity} from "./v39-unit-creation-rules.js";
 import {classData} from "./game-data-registry.js";
+import {buildV39MonsterCatalog} from "../v39/ui/v39-monster-catalog.js";
 import {isV39ProfessionClassRow} from "./v39-class-rules.js";
 import {resolveV39FusionRequirementNames} from "./v39-fusion-material-types.js";
-import {matchV39FusionMaterialRequirement} from "./v39-monster-fusion.js";
+import {getV39FusionMainClassFailure,matchV39FusionMaterialRequirement,matchesV39FusionRecipeSlot} from "./v39-monster-fusion.js";
 
 export const V39_GACHA_TEST_PRESETS=config.presets;
 export const V39_GACHA_TEST_TICKETS=99;
@@ -13,21 +14,32 @@ export const V39_GACHA_TEST_TICKETS=99;
 function buildTestUnits(definitions,roster){
   const ids=new Set(roster.map(unit=>unit.id));
   let serial=0;
-  return definitions.map(({race,className=race,level,requiredClass})=>{
+  return definitions.map(({race,className=race,name=race,level,requiredClass,requiredClasses=requiredClass?[requiredClass]:[],
+    prerequisiteClassLevels=Object.fromEntries(requiredClasses.map(name=>[name,1]))})=>{
     let id;
     do { id=`gacha-test-unit-${++serial}`; } while(ids.has(id));
     const raceOnly=race===className;
-    const unit=buildV39UnitEntity({id,name:race,race,className,level,raceOnly,isNamed:false,
+    const prerequisiteLevels=Object.values(prerequisiteClassLevels).reduce((sum,value)=>sum+value,0);
+    const unit=buildV39UnitEntity({id,name,race,className,level,raceOnly,isNamed:false,
       isMob:raceOnly,unitType:raceOnly?"通常ユニット":"ヒーロー",
-      ...(requiredClass?{prerequisiteClassLevels:{[requiredClass]:1},
-        classGrowthStart:{level,raceLevels:level-1,classLevels:0}}:{})});
-    if(!unit.derivedCharacter?.ok)throw new Error(`ガチャ検証用ユニットを生成できません: ${race} / ${className}`);
+      ...(prerequisiteLevels?{prerequisiteClassLevels,
+        classGrowthStart:{level,raceLevels:level-prerequisiteLevels,classLevels:0}}:{})});
+    if(!unit.derivedCharacter?.ok)throw new Error(`召喚バトル検証用ユニットを生成できません: ${race} / ${className}`);
     return unit;
   });
 }
 
 export function createV39GachaTestProgress(){
-  const units=buildTestUnits(config.startingUnits,[]);
+  const starting=buildTestUnits(config.startingUnits,[]);
+  const seededNames=new Set(starting.map(unit=>unit.name));
+  const classes=new Set(classData.filter(row=>Number(row.HP)>0).map(row=>row.名前));
+  const definitions=buildV39MonsterCatalog().flatMap(entry=>{
+    if(entry.kind!=="monster"||seededNames.has(entry.name))return [];
+    if(classes.has(entry.name))return [{race:entry.name,level:10}];
+    const variant=entry.artworkUnits.find(unit=>classes.has(unit.race)&&classes.has(unit.className));
+    return variant?[{name:entry.name,race:variant.race,className:variant.className,level:10}]:[];
+  });
+  const units=[...starting,...buildTestUnits(definitions,starting)];
   const selectedId=units[0].id;
   const inventory=config.equipment.map(({name,rarity,count})=>({item:createV39EquipmentEntry(name,rarity),count}));
   const exploration=normalizeV39GachaExploration({starterConfirmed:true,tickets:V39_GACHA_TEST_TICKETS,inventory},units,selectedId);
@@ -39,27 +51,60 @@ export function buildV39GachaTestMaterials(id,roster){
   return preset?buildTestUnits(preset.units,roster):[];
 }
 
-export function prepareV39GachaTestRecipeMaterials(slots,roster,selectedIds,mainSlot=0){
+function prepareSharedClassMaterials(race,roster,selectedIds,requiredClasses){
+  const living=roster.filter(unit=>unit.hp>0);
+  const prefer=id=>[...living].sort((a,b)=>Number(b.id===id)-Number(a.id===id));
+  const recipe={sharedClasses:requiredClasses};
+  const matchingMains=prefer(selectedIds[0]).filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,0,race));
+  const subs=prefer(selectedIds[1]);
+  const covers=(main,sub)=>requiredClasses.every(name=>
+    matchV39FusionMaterialRequirement(main,name)||matchV39FusionMaterialRequirement(sub,name));
+  for(const main of matchingMains){
+    const sub=subs.find(unit=>unit.id!==main.id&&covers(main,unit));
+    if(sub)return {added:[],materialIds:[main.id,sub.id]};
+  }
+  const added=[];
+  function addUnit(classes){
+    const [unit]=buildTestUnits([{race,level:10,requiredClasses:classes}],[...roster,...added]);
+    added.push(unit);
+    return unit;
+  }
+  const main=matchingMains[0]??addUnit([requiredClasses[0]]);
+  const missing=requiredClasses.filter(name=>!matchV39FusionMaterialRequirement(main,name));
+  const sub=subs.find(unit=>unit.id!==main.id&&covers(main,unit))??addUnit(missing);
+  return {added,materialIds:[main.id,sub.id]};
+}
+
+export function prepareV39GachaTestRecipeMaterials(slots,roster,selectedIds,mainSlot=0,sharedClasses=[],mainClassRequirement){
   if(slots.length<2||slots.length>12)return null;
+  if(sharedClasses.length)return prepareSharedClassMaterials(slots[0],roster,selectedIds,sharedClasses);
   const added=[];
   const used=new Set();
+  const eligible=(unit,name,index)=>!used.has(unit.id)&&matchV39FusionMaterialRequirement(unit,name)
+    &&(index!==mainSlot||unit.hp>0&&!getV39FusionMainClassFailure(mainClassRequirement,unit));
   const assigned=slots.map((name,index)=>{
-    const unit=roster.find(unit=>unit.id===selectedIds[index]&&!used.has(unit.id)&&
-      (index!==mainSlot||unit.hp>0)&&matchV39FusionMaterialRequirement(unit,name));
+    const unit=roster.find(unit=>unit.id===selectedIds[index]&&eligible(unit,name,index));
     if(unit)used.add(unit.id);
     return unit;
   });
   for(const [index,name] of slots.entries()){
     if(assigned[index])continue;
-    let unit=roster.find(unit=>unit.hp>0&&!used.has(unit.id)&&matchV39FusionMaterialRequirement(unit,name));
+    let unit=roster.find(unit=>unit.hp>0&&eligible(unit,name,index));
     if(!unit){
       const names=resolveV39FusionRequirementNames(name);
       const rows=names.map(name=>classData.find(row=>row.名前===name)).filter(Boolean);
       const base=rows.find(row=>Number(row.HP)>0&&!isV39ProfessionClassRow(row));
       const definition=base?{race:base.名前,level:10}:rows.length?{race:"ウルフ",level:10,requiredClass:rows[0].名前}:null;
       if(!definition)return null;
+      if(index===mainSlot&&mainClassRequirement){
+        const {className,level}=mainClassRequirement;
+        definition.prerequisiteClassLevels={
+          ...(definition.requiredClass?{[definition.requiredClass]:1}:{}),[className]:level
+        };
+        definition.level=Math.max(definition.level,1+Object.values(definition.prerequisiteClassLevels).reduce((sum,value)=>sum+value,0));
+      }
       [unit]=buildTestUnits([definition],[...roster,...added]);
-      if(!matchV39FusionMaterialRequirement(unit,name))return null;
+      if(!eligible(unit,name,index))return null;
       added.push(unit);
     }
     assigned[index]=unit;

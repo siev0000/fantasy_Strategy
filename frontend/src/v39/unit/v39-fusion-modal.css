@@ -12,6 +12,7 @@
 .v39-item-list-screen-3 .fusion-preview-label{position:absolute;left:9px;top:7px;font-size:.9em;color:#a9c3b3}
 .v39-item-list-screen-3 .fusion-preview h3{margin:0;color:#f2ddb0;font-size:1.2em}
 .v39-item-list-screen-3 .fusion-preview>b{color:#f2ddb0}
+.v39-item-list-screen-3 .fusion-new-skills{color:#83e0a6;min-width:0;overflow-wrap:anywhere}
 .v39-item-list-screen-3 .fusion-portrait{width:auto;height:100%;aspect-ratio:1;max-height:210px;max-width:100%;background-repeat:no-repeat;display:grid;place-items:center;min-height:0;font-size:3em;align-self:center}
 .v39-item-list-screen-3 .silhouette{color:#6c8587;opacity:.45;filter:brightness(0) invert(.6)}
 .v39-item-list-screen-3 .fusion-confirm-warning{margin:1px 8px;color:#ffd5b2;text-align:center;font-size:.9em}
@@ -26,10 +27,6 @@
 .v39-item-list-screen-3 .fusion-material-pane{display:flex;flex-direction:column;min-height:0;min-width:0}
 .v39-item-list-screen-3 .fusion-list-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:2px;padding:3px 2px;color:#c8dcda;flex:none}
 .v39-item-list-screen-3 .fusion-list-heading small{color:#90afb5;font-size:.85em}
-.v39-item-list-screen-3 .squad-member-list{overflow-y:auto;overflow-x:hidden;min-height:0;flex:1;overscroll-behavior:contain;}
-.v39-item-list-screen-3 .fusion-candidate{margin-bottom:3px;min-width:0}
-.v39-item-list-screen-3 .fusion-candidate small{display:block;font-size:.85em;color:#e5b99b;padding:2px 4px}
-.v39-item-list-screen-3 .fusion-candidate.unavailable .squad-card{opacity:.55}
 .v39-item-list-screen-3 .squad-card{width:100%;text-align:left;min-width:0;padding:5px;background:#162a30;border:1px solid #3d5d65;border-radius:7px;color:inherit;font:inherit;cursor:pointer}
 .v39-item-list-screen-3 .squad-card.selected{background:#22444a;border-color:#82d2d3;box-shadow:inset 3px 0 #82d2d3}
 .v39-item-list-screen-3 .squad-main{display:flex;align-items:center;gap:4px;min-width:0}
@@ -180,14 +177,14 @@
 .v39-item-list-screen-3 .fusion-overview-slots{padding:3px;min-width:0;min-height:0}
 .v39-item-list-screen-3 .fusion-overview-slots h4{margin:2px 0 6px;display:flex;justify-content:space-between;gap:4px}
 .v39-item-list-screen-3 .fusion-slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));align-content:start;gap:5px}
-.v39-item-list-screen-3 .fusion-slot-card{min-width:0;display:grid;gap:4px;text-align:left;padding:5px;border:1px solid #4a6b75;border-radius:6px;background:#14262c}
+.v39-item-list-screen-3 .fusion-slot-card{box-sizing:border-box;min-width:0;min-height:80px;display:grid;align-items:center;gap:4px;text-align:left;padding:3px;border:1px solid #4a6b75;border-radius:6px;background:#14262c}
 .v39-item-list-screen-3 .fusion-slot-label{font-size:.85em;overflow-wrap:anywhere}
-.v39-item-list-screen-3 .fusion-empty-slot{display:grid;place-items:center;min-height:45px;border:1px dashed #58727a;border-radius:4px;color:#adc0c3}
-.v39-item-list-screen-3 .fusion-slot-card .squad-card{pointer-events:none}
+.v39-item-list-screen-3 .fusion-empty-slot{display:grid;place-items:center;min-height:45px;color:#adc0c3}
+.v39-item-list-screen-3 .fusion-slot-card:has(>.fusion-empty-slot){border-style:dashed}
 .v39-item-list-screen-3 .fusion-overview-result{display:flex;flex-direction:column;gap:5px}
-.v39-item-list-screen-3 .fusion-overview-result .fusion-preview{flex:none;grid-template-columns:64px minmax(0,1fr);grid-template-rows:repeat(5,auto);align-items:center;justify-items:start;padding:5px;gap:2px 7px;overflow:visible;text-align:left}
+.v39-item-list-screen-3 .fusion-overview-result .fusion-preview{flex:none;grid-template-columns:min(100px,35%) minmax(0,1fr);grid-template-rows:repeat(5,auto);align-items:center;justify-items:start;padding:5px;gap:2px 7px;overflow:visible;text-align:left}
 .v39-item-list-screen-3 .fusion-overview-result .fusion-preview-label{position:static;grid-column:1/-1}
-.v39-item-list-screen-3 .fusion-overview-result .fusion-preview>.fusion-portrait{grid-column:1;grid-row:2/5;width:64px;height:64px}
+.v39-item-list-screen-3 .fusion-overview-result .fusion-preview>.fusion-portrait{grid-column:1;grid-row:2/5;width:100%;height:auto;aspect-ratio:1}
 .v39-item-list-screen-3 .fusion-overview-result .fusion-preview>:is(h3,b,small){grid-column:2;min-width:0;overflow-wrap:anywhere}
 .v39-item-list-screen-3 .fusion-overview-result .fusion-confirm-warning{grid-column:1/-1;text-align:left;margin:3px 0}
 .v39-item-list-screen-3 .fusion-overview-result>.squad-detail-pane{flex:1;min-height:9rem}

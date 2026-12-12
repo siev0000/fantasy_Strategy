@@ -1,4 +1,4 @@
-import {applyV39SizChangeToDerived} from './v39-siz-status-rules.js';
+import {applyV39SizChangeToDerived,resolveV39Siz} from './v39-siz-status-rules.js';
 import {resolveV39BodyType} from './v39-body-types.js';
 
 const text=value=>String(value??'').trim();
@@ -20,9 +20,11 @@ export function resolveV39TransformationSpec(skillRow={}) {
 }
 
 export function resolveV39TransformedSiz(baseSiz,sizeSpec){
-  const base=positive(baseSiz)||100;
-  return sizeSpec?.mode==='fixed'?positive(sizeSpec.value)||base
-    :sizeSpec?.mode==='multiplier'?Math.max(1,Math.round(base*(positive(sizeSpec.value)||1))):base;
+  const raw=Number(baseSiz??100);
+  const base=resolveV39Siz(baseSiz===''||!Number.isFinite(raw)?100:raw);
+  const size=sizeSpec?.mode==='fixed'?positive(sizeSpec.value)||base
+    :sizeSpec?.mode==='multiplier'?Math.round(base*(positive(sizeSpec.value)||1)):base;
+  return resolveV39Siz(size);
 }
 
 export function resolveV39TransformationMaxHp(baseMaxHp,baseSiz,sizeSpec){
@@ -55,7 +57,7 @@ export function resolveV39ActiveTransformationAppearance(unit,state){
 }
 
 export function resolveV39TransformedUnitSiz(unit,state){
-  const base=Number(unit?.status?.SIZ??unit?.SIZ)||100;
+  const base=unit?.status?.SIZ??unit?.SIZ??100;
   return resolveV39TransformedSiz(base,resolveV39ActiveTransformationEffect(unit,state)?.sizeSpec);
 }
 

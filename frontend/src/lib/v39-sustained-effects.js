@@ -19,6 +19,26 @@ export function v39SustainCost(row) {
   };
 }
 
+const generatedWeaponUpkeepAp = weapon => v39SustainCost({AP消費:weapon?.activationAp}).ap;
+
+export function getV39SustainApByUnit(faction, turn) {
+  const units = new Map((faction?.units ?? []).map(unit => [String(unit.id), unit]));
+  const costs = new Map();
+  for (const [id, unit] of units) {
+    if (unit.state === '死亡' || Number(unit.hp ?? unit.currentHp) <= 0) continue;
+    costs.set(id, generatedWeaponUpkeepAp(getV39GeneratedWeapon(unit)));
+  }
+  for (const [targetId, effects] of Object.entries(faction?.combatRuntime?.activeEffectsByUnitId ?? {})) {
+    if (!units.has(targetId) || !Array.isArray(effects)) continue;
+    for (const effect of effects) {
+      if (!effect?.sustained || (effect.expiresAtTurn && effect.expiresAtTurn <= turn)) continue;
+      const payerId = String(effect.sustainOwnerId || targetId);
+      if (costs.has(payerId)) costs.set(payerId, costs.get(payerId) + v39SustainCost(effect.skillRow).ap);
+    }
+  }
+  return costs;
+}
+
 export function cancelV39SustainedEffect(player, unitId, key, skillName, turn) {
   const faction=player.factionState;
   const target=faction.units.find(unit=>unit.id===unitId);
@@ -41,12 +61,28 @@ export function cancelV39SustainedEffect(player, unitId, key, skillName, turn) {
   return {...faction,units,combatRuntime:{...runtime,activeEffectsByUnitId}};
 }
 
-export function advanceV39SustainedEffects(player) {
+export function advanceV39SustainedEffects(player, resolveNextTurnAp) {
   const faction = player.factionState;
   const runtime = faction?.combatRuntime || {};
   const effectsById = { ...(runtime.activeEffectsByUnitId || {}) };
   let changed = false;
   const unitById = new Map((faction?.units || []).map(unit => [unit.id,unit]));
+  // 竜巻などのターン終了処理が済むまで、回復対象の現在APは先に更新しない。
+  const nextTurnAp = new Map();
+  const availableAp = unit => {
+    if (!nextTurnAp.has(unit.id)) nextTurnAp.set(unit.id,resolveNextTurnAp(unit));
+    const budget = nextTurnAp.get(unit.id);
+    return budget == null
+      ? Number(unit.ap ?? unit.currentAp) || 0
+      : Math.max(0,budget-(Number(unit.sustainApPaid)||0));
+  };
+  const payAp = (unit,cost,ap) => {
+    if (nextTurnAp.get(unit.id) == null) {
+      const remaining = ap-cost;
+      return {...unit,ap:remaining,currentAp:remaining,actionPoint:remaining};
+    }
+    return {...unit,sustainApPaid:(Number(unit.sustainApPaid)||0)+cost};
+  };
   for (const [targetId,effects] of Object.entries(effectsById)) {
     if (!Array.isArray(effects) || !effects.some(effect => effect.sustained)) continue;
     const remaining = [];
@@ -56,11 +92,10 @@ export function advanceV39SustainedEffects(player) {
       const payerId=effect.sustainOwnerId || targetId;
       const payer=unitById.get(payerId);
       const cost = v39SustainCost(effect.skillRow);
-      const ap=Number(payer?.ap ?? payer?.currentAp) || 0;
       const hp=Number(payer?.hp ?? payer?.currentHp) || 0;
-      if (payer && unitById.get(targetId) && hp > 0 && ap >= cost.ap && hp > cost.hp) {
-        unitById.set(payerId,{...payer,ap:ap-cost.ap,currentAp:ap-cost.ap,actionPoint:ap-cost.ap,hp:hp-cost.hp,currentHp:hp-cost.hp,
-          sustainApPaid:(Number(payer.sustainApPaid)||0)+cost.ap});
+      const ap=payer&&hp>0?availableAp(payer):0;
+      if (payer && unitById.has(targetId) && hp > 0 && ap >= cost.ap && hp > cost.hp) {
+        unitById.set(payerId,{...payAp(payer,cost.ap,ap),hp:hp-cost.hp,currentHp:hp-cost.hp});
         remaining.push(effect);
         changed = true;
       } else {
@@ -76,12 +111,11 @@ export function advanceV39SustainedEffects(player) {
     const unit=unitById.get(id);
     if (!unit.generatedWeapon) return unit;
     const weapon=getV39GeneratedWeapon(unit);
-    const {ap:cost}=v39SustainCost({AP消費:weapon?.activationAp});
-    const ap=Number(unit.ap ?? unit.currentAp)||0;
+    const cost=generatedWeaponUpkeepAp(weapon);
+    const ap=weapon?availableAp(unit):0;
     changed=true;
     if (!weapon || ap<cost) return {...unit,generatedWeapon:null};
-    return {...unit,ap:ap-cost,currentAp:ap-cost,actionPoint:ap-cost,
-      sustainApPaid:(Number(unit.sustainApPaid)||0)+cost};
+    return payAp(unit,cost,ap);
   });
   return changed ? { ...player, factionState:{...faction,units,combatRuntime:{...runtime,activeEffectsByUnitId:effectsById}} } : player;
 }

@@ -1,4 +1,5 @@
 import config from "../../../config/v39-gacha-exploration.json";
+import {settleV39BattleSplits} from "./v39-slime-split.js";
 import {getGameDataRows,equipmentData} from "./game-data-registry.js";
 import {drawV39GachaUnits} from "./v39-gacha-rules.js";
 import {changeV39UnitEquipment,createV39EquipmentEntry,normalizeV39EquipmentInventory} from "./v39-equipment-rules.js";
@@ -26,6 +27,9 @@ export function normalizeV39GachaExploration(value,units,selectedId) {
     drawBox:config.drawBoxes.some(box=>box.id===value?.drawBox)?value.drawBox:config.drawBoxes[0].id,
     inventory:normalizeV39EquipmentInventory(value?.inventory),
     recipes:Array.isArray(value?.recipes)?[...new Set(value.recipes)]:[],
+    pendingFusionSkillLogs:Array.isArray(value?.pendingFusionSkillLogs)
+      ? value.pendingFusionSkillLogs.filter(row=>typeof row?.message==="string"&&typeof row?.skills==="string").slice(0,100)
+      : [],
     clearedDepths:value?.clearedDepths&&typeof value.clearedDepths==="object"?value.clearedDepths:{},
     shrines:Array.isArray(value?.shrines)?[...new Set(value.shrines)]:[],
     automaticRevival:value?.automaticRevival!==false,
@@ -37,9 +41,30 @@ export function normalizeV39GachaExploration(value,units,selectedId) {
   };
 }
 
+export function recordV39GachaFusionSkillLog(progress,{unitName,newSkillNames}){
+  if(!newSkillNames.length)return;
+  const entry={message:`合成 · ${unitName}がスキルを獲得`,skills:newSkillNames.join("、")};
+  progress.pendingFusionSkillLogs=[entry,...(progress.pendingFusionSkillLogs??[])].slice(0,100);
+}
+
 export function getV39GachaParty(progress,units) {
   const byId=new Map(units.map(unit=>[unit.id,unit]));
   return progress.parties[progress.activeParty].map(id=>byId.get(id)).filter(living);
+}
+
+export function updateV39GachaParty(progress, units, ids, {encounter}={}) {
+  const expedition=progress.expedition;
+  if (expedition && (!encounter || expedition.encounter!==encounter || expedition.finished)) return false;
+  const byId=new Map(units.map(unit=>[unit.id,unit]));
+  if (ids.length>config.partyLimit || new Set(ids).size!==ids.length || ids.some(id=>!byId.has(id))) return false;
+  if (expedition) {
+    const livingIds=ids.filter(id=>living(byId.get(id)));
+    if (!livingIds.length) return false;
+    const participants=new Set([...(expedition.partyIds??[]),...livingIds]);
+    expedition.partyIds=ids.filter(id=>participants.has(id));
+  }
+  progress.parties[progress.activeParty]=[...ids];
+  return true;
 }
 
 export function getV39GachaTicketDrawLimit(progress) {
@@ -187,7 +212,7 @@ export function previewV39GachaExplorationEquipment(progress,units,request) {
 }
 
 export function carryV39GachaExplorationUnits(units,battleUnits) {
-  const latest=new Map(battleUnits.map(unit=>[unit.id,unit]));
+  const latest=new Map(settleV39BattleSplits(battleUnits,units).map(unit=>[unit.id,unit]));
   return units.map(unit=>{
     const battled=latest.get(unit.id);
     if(!battled)return unit;

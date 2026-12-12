@@ -1,5 +1,6 @@
 import { HEX_TILE_CONFIG } from "./phaser-map-panel-config.js";
 import { V39_SIZ_STATUS_BALANCE } from "./v39-gameplay-balance.js";
+import {resolveV39Siz} from "./v39-siz-status-rules.js";
 
 export const V39_MAP_FRAME_ALPHA = 0.72;
 
@@ -80,7 +81,7 @@ export function resolveV39SettlementImageScale(definition) {
 export function resolveV39UnitImageScale(unit,{smoothLargeTransition=false}={}) {
   const raw=unit?.status?.SIZ??unit?.SIZ;
   if(raw==null||raw===''||!Number.isFinite(Number(raw)))return 1;
-  const siz=Math.max(0,Number(raw));
+  const siz=resolveV39Siz(raw);
   const {sizScalePoints,largeSizScalePoints}=MAP_ENTITY_SIZE_RULES.unit;
   const points=smoothLargeTransition?[...sizScalePoints,...largeSizScalePoints]
     :siz>=largeSizScalePoints[0].siz?largeSizScalePoints:sizScalePoints;

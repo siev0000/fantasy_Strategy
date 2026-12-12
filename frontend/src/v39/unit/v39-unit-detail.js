@@ -8,6 +8,7 @@ import {resolveAttackRange,applyV39ActiveCombatEffects} from '../../lib/v39-comb
 import {describeV39Bleeding} from '../../lib/v39-bleeding.js';
 import {resolveV39UnitAbilityDisplay} from '../../lib/v39-current-unit-abilities.js';
 import {V39_BODY_WEAPON_BALANCE} from '../../lib/v39-gameplay-balance.js';
+import {bodyEnhancementEntries} from '../../lib/v39-body-enhancements.js';
 import {v39SustainCost} from '../../lib/v39-sustained-effects.js';
 import {getV39EffectiveEquipment,getV39GeneratedWeapon} from '../../lib/v39-generated-weapon.js';
 import { RESISTANCE_FIELDS } from "../../constants/unitCommon.js";
@@ -66,7 +67,7 @@ export function renderV39UnitEquipment(unit,{readOnly=true,disabled=false}={}){
 }
 
 let growthListId = 0;
-export function renderV39UnitGrowth(unit){
+export function renderV39UnitGrowth(unit,{openClassName}={}){
   const derived = unit?.derivedCharacter || {};
   const acquiredSkills = new Set(derived.acquiredSkillNames ?? unit?.acquiredSkillNames ?? []);
   const levelOf = value => Math.max(0, Math.floor(Number(value) || 0));
@@ -98,7 +99,7 @@ export function renderV39UnitGrowth(unit){
       return `<li class="${acquired ? 'v39-growth-skill-acquired' : 'v39-growth-skill-locked'}"><span>Lv${skill.level} ${escapeHtml(skill.name)}</span><small>${acquired ? '習得済み' : '未習得'}</small></li>`;
     }).join('');
     const value = Number.isFinite(cap) ? `${level} / ${cap}` : level;
-    rows.push(`<details class="v39-growth-branch" name="${group}"><summary class="v39-char-growth-row"><span>${escapeHtml(name)}</span><b>Lv${escapeHtml(value)}</b></summary><div class="v39-growth-skills">${skills ? `<ul>${skills}</ul>` : '習得スキルなし'}</div></details>`);
+    rows.push(`<details class="v39-growth-branch" data-v39-growth-class="${escapeHtml(name)}" name="${group}"${name===openClassName?' open':''}><summary class="v39-char-growth-row"><span>${escapeHtml(name)}</span><b>Lv${escapeHtml(value)}</b></summary><div class="v39-growth-skills">${skills ? `<ul>${skills}</ul>` : '習得スキルなし'}</div></details>`);
   }
   if (unit?.fusionGrowth) {
     rows.push(row('合体・基礎EXP', `${Number(unit.fusionGrowth.baseExp || 0).toFixed(1)} / ${unit.fusionGrowth.baseNeed}`));
@@ -189,10 +190,15 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   if(weapon)buffs.push([weapon.name,`生成武器 / ${weapon.slot||'浮遊'}`,
     canCancel?'weapon':null,{AP消費:weapon.activationAp},weapon.name,'持続']);
   const maximum=applyV39ActiveCombatEffects({status:{},skillLevels:{},resistances:{}},effects.filter(effect=>!['oneTurn','transformation'].includes(effect.stackGroup)));
-  const maxima={...maximum.status,...maximum.skillLevels,...maximum.resistances};
+  const maxima={...maximum.status,...maximum.skillLevels,...maximum.resistances,装甲:(maximum.bodyWeaponLevels?.装甲??0)*V39_BODY_WEAPON_BALANCE.levelDivisor};
   for(const effect of effects){
     const stacked=['oneTurn','transformation'].includes(effect.stackGroup),positive=[],negative=[];
     const duration=durationLabel(effect);
+    const enhancements=bodyEnhancementEntries(effect.skillRow);
+    if(enhancements.length){
+      const values=enhancements.map(([key,value])=>`${key==='射程補正'?'射程':key}${/^[+-]/.test(value)?'':'+'}${value}`);
+      positive.push({label:`${effect.skillRow.攻撃手段}：${values.join(' ')}`,applied:true});
+    }
     if(effect.skillRow?.攻撃手段==='武器'&&Number(effect.skillRow?.物理)>0){
       const amount=Number(effect.skillRow.物理)*(1+(Number(effect.judgeValue)||0)/100);
       positive.push({label:'武器攻撃時 物理+'+(Math.round(amount*10)/10),applied:true});
@@ -226,18 +232,21 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   return section('強化・保護',buffs)+section('状態異常・弱体',debuffs);
 }
 
-export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, statusMarkup, statusOnly = false, interactive = false } = {}) {
-  const {current:adjusted,baseline,deltas}=resolveV39UnitAbilityDisplay(unit,{mapData,state});
+export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, compareUnit, showMaxHp = false, hideIdentity = false, statusOnly = false, interactive = false } = {}) {
+  const {current:adjusted,baseline,deltas}=resolveV39UnitAbilityDisplay(unit,{mapData,state,compareUnit});
+  const deltaLabel=compareUnit?"合成前との差":"一時補正";
   const baselineWeather=resolveV39UnitWeatherMovement(baseline,mapData);
   const weatherMovement=resolveV39UnitWeatherMovement(adjusted,mapData);
   const id = value => fieldIds ? ` id="${value}"` : "";
   const valueHtml=(value,delta=0,fieldId='')=>{
     const amount=Math.round(Number(delta||0)*10)/10;
     const annotation=amount?(amount>0?'+':'')+amount:'';
-    return '<span class="v39-ability-value"><b'+(fieldId?id(fieldId):'')+'>'+escapeHtml(value)+'</b>'+(annotation?'<small class="v39-ability-delta '+(amount>0?'is-up':'is-down')+'" aria-label="一時補正 '+escapeHtml(annotation)+'">'+escapeHtml(annotation)+'</small>':'')+'</span>';
+    return '<span class="v39-ability-value"><b'+(fieldId?id(fieldId):'')+'>'+escapeHtml(value)+'</b>'+(annotation?'<small class="v39-ability-delta '+(amount>0?'is-up':'is-down')+'" aria-label="'+deltaLabel+' '+escapeHtml(annotation)+'">'+escapeHtml(annotation)+'</small>':'')+'</span>';
   };
-  const stats = STATUS_FIELDS.map(([label, key, fieldId]) => {
-    const raw = key==='移動'&&(weatherMovement.movementReduction>0||weatherMovement.flightReduction>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityMovementLoss>0)?Math.max(0,Math.floor(weatherMovement.movement))
+  const fields=hideIdentity?STATUS_FIELDS.filter(([,key])=>key!=='APP'&&key!=='飛行')
+    :showMaxHp?[["最大HP","HP"],...STATUS_FIELDS]:STATUS_FIELDS;
+  const stats = fields.map(([label, key, fieldId]) => {
+    const raw = key==='HP'?adjusted?.maxHp??adjusted?.status?.HP:key==='移動'&&(weatherMovement.movementReduction>0||weatherMovement.flightReduction>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityMovementLoss>0)?Math.max(0,Math.floor(weatherMovement.movement))
       :key==='飛行'&&(weatherMovement.flightReduction>0||weatherMovement.stormFlightLoss>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityFlightBlocked)?Math.round(weatherMovement.flight*10)/10
       :key === "移動"
       ? adjusted?.status?.移動 ?? adjusted?.movement ?? unit?.move ?? unit?.moveRange ?? unit?.移動
@@ -247,13 +256,15 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, s
     let delta=key==='飛行'?deltas.skillLevels?.飛行??deltas.status?.飛行:deltas.status?.[key];
     if(key==='移動'&&(weatherMovement.movementReduction>0||weatherMovement.flightReduction>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityMovementLoss>0))delta=Number(raw)-Math.max(0,Math.floor(baselineWeather.movement));
     if(key==='飛行'&&(weatherMovement.flightReduction>0||weatherMovement.stormFlightLoss>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityFlightBlocked))delta=Number(raw)-Math.round(baselineWeather.flight*10)/10;
+    if(compareUnit&&key==='HP')delta=Number(raw)-Number(baseline.maxHp??baseline.status?.HP);
+    if(compareUnit&&key==='移動')delta=Number(raw)-Number(baseline.status?.移動??baseline.movement??baseline.move??baseline.moveRange??baseline.移動);
     const cityBonus=Number(adjusted?.cityAuraDeltas?.status?.[key])||0;
     return `<div class="detail-stat"${cityBonus?` title="都市常時 ${cityBonus>0?'+':''}${cityBonus}"`:''}><span>${label}</span>${valueHtml(value,delta,fieldId)}</div>`;
   }).join("");
   const level=Math.max(1,Math.floor(Number(unit?.level??unit?.lv??unit?.Lv)||1));
-  const identity=unit?`<div class="v39-unit-lineage v39-unit-lineage-pair"><span>種族：${escapeHtml(unit.race||'-')}</span><span>クラス：${escapeHtml(unit.className||'-')}</span><span>体分類：${escapeHtml(adjusted.bodyType)}</span></div>`:'';
-  const aura=adjusted?.cityAuraSkillNames?.length?`<div class="v39-unit-lineage">都市常時：${escapeHtml(adjusted.cityAuraSkillNames.join(' / '))}</div>`:'';
-  const status=renderV39DetailSection(unit?`ステータス Lv${level}`:'ステータス', `${identity}${aura}<div class="squad-detail-stats v39-char-status-grid">${stats}</div>`);
+  const identity=unit&&!hideIdentity?`<div class="v39-unit-lineage v39-unit-lineage-pair"><span>種族：${escapeHtml(unit.race||'-')}</span><span>クラス：${escapeHtml(unit.className||'-')}</span><span>体分類：${escapeHtml(adjusted.bodyType)}</span></div>`:'';
+  const aura=!hideIdentity&&adjusted?.cityAuraSkillNames?.length?`<div class="v39-unit-lineage">都市常時：${escapeHtml(adjusted.cityAuraSkillNames.join(' / '))}</div>`:'';
+  const status=renderV39DetailSection(unit&&!hideIdentity?`ステータス Lv${level}`:'ステータス', `${identity}${aura}<div class="squad-detail-stats v39-char-status-grid">${stats}</div>`);
   if (statusOnly) return status;
   const skills = Object.entries(adjusted?.skillLevels || {})
     .filter(([key, value]) => key !== "飛行" && Number.isFinite(Number(value)) && Number(value) !== 0)
@@ -264,7 +275,7 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, s
     const icon = getResistanceIconSrc(key);
     const current = formatResistanceValue(value);
     const delta = Number(deltas.resistances?.[key]) || 0;
-    const detail = delta ? `基礎 ${formatResistanceValue(baseline.resistances?.[key] ?? 0)} / 一時補正 ${formatResistanceValue(delta)}` : '';
+    const detail = delta ? `基礎 ${formatResistanceValue(baseline.resistances?.[key] ?? 0)} / ${deltaLabel} ${formatResistanceValue(delta)}` : '';
     return [`<button type="button" class="v39-resistance-indicator ${resistanceValueTone(value)}" data-v39-resistance-label="${escapeHtml(key)}"${detail?` data-v39-resistance-detail="${escapeHtml(detail)}"`:''} aria-label="${escapeHtml(key)} ${escapeHtml(current)}">
       ${icon ? `<img src="${escapeHtml(icon)}" alt="" aria-hidden="true" class="v39-resistance-icon">` : '<span class="v39-resistance-icon-fallback" aria-hidden="true">?</span>'}
       <span class="v39-resistance-name">${escapeHtml(key)}</span><b>${escapeHtml(current)}</b></button>`];
@@ -273,9 +284,10 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, s
   const bodyLevels=adjusted?.bodyWeaponLevels??unit?.derivedCharacter?.bodyWeaponLevels??{};
   const bodyStats=unit?BODY_FIELDS.flatMap(name=>{
     const value=Math.round((Number(bodyLevels[name])||0)*V39_BODY_WEAPON_BALANCE.levelDivisor*10)/10;
-    return value===0?[]:[`<div class="detail-stat"><span>${name}</span>${valueHtml(value)}</div>`];
+    const before=Number((baseline?.bodyWeaponLevels??baseline?.derivedCharacter?.bodyWeaponLevels)?.[name]??0)*V39_BODY_WEAPON_BALANCE.levelDivisor;
+    return value===0?[]:[`<div class="detail-stat"><span>${name}</span>${valueHtml(value,value-before)}</div>`];
   }).join(''):'';
-  return (statusMarkup?statusMarkup+`<details><summary>ステータス詳細</summary>${status}</details>`:status)
+  return status
     + (bodyStats?renderV39DetailSection('肉体',`<div class="squad-detail-stats v39-char-status-grid">${bodyStats}</div>`):'')
     + renderV39DetailSection("技能", `<div class="proficiency-grid"${id("detailProficiencyList")}>${skills || empty("技能データなし")}</div>`,{empty:!skills})
     + renderV39DetailSection("軽減・耐性", `<div class="v39-resistance-grid"${id("detailResistanceList")}>${resistances || empty("軽減・耐性データなし")}</div>`,{empty:!resistances})

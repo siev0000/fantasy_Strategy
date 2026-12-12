@@ -89,6 +89,15 @@ export function resolveV39UnitExpProgress(totalExpRaw, levelRaw, category = "oth
   return { exp:Math.max(0, Math.min(nextNeed, totalExp-consumed)), totalExp, need:nextNeed };
 }
 
+// Older species evolutions and catalog summons can have levels without separate EXP pools.
+function fusionBaseProgress(unit,category) {
+  const growth=unit.fusionGrowth;
+  const baseLevel=growth.baseLevel??unit.level;
+  const baseExp=Math.max(0,number(growth.baseExp??unit.exp??unit.status?.exp));
+  const baseNeed=number(growth.baseNeed)>0?Number(growth.baseNeed):resolveV39UnitExpNeed(baseLevel,category);
+  return {baseLevel,baseExp,baseNeed};
+}
+
 export function resolveV39UnitExpDisplay(unit = {}) {
   const category = resolveV39UnitRaceCategory(unit);
   const level = Math.max(1, Math.floor(number(unit?.level, 1)));
@@ -99,7 +108,7 @@ export function resolveV39UnitExpDisplay(unit = {}) {
     return {...progress,exp,totalExp:progress.totalExp-progress.exp+exp,category,percent:atLimit?100:exp/progress.need*100,atLimit};
   }
   if(unit.fusionGrowth&&!unit.reincarnationGrowthStart){
-    const exp=Math.max(0,number(unit.fusionGrowth.baseExp)),need=Math.max(1,number(unit.fusionGrowth.baseNeed,1));
+    const {baseExp:exp,baseNeed:need}=fusionBaseProgress(unit,category);
     return armyExpDisplay(unit,{exp,need,totalExp:number(unit.totalExp),category,level,percent:Math.min(100,exp/need*100)});
   }
   const baseline = resolveV39UnitTotalExpForLevel(level, category);
@@ -279,7 +288,8 @@ export function resolveV39TargetFullExpReward(target = {}, options = {}) {
     category,
     multiplier:resolved.multipliers.race,
     threatMultiplier:resolved.multipliers.threat,
-    exp:resolved.rawExp
+    exp:resolved.rawExp*(target.splitBody?.rewardHp==null?1:
+      target.splitBody.rewardHp>0?target.splitBody.maxHp/target.splitBody.rewardHp:0)
   };
 }
 
@@ -411,6 +421,8 @@ function grantAnimalArmyExperience(unit,amountRaw) {
 function grantFusionExperience(unit,amountRaw) {
   const amount=Math.max(0,Math.floor(number(amountRaw))),fromLevel=unit.level;
   const growth=structuredClone(unit.fusionGrowth),levels=growth.levelsByClass;
+  Object.assign(growth,fusionBaseProgress(unit,resolveV39UnitRaceCategory(unit)));
+  growth.classExp??={};
   const targets=['',...Object.keys(growth.classExp)];
   const baseWeight=Math.max(1,Number(fusionDefaults.experienceBaseWeight)||1),classWeight=Math.max(1,Number(fusionDefaults.experienceAcquiredClassWeight)||1);
   const weight=baseWeight+classWeight*(targets.length-1);
@@ -447,6 +459,14 @@ export function grantV39ActionExperience(unit, action, rawExp) {
   return { ...result, unit:{ ...result.unit, actionExpRemainders:remainders } };
 }
 
+export function getV39NewSkillNames(before, after) {
+  if (!before || !after) return [];
+  const names = unit => (Array.isArray(unit.techniques) ? unit.techniques : [])
+    .map(row => text(row?.name ?? row?.名前 ?? row?.source?.名前)).filter(Boolean);
+  const known = new Set(names(before));
+  return [...new Set(names(after))].filter(name => !known.has(name));
+}
+
 export function distributeV39CombatExperience(factionState = {}, attackerIdRaw = "", expPoolRaw = 0, options = {}) {
   const carriedRemainder = Math.max(0, number(factionState?.combatExpRemainder));
   const availableExp = Math.max(0, number(expPoolRaw)) + carriedRemainder;
@@ -479,7 +499,8 @@ export function distributeV39CombatExperience(factionState = {}, attackerIdRaw =
       amount:result.amount,
       fromLevel:result.fromLevel,
       toLevel:result.toLevel,
-      leveledUp:result.leveledUp
+      leveledUp:result.leveledUp,
+      ...(result.leveledUp ? {newSkillNames:getV39NewSkillNames(unit,result.unit)} : {})
     });
     return result.unit;
   });

@@ -1,4 +1,6 @@
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
+import {migrateV39LegacyGiantFormSave} from "./v39-legacy-giant-form-save.js";
+import {applyV39DerivedCharacterData} from "../v39/unit/v39-character-derived-rules.js";
 
 const storageKey='v39-gacha-battle-save-v1';
 const version=1;
@@ -36,7 +38,7 @@ export function inspectV39GachaSave(){
   try{
     const raw=localStorage.getItem(storageKey);
     if(raw===null)return {status:"missing"};
-    const progress=normalizeV39GachaSave(JSON.parse(raw));
+    const progress=parseV39GachaSave(raw);
     return progress?{status:"loaded",progress}:{status:"error"};
   }catch{return {status:"error"};}
 }
@@ -90,11 +92,14 @@ export function replaceV39GachaSave(progress,confirm){
 /** Explicit file saves; the legacy browser slot is never loaded automatically. */
 export function serializeV39GachaSave(progress){
   const normalized=normalizeV39GachaSave({...progress,version});
-  if(!normalized)throw new Error("無効なガチャセーブです。");
+  if(!normalized)throw new Error("召喚バトルのセーブデータが無効です。");
   return JSON.stringify(normalized);
 }
 export function parseV39GachaSave(text){
-  try{return normalizeV39GachaSave(JSON.parse(text));}catch{return null;}
+  try{
+    const progress=normalizeV39GachaSave(JSON.parse(text));
+    return migrateV39LegacyGiantFormSave(progress,applyV39DerivedCharacterData);
+  }catch{return null;}
 }
 export function downloadV39GachaSave(progress){
   const json=serializeV39GachaSave(progress);

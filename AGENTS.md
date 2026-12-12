@@ -7,6 +7,8 @@ Before changing game behavior, read `docs/README.md` and follow its documentatio
 When changing game behavior or UI presentation, agree on the exact specification and examples with the user before editing. Start implementation after the user confirms the specification.
 For UI work, read `docs/rules/ui/GAME_UI_LAYOUT_RULES.md` first. Reuse shared components and icon assignments, compact headers, and independent responsive panes according to its common UI principles; avoid separate screen-specific copies of existing components.
 
+**UI consistency is required for every UI task, including small fixes.** Before editing, identify the equivalent existing view and trace its renderer and styles. Use the user's reference view when provided. Reuse the same component, labels, order, formatting, icons, and states for the same or equivalent information. Pass screen-specific actions and permissions as options. Do not create a separate look-alike or override shared presentation locally. If a different presentation is necessary, explain why and obtain approval first. Before completion, check the affected call sites and CSS and report the shared component and any approved differences. See the common UI principles in `docs/rules/ui/GAME_UI_LAYOUT_RULES.md`.
+
 The user verifies screen appearance and on-screen interactions. Skip browser UI checks, screenshot capture or review, and device-width checks unless the user explicitly requests them. Use relevant builds, lint checks, and non-UI tests for implementation verification.
 
 For new combat-effect test skills, add the test actions to the existing スキル動作確認 units through `config/v39-skill-trigger-test.json` by default.

@@ -10,7 +10,7 @@ const soundFields = [
   ["BGM","bgm",[["title","タイトル"],["field","フィールド"]]],
   ["SE","se",[["open","開く"],["confirm","決定"],["cancel","戻る・閉じる"],["actionCancel","操作のキャンセル"],["equipmentChange","装備変更"],
     ["change","切り替え"],["namedWeapon","ネームド武器生成"],["damage","ダメージ"],
-    ["gachaReveal","ガチャ・通常"],["gachaRare","ガチャ・大当たり"],
+    ["gachaReveal","召喚・通常"],["gachaRare","召喚・大当たり"],
     ["fusionGather","合体・吸い込み"],["fusionSuccess","合体・成立"]]]
 ];
 

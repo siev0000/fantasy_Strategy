@@ -218,13 +218,17 @@
 .v39-expedition-region-grid button { display:grid; gap:2px; align-content:start; min-width:0; padding:4px; }
 .v39-expedition-region-grid img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:4px; }
 /* Party overview and selection/compare screens replace the old split roster. */
-.v39-expedition-party-overview { min-height:100%; box-sizing:border-box; }
-.v39-expedition-party-overview .v39-expedition-slots { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.v39-expedition-party-overview { --party-portrait-size:104px; min-height:100%; box-sizing:border-box; }
+.v39-expedition-party-overview .v39-expedition-slots {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-auto-rows:calc(var(--party-portrait-size) + 30px);
+}
 .v39-expedition-overview-slot { position:relative; min-width:0; display:grid; align-items:stretch; }
 .v39-expedition-leader-mark { position:absolute; top:5px; left:5px; z-index:2; display:grid; place-items:center; width:20px; height:20px; border:1px solid #d7bd75; border-radius:4px; background:#152329; color:#f4d688; font-size:var(--font-body,14px); pointer-events:none; }
 .v39-expedition-leader-mark > * { max-width:18px; max-height:18px; }
 .v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile { padding:4px; width:100%; }
-.v39-expedition-overview-slot .v39-unit-tile .v39-card-portrait { width:min(100%,104px); }
+.v39-expedition-overview-slot .v39-unit-tile .v39-card-portrait { width:min(100%,var(--party-portrait-size)); }
+.v39-expedition-overview-slot .v39-unit-tile-status { display:none; }
 .v39-gacha-expedition .v39-expedition-empty-slot { display:grid; place-content:center; gap:4px; min-height:96px; border-style:dashed; }
 .v39-expedition-empty-slot strong { font-size:1.5rem; }
 @media (max-width:779.98px), (orientation:portrait) {
@@ -243,6 +247,7 @@
     padding:4px 6px;
   }
   .v39-expedition-pane.v39-expedition-party-overview {
+    --party-portrait-size:clamp(36px,9dvh,72px);
     min-height:0;
     gap:4px;
     padding:4px;
@@ -252,9 +257,6 @@
   .v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile {
     min-height:44px;
     padding:2px 3px;
-  }
-  .v39-gacha-expedition .v39-expedition-overview-slot .v39-card-portrait {
-    width:min(100%,clamp(36px,9dvh,72px));
   }
   .v39-expedition-party-overview .v39-expedition-leader-mark { left:auto; right:3px; top:3px; }
   .v39-gacha-expedition .v39-expedition-party-overview .v39-expedition-empty-slot {
@@ -277,38 +279,62 @@
   padding-bottom:4px;
   background:var(--exp-pane);
 }
+/* Keep the comparison at its content height unless the candidate controls would be crowded out. */
+.v39-gacha-expedition-body:has(> .v39-party-change) { padding:3px; }
+.v39-change-layout.v39-party-change { gap:3px; }
+.v39-party-change .v39-change-candidates,
+.v39-party-change .v39-change-comparison { padding:3px; }
+.v39-party-change .v39-change-comparison { max-height:none; }
 @media (max-width:779.98px), (orientation:portrait) {
-  .v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout {
-    grid-template-rows:minmax(0,1fr) fit-content(36%);
-  }
-  .v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout .v39-change-pair .v39-unit-tile {
-    --v39-comparison-portrait-width:min(100%,64px);
+  .v39-change-layout.v39-party-change {
+    grid-template-rows:minmax(min(40%,11rem),1fr) auto;
   }
 }
-.v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout .v39-gauges.change > div,
-.v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout .v39-change-pair > div > small {
+.v39-party-change .v39-change-pair { gap:3px; }
+/* The portrait spans the label and card without adding height above the gauges. */
+.v39-party-change .v39-change-pair > div {
+  position:relative;
+  --portrait-size:min(32%,64px);
+  gap:1px;
+}
+.v39-party-change .v39-change-pair > div:has(> .v39-unit-tile) > small {
+  margin-inline-start:calc(var(--portrait-size) + 4px);
+  text-align:start;
+}
+.v39-party-change .v39-change-placeholder { min-height:48px; box-sizing:border-box; padding:1px; }
+.v39-party-change .v39-change-pair .v39-unit-tile {
+  position:static;
+  grid-template-columns:max-content minmax(0,1fr);
+  align-content:center;
+  align-items:center;
+  text-align:start;
+  gap:1px 4px;
+  min-height:48px;
+  padding:1px 0 1px calc(var(--portrait-size) + 4px);
+  background:none;
+  border:0;
+}
+.v39-party-change .v39-change-pair .v39-unit-tile .v39-card-portrait {
+  position:absolute;
+  top:50%;
+  inset-inline-start:0;
+  transform:translateY(-50%);
+  width:var(--portrait-size);
+  height:auto;
+  padding:0;
+  background:transparent;
+}
+.v39-party-change .v39-change-pair .v39-unit-tile-name { grid-column:1/-1; }
+.v39-party-change .v39-change-pair .v39-unit-tile-status { overflow-wrap:anywhere; }
+.v39-party-change .v39-gauges.change { gap:2px; padding:2px 0 0; line-height:1.2; }
+.v39-party-change .v39-gauges.change > div,
+.v39-party-change .v39-change-pair > div > small {
   font-size:var(--font-secondary,13px);
 }
-.v39-gacha-expedition[data-view="party"] .v39-expedition-change-layout .v39-gauges.change :is(b,strong) {
+.v39-party-change .v39-gauges.change :is(b,strong) {
   font-size:var(--font-body,14px);
 }
-.v39-expedition-change-layout .v39-change-pair .v39-unit-tile {
-  --v39-comparison-portrait-width:min(100%,96px);
-  padding:2px;
-}
-.v39-expedition-change-layout .v39-change-pair .v39-unit-tile :is(.v39-card-portrait,.v39-unit-tile-name) {
-  grid-area:1/1;
-  width:var(--v39-comparison-portrait-width);
-}
-.v39-expedition-change-layout .v39-change-pair .v39-unit-tile-name {
-  align-self:end;
-  justify-self:center;
-  z-index:1;
-  box-sizing:border-box;
-  padding:2px 3px;
-  border-radius:0 0 5px 5px;
-  background:#0b171cdb;
-}
+.v39-party-change .v39-gauges.change b { padding-block:1px; }
 .v39-gacha-expedition[data-editing="true"] .v39-gacha-expedition-actions { flex-direction:column; align-items:stretch; gap:3px; padding:4px 8px; min-height:0; }
 .v39-gacha-expedition[data-view="party"][data-editing="true"] .v39-change-footer-buttons {
   font-size:var(--font-body,14px);
@@ -365,6 +391,28 @@
 .v39-expedition-search-layout .v39-expedition-shrines img { width:100%; aspect-ratio: 3/1; object-fit:cover; border-radius:4px; }
 .v39-expedition-search-layout .v39-expedition-depth { grid-template-columns:repeat(auto-fit,minmax(36px,1fr)); }
 .v39-expedition-search-layout .v39-expedition-depth button { min-height:40px; padding-inline:2px; }
+.v39-expedition-depth-pane {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  flex-direction:column;
+}
+.v39-expedition-depth-art {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  z-index:-1;
+}
+.v39-expedition-depth-controls {
+  margin-top:auto;
+  display:grid;
+  gap:6px;
+  padding:6px;
+  background:#101f26e8;
+  border-radius:6px;
+}
 .v39-expedition-search-layout .v39-expedition-summary-title { display:grid; gap:2px; }
 .v39-expedition-search-layout .v39-expedition-heading { font-size:var(--font-body,14px); }
 .v39-expedition-search-layout .v39-expedition-forecast { gap:4px; }
@@ -377,15 +425,6 @@
   .v39-expedition-search-layout .v39-expedition-region-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 
-.v39-party-detail>header { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px; }
-.v39-party-detail>header .v39-unit-heading { padding:0; }
-.v39-party-detail>header .v39-unit-heading-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.v39-party-detail>header > button { padding:2px 6px; }
-.v39-expedition-pane.v39-party-detail { overflow:hidden; gap:0; }
-.v39-party-detail > header { flex:0 0 auto; margin-bottom:4px; }
-.v39-party-detail > .squad-detail-tabs { flex:0 0 auto; }
-.v39-party-detail .v39-party-tab-content { flex:1 1 0; overflow-wrap:anywhere; }
-.v39-party-detail .squad-detail-tab-panel { box-sizing:border-box; }
 .v39-expedition-pane.v39-loot-overview:has(.v39-two-panes){height:100%;display:flex;flex-direction:column;overflow:hidden}
 .v39-loot-overview>.v39-two-panes{flex:1}
 .v39-loot-stats { display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:4px; }

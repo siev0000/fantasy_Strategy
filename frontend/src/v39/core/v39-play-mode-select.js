@@ -72,7 +72,7 @@ function createModal() {
           <button type="button" data-v39-play-mode="multiplayer"><strong>${PLAY_MODE_OPTIONS.multiplayer.label}</strong><small>${PLAY_MODE_OPTIONS.multiplayer.description}</small></button>
           <button type="button" data-v39-play-mode="single-normal"><strong>${PLAY_MODE_OPTIONS["single-normal"].label}</strong><small>${PLAY_MODE_OPTIONS["single-normal"].description}</small></button>
           <button type="button" data-v39-play-mode="single-test"><strong>${PLAY_MODE_OPTIONS["single-test"].label}</strong><small>${PLAY_MODE_OPTIONS["single-test"].description}</small></button>
-          <button type="button" data-v39-start-gacha><strong>ガチャバトル</strong><small>抽選したユニットを確認します。</small></button>
+          <button type="button" data-v39-start-gacha><strong>召喚バトル</strong><small>ユニットを召喚し、編成して戦います。</small></button>
           <button type="button" data-v39-start-monster-catalog><strong>モンスター図鑑</strong><small>モンスターとユニットの立ち絵を見ます。</small></button>
         </div>
         <input id="v39-start-save-file" type="file" accept="application/json,.json" hidden>
@@ -91,7 +91,7 @@ function createModal() {
         <summary>テスト</summary>
         <div class="v39-play-mode-options">
           <button type="button" data-v39-test-tools><strong>テスト操作</strong><small>召喚・輸送などの専用テストを選択します。</small></button>
-          <button type="button" data-v39-start-gacha-test><strong>ガチャバトル検証</strong><small>ガチャ・合体・戦闘・編成を試せます。</small></button>
+          <button type="button" data-v39-start-gacha-test><strong>召喚バトル検証</strong><small>召喚・合体・戦闘・編成を試せます。</small></button>
           <button type="button" data-v39-cave-test><strong>洞窟生成テスト</strong><small>洞窟の形状・出入口・モンスター配置を確認します。</small></button>
         </div>
       </details>

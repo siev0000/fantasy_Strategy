@@ -16,9 +16,9 @@ export function abilityGauges(unit,other,mode="single",{encounter=false}={}){
 }
 
 // The selection is local to this comparison and can never replace a combatant.
-export function teamComparison(teams,selection,caption,{encounter=false}={}){
+export function teamComparison(teams,selection,caption,{encounter=false,allyAction=""}={}){
   const selected=teams.map((team,i)=>team.find(u=>u.id===selection[i])??team[0]);
-  return renderV39TwoPanes(`<section class="v39-expedition-pane"><h3>${esc(caption)}</h3><div class="v39-versus">${teams.map((team,i)=>`<div><strong>${i?"敵":"味方"} · ${team.length}体</strong>${team.map((u,j)=>renderV39UnitCard(u,{snapshot:true,portrait:true,attribute:"data-compare-unit",id:i+":"+j,selected:selected[i]===u,collapseUnselected:false,position:j?"控え":"先発"})).join("")}</div>`).join("")}</div></section>`,
+  return renderV39TwoPanes(`<section class="v39-expedition-pane"><h3>${esc(caption)}</h3><div class="v39-versus">${teams.map((team,i)=>`<div><div class="v39-versus-team-heading"><strong>${i?"敵":"味方"} · ${team.length}体</strong>${i?"":allyAction}</div>${team.map((u,j)=>renderV39UnitCard(u,{snapshot:true,portrait:true,attribute:"data-compare-unit",id:i+":"+j,selected:selected[i]===u,collapseUnselected:false,position:j?"控え":"先発"})).join("")}</div>`).join("")}</div></section>`,
     `<section class="v39-expedition-pane"><h3>${esc(selected[0]?.name??"—")} VS ${esc(selected[1]?.name??"—")}</h3>${abilityGauges(...selected,"versus",{encounter})}</section>`,{className:"v39-expedition-split v39-team-comparison"});
 }
 export function selectComparison(button,teams,selection){

@@ -4,8 +4,8 @@
     {"race":"ゴブリン","className":"ファイター","level":10},
     {"race":"マンティス","level":10},
     {"race":"スライム","level":10},
-    {"race":"ベア","level":10},
-    {"race":"ホーク","level":10}
+    {"race":"モーフスライム","level":10},
+    {"race":"タイタンウーズ","level":10}
   ],
   "presets": [
     {"id":"slime","label":"ラヴァスライム素材","units":[{"race":"スライム","level":10},{"race":"フレイムエレメンタル","level":10}]},

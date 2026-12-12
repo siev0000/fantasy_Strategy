@@ -6,6 +6,11 @@
 .v39-gauges .gauge-left{background:linear-gradient(to left,#295a83 var(--amount),#152930 var(--amount));text-align:right}
 .v39-gauges.versus .gauge-right{background:linear-gradient(to right,#8b4048 var(--amount),#152930 var(--amount))}
 .v39-gauges .gain{color:#74e5a5}.v39-gauges .loss{color:#ff9696}
+.v39-versus-team-heading {
+  display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px;
+}
+.v39-versus:has(.v39-versus-team-heading > button) .v39-versus-team-heading { min-height:36px; }
+.v39-versus-team-heading button { min-height:36px; padding:4px 6px; }
 .v39-versus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .v39-versus>div{display:flex;flex-direction:column;gap:5px;min-width:0}
 .v39-team-comparison>section{overflow:auto;min-height:0;min-width:0}

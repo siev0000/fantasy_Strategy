@@ -137,3 +137,17 @@
 .v39-growth-skills small {flex:none;color:inherit}
 .v39-growth-skills .v39-growth-skill-acquired {color:#91dfa8}
 .v39-growth-skills .v39-growth-skill-locked {color:#849297}
+
+.v39-party-detail>header { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px; }
+.v39-party-detail>header .v39-unit-heading { padding:0; }
+.v39-party-detail>header .v39-unit-heading-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.v39-party-detail>header > button { padding:2px 6px; }
+.squad-detail-pane.v39-party-detail {
+  display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;gap:0;
+  box-sizing:border-box;padding:6px;background:var(--exp-pane,#12262e);
+  border:1px solid var(--exp-border,#34505b);border-radius:8px;
+}
+.v39-party-detail > header { flex:0 0 auto; margin-bottom:4px; }
+.v39-party-detail > .squad-detail-tabs { flex:0 0 auto; }
+.v39-party-detail .v39-party-tab-content { flex:1 1 0; overflow-wrap:anywhere; }
+.v39-party-detail .squad-detail-tab-panel { box-sizing:border-box; }

@@ -4,6 +4,17 @@ import {createServer} from "vite";
 const vite=await createServer({root:"frontend",configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}});
 const rules=await vite.ssrLoadModule("/src/lib/v39-monster-fusion-growth.js").finally(()=>vite.close());
 const unit=(id,race,level)=>({id,race,className:race,level,derivedCharacter:{ok:true,race,className:race,raceLevels:Math.ceil(level/2),classLevels:Math.floor(level/2),prerequisiteClassLevels:{}}});
+for(const gain of [null,2]){
+  const evolution=(level,sub)=>rules.calculateV39MonsterFusionGrowth({
+    materials:[unit('main','リザード',level),unit('sub','タイガー',sub)],
+    requiredClasses:['リザード','タイガー'],evolutionSpecies:'ティラノサウロス',gachaLevelGain:gain
+  });
+  const result=evolution(10,10);
+  assert.deepEqual(result.levelsByClass,{リザード:10,ティラノサウロス:2});
+  assert.deepEqual(result.priorSpecies,['リザード']);
+  assert.deepEqual(evolution(12,10).levelsByClass,{リザード:10,ティラノサウロス:4});
+  assert.deepEqual(evolution(10,15).levelsByClass,{リザード:10,ティラノサウロス:7});
+}
 const calculate=(a,b,acquiredClasses=['幻獣'])=>rules.calculateV39MonsterFusionGrowth({materials:[unit('a','ホース',a),unit('b','デヴィル',b)],requiredClasses:['ホース','デヴィル'],acquiredClasses});
 let result=calculate(10,10);assert(result.ok);assert.equal(result.sourceLevel,20);assert.equal(result.level,12);assert.equal(result.levelsByClass.幻獣,1);
 result=calculate(10,10,['幻獣','角']);assert(result.ok);assert.equal(result.level,12);assert.equal(result.levelsByClass.幻獣,1);assert.equal(result.levelsByClass.角,1);

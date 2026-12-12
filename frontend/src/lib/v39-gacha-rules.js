@@ -1,5 +1,9 @@
+import {resolveV39UnitExpNeed,resolveV39UnitRaceCategory} from './v39-unit-experience.js';
+import {settleV39BattleSplits} from './v39-slime-split.js';
 import battleConfig from "../../../config/v39-gacha-battle-rounds.json";
 import drawConfig from "../../../config/v39-gacha-draw.json";
+import {parseV39ClassCondition} from './v39-class-rules.js';
+import {evolveV39SpeciesLevels,V39_GACHA_FUSION_LEVEL_GAIN} from './v39-monster-fusion-growth.js';
 import {canV39GachaRaceUseJob} from './v39-gacha-job-rules.js';
 import {classData,getGameDataRows} from "./game-data-registry.js";
 import {parseV39EnemyClassColumn,parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
@@ -34,7 +38,9 @@ function buildCatalogCandidate(catalog,composition) {
   const {race,className,levels}=composition;
   const name=catalog.名称;
   const fusionAppearanceClass=Object.keys(levels).find(name=>name==="エンジェル"||name==="デヴィル");
-  const fusionGrowth={levelsByClass:levels,baseLevel:Number(catalog.総Lv),recipeName:name,gachaCatalogName:name};
+  const baseLevel=Number(catalog.総Lv);
+  const fusionGrowth={levelsByClass:levels,baseLevel,recipeName:name,gachaCatalogName:name,
+    baseExp:0,baseNeed:resolveV39UnitExpNeed(baseLevel,resolveV39UnitRaceCategory({race})),classExp:{}};
   return {name,race,className,catalog,fusionGrowth,fusionAppearanceClass,weight:1};
 }
 
@@ -86,6 +92,17 @@ function getAdvancedBeastCandidates(speciesType) {
   return [...candidates.values()];
 }
 
+function classDrawCandidate(name,tier){
+  const candidate={name,race:name,className:name,raceOnly:true,weight:1,tier};
+  const row=classData.find(entry=>entry.名前===name);
+  const parent=parseV39ClassCondition(row?.条件クラス)?.token??drawConfig.evolutionParentFallbacks[name];
+  if(!parent||parent===name||!classData.some(entry=>entry.名前===parent))return candidate;
+  const baseLevel=V39_GACHA_UNIT_LEVEL+V39_GACHA_FUSION_LEVEL_GAIN;
+  const evolution=evolveV39SpeciesLevels({[parent]:V39_GACHA_UNIT_LEVEL},parent,name,baseLevel);
+  const baseNeed=resolveV39UnitExpNeed(baseLevel,resolveV39UnitRaceCategory(candidate));
+  return {...candidate,fusionGrowth:{...evolution,baseLevel,baseNeed,baseExp:0,classExp:{},recipeName:name}};
+}
+
 function getV39GachaPool({rarities,speciesType,catalogDraw,advancedRate=0,classDraw}={}) {
   const tierOne = row => Number(row.Tire)===1 && Number(row.HP)>0;
   const tierOneSpecies = new Map(classData.filter(tierOne).map(row=>[row.名前,row]));
@@ -102,7 +119,7 @@ function getV39GachaPool({rarities,speciesType,catalogDraw,advancedRate=0,classD
     (classDraw.names?.includes(row.名前)||(classDraw.type&&classDraw.type===row.種類))&&
     !classDraw.exclude?.includes(row.名前)).map(row=>[row.名前,Number(row.Tire)])):null;
   if(chosenClasses&&!classDraw.withJobs){
-    const candidates=[...chosenClasses].map(([name,tier])=>({name,race:name,className:name,raceOnly:true,weight:1,tier}));
+    const candidates=[...chosenClasses].map(([name,tier])=>classDrawCandidate(name,tier));
     const groups=rates.length?rates.map(([tier,rate])=>({
       rarity:Number(tier),rate,candidates:candidates.filter(candidate=>candidate.tier===Number(tier))
     })):[{rarity:2,rate:1,candidates}];
@@ -165,11 +182,11 @@ export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT
     const unit=buildV39UnitEntity({
       id:`gacha-unit-${index+1}`,name,race,className:drawnClass,level:fusionGrowth?.baseLevel??V39_GACHA_UNIT_LEVEL,
       unitType:raceOnly?"通常ユニット":"ヒーロー",isMob:raceOnly,isNamed:false,raceOnly,
-      ...(catalog?{
-        fusionGrowth,fusionAppearanceClass,
-        prerequisiteClassLevels:Object.fromEntries(Object.entries(fusionGrowth.levelsByClass).filter(([key])=>key!==race&&key!==className)),
-        equipment:getV39SummonEquipmentGroups({catalog,spec:{target:name}},{className}).map(({items})=>items[0])
+      ...(fusionGrowth?{
+        fusionGrowth:structuredClone(fusionGrowth),fusionAppearanceClass,
+        prerequisiteClassLevels:Object.fromEntries(Object.entries(fusionGrowth.levelsByClass).filter(([key])=>key!==race&&key!==className))
       }:{}),
+      ...(catalog?{equipment:getV39SummonEquipmentGroups({catalog,spec:{target:name}},{className}).map(({items})=>items[0])}:{}),
       ...(startsAsGiantInsect?{
         prerequisiteClassLevels:{[giantFormClass]:1},
         classGrowthStart:{level:V39_GACHA_UNIT_LEVEL,raceLevels:V39_GACHA_UNIT_LEVEL-1,classLevels:0}
@@ -232,7 +249,7 @@ function buildGachaRewardUnit(roster,{species,level}) {
 }
 
 export function carryV39GachaRoster(roster,battleUnits) {
-  const byId=new Map(battleUnits.map(unit=>[unit.id,unit]));
+  const byId=new Map(settleV39BattleSplits(battleUnits,roster).map(unit=>[unit.id,unit]));
   return roster.map(unit=>{
     const latest=byId.get(unit.id);
     if(!latest)return unit;

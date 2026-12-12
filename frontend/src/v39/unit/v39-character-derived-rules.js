@@ -8,7 +8,8 @@ import { applyMilitaryProfileToStatus } from "../../composables/militaryUnitUtil
 import { buildV39EquipmentResistanceBonus, normalizeV39EquipmentItem } from "../../lib/v39-equipment-rules.js";
 import {getV39EffectiveEquipment,getV39GeneratedWeapon} from "../../lib/v39-generated-weapon.js";
 import { resolveV39MovementStatFromStatus, V39_BODY_WEAPON_BALANCE, V39_CLASS_SKILL_UNLOCK_LEVELS } from "../../lib/v39-gameplay-balance.js";
-import {applyV39SizStatusModifiers} from '../../lib/v39-siz-status-rules.js';
+import {applyV39SizStatusModifiers,resolveV39Siz} from '../../lib/v39-siz-status-rules.js';
+import {applyV39SplitBody} from '../../lib/v39-slime-split.js';
 import { isV39InvalidDataToken } from "../../lib/v39-class-rules.js";
 import { deriveV39BodyWeaponLevels } from "../../lib/v39-body-weapon-rules.js";
 import { getV39PassiveRows, isV39ConditionalPassive, collectV39PassiveBonuses, addV39PassiveValues } from "../../lib/v39-passive-rules.js";
@@ -81,6 +82,11 @@ function skillNameAt(row, level) {
 
 const golemSkillUnlockLevels=[1,3,6,9,12,15,18,21,24,27];
 
+// A retained species still uses its original skill schedule after evolution.
+function prerequisiteUnlockLevels(unit,name) {
+  return unit.fusionGrowth?.priorSpecies?.includes(name)?null:classSkillUnlockLevels(unit);
+}
+
 function classSkillUnlockLevels(unit) {
   if (unit.namedUnit?.name || unit.unitType === "ネームド") return V39_CLASS_SKILL_UNLOCK_LEVELS.named;
   const profile = unit.combatProfile;
@@ -112,7 +118,7 @@ export function getV39GrowthSkillSchedule(unit, name, {race = false, level = 0} 
     return skillSchedule(row, golemSkillUnlockLevels.length)
       .map(skill => ({...skill, level:golemSkillUnlockLevels[skill.level - 1]}));
   }
-  return skillSchedule(row, Math.max(10, level), race ? null : classSkillUnlockLevels(unit));
+  return skillSchedule(row, Math.max(10, level), race ? null : prerequisiteUnlockLevels(unit,name));
 }
 
 function techniqueFromName(name, { allowTest = false, golemAddition = false } = {}) {
@@ -274,7 +280,7 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
 
   const classUnlockLevels = classSkillUnlockLevels(unit);
   const acquiredNames = [
-    ...prerequisiteClasses.flatMap(prior => collectSkills(prior.row, prior.levels, classUnlockLevels)),
+    ...prerequisiteClasses.flatMap(prior => collectSkills(prior.row, prior.levels, prerequisiteUnlockLevels(unit,prior.name))),
     ...(unit.golemBuild
       ? collectSkills(raceRow,golemSkillUnlockLevels.filter(required=>required<=level).length)
       : [...collectSkills(raceRow, raceLevels), ...collectSkills(classRow, classLevels, classUnlockLevels)])
@@ -359,6 +365,7 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     addV39PassiveValues(applyMilitaryProfileToStatus({...sized.status,...pilotMagic}, unit?.combatProfile),passiveBonuses.status),
     golemBonuses?.status||{}
   );
+  status.SIZ=resolveV39Siz(status.SIZ);
   const bodyWeaponLevels=deriveV39BodyWeaponLevels([raceRow,classRow,secondClassRow,strongAnimalClassRow,...prerequisiteClasses.map(prior=>prior.row)]);
   for (const [key,value] of Object.entries(addV39PassiveValues(passiveBonuses.bodyWeaponValues,golemBonuses?.bodyWeaponValues||{}))) {
     bodyWeaponLevels[key]=(bodyWeaponLevels[key]||0)+value/V39_BODY_WEAPON_BALANCE.levelDivisor;
@@ -430,6 +437,11 @@ export function applyV39DerivedCharacterData(unit = {}) {
     for (const [key, value] of Object.entries(item?.enchantBonus || {})) {
       if (Object.prototype.hasOwnProperty.call(status, key)) status[key] = number(status[key]) + number(value);
     }
+  }
+  if(unit.splitBody){
+    const split=applyV39SplitBody({...unit,status,skillLevels:derived.skillLevels});
+    Object.assign(status,split.status);
+    derived.skillLevels=split.skillLevels;
   }
   const movement = resolveV39MovementStatFromStatus(status, {
     legCount: derived.raceRow?.脚数

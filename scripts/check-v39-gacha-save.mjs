@@ -12,6 +12,154 @@ Math.random=()=>{randomSeed=(Math.imul(1664525,randomSeed)+1013904223)>>>0;retur
 try {
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  const {createV39GachaMatch}=matchModule;
+ {
+  const {planV39SlimeSplit,settleV39BattleSplits,recoverV39SplitSize}=await vite.ssrLoadModule('/src/lib/v39-slime-split.js');
+  const {applyV39DerivedCharacterData}=await vite.ssrLoadModule('/src/v39/unit/v39-character-derived-rules.js');
+  const {createV39CombatRuntime}=await vite.ssrLoadModule('/src/v39/combat/v39-combat.js');
+  const {resolveV39TargetFullExpReward}=await vite.ssrLoadModule('/src/lib/v39-unit-experience.js');
+  const {createV39SkillTriggerFieldFixture}=await vite.ssrLoadModule('/src/v39/dev/v39-skill-trigger-test.js');
+  window.isV39TestMode=()=>true;
+  const field=createV39SkillTriggerFieldFixture({id:'p',factionState:{}});
+  const source=field.players[0].factionState.units.find(u=>u.id==='trigger-test-slime');
+  assert(source.status.SIZ>=250,JSON.stringify(source.status));
+  const caster={...source,hp:151,currentHp:151,maxHp:201,status:{...source.status,HP:201,SIZ:500},cargo:{items:['test']}};
+  const enemy={...caster,id:'enemy'};
+  const start=savedMatch=>createV39GachaMatch([caster],caster.id,enemy,()=>{},{savedMatch});
+  for(const [name,count] of [['分裂',1],['多重分裂',2],['大量分裂',4],['独立分裂',1],['群体生成',2]]){
+    const match=start(),x=match.active(0).x;
+    const action=match.actions(0).find(row=>row.名前===name);
+    assert(action&&match.canAim(0,action),name);
+    const shares=Array(count).fill(25);
+    for(const invalid of [[],[0],[-5],[1.5],[150],[...shares,25]]){
+      assert(!match.attack(0,action,x,invalid));
+      assert.equal(match.active(0).hp,151);
+      assert.equal(match.active(0).ap,100);
+    }
+    assert(match.attack(0,action,x,shares),name);
+    const [parent,...parts]=match.faction(0).units;
+    const totalReward=match.faction(0).units.reduce((n,u)=>n+resolveV39TargetFullExpReward(u).exp,0);
+    assert(Math.abs(totalReward-resolveV39TargetFullExpReward(caster).exp)<1e-6);
+    assert.equal(parent.ap,0);
+    assert.equal(parts.length,count);
+    assert.equal(parent.hp+parts.reduce((sum,p)=>sum+p.hp,0),151);
+    assert.equal(parent.status.SIZ+parts.reduce((sum,p)=>sum+p.status.SIZ,0),500);
+    for(const part of parts){
+      assert.equal(part.worldId,'gacha-reserve');
+      assert(part.ap===0&&!part.cargo&&!part.equipment.length&&part.level===parent.level);
+      const restored=applyV39DerivedCharacterData(part);
+      assert.deepEqual([restored.hp,restored.maxHp,restored.status.SIZ],[part.hp,part.maxHp,part.status.SIZ]);
+    }
+    const independent=['独立分裂','群体生成'].includes(name);
+    if(independent){
+      assert.equal(parent.maxHp,201);
+      assert.equal(recoverV39SplitSize({...parent,hp:151},parent).status.SIZ,500);
+    }else assert.equal(parent.maxHp+parts.reduce((sum,p)=>sum+p.maxHp,0),201);
+    const returned=settleV39BattleSplits(match.faction(0).units,[caster]);
+    assert.equal(returned.length,1);
+    assert.equal(returned[0].hp,independent?parent.hp:151);
+    assert.equal(settleV39BattleSplits([{...parent,hp:0,state:'死亡'},...parts],[caster])[0].hp,independent?0:count*25);
+    const serialized=save.serializeV39GachaSave({units:[caster],selectedId:caster.id,mixedFusionSpecies:[],
+      battle:{rounds:[[enemy]],roundIndex:0,members:[caster],selectedId:caster.id,checkpoint:{match:match.snapshot()}}});
+    const resumed=start(save.parseV39GachaSave(serialized).battle.checkpoint.match);
+    resumed.nextTurn();
+    assert.equal(resumed.faction(0).units[1].ap,100);
+    assert(resumed.swap(0,parts[0].id));
+    if(name==='分裂'){
+      const row=resumed.actions(0).find(skill=>skill.名前==='分裂');
+      assert(!resumed.canAim(0,row),'小さすぎる分裂体は再分裂不可');
+    }
+  }
+  const action=start().actions(0).find(row=>row.名前==='多重分裂');
+  const small={...caster,status:{SIZ:100}};
+  assert.equal(planV39SlimeSplit(small,action,[75]).main.siz,50);
+  assert(!planV39SlimeSplit(small,action,[50,50]));
+  let state={activePlayerId:'p',activeWorldId:'surface',timeline:{phase:'player',turnNumber:1},
+    players:[{id:'p',factionState:{units:[caster],squads:[{id:'solo',unitIds:[caster.id]}],combatRuntime:{}}}],enemies:[],neutralVillages:[]};
+  const map={w:6,h:6,grid:Array.from({length:6},()=>Array(6).fill('平地'))};
+  const combat=createV39CombatRuntime({getV39CombatMap:()=>map,getV39GameState:()=>state,
+    setV39GameState:patch=>{state={...state,...patch};},reportCombatMessage(){},dispatchEvent(){}},document);
+  const split=chosen=>combat.executeFactionAttack({playerId:'p',attackerId:caster.id,skillRow:action,
+    target:caster,shares:[45,45],chosen});
+  assert(!split([{x:1,y:2},{x:1,y:2}]));
+  assert(!split([{x:1,y:2},{x:5,y:5}]));
+  assert.equal(state.players[0].factionState.units[0].ap,100);
+  assert(split([{x:1,y:2},{x:3,y:2}]));
+  const faction=state.players[0].factionState;
+  assert.deepEqual(faction.units.map(u=>u.x),[2,1,3]);
+  assert.deepEqual(faction.squads[0].unitIds,faction.units.map(u=>u.id));
+  const repeated=planV39SlimeSplit(faction.units[1],action,[22]);
+  assert(repeated&&repeated.main.siz+repeated.parts[0].siz===faction.units[1].status.SIZ);
+  const localFusion=start().actions(0).find(skill=>skill.名前==='融合');
+  const remoteFusion=start().actions(0).find(skill=>skill.名前==='遠隔融合');
+  state={...state,players:[{id:'p',factionState:{...faction,units:faction.units.map((member,i)=>
+    i===0?{...member,ap:100}:i===1?{...member,x:5,y:2}:member)}}]};
+  const fuseOnMap=(skillRow,x)=>combat.executeFactionAttack({playerId:'p',attackerId:caster.id,skillRow,target:{x,y:2}});
+  assert(!fuseOnMap(localFusion,5),'通常融合は3マス先に届かない');
+  assert(fuseOnMap(remoteFusion,5),'遠隔融合は3マス先に届く');
+  assert.equal(state.players[0].factionState.units.length,2);
+  assert.equal(state.players[0].factionState.units[0].hp,106);
+  const merge=start();
+  const mergeX=merge.active(0).x;
+  const row=name=>merge.actions(0).find(skill=>skill.名前===name);
+  assert(merge.attack(0,row('分裂'),mergeX,[75]));
+  const childId=merge.faction(0).units[1].id;
+  assert(!merge.attack(0,row('融合'),mergeX,undefined,childId),'AP不足');
+  merge.nextTurn();
+  assert(!merge.attack(0,row('遠隔融合'),mergeX,undefined,'invalid-id'));
+  assert(merge.attack(0,row('融合'),mergeX,undefined,childId));
+  assert.equal(merge.faction(0).units.length,1);
+  assert.equal(merge.active(0).maxHp,201);
+  assert.equal(merge.active(0).status.SIZ,500);
+  assert.equal(merge.active(0).ap,0);
+  const wounded={...caster,hp:100,currentHp:100};
+  const hitState={...state,players:[{id:'p',factionState:{units:[wounded],combatRuntime:{}}}]};
+  const cutting={targetId:caster.id,beforeHp:151,afterHp:100,detail:{damageType:'切断'}};
+  assert.equal(combat.applyForcedSlimeSplits(hitState,map,[{...cutting,beforeHp:110}]),hitState);
+  assert.equal(combat.applyForcedSlimeSplits(hitState,map,[{...cutting,detail:{damageType:'打撃'}}]),hitState);
+  const forced=combat.applyForcedSlimeSplits(hitState,map,[cutting]);
+  assert.deepEqual(forced.players[0].factionState.units.map(u=>[u.hp,u.ap]),[[50,100],[50,0]]);
+  delete window.isV39TestMode;
+  const morph=unit.buildV39UnitEntity({id:'real-morph',name:'モーフスライム',race:'モーフスライム',
+    className:'モーフスライム',unitType:'ネームド',raceOnly:true,level:10});
+  const actual=createV39GachaMatch([morph],morph.id,enemy,()=>{});
+  const splitSkill=actual.actions(0).find(row=>row.名前==='分裂');
+  assert(splitSkill,'モーフスライムの分裂を実データから取得');
+  assert(actual.attack(0,splitSkill,actual.active(0).x,[Math.floor(morph.hp/2)]));
+  const [body,child]=actual.faction(0).units;
+  assert.equal(body.status.SIZ,50);
+  assert.equal(child.status.SIZ,50);
+  assert.deepEqual(child.acquiredSkillNames,body.acquiredSkillNames);
+  for(const carry of [rules.carryV39GachaRoster,exploration.carryV39GachaExplorationUnits]){
+    const carried=carry([morph],[body,{...child,hp:child.hp-5}]);
+    assert.equal(carried.length,1);
+    assert.equal(carried[0].hp,morph.hp-5);
+    assert(!carried[0].splitBody);
+  }
+  assert(!planV39SlimeSplit(child,splitSkill,[1]));
+  const injuries=settleV39BattleSplits([body,{...child,hp:0,state:'死亡'}],[morph]);
+  assert.equal(injuries[0].hp,body.hp);
+  assert.equal(injuries[0].maxHp,morph.maxHp);
+ }
+ {
+  const {applyV39SkillTriggerCombat}=await vite.ssrLoadModule('/src/lib/v39-skill-triggers.js');
+  const makeUnit=(id,hp)=>({id,name:id,worldId:'surface',hp,currentHp:hp,maxHp:100,status:{},techniques:[]});
+  for(const [hp,blocked,expectedHealing] of [[50,0,2],[50,1,1],[99,0,1],[0,0,0]]){
+    const actor={...makeUnit('drain-actor',hp),abilityCurses:{回復阻害:blocked}};
+    const first=makeUnit('drain-first',20),second=makeUnit('drain-second',1);
+    const before={activeWorldId:'surface',timeline:{turnNumber:1},players:[{id:'p',factionState:{units:[actor]}}],enemies:[first,second]};
+    const after={...before,enemies:[makeUnit(first.id,15),{...makeUnit(second.id,0),state:'死亡'}]};
+    const entries=[
+      {targetId:first.id,beforeHp:20,afterHp:15,hitResults:[
+        {hit:true,damage:1},{hit:false,damage:99},{hit:true,damage:0},{hit:true,damage:4,chainDamageType:'雷'}
+      ]},
+      {targetId:second.id,beforeHp:1,afterHp:0,hitResults:[{hit:true,damage:100}]}
+    ];
+    const result=applyV39SkillTriggerCombat(before,after,actor,{名前:'複数対象ドレイン',効果:'ドレイン_25'},entries,{random:()=>0.5});
+    assert.equal(result.state.players[0].factionState.units[0].hp,hp+expectedHealing);
+    const drainLogs=result.logs.filter(log=>log.event==='ドレイン');
+    assert.deepEqual(drainLogs.map(log=>log.healing),hp>0?[expectedHealing]:[]);
+  }
+ }
  const {gachaFootprint,gachaFootprintLeftOffset,canV39GachaReachBody,fitGachaFighters}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-rules.js');
  assert.deepEqual([299,300,699,700,1049,1050].map(gachaFootprint),[1,2,2,3,3,4]);
  const body=(left,width,imageSize)=>({anchor:left+gachaFootprintLeftOffset(width),tiles:Array.from({length:width},(_,i)=>({x:left+i,y:0})),imageSize});
@@ -71,6 +219,33 @@ try {
   assert.equal(testEncounter?.field,shrine.name);
   assert.equal(testEncounter.enemies.length,3);
  }
+ // Encounter edits update both the active party and the expedition without redrawing the enemies.
+ {
+  const units=rules.drawV39GachaUnits({count:4,random:()=>0.1});
+  const [first,second,replacement,fallen]=units;
+  const encounter={region:'平地',depth:0,enemies:[{id:'enemy',hp:80}]};
+  const loot={tickets:2,items:[],recipes:[]};
+  fallen.hp=0;fallen.state='死亡';
+  const progress=exploration.normalizeV39GachaExploration({
+    parties:[[first.id,second.id,fallen.id]],activeParty:0,tickets:3,
+    expedition:{region:encounter.region,depth:encounter.depth,encounter,partyIds:[first.id,second.id],loot}
+  },units,first.id);
+  const ids=[replacement.id,second.id,fallen.id];
+  const before=structuredClone(progress);
+  assert.equal(exploration.updateV39GachaParty(progress,units,ids),false);
+  assert.equal(exploration.updateV39GachaParty(progress,units,ids,{encounter:{...encounter}}),false);
+  assert.equal(exploration.updateV39GachaParty(progress,units,[fallen.id],{encounter}),false);
+  assert.deepEqual(progress,before);
+  assert.equal(exploration.updateV39GachaParty(progress,units,ids,{encounter}),true);
+  assert.equal(progress.expedition.encounter,encounter);
+  assert.equal(progress.expedition.loot,loot);
+  assert.equal(progress.tickets,3);
+  const loaded=save.parseV39GachaSave(save.serializeV39GachaSave({units,selectedId:first.id,mixedFusionSpecies:[],exploration:progress}));
+  assert.deepEqual(loaded.exploration.expedition.partyIds,[replacement.id,second.id]);
+  assert.deepEqual(loaded.exploration.expedition.encounter,encounter);
+  assert.deepEqual(loaded.exploration.expedition.loot,loot);
+  assert.deepEqual(exploration.getV39GachaParty(loaded.exploration,loaded.units).map(unit=>unit.id),[replacement.id,second.id]);
+ }
  const freshProgress={clearedDepths:{},shrines:[]};
  assert.equal(exploration.createV39GachaEncounter({final:true},freshProgress,()=>0.5),null);
  assert.equal(exploration.createV39GachaEncounter({final:true},freshProgress,()=>0.5,{testMode:true})?.enemies[0]?.level,50);
@@ -120,6 +295,70 @@ try {
  assert(save.writeV39GachaSave(progress));
  assert.deepEqual(save.readV39GachaSave().units.map(unit=>unit.id),units.map(unit=>unit.id));
  assert.equal(save.readV39GachaSave().exploration.starterConfirmed,true,'legacy roster opens the base');
+ {
+  const giant='ジャイアントフォーム',oldInsect='ジャイアントインセクト',oldAnimal='ラージビースト';
+  const {applyV39DerivedCharacterData}=await vite.ssrLoadModule('/src/v39/unit/v39-character-derived-rules.js');
+  const makeLegacy=(race,oldClass,id,exp)=>{
+    const base=unit.buildV39UnitEntity({id,name:race,race,className:race,level:12,raceOnly:true,unitType:'通常ユニット'});
+    const growth={levelsByClass:{[race]:7,[oldClass]:5},classExp:{[oldClass]:exp},baseLevel:7,baseExp:6};
+    return {...base,level:12,prerequisiteClassLevels:{[oldClass]:5},fusionGrowth:growth,
+      fusionAppearanceClass:oldClass,ap:0,currentAp:0,hp:0,currentHp:0,state:'死亡'};
+  };
+  const insect=makeLegacy('アント',oldInsect,'legacy-insect',23.5);
+  const animal=makeLegacy('ベア',oldAnimal,'legacy-animal',0);
+  const overlap={...insect,id:'legacy-overlap',prerequisiteClassLevels:{[oldInsect]:5,[giant]:2}};
+  const human=unit.buildV39UnitEntity({id:'unrelated-giant',name:'ジャイアント',race:'ジャイアント',
+    className:'ジャイアント',level:10,raceOnly:true,unitType:'通常ユニット'});
+  const check=(restored,original,exp)=>{
+    assert.equal(restored.level,original.level);
+    assert.deepEqual(restored.prerequisiteClassLevels,{[giant]:5});
+    assert.deepEqual(restored.fusionGrowth.levelsByClass,{[original.race]:7,[giant]:5});
+    assert.deepEqual(restored.fusionGrowth.classExp,{[giant]:exp});
+    assert.equal(restored.fusionAppearanceClass,giant);
+    assert.equal(restored.ap,0);
+    assert.equal(restored.hp,0);
+  };
+  const checkpoint={match:{state:{timeline:{turnNumber:2},players:[insect,animal].map(member=>({
+    factionState:{units:[member],selectedUnitId:member.id}
+  }))}}};
+  const oldProgress={...progress,units:[insect,animal,overlap,human],selectedId:insect.id,
+    battle:{rounds:[[animal]],roundIndex:0,members:[insect],selectedId:insect.id,checkpoint}};
+  const originalJson=save.serializeV39GachaSave(oldProgress);
+  const restored=save.parseV39GachaSave(originalJson);
+  check(restored.units[0],insect,23.5);
+  check(restored.units[1],animal,0);
+  check(restored.battle.checkpoint.match.state.players[0].factionState.units[0],insect,23.5);
+  assert.equal(restored.units[0].derivedCharacter.prerequisiteClassLevels[giant],5);
+  assert.deepEqual(restored.units[2],JSON.parse(JSON.stringify(overlap)));
+  assert.equal(restored.units[3].className,'ジャイアント');
+  assert.deepEqual(save.parseV39GachaSave(save.serializeV39GachaSave(restored)),save.parseV39GachaSave(originalJson));
+  assert.equal(insect.prerequisiteClassLevels[oldInsect],5);
+  assert.equal(animal.fusionGrowth.classExp[oldAnimal],0);
+
+  document.createElement=()=>({});
+  document.head={appendChild(){}};
+  let loaded;
+  window.setV39GameState=state=>{loaded=state;};
+  window.getV39GameState=()=>loaded;
+  try{
+    const worldSave=await vite.ssrLoadModule('/src/v39/core/v39-save-system.js');
+    const oldWorld={format:'fantasy-strategy-v39',version:4,gameState:{players:[{id:'p',factionState:{
+      units:[insect],facilityStorage:[{unit:animal}],soulStorage:[overlap]
+    }}]}};
+    const imported=worldSave.importV39SaveJson(JSON.stringify(oldWorld));
+    const faction=imported.players[0].factionState;
+    check(applyV39DerivedCharacterData(faction.units[0]),insect,23.5);
+    check(faction.facilityStorage[0].unit,animal,0);
+    assert.deepEqual(faction.soulStorage[0].prerequisiteClassLevels,overlap.prerequisiteClassLevels);
+    const reimported=worldSave.importV39SaveJson(worldSave.exportV39SaveJson());
+    check(reimported.players[0].factionState.units[0],insect,23.5);
+  }finally{
+    delete window.getV39GameState;
+    delete window.setV39GameState;
+    delete document.createElement;
+    delete document.head;
+  }
+ }
  {
   const {createV39GachaEntry}=await vite.ssrLoadModule('/src/lib/v39-gacha-entry.js');
   const local=globalThis.localStorage;
@@ -207,9 +446,263 @@ try {
   '/src/lib/v39-gacha-test.js','/src/lib/v39-monster-fusion.js',
   '/src/lib/v39-monster-fusion-growth.js','/src/lib/v39-gacha-fusion-recipes.js'
  ].map(path=>vite.ssrLoadModule(path)));
+ {
+  const giant='ジャイアントフォーム',titan='タイタンフォーム';
+  const recruit=(id,race,x,level,giantLevel=0)=>{
+    const className=race==='只人'?'ファイター':race;
+    return unit.buildV39UnitEntity({id,name:race,race,className,level,x,y:0,worldId:'surface',
+      raceOnly:race===className,isNamed:false,unitType:'通常ユニット',
+      prerequisiteClassLevels:giantLevel?{[giant]:giantLevel}:{},
+      classGrowthStart:{level,raceLevels:level-giantLevel,classLevels:0}});
+  };
+  const actor=recruit('form-operator','只人',2,10);
+  const material=recruit('form-material','アント',1,1);
+  for(const mode of ['facility','prebattle']){
+    for(const main of [
+      {...recruit('form-main','只人',0,1),isNamed:true},
+      recruit('form-main','ウルフ',0,15)
+    ]){
+      const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
+        timeline:{phase:'player',turnNumber:1},territoryOwnerByTile:{'0,0':'p','1,0':'p','2,0':'p'},
+        facilitiesByTile:{'2,0':['魔獣研究所']},players:[{id:'p',factionState:{units:[main,material,actor]}}]};
+      const recipeId=mode==='prebattle'?fusion.V39_GACHA_EXP_FUSION_ID:fusion.V39_EVOLUTION_FUSION_ID;
+      const request={playerId:'p',mode,recipeId,actorId:actor.id,materialIds:[main.id,material.id],
+        outcomeId:`size-form:${giant}`};
+      if(mode==='prebattle'){
+        const target=fusion.getV39AvailableGachaMutationTargets(state,'p',main.id)[0];
+        assert(target.outcomes.some(outcome=>outcome.id===request.outcomeId&&outcome.subIds.includes(material.id)));
+        const expOnly=fusion.inspectV39MonsterFusion(state,{...request,outcomeId:''});
+        assert(!expOnly.outcomes.some(outcome=>outcome.id===request.outcomeId));
+      }
+      const result=fusion.executeV39MonsterFusion(state,request);
+      assert(result.ok,result.reason);
+      const {created}=result;
+      assert.equal(created.id,main.id);
+      assert.equal(created.race,main.race);
+      assert.equal(created.className,main.className);
+      assert(fusionGrowth.collectV39FusionClassLevels(created)[giant]>0);
+      assert.deepEqual(result.state.players[0].factionState.units.map(unit=>unit.id),[main.id,actor.id]);
+    }
+    const growing=recruit('form-main','ウルフ',0,19,9);
+    const largeMaterial=recruit('form-material','アント',1,20,10);
+    const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
+      timeline:{phase:'player',turnNumber:1},territoryOwnerByTile:{'0,0':'p','1,0':'p','2,0':'p'},
+      facilitiesByTile:{'2,0':['魔獣研究所']},players:[{id:'p',factionState:{units:[growing,largeMaterial,actor]}}]};
+    const recipeId=mode==='prebattle'?fusion.V39_GACHA_EXP_FUSION_ID:fusion.V39_EVOLUTION_FUSION_ID;
+    const request={playerId:'p',mode,recipeId,actorId:actor.id,materialIds:[growing.id,material.id]};
+    const titanRequest={...request,outcomeId:`size-form:${titan}`};
+    assert.equal(fusion.executeV39MonsterFusion(state,titanRequest).ok,false);
+    const trained=fusion.executeV39MonsterFusion(state,{...request,outcomeId:`size-form:${giant}`});
+    assert(trained.ok,trained.reason);
+    assert.equal(fusionGrowth.collectV39FusionClassLevels(trained.created)[giant],10);
+    trained.state.players[0].factionState.units.push(material);
+    const result=fusion.executeV39MonsterFusion(trained.state,titanRequest);
+    assert(result.ok,result.reason);
+    const levels=fusionGrowth.collectV39FusionClassLevels(result.created);
+    assert.equal(levels[giant],10);
+    assert(levels[titan]>0);
+    assert.equal(result.created.id,growing.id);
+  }
+ }
+ {
+  const {findV39FusionMaterialAssignment,getV39FusionLevelRequirement}=await vite.ssrLoadModule('/src/lib/v39-fusion-level-requirements.js');
+  const summon=(race,level,x,giantLevel=0)=>({
+    ...unit.buildV39UnitEntity({id:`fusion-level-${x}`,name:race,race,className:race,level,x,y:0,worldId:'surface',
+      raceOnly:true,isNamed:false,unitType:'通常ユニット',
+      prerequisiteClassLevels:giantLevel?{ジャイアントフォーム:giantLevel}:{},
+      classGrowthStart:{level,raceLevels:level-giantLevel,classLevels:0}}),level
+  });
+  const actor=summon('ベア',10,3);
+  const minimum=getV39FusionLevelRequirement([],[],undefined,4);
+  assert.equal(minimum.minimum,30);
+  assert.equal(getV39FusionLevelRequirement([],[],undefined).issue,'合体先クラスのTierを確認できません');
+  assert.equal(getV39FusionLevelRequirement([{名前:'固有',Tire:3}],['固有'],undefined,4).minimum,20);
+  const higher={id:'high',level:30},lower={id:'low',level:29};
+  assert.deepEqual(findV39FusionMaterialAssignment([[lower,higher],[lower]],minimum),[higher,lower]);
+  assert.equal(findV39FusionMaterialAssignment([[higher],[higher,lower],[lower]],minimum),null);
+  for(const [name,species] of [
+    ['バイコーン',['ホース','デヴィル']],
+    ['リジェネゴーレム',['フレッシュゴーレム','レヴナント','スライム']]
+  ]){
+    for(const mode of ['facility','prebattle']){
+      for(const subLevel of [19,20]){
+        const materials=species.map((race,index)=>summon(race,index===1?subLevel:19,index));
+        const roster=[...materials,actor];
+        const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
+          timeline:{phase:'player',turnNumber:1},facilitiesByTile:{'3,0':['魔獣研究所']},
+          territoryOwnerByTile:Object.fromEntries(roster.map(unit=>[`${unit.x},0`,'p'])),
+          players:[{id:'p',factionState:{units:roster}}]};
+        const recipe=fusion.getV39FusionRecipes(state).find(row=>row.合成結果===name);
+        const request={playerId:'p',actorId:actor.id,mode,recipeId:recipe.id,materialIds:materials.map(unit=>unit.id)};
+        const available=subLevel===20;
+        const check=fusion.inspectV39MonsterFusion(state,request);
+        assert.equal(check.levelRequirement.minimum,20);
+        assert.equal(check.available,available,`${name} ${mode}: ${check.reasons.join(' / ')}`);
+        if(mode==='prebattle'){
+          const offers=fusion.getV39AvailableGachaFusionRecipes(state,'p');
+          assert.equal(offers.some(row=>row.id===recipe.id),available);
+          const allOffers=fusion.getV39AvailableGachaFusionRecipes(state,'p',undefined,{includeLevelBlocked:true});
+          assert.equal(Boolean(allOffers.find(row=>row.id===recipe.id)?.levelFailure),!available);
+        }
+        const unchanged=structuredClone(state);
+        const result=fusion.executeV39MonsterFusion(state,request);
+        assert.equal(result.ok,available,result.reason);
+        if(!available)assert.deepEqual(state,unchanged);
+      }
+    }
+  }
+  window.isV39TestMode=()=>true;
+  try{
+    for(const [name,required,mainRace,subRace] of [
+      ['ミュルメコレオ',5,'アント','ライオン'],['ベビリス',9,'スパイダー','デヴィル']
+    ]){
+      for(const mode of ['facility','prebattle']){
+        for(const classLevel of [required-1,required]){
+          const main=summon(mainRace,10,0,classLevel),sub=summon(subRace,20,1,required);
+          const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
+            timeline:{phase:'player',turnNumber:1},facilitiesByTile:{'3,0':['魔獣研究所']},
+            territoryOwnerByTile:{'0,0':'p','1,0':'p','3,0':'p'},
+            players:[{id:'p',factionState:{units:[main,sub,{...actor,fusionTestFixture:true}]}}]};
+          const recipe=fusion.getV39FusionRecipes(state).find(row=>row.合成結果===name);
+          const request={playerId:'p',actorId:actor.id,mode,recipeId:recipe.id,materialIds:[main.id,sub.id]};
+          const available=classLevel===required;
+          const check=fusion.inspectV39MonsterFusion(state,request);
+          assert.equal(check.mainClassRequirement.level,required);
+          assert.equal(check.available,available,check.reasons.join(' / '));
+          if(mode==='prebattle'){
+            const offers=fusion.getV39AvailableGachaFusionRecipes(state,'p');
+            assert.equal(offers.some(row=>row.id===recipe.id),available);
+          }
+          const result=fusion.executeV39MonsterFusion(state,request);
+          assert.equal(result.ok,available,result.reason);
+          if(!available)assert.match(result.reason,/メイン素材にジャイアントフォーム/);
+          if(mode==='prebattle'&&!available){
+            const supplied=testMode.prepareV39GachaTestRecipeMaterials(check.slots,[main,sub],request.materialIds,0,[],check.mainClassRequirement);
+            assert.equal(supplied.added.length,1);
+            assert.equal(fusionGrowth.collectV39FusionClassLevels(supplied.added[0]).ジャイアントフォーム,required);
+          }
+        }
+      }
+    }
+  }finally{delete window.isV39TestMode;}
+ }
+ {
+  const recruit=name=>unit.buildV39UnitEntity({id:name,name,race:name,className:name,level:10,raceOnly:true,unitType:'通常ユニット'});
+  const bear=recruit('ベア'), earth=recruit('アースエレメンタル'), frost=recruit('フロストエレメンタル');
+  const stoneClass='ストーンアニマル', frostClass='フロストアニマル';
+  const stone=fusionGrowth.getV39GachaFusionOutcomes(bear,earth).find(row=>row.className===stoneClass);
+  assert(stone);
+  const stonyBear=fusionGrowth.applyV39GachaFusionOutcome(bear,[earth],stone,stoneClass);
+  stonyBear.fusionGrowth.classExp[stoneClass]=37;
+  const fusionOptions=fusionGrowth.getV39GachaFusionOutcomes(stonyBear,frost);
+  const evolutionOptions=fusion.getV39EvolutionFusionOutcomes({},stonyBear,frost);
+  for(const options of [fusionOptions,evolutionOptions]){
+    assert(options.some(row=>row.id==='keep:'+stoneClass));
+    const replacement=options.find(row=>row.previous===stoneClass&&row.className===frostClass);
+    assert(replacement);
+    assert(!options.some(row=>row.id==='add:'+frostClass));
+    const result=fusionGrowth.applyV39GachaFusionOutcome(stonyBear,[frost],replacement,frostClass,{targetLevel:replacement.targetLevel});
+    assert.deepEqual(fusionGrowth.collectV39FusionClassLevels(result),{ベア:10,[frostClass]:4});
+    assert.deepEqual(result.fusionGrowth.classExp,{[frostClass]:37});
+  }
+  assert.equal(fusionGrowth.applyV39GachaFusionOutcome(stonyBear,[frost],{id:'add:'+frostClass,className:frostClass},frostClass),null);
+ }
+ {
+  const recipeRow=getGameDataRows('モンスター合成').find(row=>row.合成結果==='フェンリル');
+  const originalStatus=recipeRow.状態;
+  const frost='フロストアニマル', moon='ムーンアニマル';
+  const recruit=(id,race,requiredClass,x)=>unit.buildV39UnitEntity({
+    id,name:race,race,className:race,level:30,raceOnly:true,isMob:false,isNamed:false,unitType:'通常ユニット',x,y:0,worldId:'surface',
+    prerequisiteClassLevels:requiredClass?{[requiredClass]:2}:{},
+    classGrowthStart:{level:30,raceLevels:requiredClass?28:30,classLevels:0}
+  });
+  const main=recruit('frost-wolf','ウルフ',frost,0), sub=recruit('moon-bear','ベア',moon,1);
+  const plain=recruit('plain-bear','ベア','',2);
+  const factionState={units:[main,sub,plain]};
+  const state={activePlayerId:'p',activeWorldId:'surface',timeline:{phase:'player',turnNumber:1},
+    territoryOwnerByTile:{'0,0':'p','1,0':'p','2,0':'p'},facilitiesByTile:{'2,0':['魔獣研究所']},players:[{id:'p',factionState}]};
+  const gachaState={...state,gachaPreparation:true};
+  assert(!fusion.getV39FusionRecipes(gachaState).some(row=>row.合成結果==='フェンリル'));
+  try{
+    recipeRow.状態='確定';
+    const recipe=fusion.getV39FusionRecipes(gachaState).find(row=>row.合成結果==='フェンリル');
+    assert.deepEqual(recipe.sharedClasses,[frost,moon]);
+    for(const [scenario,mode] of [[state,'facility'],[gachaState,'prebattle']]){
+      const request={playerId:'p',actorId:plain.id,recipeId:recipe.id,mode,materialIds:[main.id,sub.id]};
+      const check=fusion.inspectV39MonsterFusion(scenario,request);
+      assert(check.available,check.reasons.join(' / '));
+      assert.deepEqual(check.slots,['ウルフ','派生クラス']);
+      assert(check.preview.fusionGrowth.levelsByClass[frost]>0);
+      assert(check.preview.fusionGrowth.levelsByClass[moon]>0);
+      const made=fusion.executeV39MonsterFusion(scenario,request);
+      assert(made.ok,made.reason);
+      assert.deepEqual(made.state.players[0].factionState.units.map(u=>u.id).sort(),[made.created.id,plain.id].sort());
+      for(const invalid of [[main.id,plain.id],[main.id,main.id],[sub.id,main.id]]) {
+        assert.equal(fusion.inspectV39MonsterFusion(scenario,{...request,materialIds:invalid}).available,false);
+      }
+    }
+    assert(fusion.getV39AvailableGachaFusionRecipes(gachaState,'p').some(row=>row.id===recipe.id));
+    const prepared=testMode.prepareV39GachaTestRecipeMaterials(['ウルフ','派生クラス'],[],[],0,recipe.sharedClasses);
+    assert.equal(prepared.added.length,2);
+    assert.deepEqual(fusion.matchV39SharedFusionClasses(recipe,prepared.added),[frost,moon]);
+  }finally{recipeRow.状態=originalStatus;}
+ }
+ {
+  const armor='エヴォリューション・アーマー',fang='エヴォリューション・ファング';
+  const recruit=(name,x,extra={})=>unit.buildV39UnitEntity({
+    id:name,name,race:name,className:name,x,y:0,worldId:'surface',level:10,
+    raceOnly:true,isNamed:false,unitType:'通常ユニット',...extra
+  });
+  const centipede=recruit('センティピード',0,{prerequisiteClassLevels:{ジャイアントフォーム:1},
+    classGrowthStart:{level:10,raceLevels:9,classLevels:0}});
+  const bear=recruit('ベア',1);
+  const firstArmor=fusionGrowth.getV39GachaFusionOutcomes(centipede,bear).find(row=>row.className===armor);
+  const armored=fusionGrowth.applyV39GachaFusionOutcome(centipede,[bear],firstArmor,armor);
+  armored.fusionGrowth.classExp[armor]=37;
+  const mutation=fusionGrowth.getV39GachaFusionOutcomes(armored,bear);
+  const upgrade=mutation.find(row=>row.className===armor);
+  const reinforced=fusionGrowth.applyV39GachaFusionOutcome(armored,[bear],upgrade,armor);
+  assert.equal(reinforced.fusionGrowth.levelsByClass[armor],4);
+  for(const options of [mutation,fusion.getV39EvolutionFusionOutcomes({},armored,bear)]){
+    const replacement=options.find(row=>row.className===fang);
+    assert.equal(replacement.previous,armor);
+    assert.equal(replacement.label,'装甲から牙へ変更');
+    assert(!fusionGrowth.getV39GachaFusionAppearanceClasses(armored,replacement).includes(armor));
+    const result=fusionGrowth.applyV39GachaFusionOutcome(armored,[bear],replacement,fang,{targetLevel:replacement.targetLevel});
+    assert.equal(result.level,14);
+    assert.equal(result.fusionGrowth.levelsByClass[fang],4);
+    assert(!Object.hasOwn(result.fusionGrowth.levelsByClass,armor));
+    assert.deepEqual(result.fusionGrowth.classExp,{[fang]:37});
+  }
+  assert.equal(fusionGrowth.applyV39GachaFusionOutcome(armored,[bear],{id:'body:'+fang,className:fang},fang),null);
+  const row=getGameDataRows('モンスター合成').find(item=>item.合成結果==='ベビリス');
+  const previous={状態:row.状態,ボーナスクラス:row.ボーナスクラス};
+  try{
+    Object.assign(row,{状態:'確定',ボーナスクラス:[fang,armor].join(',')});
+    const spider=recruit('スパイダー',0,{level:30,prerequisiteClassLevels:{ジャイアントフォーム:9},
+      classGrowthStart:{level:30,raceLevels:21,classLevels:0}}),devil=recruit('デヴィル',1);
+    const state={gachaPreparation:true,gachaTestMode:true,activePlayerId:'p',timeline:{phase:'player',turnNumber:1},
+      players:[{id:'p',factionState:{units:[spider,devil]}}]};
+    const recipe=fusion.getV39FusionRecipes(state).find(recipe=>recipe.合成結果==='ベビリス');
+    const result=fusion.executeV39MonsterFusion(state,{playerId:'p',mode:'prebattle',recipeId:recipe.id,materialIds:[spider.id,devil.id]});
+    assert(result.ok,result.reason);
+    assert(result.created.fusionGrowth.levelsByClass[armor]>0&&result.created.fusionGrowth.levelsByClass[fang]>0);
+  }finally{Object.assign(row,previous);}
+ }
  const normalStorage=[...localStorage.data];
  const sandbox=testMode.createV39GachaTestProgress();
  assert(sandbox.exploration.starterConfirmed&&sandbox.exploration.tickets>0);
+ assert(sandbox.units.length>100);
+ for(const name of ['スライム','モーフスライム','タイタンウーズ']){
+   const sample=sandbox.units.find(member=>member.name===name);
+   assert.equal(sample.level,10);
+   if(name==='スライム')continue;
+   const skill=name==='モーフスライム'?'分裂':'大量分裂';
+   const match=createV39GachaMatch([sample],sample.id,sandbox.units[0],()=>{});
+   const action=match.actions(0).find(row=>row.名前===skill);
+   assert(action&&match.canAim(0,action),name+' '+skill);
+   assert(match.attack(0,action,match.active(0).x,[Math.floor(sample.hp/2)]),name);
+ }
  assert.equal(exploration.getV39GachaParty(sandbox.exploration,sandbox.units).length,6);
  assert(sandbox.exploration.inventory.some(row=>row.name==='長剣'&&row.count>=2));
  const sandboxRoster=[...sandbox.units];
@@ -292,6 +785,14 @@ try {
    assert.deepEqual(pool,original);
    if(pool.length)assert(Math.abs(pool.reduce((sum,row)=>sum+row.probability,0)-1)<1e-9,box.id);
  }
+ function assertDrawEvolution(recruit,parent){
+  assert.equal(recruit.level,12,recruit.name);
+  assert.deepEqual(recruit.fusionGrowth.priorSpecies,[parent]);
+  assert.deepEqual(fusionGrowth.collectV39FusionClassLevels(recruit),{[parent]:10,[recruit.name]:2});
+  assert.deepEqual(recruit.prerequisiteClassLevels,{[parent]:10});
+ }
+ const classRows=(await vite.ssrLoadModule('/src/lib/game-data-registry.js')).classData;
+ const drawParent=name=>classRows.find(row=>row.名前===name)?.条件クラス?.split('_')[0];
  for(const [id,required,excluded] of [
   ['ancients',['パキケファロサウルス','マンモス'],['インペリアルマンモス','ライオン']],
   ['demihumans',['ゴブリン','オーガ'],['ビーストマン','只人']]
@@ -306,7 +807,8 @@ try {
    const recruit=exploration.drawV39GachaTicketUnit(
     {drawBox:id,tickets:1},units,()=>(index+0.5)/pool.length);
    assert.equal(recruit?.name,entry.name);
-   assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL);
+   if(id==='ancients')assertDrawEvolution(recruit,entry.name==='ケツァルコアトルス'?'プテラノドン':drawParent(entry.name));
+   else assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL);
    assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
    if(id==='demihumans')assert.notEqual(recruit.className,entry.className);
   }
@@ -324,10 +826,188 @@ try {
   const recruit=exploration.drawV39GachaTicketUnit({drawBox:slimeBox.id,tickets:1},units,()=>rolls.shift());
   assert.equal(recruit?.name,entry.name);
   assert.equal(recruit.gachaRarity,2);
-  assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL);
+  assertDrawEvolution(recruit,'スライム');
   assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
  }
  assert.equal(rules.drawV39GachaUnits({...slimeBox,count:1,random:()=>0.8499})[0].name,'スライム');
+ {
+  const [engine,abilities,registry]=await Promise.all(['/src/lib/v39-combat-engine.js','/src/lib/v39-current-unit-abilities.js','/src/lib/game-data-registry.js'].map(path=>vite.ssrLoadModule(path)));
+  const slime=rules.drawV39GachaUnits({...slimeBox,count:1,random:()=>0.8499})[0];
+  const enemy={...slime,id:'dummy'};
+  const start=()=>createV39GachaMatch([slime],slime.id,enemy,()=>{});
+  let match=start();
+  const current=()=>abilities.resolveV39CurrentUnitAbilities(match.active(0),{state:match.state,mapData:match.map});
+  const skill=name=>match.actions(0).find(row=>row.名前===name);
+  const cast=name=>{
+    const row=skill(name),x=match.active(0).x;
+    assert(match.canAim(0,row),name);
+    assert.deepEqual([...match.range(0,row).keys()],[`${x},0`]);
+    assert(!match.chargeActions(0).some(action=>action.名前===name));
+    assert(!match.attack(0,row,x+1));
+    assert(match.attack(0,row,x));
+  };
+  const hit=(attacker,target,skillRow)=>engine.computeAttackDamage({attacker,target,skillRow,state:match.state,mapData:match.map,random:()=>0}).detail;
+  const bare=skill('素手'),other={...bare,攻撃手段:'爪'},base=current();
+  const before=hit(base,enemy,bare);
+  cast('触手Ⅰ');
+  assert.equal(match.active(0).ap,slime.ap-20);
+  assert.equal(match.active(1).hp,enemy.hp);
+  const boostedAttacker=current();
+  const boosted=hit(boostedAttacker,enemy,bare);
+  assert.equal(engine.applyV39PassiveCombatSkills(boostedAttacker,bare).attacker.status.攻撃,base.status.攻撃*.7);
+  assert.equal(engine.applyV39PassiveCombatSkills(boostedAttacker,other).attacker.status.攻撃,base.status.攻撃);
+  assert.equal(boosted.attackCount,before.attackCount+1);
+  assert.equal(boosted.accuracy,before.accuracy*.95);
+  assert.equal(boosted.power,engine.resolveAttackPower(bare,current(),{unrounded:true}));
+  assert.equal(hit(current(),enemy,other).attackCount,hit(base,enemy,other).attackCount);
+  assert.equal(hit(current(),enemy,other).power,hit(base,enemy,other).power);
+  const priorRange=match.range(0,bare).size;
+  cast('伸長');
+  assert.equal(engine.resolveAttackRawRange(bare,current()),engine.resolveAttackRawRange(bare,base)+10);
+  assert(match.range(0,bare).size>priorRange);
+  assert(match.cancelSustain(0,1,'伸長'));
+  assert.equal(match.range(0,bare).size,priorRange);
+  assert(match.cancelSustain(0,0,'触手Ⅰ'));
+  assert.equal(hit(current(),enemy,bare).power,before.power);
+  assert.equal(hit(current(),enemy,bare).attackCount,before.attackCount);
+  match=start();
+  cast('流動変形');
+  assert.equal(hit(enemy,current(),bare).evasion,hit(enemy,base,bare).evasion+30);
+  assert.equal(current().status.防御,base.status.防御-20);
+  match=start();
+  cast('硬質化');
+  assert.equal(current().bodyWeaponLevels.装甲,base.bodyWeaponLevels.装甲+4);
+  assert.equal(current().status.回避,-20);
+  assert(match.cancelSustain(0,0,'硬質化'));
+  assert.equal(current().bodyWeaponLevels.装甲,base.bodyWeaponLevels.装甲);
+  match=start();
+  const actor=match.active(0),initialAP=actor.ap;
+  actor.techniques.push({名前:'検証・未対応の自身効果',行動:'A',対象:'自身',AP消費:20,効果時間:'持続'});
+  const unsupported=skill('検証・未対応の自身効果');
+  assert(unsupported&&match.canAim(0,unsupported));
+  assert.equal(match.attack(0,unsupported,actor.x),false);
+  assert.equal(match.active(0).ap,initialAP);
+  for(const name of ['触手Ⅱ','触手Ⅲ','鋭利化','変形牙','変形尾']){
+    const row=registry.findGameDataRow('スキル一覧','名前',name);
+    assert(engine.isV39SupportSkill(row,base),name);
+  }
+ }
+ // Both combat modes use the same AP recovery budget. Restraint applies before upkeep.
+ {
+  const {settleV39SustainedEffectsForTurn,restoreUnitForTurn}=await vite.ssrLoadModule('/src/v39/core/v39-turn-system.js');
+  const effect={sustained:true,skillName:'触手Ⅱ',skillRow:{AP消費:30}};
+  for(const [value,expected] of [[19,85],[20,75],[40,60],[70,35]]){
+    const unit={id:'bound',level:10,hp:100,maxHp:100,ap:0,currentAp:0,maxAp:100,restraint:{value}};
+    const factionState={units:[unit],combatRuntime:{activeEffectsByUnitId:{bound:[effect]}}};
+    const state={activeWorldId:'surface',players:[{id:'p',factionState}]};
+    const [player]=settleV39SustainedEffectsForTurn(state,1);
+    const charged=player.factionState.units[0];
+    assert.equal(charged.ap,0);
+    const next=restoreUnitForTurn(charged,true,state,1,2);
+    assert.equal(next.ap,expected);
+    assert.equal(next.maxAp,100);
+  }
+ }
+ // Exploration distributes EXP to the entire party, including reserve units from old saves.
+ {
+  const first=rules.drawV39GachaUnits({...slimeBox,count:1,random:()=>0.8499})[0];
+  const second={...first,id:'second'};
+  const outcome=fusionTargets.getV39GachaBaseClassOutcomes(first,second).find(row=>row.className==='モーフスライム');
+  const morph=fusionGrowth.applyV39GachaFusionOutcome(first,[second],outcome);
+  assertDrawEvolution(morph,'スライム');
+  assert.deepEqual(morph.fusionGrowth.classExp,{});
+  const known=new Set(morph.techniques.map(row=>row.name));
+  for(const row of first.techniques)assert(known.has(row.name),row.name);
+  assert(known.has('触手Ⅱ')&&known.has('鋭利化')&&!known.has('圧縮'));
+  const normalOutcome=fusion.getV39EvolutionFusionOutcomes({players:[]},first,second).find(row=>row.className==='モーフスライム');
+  const normalMorph=fusionGrowth.applyV39GachaFusionOutcome(first,[second],normalOutcome,'',{targetLevel:normalOutcome.targetLevel});
+  assertDrawEvolution(normalMorph,'スライム');
+  const {getV39NewSkillNames,distributeV39CombatExperience}=await vite.ssrLoadModule('/src/lib/v39-unit-experience.js');
+  for(const result of [morph,normalMorph]){
+    const newNames=getV39NewSkillNames(first,result);
+    assert(newNames.includes('触手Ⅱ')&&newNames.includes('鋭利化'));
+    assert(!first.techniques.some(row=>newNames.includes(row.name)));
+  }
+  assert.deepEqual(getV39NewSkillNames(morph,morph),[]);
+  const inherited={...morph,techniques:[...morph.techniques,{name:'検証・継承'},{名前:'検証・継承'}]};
+  assert.deepEqual(getV39NewSkillNames(morph,inherited),['検証・継承']);
+  const growthAward=distributeV39CombatExperience({units:[morph]},morph.id,morph.fusionGrowth.baseNeed,{recipientIds:[morph.id]});
+  const gained=growthAward.factionState.units[0];
+  assert.deepEqual(fusionGrowth.collectV39FusionClassLevels(gained),{スライム:10,モーフスライム:3});
+  assert.deepEqual(growthAward.levelUps[0].newSkillNames,['森の粘体']);
+  const savedGrowth=structuredClone(morph.fusionGrowth);
+  const next=fusionGrowth.applyV39GachaFusionOutcome(morph,[{id:'lava',level:12},{id:'ice',level:12}],
+    {className:'アダプティブスライム',replaceBaseClass:true},'',{requireArtwork:false});
+  assert.deepEqual(next.fusionGrowth.levelsByClass,{スライム:10,モーフスライム:2,アダプティブスライム:4});
+  assert.deepEqual(next.fusionGrowth.priorSpecies,['スライム','モーフスライム']);
+  const state={gachaPreparation:true,activePlayerId:'p',players:[{id:'p',factionState:{units:[first,second]}}]};
+  const request={playerId:'p',mode:'prebattle',recipeId:fusion.V39_GACHA_EXP_FUSION_ID,materialIds:[first.id,second.id],outcomeId:outcome.id};
+  const committed=fusion.executeV39MonsterFusion(state,request);
+  assert(committed.ok,committed.reason);
+  assertDrawEvolution(committed.created,'スライム');
+  const fusedUnits=committed.state.players[0].factionState.units;
+  assert.deepEqual(fusedUnits.map(u=>u.id),[first.id]);
+  const fusionProgress=exploration.normalizeV39GachaExploration(null,fusedUnits,committed.created.id);
+  const newSkillNames=getV39NewSkillNames(first,committed.created);
+  exploration.recordV39GachaFusionSkillLog(fusionProgress,{unitName:committed.created.name,newSkillNames});
+  exploration.recordV39GachaFusionSkillLog(fusionProgress,{unitName:committed.created.name,newSkillNames:[]});
+  const pendingLog={message:"合成 · モーフスライムがスキルを獲得",skills:newSkillNames.join("、")};
+  assert.deepEqual(fusionProgress.pendingFusionSkillLogs,[pendingLog]);
+  assert(newSkillNames.includes('触手Ⅱ'));
+  const savedWithFusionLog=save.serializeV39GachaSave({units:fusedUnits,selectedId:committed.created.id,mixedFusionSpecies:[],exploration:fusionProgress});
+  assert.deepEqual(save.parseV39GachaSave(savedWithFusionLog).exploration.pendingFusionSkillLogs,[pendingLog]);
+  assert.deepEqual(morph.fusionGrowth,savedGrowth);
+  const legacy=structuredClone(morph);
+  delete legacy.fusionGrowth.classExp;
+  const reserve={...legacy,id:'reserve'};
+  delete reserve.fusionGrowth.baseExp;
+  delete reserve.fusionGrowth.baseNeed;
+  const enemy=createV39EventEnemy({id:'mantis',race:'マンティス',className:'ジャイアントフォーム',name:'カマキリ',level:7,x:0,y:0,random:()=>.5});
+  const logs=[];
+  const battle=createV39GachaMatch([legacy,reserve],legacy.id,enemy,()=>{},{exploration:true,onCombatLog:entry=>logs.push(entry)});
+  battle.active(1).x=battle.active(0).x+1;
+  const use=(name,target)=>battle.attack(0,battle.actions(0).find(row=>row.名前===name),battle.active(target).x);
+  assert(use('触手Ⅱ',0));
+  const [combatEngine,currentAbilities]=await Promise.all([
+    vite.ssrLoadModule('/src/lib/v39-combat-engine.js'),
+    vite.ssrLoadModule('/src/lib/v39-current-unit-abilities.js')
+  ]);
+  const tentacleAttacker=currentAbilities.resolveV39CurrentUnitAbilities(battle.active(0),{state:battle.state,mapData:battle.map});
+  const bareHandAttack=battle.actions(0).find(row=>row.名前==='素手');
+  const adjusted=combatEngine.applyV39PassiveCombatSkills(tentacleAttacker,bareHandAttack).attacker;
+  assert.equal(adjusted.status.攻撃,tentacleAttacker.status.攻撃*.5);
+  assert(use('鋭利化',0));
+  // ターン終了前にAPを使い切っても、次ターン分から両方を維持する。
+  Object.assign(battle.active(0),{ap:0,currentAp:0,actionPoint:0});
+  battle.nextTurn();
+  assert.equal(battle.active(0).ap,75);
+  assert.deepEqual(battle.faction(0).combatRuntime.activeEffectsByUnitId[legacy.id].map(effect=>effect.skillName),['触手Ⅱ','鋭利化']);
+  const restrained=battle.active(0);
+  Object.assign(restrained,{ap:0,currentAp:0,actionPoint:0,
+    restraint:{value:restrained.level*5,lastResistanceTurn:battle.turn()}});
+  battle.nextTurn();
+  // 段階2で100→75 AP、両方の持続を維持して50 AP。
+  assert.equal(battle.active(0).ap,50);
+  assert.deepEqual(battle.faction(0).combatRuntime.activeEffectsByUnitId[legacy.id].map(effect=>effect.skillName),['触手Ⅱ','鋭利化']);
+  const hp=battle.active(1).hp,ap=battle.active(0).ap,random=Math.random;
+  try{
+   Math.random=()=>0;
+   assert(use('素手',1));
+  }finally{Math.random=random;}
+  const hit=logs.at(-1);
+  assert.equal(hit.skillName,'素手');
+  assert.equal(logs.length,3);
+  assert(hit.entries[0].total>0);
+  assert.equal(battle.active(1).hp,Math.max(0,hp-hit.entries[0].total));
+  assert.equal(battle.active(0).ap,ap-30);
+  for(const member of battle.faction(0).units){
+   const growth=member.fusionGrowth;
+   assert.deepEqual(growth.classExp,{});
+   assert.equal(growth.baseNeed,morph.fusionGrowth.baseNeed);
+   assert.equal(growth.baseExp,hit.experience.awards.find(row=>row.unitId===member.id).amount);
+   assert.equal(member.level,12);
+  }
+ }
  const undeadBox=exploration.V39_GACHA_EXPLORATION.drawBoxes.find(box=>box.id==='undead');
  const undeadPool=pools.get(undeadBox.id);
  const undeadGroups=[
@@ -344,7 +1024,8 @@ try {
    const recruit=exploration.drawV39GachaTicketUnit({drawBox:'undead',tickets:1},units,()=>rolls.shift());
    assert.equal(recruit?.name,entry.name);
    assert.equal(recruit.gachaRarity,rarity);
-   assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL);
+   if(rarity===1)assert.equal(recruit.level,rules.V39_GACHA_UNIT_LEVEL);
+   else assertDrawEvolution(recruit,drawParent(entry.name));
    assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
   }
  }
@@ -395,6 +1076,9 @@ try {
    assert(recruit.level>=minLevel&&recruit.level<=maxLevel,entry.name);
    assert(recruit.derivedCharacter.ok&&recruit.hp>0,entry.name);
    assert.deepEqual(recruit.fusionGrowth.levelsByClass,entry.fusionGrowth.levelsByClass,entry.name);
+   assert.deepEqual(recruit.fusionGrowth.classExp,{});
+   assert.equal(recruit.fusionGrowth.baseExp,0);
+   assert(recruit.fusionGrowth.baseNeed>0);
   }
  }
  for(const [roll,rarity] of [[0.7999,2],[0.9499,3],[0.9999,4]]){
@@ -417,6 +1101,8 @@ try {
   const restored=save.readV39GachaSave();
   assert.equal(restored.exploration.starterConfirmed,false,'unconfirmed draw returns to its results');
   assert.equal(restored.exploration.drawBox,box.id);
+  assert.deepEqual(restored.units.map(u=>u.fusionGrowth?.priorSpecies),draft.map(u=>u.fusionGrowth?.priorSpecies));
+  assert.deepEqual(restored.units.map(u=>u.fusionGrowth?.levelsByClass),draft.map(u=>u.fusionGrowth?.levelsByClass));
   assert(save.writeV39GachaSave({...restored,exploration:{...restored.exploration,starterConfirmed:true}}));
   assert.equal(save.readV39GachaSave().exploration.starterConfirmed,true,'confirmation survives reload');
   assert.equal(save.readV39GachaSave().exploration.started,false,'confirmation does not start an expedition');

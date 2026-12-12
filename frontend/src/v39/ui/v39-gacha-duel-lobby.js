@@ -13,7 +13,7 @@ import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import "./v39-gacha-duel-lobby.css";
 
 const storageKey="v39-gacha-duel-rejoin";
-const modes={owned:"所持ユニット対戦",draw:"即席ガチャ対戦"};
+const modes={owned:"所持ユニット対戦",draw:"即席召喚対戦"};
 const living=unit=>unit.hp>0&&unit.state!=="死亡";
 
 function drawParty(seed){
@@ -90,7 +90,7 @@ export function openGachaDuel(screen,owned,party,onExit){
   function entry(){
     layout("対戦",`<label>プレイヤー名<input maxlength="20" value="プレイヤー" data-name></label>
       <div class="v39-duel-entry"><fieldset><legend>部屋を作る</legend>
-        <label>モード<select data-mode><option value="owned">所持ユニット対戦</option><option value="draw">即席ガチャ対戦</option></select></label>
+        <label>モード<select data-mode><option value="owned">${modes.owned}</option><option value="draw">${modes.draw}</option></select></label>
         <label>地形<select data-field>${fields.names.map(name=>`<option>${esc(name)}</option>`).join("")}</select></label>
         <button data-duel="create">部屋を作る</button>
       </fieldset>

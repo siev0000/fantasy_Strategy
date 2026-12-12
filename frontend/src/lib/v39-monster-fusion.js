@@ -1,5 +1,5 @@
 import {getGameDataRows} from './game-data-registry.js';
-import {applyV39GachaFusionOutcome,calculateV39MonsterFusionGrowth,collectV39FusionClassLevels,getV39GachaFusionAppearanceClasses,getV39GachaFusionOutcomes,getV39GachaThreeMaterialOutcomes,threeMaterialAnimalRecipes} from './v39-monster-fusion-growth.js';
+import {V39_GACHA_FUSION_LEVEL_GAIN,applyV39GachaFusionOutcome,calculateV39MonsterFusionGrowth,collectV39FusionClassLevels,getV39GachaFusionAppearanceClasses,getV39GachaFusionOutcomes,getV39GachaThreeMaterialOutcomes,getV39SizeFormFusionOutcomes,isV39SizeFormFusionId,threeMaterialAnimalRecipes,isV39FusionVariantClass} from './v39-monster-fusion-growth.js';
 import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-rules.js';
 import {getHexDistance,getHexOffsetNeighbors} from './hex-grid.js';
 import {resolveActionSkillRows} from './v39-combat-engine.js';
@@ -17,7 +17,7 @@ import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
 import {getV39GachaDisallowedJobs} from './v39-gacha-job-rules.js';
 import {gachaAdaptiveSlimeRecipe,gachaClassReplacementRecipes,getV39GachaBaseClassOutcomes,getV39GachaDedicatedRecipes,getV39SlimeEvolutionOutcomes,hasV39GachaFusionReplacement} from './v39-gacha-fusion-recipes.js';
-import {getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
+import {findV39FusionMaterialAssignment,getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
 
 export const V39_GACHA_EXP_FUSION_ID = 'gacha-exp-fusion';
 export const V39_EVOLUTION_FUSION_ID = 'evolution-fusion';
@@ -36,6 +36,33 @@ export function matchV39FusionMaterialRequirement(unit,name) {
   return resolveV39FusionRequirementNames(name).find(candidate=>Number(levels?.[candidate])>0) || '';
 }
 
+export function matchV39SharedFusionClasses(recipe,materials){
+  return (recipe?.sharedClasses??[]).map(name=>materials.reduce((matched,unit)=>
+    matched||(unit?matchV39FusionMaterialRequirement(unit,name):''),''));
+}
+
+export function matchesV39FusionRecipeSlot(recipe,unit,index,name){
+  if(recipe?.sharedClasses?.length){
+    if(index===1)return Boolean(unit);
+    const race=resolveV39RaceDefinition(unit?.race)?.className||unit?.race;
+    return resolveV39FusionRequirementNames(name).includes(race);
+  }
+  return Boolean(matchV39FusionMaterialRequirement(unit,name));
+}
+
+function sharedClassRequirements(requirements){
+  const [main,...classes]=requirements;
+  if(main?.count!==1||isV39FusionVariantClass(main.name)||classes.length<2
+    ||classes.some(row=>row?.count!==1||!isV39FusionVariantClass(row.name)))return [];
+  const names=classes.map(row=>row.name);
+  return new Set(names).size===names.length?names:[];
+}
+
+function recipeSlots(recipe){
+  if(recipe.sharedClasses?.length)return [recipe.requirements[0].name,'派生クラス'];
+  return recipe.requirements.filter(Boolean).flatMap(row=>Array(Math.min(13,row.count)).fill(row.name));
+}
+
 const split=value=>String(value||'').split(/[,、\n]/).map(s=>s.trim()).filter(Boolean);
 const alive=u=>Number(u?.hp??u?.currentHp)>0&&!['死亡','死体'].includes(u?.state);
 const world=u=>u?.worldId||'surface';
@@ -51,9 +78,14 @@ export function getV39FusionRecipes(state){
   const sheetRows=getGameDataRows('モンスター合成');
   const rows=sheetRows.filter(row=>row.状態==='確定'||testing&&['候補','未定'].includes(row.状態));
   if(testing)rows.push(defaults.testRecipe);
-  const available=rows.map((row,index)=>({...row,id:`fusion-${index}`,requirements:split(row.素材).map(item=>{
-    const match=/^(.+)_([1-9]\d*)$/.exec(item);return match?{name:match[1],count:Number(match[2])}:null;
-  }),bonuses:split(row.ボーナスクラス),acquiredSkills:[...new Set(split(row.獲得スキル).filter(name=>!isV39InvalidDataToken(name)))]}));
+  const available=rows.map((row,index)=>{
+    const requirements=split(row.素材).map(item=>{
+      const match=/^(.+)_([1-9]\d*)$/.exec(item);
+      return match?{name:match[1],count:Number(match[2])}:null;
+    });
+    return {...row,id:`fusion-${index}`,requirements,sharedClasses:sharedClassRequirements(requirements),
+      bonuses:split(row.ボーナスクラス),acquiredSkills:[...new Set(split(row.獲得スキル).filter(name=>!isV39InvalidDataToken(name)))]};
+  });
   if(state.gachaPreparation!==true)return available;
   const dedicated=getV39GachaDedicatedRecipes(sheetRows).map(row=>({...row,
     bonuses:split(row.ボーナスクラス),acquiredSkills:[...new Set(split(row.獲得スキル).filter(name=>!isV39InvalidDataToken(name)))]
@@ -65,22 +97,37 @@ export function getV39FusionRecipes(state){
 export function getV39RecipeFusionLevelRequirement(recipe,classRows=getGameDataRows('クラス')){
   const names=recipe.composition?Object.keys(recipe.composition.levels):[...recipe.bonuses];
   if(!recipe.composition&&classRows.some(row=>row.名前===recipe.合成結果))names.push(recipe.合成結果);
-  const requirement=getV39FusionLevelRequirement(classRows,names,recipe.Lv);
+  const requirement=getV39FusionLevelRequirement(classRows,names,recipe.Lv,recipe.Tier);
   // Sheet recipes inherit their base from the first material. Fixed summon results do not.
   const mainSlot=recipe.composition
     ?recipe.requirements.flatMap(row=>Array(Math.min(13,row.count)).fill(row.role)).indexOf('main')
     :0;
-  if(requirement.minimum&&mainSlot<0&&!requirement.issue)requirement.issue='レシピのメイン素材枠が未設定です';
   return {...requirement,mainSlot};
+}
+
+export function getV39FusionMainClassRequirement(recipe){
+  const {className,levelsByResult}=defaults.mainClassRequirements;
+  const level=levelsByResult[recipe?.合成結果];
+  return Number.isInteger(level)?{className,level}:null;
+}
+
+export function getV39FusionMainClassFailure(requirement,main){
+  if(!requirement)return '';
+  const {className,level}=requirement;
+  const current=collectV39FusionClassLevels(main)?.[className]??0;
+  if(current>=level)return '';
+  const message=`メイン素材に${className} Lv${level}以上が必要です`;
+  return main?`${message}（現在Lv${current}）`:message;
 }
 
 const bypassGachaFusionMinimum=(state,mode)=>mode==='prebattle'&&state.gachaPreparation===true&&state.gachaTestMode===true;
 
-function getOutcomeFusionLevelFailure(state,mode,main,outcome){
+function getOutcomeFusionLevelFailure(state,mode,materials,outcome){
+  const [main]=materials;
   const isNewClass=outcome.replaceBaseClass||!collectV39FusionClassLevels(main)?.[outcome.className];
   if(outcome.id==='base'||!isNewClass&&!outcome.levelRequirement)return '';
   const requirement=outcome.levelRequirement??getV39FusionLevelRequirement(getGameDataRows('クラス'),[outcome.className]);
-  return bypassGachaFusionMinimum(state,mode)?requirement.issue:getV39FusionLevelFailure(requirement,main);
+  return bypassGachaFusionMinimum(state,mode)?requirement.issue:getV39FusionLevelFailure(requirement,materials);
 }
 export function resolveV39FusionMaterialRadius(actor){
   return actor?.fusionTestFixture&&isV39TestSkillModeEnabled()?testFixture.materialRadius:defaults.materialRadius;
@@ -112,7 +159,7 @@ export function inspectV39FusionAccess(state,playerId,actorId,mode='skill',skill
   }else reasons.push('合体の実行方法が不正');
   return {actor,player,faction,skill,cost,reasons};
 }
-export function inspectV39FusionMaterial(state,playerId,actor,unit,settings=defaults,mode){
+export function inspectV39FusionMaterial(state,playerId,actor,unit,settings=defaults,mode,{retainedMain=false}={}){
   const faction=state.players?.find(p=>p.id===playerId)?.factionState,reasons=[];
   const prebattle=mode==='prebattle'&&state.gachaPreparation===true;
   if(unit?.facilityStored){
@@ -130,14 +177,15 @@ export function inspectV39FusionMaterial(state,playerId,actor,unit,settings=defa
   }
   const defeatedMaterial=prebattle&&state.gachaExploration===true&&unit?.state==='死亡'&&Number(unit.hp??unit.currentHp)===0;
   if(!unit||!faction?.units?.some(u=>u.id===unit.id)||(!alive(unit)&&!defeatedMaterial))return ['自軍の素材ユニットが必要'];
-  if(unit.soulCollected||unit.id===actor?.id||unit.isSovereign||unit.isNamed||(!prebattle&&unit.isMob)||unit.summon||unit.combatProfile?.memberCount>1)reasons.push('素材は実行者以外の無名・単体ユニットのみ');
+  if(unit.soulCollected||unit.summon)reasons.push('回収済み・召喚中の素材は使用できません');
+  if(!retainedMain&&(unit.id===actor?.id||unit.isSovereign||unit.isNamed||(!prebattle&&unit.isMob)||unit.combatProfile?.memberCount>1))reasons.push('素材は実行者以外の無名・単体ユニットのみ');
   const radius=resolveV39FusionMaterialRadius(actor);
   const territoryScope=isV39FusionTerritoryScope(state,playerId,actor,settings);
   if(!prebattle&&(world(unit)!==world(actor)||!Number.isInteger(unit.x)||!Number.isInteger(unit.y)
     ||(territoryScope?state.territoryOwnerByTile?.[`${unit.x},${unit.y}`]!==playerId:getHexDistance(actor,unit)>radius)))
     reasons.push(territoryScope?'同じワールドの自領内にいる素材が必要':`同じワールドの周囲${radius}マス以内が必要`);
   const squads=faction.squads||[];
-  if(unit.equipment?.length||hasCargo(unit.equipmentInventory)||hasCargo(unit.cargo)||hasCargo(unit.expeditionCargoByType)||hasCargo(unit.toolStockByType)||squads.some(s=>s.unitIds?.includes(unit.id)&&(hasCargo(s.cargo)||hasCargo(s.cargoByUnitId?.[unit.id]))))reasons.push('装備・荷物を先に預けてください');
+  if(!retainedMain&&(unit.equipment?.length||hasCargo(unit.equipmentInventory)||hasCargo(unit.cargo)||hasCargo(unit.expeditionCargoByType)||hasCargo(unit.toolStockByType)||squads.some(s=>s.unitIds?.includes(unit.id)&&(hasCargo(s.cargo)||hasCargo(s.cargoByUnitId?.[unit.id])))))reasons.push('装備・荷物を先に預けてください');
   if(unit.caveDuty||unit.autoTransport||unit.tradeAssignment||unit.transportAssignment||unit.instructorAssignment||faction.combatRuntime?.pendingActionsByUnitId?.[unit.id])reasons.push('自動任務・行動予約を解除してください');
   if(['recruitInstructorByTile','recruitInstructorTransfers'].some(field=>Object.values(faction[field]||{}).some(row=>row.unitId===unit.id)))reasons.push('教官の指定を解除してください');
   if((faction.combatRuntime?.activeEffectsByUnitId?.[unit.id]||[]).length)reasons.push('効果時間中の素材は使用できません');
@@ -159,9 +207,9 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
     return {...access,available:false,reasons:[...reasons,'レシピがありません']};
   }
   if(recipe.requirements.some(r=>!r)||!recipe.requirements.length)reasons.push('素材書式が不正');
-  const required=recipe.requirements.filter(Boolean),slots=required.flatMap(r=>Array.from({length:Math.min(13,r.count)},()=>r.name));
+  const slots=recipeSlots(recipe);
   if(slots.length>12||slots.length<2)reasons.push('対応する素材数は2〜12体です');
-  for(const name of slots)if(!resolveV39FusionRequirementNames(name).some(candidate=>classes.has(candidate)))reasons.push(`素材クラス未登録: ${name}`);
+  for(const {name} of recipe.requirements.filter(Boolean))if(!resolveV39FusionRequirementNames(name).some(candidate=>classes.has(candidate)))reasons.push(`素材クラス未登録: ${name}`);
   const acquiredClasses=recipe.bonuses.filter(name=>classes.has(name));
   const skippedClasses=recipe.bonuses.filter(name=>!classes.has(name));
   const warnings=skippedClasses.length?[`未登録のため付与しません: ${skippedClasses.join('、')}`]:[];
@@ -171,8 +219,11 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
   const levelRequirement=bypassGachaFusionMinimum(state,mode)?{...recipeLevelRequirement,minimum:0}:recipeLevelRequirement;
   const mainSlot=Math.max(0,levelRequirement.mainSlot);
   if(state.gachaExploration&&materials[mainSlot]&&!alive(materials[mainSlot]))reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
-  const levelFailure=getV39FusionLevelFailure(levelRequirement,materials[levelRequirement.mainSlot]);
+  const levelFailure=getV39FusionLevelFailure(levelRequirement,materials);
   if(levelFailure)reasons.push(levelFailure);
+  const mainClassRequirement=getV39FusionMainClassRequirement(recipe);
+  const mainClassFailure=getV39FusionMainClassFailure(mainClassRequirement,materials[mainSlot]);
+  if(mainClassFailure)reasons.push(mainClassFailure);
   const acquiredSkillNames=[...new Set([
     ...recipe.acquiredSkills,
     ...materials.flatMap(unit=>Array.isArray(unit?.fusionGrowth?.acquiredSkillNames)?unit.fusionGrowth.acquiredSkillNames:[])
@@ -184,8 +235,11 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
   if(new Set(materialIds).size!==materialIds.length)reasons.push('同じ素材を重複使用できません');
   materials.forEach((unit,index)=>{
     reasons.push(...inspectV39FusionMaterial(state,playerId,access.actor,unit,defaults,mode));
-    if(unit&&!matchV39FusionMaterialRequirement(unit,slots[index]))reasons.push(`素材${index+1}に${slots[index]}が必要`);
+    if(unit&&!matchesV39FusionRecipeSlot(recipe,unit,index,slots[index]))reasons.push(`素材${index+1}に${slots[index]}が必要`);
   });
+  const sharedMatches=matchV39SharedFusionClasses(recipe,materials);
+  const missingClasses=recipe.sharedClasses?.filter((_,index)=>!sharedMatches[index])??[];
+  if(missingClasses.length)reasons.push('2体で必要な派生クラス: '+missingClasses.join('、'));
   let origin=materials.find(unit=>unit&&!unit.soulStored&&!unit.facilityStored);
   if(materials.length&&materials.every(unit=>unit?.soulStored||unit?.facilityStored)&&access.actor){
     const map=typeof window!=='undefined'?window.__v39FieldRuntime?.mapData:null;
@@ -200,18 +254,21 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
   const gacha=mode==='prebattle'&&state.gachaPreparation===true;
   let growth=null,preview=null;
   if(!reasons.length){
-    const requiredClasses=materials.map((unit,index)=>matchV39FusionMaterialRequirement(unit,slots[index]));
+    const requiredClasses=recipe.sharedClasses?.length
+      ? [matchV39FusionMaterialRequirement(materials[0],slots[0]),...sharedMatches]
+      : materials.map((unit,index)=>matchV39FusionMaterialRequirement(unit,slots[index]));
+    const speciesEvolution=!recipe.composition&&speciesEvolutionResults.has(recipe.合成結果)&&classes.has(recipe.合成結果);
     growth=calculateV39MonsterFusionGrowth({materials,requiredClasses,acquiredClasses,
-      ...(gacha?{gachaLevelGain:2,levelCap:resolveV39UnitLevelCap(recipe.composition||materials[0])}:{}),
+      evolutionSpecies:speciesEvolution?recipe.合成結果:null,
+      ...(gacha?{gachaLevelGain:V39_GACHA_FUSION_LEVEL_GAIN,levelCap:resolveV39UnitLevelCap(recipe.composition||materials[0])}:{}),
       catalogLevels:recipe.composition?.levels});
     if(!growth.ok)reasons.push(growth.reason);
     else {
       for(const name of Object.keys(growth.levelsByClass))if(!classes.has(name))reasons.push(`継承クラス未登録: ${name}`);
-      const speciesEvolution=!gacha&&speciesEvolutionResults.has(recipe.合成結果)&&classes.has(recipe.合成結果);
       const race=speciesEvolution?recipe.合成結果:recipe.composition?.race||materials[0].race;
       const className=speciesEvolution?race:recipe.composition?.className||acquiredClasses[0]||materials[0].className;
       const raceClass=resolveV39RaceDefinition(race)?.className||race;
-      const levels=speciesEvolution?{[race]:growth.level}:growth.levelsByClass;
+      const levels=growth.levelsByClass;
       if(mode==='prebattle'&&state.gachaPreparation===true){
         const jobs=getV39GachaDisallowedJobs(race,levels);
         if(jobs.length)return {...access,recipe,slots,materials,growth,preview:null,warnings,
@@ -224,7 +281,7 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
         isNamed:false,isMob:false,unitType:'通常ユニット',state:'生存',equipment,squadId:'solo',worldId:world(access.actor),
         x:origin.x,y:origin.y,position:[origin.x,origin.y],
         fusionAppearanceClass:Object.keys(levels).find(name=>['デヴィル','エンジェル'].includes(name))||'',
-        fusionGrowth:{levelsByClass:{...levels},baseLevel:speciesEvolution?growth.level:Math.floor(growth.baseValue),baseExp:growth.baseProgress.exp,baseNeed:growth.baseProgress.need,
+        fusionGrowth:{levelsByClass:{...levels},...(speciesEvolution?{priorSpecies:growth.priorSpecies}:{}),baseLevel:Math.floor(growth.baseValue),baseExp:growth.baseProgress.exp,baseNeed:growth.baseProgress.need,
           classExp:speciesEvolution?{}:Object.fromEntries(Object.entries(growth.acquiredProgress).map(([name,p])=>[name,p.exp])),
           recipeName:recipe.合成結果,sourceIds:[...materialIds],skippedClasses:[...skippedClasses],acquiredSkillNames:speciesEvolution?[]:acquiredSkillNames,
           ...(recipe.catalog?{gachaCatalogName:recipe.catalog.名称}:{})},
@@ -234,13 +291,15 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
       if(!preview.derivedCharacter?.ok)reasons.push('結果の能力を生成できません');
     }
   }
-  return {...access,recipe,slots,materials,growth,preview,warnings,levelRequirement,reasons:[...new Set(reasons)],available:!reasons.length};
+  return {...access,recipe,slots,materials,growth,preview,warnings,levelRequirement,mainClassRequirement,
+    reasons:[...new Set(reasons)],available:!reasons.length};
 }
 
-export function getV39EvolutionFusionOutcomes(state,main,sub){
+export function getV39EvolutionFusionOutcomes(state,main,sub,{sizeFormsOnly=false}={}){
   const level=Math.max(main.level,sub.level)+Math.min(main.level,sub.level)*.2;
   const targetLevel=Math.min(resolveV39UnitLevelCap(main),Math.floor(level));
-  if(targetLevel<=main.level)return [];
+  const sizeForms=getV39SizeFormFusionOutcomes(main,sub).map(outcome=>({...outcome,key:outcome.id,targetLevel:Math.floor(level)}));
+  if(sizeFormsOnly||targetLevel<=main.level)return sizeForms;
   const classes=new Set(getGameDataRows('クラス').map(row=>row.名前));
   const species=getV39FusionRecipes(state).filter(recipe=>{
     if(!speciesEvolutionResults.has(recipe.合成結果)||!classes.has(recipe.合成結果))return false;
@@ -251,7 +310,8 @@ export function getV39EvolutionFusionOutcomes(state,main,sub){
   const variants=getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes:true}).filter(outcome=>outcome.id!=='base')
     .map(outcome=>({...outcome,key:`variant:${main.race}:${outcome.className}`}));
   const slime=getV39SlimeEvolutionOutcomes(main,sub).map(outcome=>({...outcome,key:v39FusionResultKey(outcome.className)}));
-  return [...new Map([...variants,...species,...slime].map(outcome=>[outcome.id,{...outcome,key:outcome.key||outcome.id,targetLevel}])).values()];
+  const regular=[...new Map([...variants,...species,...slime].map(outcome=>[outcome.id,{...outcome,key:outcome.key||outcome.id,targetLevel}])).values()];
+  return [...regular,...sizeForms];
 }
 
 function inspectEvolutionFusion(state,{playerId,actorId,mode,skillName,materialIds,outcomeId}){
@@ -263,11 +323,13 @@ function inspectEvolutionFusion(state,{playerId,actorId,mode,skillName,materialI
   if(materials.length!==2||!main||!sub)reasons.push('進化させる個体と素材を選んでください');
   if(main?.soulStored||main?.facilityStored)reasons.push('進化させる個体は地上に配置してください');
   if(main&&main.id===sub?.id)reasons.push('同じユニットは選べません');
-  for(const unit of materials)reasons.push(...inspectV39FusionMaterial(state,playerId,access.actor,unit,defaults,mode));
-  const outcomes=reasons.length?[]:getV39EvolutionFusionOutcomes(state,main,sub);
+  const mainReasons=inspectV39FusionMaterial(state,playerId,access.actor,main,defaults,mode);
+  reasons.push(...inspectV39FusionMaterial(state,playerId,access.actor,main,defaults,mode,{retainedMain:true}));
+  reasons.push(...inspectV39FusionMaterial(state,playerId,access.actor,sub,defaults,mode));
+  const outcomes=reasons.length?[]:getV39EvolutionFusionOutcomes(state,main,sub,{sizeFormsOnly:mainReasons.length>0});
   const outcome=outcomes.find(row=>row.id===outcomeId)||(!outcomeId&&outcomes.length===1?outcomes[0]:null);
   if(!reasons.length&&!outcome)reasons.push(outcomes.length?'進化先を選んでください':'この組み合わせで進化できません');
-  const levelFailure=outcome&&getOutcomeFusionLevelFailure(state,mode,main,outcome);
+  const levelFailure=outcome&&getOutcomeFusionLevelFailure(state,mode,materials,outcome);
   if(levelFailure)reasons.push(levelFailure);
   const appearance=outcome&&getV39GachaFusionAppearanceClasses(main,outcome).includes(outcome.className)?outcome.className:'';
   let preview=!reasons.length&&outcome&&applyV39GachaFusionOutcome(main,[sub],outcome,appearance,{targetLevel:outcome.targetLevel,requireArtwork:false});
@@ -284,34 +346,44 @@ export function getV39AvailableGachaFusionRecipes(state,playerId,roster,{include
   const units=(roster??access.faction?.units??[]).filter(unit=>
     !inspectV39FusionMaterial(state,playerId,access.actor,unit,defaults,'prebattle').length);
   return getV39FusionRecipes(state).flatMap(recipe=>{
-    const slots=recipe.requirements.flatMap(row=>row?Array.from({length:Math.min(row.count,13)},()=>row.name):[]);
+    if(recipe.requirements.some(row=>!row))return [];
+    const slots=recipeSlots(recipe);
     if(slots.length<2||slots.length>units.length||slots.length>12)return [];
     const requirement=getV39RecipeFusionLevelRequirement(recipe);
     if(!includeLevelBlocked&&requirement.issue)return [];
-    const candidates=slots.map(name=>units.filter(unit=>matchV39FusionMaterialRequirement(unit,name)));
+    const mainClassRequirement=getV39FusionMainClassRequirement(recipe);
+    const mainSlot=Math.max(0,requirement.mainSlot);
+    const candidates=slots.map((name,index)=>units.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,index,name)
+      &&(includeLevelBlocked||index!==mainSlot||!getV39FusionMainClassFailure(mainClassRequirement,unit))));
+    const bypass=bypassGachaFusionMinimum(state,'prebattle');
+    if(!includeLevelBlocked&&!bypass&&!findV39FusionMaterialAssignment(candidates,requirement))return [];
     let levelFailure='';
-    const materialIds=[];
+    const materials=[];
+    const used=new Set();
     function canFill(index){
       if(index===slots.length){
-        const failure=bypassGachaFusionMinimum(state,'prebattle')?requirement.issue:
-          getV39FusionLevelFailure(requirement,units.find(unit=>unit.id===materialIds[requirement.mainSlot]));
+        if(matchV39SharedFusionClasses(recipe,materials).some(name=>!name))return false;
+        const classFailure=getV39FusionMainClassFailure(mainClassRequirement,materials[mainSlot]);
+        const failure=classFailure||(bypass?requirement.issue:getV39FusionLevelFailure(requirement,materials));
         if(failure){
-          levelFailure=getV39FusionLevelFailure(requirement);
+          levelFailure=classFailure?getV39FusionMainClassFailure(mainClassRequirement):getV39FusionLevelFailure(requirement);
           return false;
         }
-        return inspectV39MonsterFusion(state,{playerId,mode:'prebattle',recipeId:recipe.id,materialIds}).available;
+        return inspectV39MonsterFusion(state,{playerId,mode:'prebattle',recipeId:recipe.id,
+          materialIds:materials.map(unit=>unit.id)}).available;
       }
       for(const unit of candidates[index]){
-        if(materialIds.includes(unit.id))continue;
-        if(index===requirement.mainSlot&&!includeLevelBlocked&&!bypassGachaFusionMinimum(state,'prebattle')&&getV39FusionLevelFailure(requirement,unit))continue;
-        materialIds.push(unit.id);
+        if(used.has(unit.id))continue;
+        used.add(unit.id);
+        materials.push(unit);
         if(canFill(index+1))return true;
-        materialIds.pop();
+        materials.pop();
+        used.delete(unit.id);
       }
       return false;
     }
     if(canFill(0))return [recipe];
-    return levelFailure?[{...recipe,levelFailure}]:[];
+    return includeLevelBlocked&&levelFailure?[{...recipe,levelFailure}]:[];
   });
 }
 
@@ -340,11 +412,14 @@ export function getV39AvailableGachaMutationTargets(state,playerId,mainId,{inclu
   const units=(faction?.units||[]).filter(unit=>
     !inspectV39FusionMaterial(state,playerId,undefined,unit,defaults,'prebattle').length);
   const targets=[];
-  for(const main of units){
+  const mains=(faction?.units||[]).filter(unit=>
+    !inspectV39FusionMaterial(state,playerId,undefined,unit,defaults,'prebattle',{retainedMain:true}).length);
+  for(const main of mains){
     if(mainId&&main.id!==mainId)continue;
     const outcomes=new Map();
-    for(const sub of units){
-      if(main.id===sub.id)continue;
+    const standardMain=units.includes(main);
+    const subs=units.filter(sub=>main.id!==sub.id);
+    for(const sub of standardMain?subs:[]){
       const materialIds=[main.id,sub.id];
       const check=inspectGachaExpFusion(state,playerId,materialIds,'','');
       for(const outcome of check.outcomes){
@@ -358,7 +433,12 @@ export function getV39AvailableGachaMutationTargets(state,playerId,mainId,{inclu
         outcomes.get(outcome.id).subIds.push(sub.id);
       }
     }
-    for(const recipe of threeMaterialAnimalRecipes){
+    const firstSub=subs[0];
+    for(const outcome of getV39SizeFormFusionOutcomes(main,firstSub)){
+      const result=inspectGachaExpFusion(state,playerId,[main.id,firstSub.id],outcome.id,'');
+      if(result.available)outcomes.set(outcome.id,{...outcome,appearanceClass:'',preview:result.preview,subIds:subs.map(unit=>unit.id)});
+    }
+    for(const recipe of standardMain?threeMaterialAnimalRecipes:[]){
       const options=recipe.materials.slice(1).map(({name})=>units.filter(unit=>
         unit.id!==main.id&&matchV39FusionMaterialRequirement(unit,name)).map(unit=>unit.id));
       const first=options[0].find(id=>options[1].some(other=>other!==id));
@@ -371,7 +451,7 @@ export function getV39AvailableGachaMutationTargets(state,playerId,mainId,{inclu
           levelFailure:result.levelFailure,subIdsBySlot:options});
       }
     }
-    for(const recipe of gachaClassReplacementRecipes){
+    for(const recipe of standardMain?gachaClassReplacementRecipes:[]){
       const outcome=getGachaClassReplacementOutcome(main,recipe);
       if(!outcome)continue;
       const options=recipe.materials.slice(1).map(requirement=>units.filter(unit=>
@@ -421,13 +501,14 @@ function inspectGachaExpFusion(state,playerId,materialIds,outcomeId,appearanceCl
   const materials=Array.from(materialIds,id=>access.faction?.units?.find(unit=>unit.id===id));
   if(materials.length!==slots.length||materials.some(unit=>!unit))reasons.push('各素材枠から1体ずつ選んでください');
   if(new Set(materialIds).size!==materialIds.length)reasons.push('同じユニットは選べません');
-  for(const unit of materials){
-    reasons.push(...inspectV39FusionMaterial(state,playerId,access.actor,unit,defaults,'prebattle'));
+  const [main,...subs]=materials;
+  const sizeForm=isV39SizeFormFusionId(outcomeId);
+  for(const [index,unit] of materials.entries()){
+    reasons.push(...inspectV39FusionMaterial(state,playerId,access.actor,unit,defaults,'prebattle',{retainedMain:sizeForm&&index===0}));
   }
-  if(!reasons.length&&!specialRecipe&&getV39AvailableGachaFusionRecipes(state,playerId,materials).length){
+  if(!reasons.length&&!specialRecipe&&!sizeForm&&getV39AvailableGachaFusionRecipes(state,playerId,materials).length){
     reasons.push('この組み合わせは通常のレシピで合成できます');
   }
-  const [main,...subs]=materials;
   if(state.gachaExploration&&main&&!alive(main))reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
   if(!reasons.length&&animalRecipe){
     for(const [index,unit] of subs.entries()){
@@ -448,13 +529,14 @@ function inspectGachaExpFusion(state,playerId,materialIds,outcomeId,appearanceCl
     :matchingReplacementRecipe
     ?[getGachaClassReplacementOutcome(main,matchingReplacementRecipe)].filter(Boolean)
     :animalRecipe?getV39GachaThreeMaterialOutcomes(main,animalRecipe)
+    :sizeForm?getV39SizeFormFusionOutcomes(main,subs[0])
     :[...getV39GachaFusionOutcomes(main,subs[0]),...getV39GachaBaseClassOutcomes(main,subs[0])];
   const outcome=outcomes.find(row=>row.id===outcomeId)||(!outcomeId&&outcomes.length===1?outcomes[0]:null);
   const appearanceClasses=outcome?getV39GachaFusionAppearanceClasses(main,outcome):[];
   const preferredAppearance=outcome?.id.startsWith('body:')?outcome.className:main?.fusionAppearanceClass;
   const defaultAppearance=appearanceClasses.includes(preferredAppearance)?preferredAppearance:appearanceClasses[0];
   if(!reasons.length&&!outcome)reasons.push('合成結果を選んでください');
-  const levelFailure=outcome&&getOutcomeFusionLevelFailure(state,'prebattle',main,outcome);
+  const levelFailure=outcome&&getOutcomeFusionLevelFailure(state,'prebattle',materials,outcome);
   if(levelFailure)reasons.push(levelFailure);
   if(appearanceClass&&!appearanceClasses.includes(appearanceClass))reasons.push('この外見は合成結果に対応していません');
   const appearance=appearanceClass||defaultAppearance;
@@ -484,6 +566,10 @@ export function executeV39MonsterFusion(state,request){
   if(!evolution)while(allIds.has(id))id+='-new';
   const discoveryKey=check.discoveryKey||v39FusionResultKey(check.recipe.合成結果);
   const created={...check.preview,id};
+  if(evolution&&id===request.actorId&&check.cost){
+    created.ap=Number(check.actor.ap??check.actor.currentAp)-check.cost;
+    created.currentAp=created.ap;
+  }
   if(request.mode!=='prebattle')created.fusionGrowth={...created.fusionGrowth,discoveryKey};
   const runtime={...faction.combatRuntime};
   for(const [key,value] of Object.entries(runtime))if(key.endsWith('ByUnitId'))runtime[key]=Object.fromEntries(Object.entries(value||{}).filter(([key])=>!ids.has(key)));

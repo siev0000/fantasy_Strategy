@@ -1,9 +1,13 @@
 import {V39_SIZ_STATUS_BALANCE as rules} from './v39-gameplay-balance.js';
 
-export function resolveV39SizStatusModifiers(value){
+export function resolveV39Siz(value){
   const raw=value==null||value===''?NaN:Number(value);
-  const siz=Math.max(rules.minimumSiz,Number.isFinite(raw)?raw:rules.neutralSiz);
-  const fraction=siz<rules.neutralSiz?(siz-rules.neutralSiz)/(rules.neutralSiz-rules.minimumSiz)
+  return Math.max(rules.minimumSiz,Number.isFinite(raw)?raw:rules.neutralSiz);
+}
+
+export function resolveV39SizStatusModifiers(value){
+  const siz=resolveV39Siz(value);
+  const fraction=siz<rules.neutralSiz?(siz-rules.neutralSiz)/(rules.neutralSiz-rules.smallReferenceSiz)
     :(siz-rules.neutralSiz)/(rules.largeReferenceSiz-rules.neutralSiz);
   const powerPercent=fraction*rules.statusPercent;
   return {siz,statusPercent:{HP:powerPercent,攻撃:powerPercent,魔力:powerPercent,速度:-powerPercent,命中:-fraction*rules.accuracyPercent},

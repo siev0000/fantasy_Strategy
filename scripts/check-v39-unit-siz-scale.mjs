@@ -14,8 +14,9 @@ export * from './frontend/src/v39/map/v39-tile-geometry.js';
 const m=await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 const scale=siz=>m.resolveV39UnitImageScale({status:{SIZ:siz}});
 assert.equal(scale(85),.5);assert.equal(scale(170),.75);assert.equal(scale(500),1);
-assert.equal(scale(127.5),.625);assert.equal(scale(335),.875);assert.equal(scale(42.5),.25);
-assert.equal(scale(1000),1);assert.equal(scale(0),.1);assert.equal(scale(-20),.1);
+assert.equal(scale(127.5),.625);assert.equal(scale(335),.875);assert.equal(scale(42.5),scale(50));
+assert.equal(scale(1000),1);assert.equal(scale(0),scale(50));assert.equal(scale(-20),scale(50));
+assert.equal(m.resolveV39GachaFighterImageSize({SIZ:10}),m.resolveV39GachaFighterImageSize({SIZ:50}));
 assert.equal(scale(1049),1);assert.equal(scale(1050),1.5);assert.equal(scale(1275),1.625);
 assert.equal(scale(1500),1.75);assert.equal(scale(2200),1.75);
 assert.equal(scale(undefined),1);assert.equal(scale('bad'),1);
@@ -24,13 +25,13 @@ assert.equal(m.resolveV39UnitImageScale({SIZ:500,status:{SIZ:85}}),.5);
 const source=readFileSync('frontend/src/v39/map/v39-map-entities.js','utf8');
 const body=source.match(/function addUnitArtwork\(scene, marker, unit, diameter\) \{[\s\S]*?\n\}/)[0];
 const scaleArtwork=Function(`return (${source.match(/function scaleUnitArtwork\(image,target\) \{[\s\S]*?\n\}/)[0]});`)();
-const image={width:100,height:200,setOrigin(){return this;},setScale(value){this.scale=value;return this;},setTint(){return this;},setAngle(){return this;}};
+const image={width:100,height:200,setOrigin(){return this;},setScale(value){this.scale=value;return this;},setTint(){return this;},setAngle(){return this;},setFlipX(){return this;}};
 const render=Function('gameState','resolveV39ActiveTransformationArtwork','resolveV39NamedUnitArtwork','resolveUnitArtwork',
   'getV39UnitArtworkBrightness','ensureArtworkTexture','ensureArtworkSheetFrame','MAP_ENTITY_SIZE_RULES',
   'fieldUnitImageScale','scaleUnitArtwork','v39FieldUnitAngle','getV39UnitWaitTint','window',`return (${body});`)(
   ()=>null,()=>null,()=>null,()=>({textureKey:'test'}),()=>1,()=>true,()=>null,
   m.MAP_ENTITY_SIZE_RULES,unit => m.resolveV39UnitImageScale(unit),scaleArtwork,()=>0,()=>0xffffff,{});
-for(const [siz,ratio] of [[85,.5],[170,.75],[500,1],[1050,1.5],[1500,1.75]]){
+for(const [siz,ratio] of [[10,scale(50)],[85,.5],[170,.75],[500,1],[1050,1.5],[1500,1.75]]){
   render({add:{image:()=>image}},{add(){}},{status:{SIZ:siz},hp:100},62);
   assert.ok(Math.abs(image.scale-62*.95*ratio/200)<1e-10);
 }

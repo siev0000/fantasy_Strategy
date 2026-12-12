@@ -3,6 +3,7 @@ import {applyV39ActiveCombatEffects} from './v39-combat-engine.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import {applyV39TransformationPassives} from './v39-passive-rules.js';
 import {resolveV39BodyType,resolveV39UnitBaseBodyType} from './v39-body-types.js';
+import {resolveV39Siz} from './v39-siz-status-rules.js';
 const n=value=>Number(value)||0;
 // Shared by combat and ability displays; never writes the stored base values.
 export function resolveV39CurrentUnitAbilities(unit,options={}){
@@ -25,7 +26,9 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
     status:Object.fromEntries(Object.entries(transformed.status||{}).map(([key,value])=>[key,key==='HP'?value:Math.floor(n(value)*(1-penalty))])),
     skillLevels:Object.fromEntries(Object.entries(transformed.skillLevels||{}).map(([key,value])=>[key,Math.floor(n(value)*(1-penalty))]))}:transformed;
   const environmental=applyV39TerrainModifiers(current,mapData,state);
-  return temporaryEffects?applyV39RestraintPenalties(environmental,state):environmental;
+  const effective=temporaryEffects?applyV39RestraintPenalties(environmental,state):environmental;
+  const siz=effective.status?.SIZ??effective.SIZ;
+  return siz==null?effective:{...effective,status:{...effective.status,SIZ:resolveV39Siz(siz)}};
 }
 
 export function resolveV39UnitAbilityDisplay(unit,options={}){
@@ -38,7 +41,7 @@ export function resolveV39UnitAbilityDisplay(unit,options={}){
       restored[bucket][key]=n(restored[bucket][key])-loss;
     }
   }
-  const current=resolveV39CurrentUnitAbilities(unit,options),baseline=resolveV39CurrentUnitAbilities(restored,{...options,temporaryEffects:false}),deltas={};
+  const current=resolveV39CurrentUnitAbilities(unit,options),baseline=resolveV39CurrentUnitAbilities(options.compareUnit??restored,{...options,temporaryEffects:false}),deltas={};
   for(const bucket of ['status','skillLevels','resistances']){
     deltas[bucket]={};
     for(const key of new Set([...Object.keys(current?.[bucket]||{}),...Object.keys(baseline?.[bucket]||{})]))deltas[bucket][key]=n(current?.[bucket]?.[key])-n(baseline?.[bucket]?.[key]);

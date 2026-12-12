@@ -291,7 +291,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     const lost=Math.max(0,Number(entry.beforeHp)-Math.max(0,Number(entry.afterHp)));
     if(lost){event('被ダメージ',id,attacker.id,lost);event('ダメージ付与',attacker.id,id,lost);}
     const chainDamageType=entry.hitResults?.[0]?.chainDamageType;
-    if(!chainDamageType && id!==attacker.id)drainDamage+=lost;
+    if(id!==attacker.id)drainDamage+=lost;
     if(Number(entry.afterHp)<=0){event('撃破',attacker.id,id);continue;}
     if(chainDamageType){
       if(chainDamageType==="炎" && target.controlStatuses?.凍結)storeTarget(thaw(target));

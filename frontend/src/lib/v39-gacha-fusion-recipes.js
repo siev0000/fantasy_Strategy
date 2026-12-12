@@ -7,7 +7,7 @@ import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import config from '../../../config/v39-gacha-fusion-recipes.json';
 import {getGameDataRows} from './game-data-registry.js';
 import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
-import {getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
+import {findV39FusionMaterialAssignment,getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
 
 const normalSlimeRecipeIds=new Set(targetConfig.normalSlimeEvolutionRecipeIds);
 const classRowsByName=new Map(getGameDataRows('クラス').map(row=>[row.名前,row]));
@@ -119,26 +119,6 @@ function matchesTargetCondition(unit,condition) {
     ||condition.name==='GOLEM'&&unit.classTypes?.has('傀儡'));
 }
 
-function hasDistinctTargetMaterials(slots,materials,levelRequirement) {
-  const candidates=slots.flatMap(({count,conditions,role})=>{
-    const eligible=materials.filter(unit=>matchesTargetCondition(unit,conditions)
-      &&(role!=='main'||!getV39FusionLevelFailure(levelRequirement,unit)));
-    return Array.from({length:count},()=>eligible);
-  }).sort((a,b)=>a.length-b.length);
-  const used=new Set();
-  function fill(index){
-    if(index===candidates.length)return true;
-    for(const {id} of candidates[index]){
-      if(used.has(id))continue;
-      used.add(id);
-      if(fill(index+1))return true;
-      used.delete(id);
-    }
-    return false;
-  }
-  return fill(0);
-}
-
 function indexTargetMaterial(unit,classes,fusionResults,normalEvolution=false) {
   const race=resolveV39RaceDefinition(unit.race);
   const species=new Set([unit.race,race?.name,race?.className].filter(Boolean));
@@ -194,11 +174,14 @@ export function getV39GachaTargetCatalog(roster=[]) {
     const resultKnown=recipe.result.type==='class'&&classes.has(recipe.result.name);
     const conditionKnown=slotsValid&&descriptions.every(Boolean);
     const levelRequirement=getV39FusionLevelRequirement(classRows,[recipe.result.name]);
-    const hasMaterials=conditionKnown&&resultKnown
-      &&recipe.materials.reduce((sum,{count})=>sum+count,0)<=materials.length
-      &&hasDistinctTargetMaterials(recipe.materials,materials,{});
-    const enoughMaterials=hasMaterials&&!levelRequirement.issue
-      &&(!levelRequirement.minimum||hasDistinctTargetMaterials(recipe.materials,materials,levelRequirement));
+    const canAssign=conditionKnown&&resultKnown
+      &&recipe.materials.reduce((sum,{count})=>sum+count,0)<=materials.length;
+    const candidates=canAssign?recipe.materials.flatMap(({count,conditions})=>{
+      const eligible=materials.filter(unit=>matchesTargetCondition(unit,conditions));
+      return Array.from({length:count},()=>eligible);
+    }):[];
+    const hasMaterials=canAssign&&Boolean(findV39FusionMaterialAssignment(candidates));
+    const enoughMaterials=hasMaterials&&Boolean(findV39FusionMaterialAssignment(candidates,levelRequirement));
     const issues=[];
     if(!resultKnown)issues.push('合成結果のクラス未登録');
     if(!conditionKnown)issues.push('未対応または未登録の素材条件');

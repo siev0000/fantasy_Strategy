@@ -61,6 +61,10 @@ const assignments = ref(new Map(sourceAssignments));
 const type = computed(() => types.find(entry => entry.label === typeLabel.value));
 const currentKey = computed(() => selectedName.value ? targetKey(type.value, selectedName.value) : "");
 const assigned = computed(() => assignments.value.get(currentKey.value));
+// アイコン設定の保存名は旧データと共通にする。
+function targetLabel(name) {
+  return type.value.label === V39_SCREEN_ICON_TYPE && name === "ガチャ" ? "召喚" : name;
+}
 const targetItems = computed(() => [...type.value.targets.keys()].map(name => {
   const icon = assignments.value.get(targetKey(type.value, name));
   return {
@@ -87,7 +91,7 @@ const usersByIcon = computed(() => {
     if (!icon) continue;
     const key = describe(icon);
     if (!users.has(key)) users.set(key, []);
-    users.get(key).push(name);
+    users.get(key).push(targetLabel(name));
   }
   return users;
 });
@@ -135,7 +139,7 @@ function assignIcon() {
   const {glyph, filename, number} = candidate.value;
   const icon = glyph ? {glyph} : {filename, number};
   assignments.value.set(currentKey.value, {...icon, ...(color ? {color} : {})});
-  status.value = `${selectedName.value}に割り当てました`;
+  status.value = `${targetLabel(selectedName.value)}に割り当てました`;
 }
 
 function setIconColor(value) {
@@ -156,7 +160,7 @@ function resetIconColor() {
 
 function removeIcon() {
   if (!assignments.value.delete(currentKey.value)) return;
-  status.value = `${selectedName.value}の割り当てを外しました`;
+  status.value = `${targetLabel(selectedName.value)}の割り当てを外しました`;
 }
 
 function makeIconRow(type, name, icon) {
@@ -342,7 +346,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleKeydown));
               <span class="equip-icon-ref-thumbnail" aria-hidden="true">
                 <span class="equip-icon-ref-thumbnail-icon" :style="style">{{ glyph }}</span>
               </span>
-              <span>{{ name }}</span>
+              <span>{{ targetLabel(name) }}</span>
             </button>
           </section>
           <section class="equip-icon-ref-palette" aria-label="アイコン一覧">
@@ -390,7 +394,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", handleKeydown));
 
         <footer class="equip-icon-ref-footer">
           <div class="equip-icon-ref-selection">
-            <b>{{ selectedName || "項目を選択" }}</b>
+            <b>{{ targetLabel(selectedName) || "項目を選択" }}</b>
             <span>現在 {{ describe(assigned) }} → 候補 {{ describe(candidate) }}</span>
             <div class="equip-icon-ref-color">
               <label>

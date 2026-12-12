@@ -10,5 +10,5 @@ export async function selectFusionMaterial(page,index,id){
 
 export async function fusionCandidateIds(page,index){
   await page.locator(`[data-fusion-slot="${index}"]`).click();
-  return page.locator('.fusion-candidate:not(.unavailable) [data-fusion-candidate]').evaluateAll(rows=>rows.map(row=>row.dataset.fusionCandidate));
+  return page.locator('[data-fusion-candidate]:not(.unavailable)').evaluateAll(rows=>rows.map(row=>row.dataset.fusionCandidate));
 }

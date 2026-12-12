@@ -12,6 +12,10 @@ export function inspectV39Restraint(unit){
   config.stages.forEach((rule,index)=>{if(ratio>=rule.ratio){stage=index+1;penalty=rule.penalty;}});
   return {value,cap,ratio,stage,penalty};
 }
+export function applyV39RestraintApPenalty(unit,ap){
+  const {penalty}=inspectV39Restraint(unit);
+  return penalty ? Math.floor(ap*(1-penalty)) : ap;
+}
 function linked(target,actor,state){
   const map=globalThis.window?.__v39FieldRuntime?.mapData;
   return living(target)&&living(actor)&&target.id!==actor.id&&world(target)===world(actor)&&

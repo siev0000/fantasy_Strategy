@@ -71,7 +71,8 @@ try {
     await page.selectOption('[data-fusion-recipe]',{label:'テスト・バイコーン（テスト専用）'});
     await selectFusionMaterial(page,0,'fusion-test-horse');await selectFusionMaterial(page,1,'fusion-test-devil');
     await page.locator('[data-fusion-source="result"]').click();
-    assert.match(await page.locator('[data-fusion-acquired-skills]').innerText(),/強打、精度/);
+    const summary=await page.locator('[data-fusion-preview] [data-fusion-acquired-skills]').innerText();
+    assert(summary.includes('強打')&&summary.includes('精度'));
     await page.locator('[data-fusion-detail-tab="skills"]').click();
     assert.equal(await page.locator('[data-v39-character-skill="強打"]').count(),1);
     assert.equal(await page.locator('[data-v39-character-skill="精度"]').count(),1);

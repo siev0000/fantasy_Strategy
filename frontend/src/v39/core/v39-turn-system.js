@@ -2,6 +2,7 @@ import {searchForSpies} from "../../lib/v39-spy-operations.js";
 import {recoverAbilityDamage,reduceV39BlockedHealing} from '../../lib/v39-ability-damage.js';
 import {applyV39ControlTurnAp,resolveV39MaxAp,readV39NumericStatus} from '../../lib/v39-control-status.js';
 import {resolveV39TimeDistortionPercent} from '../../lib/v39-time-distortion.js';
+import {applyV39RestraintApPenalty} from '../../lib/v39-restraint.js';
 import {reduceV39Bleeding} from '../../lib/v39-bleeding.js';
 import {usesV39OperationPhases,isV39TerritoryPhase,normalizeV39OperationTimeline,advanceV39OperationCycle,finishV39TerritoryPlanning} from '../../lib/v39-operation-phases.js';
 import {resolveV39TurnPhaseDisplay} from '../ui/v39-turn-phase-display.js';
@@ -77,13 +78,11 @@ function normalizeTimeline(value = {}, players = [], fallbackActivePlayerId = ""
   };
 }
 
-export function restoreUnitForTurn(unit, applyParalysis=false, state=null, recoveryTurn=0, apTurn=recoveryTurn) {
-  unit = finishV39RecoveryWait(unit);
-  if (!unit || isDead(unit)) return { ...unit };
-  const {sustainApPaid=0,timeDistortionAp:previousDistortion,...restoredUnit}=unit;
+function resolveV39TurnAp(unit, applyParalysis, state, recoveryTurn) {
+  const {timeDistortionAp:previousDistortion,...restoredUnit}=unit;
   const baseMaxAp = Math.max(0,number(previousDistortion?.baseMaxAp,number(unit.maxAp??unit.maxActionPoint,100)));
   const configuredMaxAp = resolveV39MaxAp(restoredUnit,baseMaxAp);
-  const starvationCap = Math.max(0, Math.floor(number(unit?.starvationApCap)));
+  const starvationCap = Math.max(0, Math.floor(number(unit.starvationApCap)));
   const naturalMaxAp = starvationCap > 0 ? Math.min(configuredMaxAp, starvationCap) : configuredMaxAp;
   const unitWorld=unit.worldId||'surface';
   const contextWorld=state?.activeWorldId||'surface';
@@ -91,7 +90,26 @@ export function restoreUnitForTurn(unit, applyParalysis=false, state=null, recov
     ?resolveV39TimeDistortionPercent(unit,state?.worldEnvironment?.activeDisasters,recoveryTurn)
     :100;
   const maxAp = Math.floor(naturalMaxAp*percent/100);
-  const ap=Math.max(0,maxAp-(applyParalysis?readV39NumericStatus(unit,'麻痺'):0)-sustainApPaid);
+  const restrainedAp = applyV39RestraintApPenalty(unit,maxAp);
+  const availableAp = Math.max(0,restrainedAp-(applyParalysis?readV39NumericStatus(unit,'麻痺'):0));
+  return {baseMaxAp,starvationCap,percent,maxAp,availableAp};
+}
+
+export function settleV39SustainedEffectsForTurn(state, recoveryTurn, {isReserve}={}) {
+  return state.players.map(player=>advanceV39SustainedEffects(player,unit=>{
+    if(isReserve?.(unit))return null;
+    const worldId=unit.worldId||'surface';
+    const spatial=worldId===(state.activeWorldId||'surface')?state:state.explorationWorlds?.[worldId]?.spatial;
+    return resolveV39TurnAp(unit,true,{...spatial,activeWorldId:worldId},recoveryTurn).availableAp;
+  }));
+}
+
+export function restoreUnitForTurn(unit, applyParalysis=false, state=null, recoveryTurn=0, apTurn=recoveryTurn) {
+  unit = finishV39RecoveryWait(unit);
+  if (!unit || isDead(unit)) return { ...unit };
+  const {sustainApPaid=0,timeDistortionAp,...restoredUnit}=unit;
+  const {baseMaxAp,starvationCap,percent,maxAp,availableAp}=resolveV39TurnAp(unit,applyParalysis,state,recoveryTurn);
+  const ap=Math.max(0,availableAp-sustainApPaid);
   return {
     ...restoredUnit,
     maxAp:percent===100?baseMaxAp:maxAp,
@@ -117,7 +135,13 @@ export function settleV39CombatFactionTurn(faction, turn, gameSettings) {
 }
 
 export function restoreV39CombatUnitForTurn(unit,faction,playerId,state,activeTurn,nextTurn,{reserve=false,counterHoldTurns}={}){
-  if(reserve)return clearExpiredGuard(unit,nextTurn);
+  if(reserve&&unit.splitBody?.generated&&unit.splitBody.createdTurn===activeTurn){
+    return restoreUnitForTurn(unit,true,state,activeTurn,nextTurn);
+  }
+  if(reserve){
+    const {sustainApPaid,...waiting}=unit;
+    return clearExpiredGuard(waiting,nextTurn);
+  }
   const recovered=recoverUnitHp(unit,faction,playerId,state,activeTurn);
   const finished=counterHoldTurns===undefined?recovered:advanceV39SkillCounters(recovered,activeTurn,counterHoldTurns);
   return restoreUnitForTurn(clearExpiredGuard(finished,nextTurn),true,state,activeTurn,nextTurn);
@@ -518,8 +542,8 @@ export async function advanceTurn(options = {}) {
     showV39TurnLoading("予約行動・死亡判定・回復処理中…");
     await paintV39TurnLoading();
     const combatResolutionStartedAt = performance.now();
-    const sustainState=window.getV39GameState({includeWorlds:false});
-    window.setV39GameState({players:sustainState.players.map(advanceV39SustainedEffects)},{reason:'sustained-upkeep',returnState:false});
+    const sustainState=window.getV39GameState();
+    window.setV39GameState({players:settleV39SustainedEffectsForTurn(sustainState,activeTurn)},{reason:'sustained-upkeep',returnState:false});
     for(const worldId of worldIds.length?worldIds:[visibleWorldId]){
       await withV39WorldContext(worldId,()=>{
         window.resolveV39SustainedAreaAttacks?.(activeTurn);

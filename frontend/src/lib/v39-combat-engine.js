@@ -14,6 +14,7 @@ import { getV39UnitTestSkillRows } from "./v39-test-skill-rules.js";
 import { resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
 import {resolveV39DamageMultiplier} from './v39-combat-settings.js';
 import { hasV39SkillEffect } from "./v39-combat-ray.js";
+import {bodyRangeBonus,enhanceBodyAttack,isBodyEnhancement,isMethodStat,percentChange} from './v39-body-enhancements.js';
 import {resolveV39TransformationSpec} from './v39-transformation.js';
 import {resolveV39TransformedSiz} from './v39-transformation.js';
 import {applyV39SizChangeToDerived} from './v39-siz-status-rules.js';
@@ -23,7 +24,7 @@ import { DAMAGE_TYPE_FIELDS, TIMED_EFFECT_FIELDS, SKILL_LEVEL_FIELDS, RESISTANCE
 import {V39_TERRAIN_DESTRUCTION_RULES} from './v39-terrain-destruction.js';
 import {getV39DisasterFieldAt} from './v39-disaster-dynamics.js';
 import {resolveV39StormShotPowerLoss,resolveV39ColdWaveShotPowerLoss} from './v39-storm-effects.js';
-import { resolveV39RangeTiles, V39_SQUAD_MOVEMENT_BALANCE, V39_CAVE_BALANCE, V39_HIT_RATE_MAX, V39_HIT_RATE_MIN } from "./v39-gameplay-balance.js";
+import { V39_BODY_WEAPON_BALANCE, resolveV39RangeTiles, V39_SQUAD_MOVEMENT_BALANCE, V39_CAVE_BALANCE, V39_HIT_RATE_MAX, V39_HIT_RATE_MIN } from "./v39-gameplay-balance.js";
 import {resolveV39SpatialDistortionPercent} from './v39-spatial-distortion.js';
 import {getV39ConditionEventRules,getV39ConditionEffect} from './v39-condition-event-rules.js';
 import {resolveV39ChainSpec} from './v39-chain-attacks.js';
@@ -178,7 +179,8 @@ export function resolveV39CounterPassives(unit, skillRow, isCounter = false) {
 
 export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
   const result=resolveV39PassiveContext(attacker,passiveActionContext(attacker,skillRow),options);
-  return {attacker:result.unit,skillRow:result.action,
+  const enhanced=enhanceBodyAttack(result.unit,result.action);
+  return {attacker:enhanced.unit,skillRow:enhanced.action,
     appliedPassiveSkillNames:result.rows.map(row=>row.名前),passiveDiagnostics:result.unsupported};
 }
 export function buildWeaponAttackRow(item) {
@@ -334,11 +336,13 @@ export function resolveSkillGuard(skillRow, attacker, options = {}) {
   return Math.max(0, Math.floor(number(computeSkillScaledTriplet(adjusted.skillRow, adjusted.attacker?.status || {})?.guard)));
 }
 
-export function resolveSkillTimedModifiers(skillRow) {
+export function resolveSkillTimedModifiers(skillRow,unit) {
   skillRow=normalizeV39ReductionFields(skillRow);
-  const fields=skillRow?.条件==='搭乗'?[...TIMED_EFFECT_FIELDS,'攻撃回数']:TIMED_EFFECT_FIELDS;
+  const fields=[...TIMED_EFFECT_FIELDS,'回避','装甲'];
+  if(skillRow?.条件==='搭乗')fields.push('攻撃回数');
   return Object.fromEntries(fields
-    .map(key => [key, number(skillRow?.[key])])
+    .filter(key=>!isMethodStat(skillRow,key))
+    .map(key => [key, number(skillRow?.[key]) || Math.round(number(unit?.status?.[key])*percentChange(skillRow?.[key])/100)])
     .filter(([, value]) => value !== 0));
 }
 
@@ -367,6 +371,12 @@ export function applyV39ActiveCombatEffects(unit, effects) {
     else persistent[key]=persistent[key]===undefined?number(value):Math.max(persistent[key],number(value));
   }
   for(const key of new Set([...Object.keys(persistent),...Object.keys(stacked)])){
+    if(key==='装甲'){
+      const levels={...(unit.bodyWeaponLevels??unit.derivedCharacter?.bodyWeaponLevels)};
+      levels.装甲=Math.max(0,number(levels.装甲)+(number(persistent[key])+number(stacked[key]))/V39_BODY_WEAPON_BALANCE.levelDivisor);
+      unit.bodyWeaponLevels=levels;
+      continue;
+    }
     const target=RESISTANCE_FIELDS.includes(key)?resistances:SKILL_LEVEL_FIELDS.includes(key)?skillLevels:status;
     target[key]=number(target[key])+number(persistent[key])+number(stacked[key]);
   }
@@ -374,10 +384,10 @@ export function applyV39ActiveCombatEffects(unit, effects) {
 }
 
 export function isV39SupportSkill(skillRow, attacker) {
-  return isV39WeaponGeneration(skillRow) || isV39TimedWeaponEnhancement(skillRow) || !!resolveV39TransformationSpec(skillRow) || (hasV39SkillEffect(skillRow,"魂回収") && resolveAttackPower(skillRow,attacker)<=0) || hasV39SkillEffect(skillRow,"アンデッド化") || hasV39SkillEffect(skillRow,"遮断") || hasV39SkillEffect(skillRow,"守護") || !!resolveV39DefenseKind(skillRow) || !!resolveV39RevivalSpec(skillRow)
+  return isBodyEnhancement(skillRow) || isV39WeaponGeneration(skillRow) || isV39TimedWeaponEnhancement(skillRow) || !!resolveV39TransformationSpec(skillRow) || (hasV39SkillEffect(skillRow,"魂回収") && resolveAttackPower(skillRow,attacker)<=0) || hasV39SkillEffect(skillRow,"アンデッド化") || hasV39SkillEffect(skillRow,"遮断") || hasV39SkillEffect(skillRow,"守護") || !!resolveV39DefenseKind(skillRow) || !!resolveV39RevivalSpec(skillRow)
     || resolveSkillHealing(skillRow, attacker) > 0
     || (resolveAttackPower(skillRow, attacker) <= 0
-      && (hasV39SkillEffect(skillRow,'浄化') || Object.keys(resolveSkillTimedModifiers(skillRow)).length > 0 || resolveSkillGuard(skillRow, attacker) > 0));
+      && (hasV39SkillEffect(skillRow,'浄化') || Object.keys(resolveSkillTimedModifiers(skillRow,attacker)).length > 0 || resolveSkillGuard(skillRow, attacker) > 0));
 }
 
 export function isV39FireSkill(row, unit) {
@@ -438,13 +448,14 @@ function primaryWeaponRow(unit) {
   return item ? buildWeaponAttackRow(item) : null;
 }
 
-export function resolveAttackRawRange(skillRow, unit) {
+export function resolveAttackRawRange(skillRow, unit, state) {
+  if(isBodyEnhancement(skillRow))return 0;
   const weapon=skillWeaponRow(skillRow,unit);
   const explicit = toSafeNumber(skillRow?.射程, null);
   const bonus=skillRangeBonus(skillRow);
   const base=bonus !== null ? number(weapon?.射程) : explicit ?? toSafeNumber(weapon?.射程,0);
   const passiveBonus=matchingPassiveRows(unit,skillRow).reduce((sum,row)=>sum+(skillRangeBonus(row) ?? number(row.射程)),0);
-  return Math.max(0,base+number(bonus)+passiveBonus);
+  return Math.max(0,base+number(bonus)+passiveBonus+bodyRangeBonus(unit,skillRow,state));
 }
 
 function skillRangeBonus(row) {
@@ -456,7 +467,7 @@ function skillRangeBonus(row) {
 }
 
 function effectiveRangeValue(skillRow, unit, mapData, state) {
-  const raw=resolveAttackRawRange(skillRow,unit);
+  const raw=resolveAttackRawRange(skillRow,unit,state);
   if(raw<=0)return raw;
   const rangeMultiplier=mapData?.attackRangeMultiplier
     ?? (mapData?.isUnderground?V39_CAVE_BALANCE.attackRangeMultiplier:1);
@@ -514,7 +525,7 @@ function strongestDamageType(skillRow) {
 }
 
 export function resolveAttackPower(skillRow, attacker, options = {}) {
-  if (isV39WeaponGeneration(skillRow)) return 0;
+  if (isV39WeaponGeneration(skillRow)||isBodyEnhancement(skillRow)) return 0;
   const adjusted = applyV39PassiveCombatSkills(attacker, skillRow, options);
   const onlyDamageType = options.onlyDamageType;
   const effectiveSkill = Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType?{...adjusted.skillRow,毒:0}:adjusted.skillRow;
@@ -553,6 +564,7 @@ function bodySkillBasePower(row,attacker) {
 }
 
 export function resolveV39SkillStatePower(row,attacker) {
+  if(isBodyEnhancement(row))return 0;
   const adjusted=applyV39PassiveCombatSkills(attacker,row);
   const skill=adjusted.skillRow;
   const judgement=text(skill.判定)||(
@@ -695,7 +707,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const accuracyKey = spiritAccuracy ? "精神" : "命中";
   const weatherAccuracy=ranged?Math.min(getV39DisasterFieldAt(fieldMap,attacker?.x,attacker?.y).rangedAccuracyMultiplier,getV39DisasterFieldAt(fieldMap,target?.x,target?.y).rangedAccuracyMultiplier):1;
   const accuracy = Math.max(0, number(adjusted.attacker?.status?.[accuracyKey])-(spiritAccuracy?0:resolveV39PerceptionDamage(adjusted.attacker)))*weatherAccuracy*(spiritAccuracy?(adjusted.attacker.restraintAppliedMultiplier||1):1)*attackerDiseaseScale;
-  const evasion = Math.max(1, number(target?.status?.速度, 1) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale);
+  const evasion = Math.max(1, (number(target?.status?.速度, 1)+number(target?.status?.回避)) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale);
   const guaranteedHit=hasV39SkillEffect(skillRow,"必中");
   const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75));
   const hits = [];

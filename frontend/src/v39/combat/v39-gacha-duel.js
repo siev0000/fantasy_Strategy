@@ -38,12 +38,14 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
       actor=1-actor;
     }else if(type==="swap"){
       if(!match.swap(side,id))return null;
+    }else if(type==="cancelSustain"){
+      if(!match.cancelSustain(side,command.key,name))return null;
     }else if(type==="move"){
       if(!Number.isInteger(tile)||!match.move(side,tile))return null;
     }else if(type==="attack"||type==="charge"){
       const rows=type==="charge"?match.chargeActions(side):match.actions(side);
       const row=rows.find(skill=>skill.名前===name);
-      if(!Number.isInteger(tile)||!row||!match.canAim(side,row)||!match[type](side,row,tile))return null;
+      if(!Number.isInteger(tile)||!row||!match.canAim(side,row)||!match[type](side,row,tile,command.shares,command.targetUnitId))return null;
     }else return null;
   }
   const finished=[0,1].some(index=>!match.faction(index).units.some(living));

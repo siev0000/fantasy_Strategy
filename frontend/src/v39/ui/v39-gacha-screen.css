@@ -184,7 +184,10 @@
   flex:1; min-width:0; min-height:32px; border:1px solid #465b65; border-radius:5px;
   background:#152831; color:#eef5f5; font:inherit;
 }
-.v39-gacha-battle-field > .v39-compact-header { padding:0; margin-block-end:-4px; }
+.v39-gacha-battle-field > .v39-compact-header { min-height:30px; padding:0; margin-block-end:-4px; }
+.v39-gacha-battle-field > .v39-compact-header :is(button.v39-icon-button,button.v39-screen-help-trigger) {
+  width:30px; min-width:30px; height:30px; min-height:30px; padding:0;
+}
 .v39-gacha-battle-header-controls { display:flex; align-items:center; gap:6px; }
 .v39-gacha-battle-settings {
   width:min(320px,calc(100% - 24px)); padding:12px; border:1px solid #6794a3;
@@ -198,7 +201,7 @@
   min-height:34px; padding:4px 8px; border:1px solid #6794a3; border-radius:5px;
   background:#12242d; color:#f3f7f8; font:inherit;
 }
-.v39-gacha-battle-field { position:relative; isolation:isolate; grid-template-rows:auto auto auto minmax(0,1fr); padding-block-start:6px; }
+.v39-gacha-battle-field { position:relative; isolation:isolate; grid-template-rows:auto auto auto minmax(0,1fr); padding-block-start:2px; }
 .v39-gacha-battle-hud {
   display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center; gap:6px;
@@ -238,7 +241,9 @@
 }
 .v39-gacha-battle-hud [data-v39-gacha-hud-side="1"] .v39-card-vital-fill { inset:0 auto 0 0; }
 .v39-gacha-battle-hud .ap .v39-card-vital-fill { background:linear-gradient(#71d6ee,#2e83c0); }
+.v39-gacha-battle-hud [data-v39-gacha-hud-side="0"] .v39-card-sustain-fill { left:0;right:auto; }
 .v39-gacha-battle-hud .v39-card-vital-value {
+  z-index:2;
   position:relative; color:#fff; line-height:1; text-shadow:0 1px 2px #000,0 0 3px #000;
 }
 @media (prefers-reduced-motion:reduce) {
@@ -376,6 +381,7 @@
   list-style:none;
 }
 .v39-gacha-battle-history li { padding:8px; border-bottom:1px solid #435158; overflow-wrap:anywhere; }
+.v39-battle-history-acquired-skills { color:#ffc071; font-weight:700; }
 .v39-gacha-battle-footer {
   display:grid; grid-template-rows:minmax(0,1fr) auto; gap:6px; min-height:0;
   padding:6px; border-top:1px solid #435158; background:var(--panel);

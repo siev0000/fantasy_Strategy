@@ -135,7 +135,7 @@ export function resolveV39PassiveContext(unit,action,options={}) {
   let timedPhysical=0;
   for (const effect of unit?.timedWeaponEnhancements||[]) {
     const row=effect?.skillRow;
-    if (!row || !matchV39PassiveCondition({...row,対象:'自身'},unit,action,options).matches) continue;
+    if (row?.攻撃手段!=='武器' || !(Number(row.物理)>0) || !matchV39PassiveCondition({...row,対象:'自身'},unit,action,options).matches) continue;
     const scaled=Number(row.物理)*(1+(Number(effect.judgeValue)||0)/100);
     timedPhysical+=scaled;
   }

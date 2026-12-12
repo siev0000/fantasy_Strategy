@@ -2,9 +2,11 @@ import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
 import {selectV39BaseGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
-import {isV39SelfTargetSkill,resolveV39GuardAssignments} from '../../lib/v39-unit-guarding.js';
+import {isBodyEnhancement,enhanceBodyAttack} from '../../lib/v39-body-enhancements.js';
+import {isV39ExplicitSelfTarget,isV39SelfTargetSkill,resolveV39GuardAssignments} from '../../lib/v39-unit-guarding.js';
 import {playV39TriggerEffect} from './v39-trigger-presentation.js';
 import {applyV39SkillTriggerCombat,advanceV39SkillTriggerTurn,formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
+import {applyV39RestraintApPenalty} from '../../lib/v39-restraint.js';
 import {isV39VillageHostileToPlayer,v39VillageHostilePlayerUnits} from '../../lib/v39-village-hostility.js';
 import {recordV39CombatAchievements} from '../../lib/v39-unit-achievements.js';
 import {applyV39SkillForcedMovement} from '../../lib/v39-skill-forced-movement.js';
@@ -24,6 +26,13 @@ import {canUnitEnterV39Tile,resolveV39FootprintStepCost} from '../../lib/v39-ter
 import {resolveV39BodyType} from '../../lib/v39-body-types.js';
 import {buildV39UnitEntity} from '../../lib/v39-unit-creation-rules.js';
 import {resolveV39SummonPlacements} from '../../lib/v39-summon-rules.js';
+import {isV39SlimeSplit,planV39SlimeSplit,createV39SplitBodies,splitCountLimit,
+  isV39SlimeFusion,slimeFusionRange,canV39Reabsorb,reabsorbV39SplitBody,
+  V39_FORCED_SPLIT_DAMAGE_RATE,V39_FORCED_SPLIT_EFFECT} from '../../lib/v39-slime-split.js';
+import {getV39PassiveRows} from '../../lib/v39-passive-rules.js';
+import {getV39UnitTestSkillRows} from '../../lib/v39-test-skill-rules.js';
+import {applyV39DerivedCharacterData} from '../unit/v39-character-derived-rules.js';
+import {openV39SplitDialog} from '../ui/v39-split-dialog.js';
 import {
   V39_GENERATED_WEAPON_SLOTS,buildV39GeneratedWeaponFollowUp,canV39PlaceGeneratedWeapon,
   createV39GeneratedWeapon,getV39GeneratedWeapon,isV39WeaponGeneration
@@ -50,7 +59,7 @@ import { resolveV39DefenseKind, grantV39PersonalDefense, v39DefenseDamagePatch,
   createV39DefenseStructure, v39DefenseCovers, resolveV39DefenseFootprint } from "../../lib/v39-defense-rules.js";
 import { hasV39CaveLineOfSight, isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import { hasV39SkillEffect, traceV39AttackRay, v39HexRay,resolveV39ArcDeadZone } from "../../lib/v39-combat-ray.js";
-import { V39_DEFENSE_BALANCE, V39_COMBAT_DISPLAY_BALANCE } from "../../lib/v39-gameplay-balance.js";
+import { V39_DEFENSE_BALANCE, V39_COMBAT_DISPLAY_BALANCE, V39_SIZ_STATUS_BALANCE } from "../../lib/v39-gameplay-balance.js";
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
 import {
   computeAttackDamage,
@@ -155,7 +164,8 @@ function withSkillForcedMovement(state,patch,map,attacker,skillRow,combatLog,ach
   const result=applyV39SkillForcedMovement({...state,...patch},map,attacker,skillRow,combatLog);
   for(const entry of result.damageEntries)combatLog.push({...entry,targetId:entry.unitId,targetName:entry.name,hitCount:1,hitResults:[{hit:true,damage:entry.damage}],friendly:false,forcedMovementCollision:true});
   for(const entry of result.entries)window.appendV39ActivityLog?.([state.activePlayerId],'戦闘',`${entry.name}: ${entry.source}で${entry.distance}マス移動 (${entry.to.x},${entry.to.y})`,entry);
-  const triggered=applyV39SkillTriggerCombat(state,{...state,...patch,players:result.players,enemies:result.enemies,neutralVillages:result.neutralVillages},attacker,skillRow,combatLog,{map,allowCounters:!achievementInfo.isCounter,supportTargetIds:achievementInfo.supportTargetIds||[]});
+  const triggerRow=achievementInfo.support?skillRow:enhanceBodyAttack(attacker,skillRow,state).action;
+  const triggered=applyV39SkillTriggerCombat(state,{...state,...patch,players:result.players,enemies:result.enemies,neutralVillages:result.neutralVillages},attacker,triggerRow,combatLog,{map,allowCounters:!achievementInfo.isCounter,supportTargetIds:achievementInfo.supportTargetIds||[]});
   attachV39HitStatusPopups(combatLog,triggered.logs.filter(log=>!log.reactionHit));
   for(const entry of combatLog)if(entry.guardProtectedIds?.length)window.appendV39ActivityLog?.([state.activePlayerId],'戦闘',entry.targetName+'が守護で攻撃を肩代わり', {targetId:entry.targetId,protectedIds:entry.guardProtectedIds});
   for(const log of triggered.logs){
@@ -166,7 +176,8 @@ function withSkillForcedMovement(state,patch,map,attacker,skillRow,combatLog,ach
     window.appendV39ActivityLog?.([state.activePlayerId],'スキル',formatV39SkillTriggerLog(log),log);
   }
   const followed=applyGeneratedWeaponFollowUp(triggered.state,attacker,skillRow,combatLog,achievementInfo.target);
-  const counterState=settleCombatSkillCounters(state,followed,attacker,skillRow,combatLog,achievementInfo);
+  const splitState=applyForcedSlimeSplits(followed,map,combatLog);
+  const counterState=settleCombatSkillCounters(state,splitState,attacker,skillRow,combatLog,achievementInfo);
   const recorded=recordV39CombatAchievements(state,counterState,attacker,
     [...combatLog,...(achievementInfo.wallEntries||[])],{...achievementInfo,skillRow});
   return {...patch,players:recorded.players,enemies:recorded.enemies,neutralVillages:recorded.neutralVillages,
@@ -610,19 +621,19 @@ function tilesWithin(data, origin, radius, {ignoreOcclusion=false}={}) {
   return found;
 }
 
-function usesContactRange(data,attacker,row) {
-  return typeof data?.canReachMeleeBody === "function"&&resolveAttackRawRange(row,attacker)<=0
+function usesContactRange(data,attacker,row,state) {
+  return typeof data?.canReachMeleeBody === "function"&&resolveAttackRawRange(row,attacker,state)<=0
     &&!isV39CastingMagic(row)&&!isV39SupportSkill(row,attacker);
 }
 
 function attackTargetFootprint(data,attacker,target,row,state) {
-  return usesContactRange(data,attacker,row)
+  return usesContactRange(data,attacker,row,state)
     ?getV39UnitFootprint(target,data,state)
     :getV39AttackFootprint(target,data,state);
 }
 
 function meleeBodyTargets(data,attacker,row,state) {
-  if(!data?.canReachMeleeBody||!usesContactRange(data,attacker,row))return [];
+  if(!data?.canReachMeleeBody||!usesContactRange(data,attacker,row,state))return [];
   const targets=[];
   for(const unit of combatRayUnits(state)){
     if(unit.id===attacker.id||unit.y!==attacker.y||number(unit.hp,unit.currentHp)<=0||!data.canReachMeleeBody(attacker,unit,state))continue;
@@ -807,7 +818,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   result.impact=ray.impact;
   result.ray=ray;
   result.origin=origin;
-  const contactRange=usesContactRange(data,attacker,skillRow);
+  const contactRange=usesContactRange(data,attacker,skillRow,state);
   result.footprintScale=unit=>v39FootprintAreaScale(unit,result,data,state,
     contactRange?getV39UnitFootprint(unit,data,state):undefined);
   if(!support)result.guardAssignments=resolveV39GuardAssignments(state,data,result,attacker,resolveAttackRange);
@@ -898,7 +909,7 @@ function previewAttackArea(target) {
   const unit = selectedUnit();
   if (!ctx || !unit) return false;
   attackSession.previewTarget = target;
-  if(attackSession.skillRow.検証分身===true){
+  if(attackSession.skillRow.検証分身===true||attackSession.shares){
     const key=coordKey(target.x,target.y);
     areaGraphics=drawTiles(new Map([[key,target]]),0x73e0ff,0.3,AREA_DEPTH,areaGraphics);
     return true;
@@ -996,6 +1007,7 @@ function unavailableAttackReason(skillName) {
   const unit = selectedUnit(faction);
   const row = resolveAttackRows(unit).find(item => text(item?.名前) === text(skillName));
   if (!unit || !row) return "攻撃するキャラクターと技を選択してください";
+  if(isV39SlimeSplit(row)&&!splitCountLimit(unit,row))return "分裂に必要なHPまたはSIZが不足しています";
   if (isV39UnitWaiting(unit, currentV39TurnNumber())) return "このターンは待機済みです";
   if (text(unit?.state) === "死亡" || number(unit?.hp, unit?.currentHp) <= 0) return "死亡したキャラクターは攻撃できません";
   const counterBlock = getV39SkillCounterBlock(unit,row);
@@ -1062,6 +1074,7 @@ function renderActionPanel() {
     const timing = unitRuntimeState(faction, unit, row, turnNumber);
     const releasing=timing.pending?.aimAfterCast&&timing.pending.skillName===name&&describeV39Cast(timing.pending,turnNumber).ready;
     const disabled = !row
+      || (isV39SlimeSplit(row)&&!splitCountLimit(unit,row))
       || (castAttackLocked&&!isV39SupportSkill(row,unit))
       || !!getV39ActionBlock(unit,turnNumber,'skill',row)
       || isV39UnitWaiting(unit, turnNumber)
@@ -1123,13 +1136,147 @@ function buildTestClonePreview(unit){
     level:unit.level,raceOnly:unit.raceOnly,unitType:'召喚ユニット',isNamed:false});
 }
 
-function testClonePlacementTiles(state,map,unit,preview){
+function bodyPlacementTiles(state,map,unit,preview,reserved=new Set()){
   const blocked=collectV39MovementOccupancy(state,[],map).stopBlocked;
   return resolveV39SummonPlacements(state,map,unit,preview).filter(anchor=>{
     const footprint=v39FootprintForSiz(anchor,preview.status?.SIZ,map);
     return isV39FootprintOnMap(footprint,map)&&footprint.every(point=>
-      !blocked.has(coordKey(point.x,point.y))&&canUnitEnterV39Tile(map,point.x,point.y,preview));
+      !blocked.has(coordKey(point.x,point.y))&&!reserved.has(coordKey(point.x,point.y))&&canUnitEnterV39Tile(map,point.x,point.y,preview));
   });
+}
+
+function splitPlacements(state,map,unit,plan,chosen){
+  const reserved=new Set();
+  for(let i=0;i<plan.parts.length;i++){
+    const preview={...unit,status:{...unit.status,SIZ:plan.parts[i].siz}};
+    const tiles=bodyPlacementTiles(state,map,unit,preview,reserved);
+    if(!chosen[i])return new Map(tiles.map(tile=>[coordKey(tile.x,tile.y),tile]));
+    const tile=tiles.find(p=>p.x===chosen[i].x&&p.y===chosen[i].y);
+    if(!tile)return null;
+    for(const p of v39FootprintForSiz(tile,preview.status.SIZ,map))reserved.add(coordKey(p.x,p.y));
+  }
+  return new Map();
+}
+
+function chooseSplitTile(state,map,unit,session){
+  const plan=planV39SlimeSplit(unit,session.skillRow,session.shares);
+  const tiles=plan&&splitPlacements(state,map,unit,plan,session.chosen);
+  if(!tiles?.size){
+    cancelAttack('split-no-space');
+    showToast('分裂体を配置できる隣接マスがありません');
+    return false;
+  }
+  attackSession={...session,rangeTiles:tiles};
+  rangeGraphics=drawTiles(tiles,0xf3d84a,0.20,RANGE_DEPTH,rangeGraphics);
+  setBanner('分裂体の配置先を選択（'+(session.chosen.length+1)+' / '+session.shares.length+'）');
+  return true;
+}
+
+function commitSplit(state,player,unit,map,session){
+  const {skillRow:row,shares,chosen=[]}=session;
+  const faction=player.factionState;
+  const plan=planV39SlimeSplit(unit,row,shares);
+  const reserve=window.splitReserveWorld;
+  if(!plan||player.id!==state.activePlayerId||state.timeline.phase!=='player'||
+    !resolveAttackRows(unit).some(skill=>skill.名前===row.名前&&skill.効果===row.効果)||
+    !canPreviewAttack(faction,unit,row,state)||(!reserve&&(chosen.length!==shares.length||
+      !splitPlacements(state,map,unit,plan,chosen))))return false;
+  const apCost=resolveAttackApCost(row,unit);
+  const next=buildSplitFaction(state,player,unit,plan,chosen,row,apCost);
+  window.setV39GameState({players:state.players.map(owner=>owner===player?{...owner,factionState:next}:owner)},{reason:'slime-split'});
+  reportSlimeAction(unit,row,apCost,unit.name+'：'+row.名前+' × '+shares.length+' / AP-'+apCost);
+  return true;
+}
+
+function reportSlimeAction(unit,row,apCost,summary){
+  window.dispatchEvent(new CustomEvent('v39:combat-log',{detail:{summary,attackerId:unit.id,skillName:row.名前,apCost,entries:[]}}));
+  showToast(summary);
+}
+
+function buildSplitFaction(state,player,unit,plan,chosen,row,apCost){
+  const faction=player.factionState,turn=currentV39TurnNumber(state),reserve=window.splitReserveWorld;
+  let serial=number(faction.summonSerial);
+  const ids=plan.parts.map(()=>{
+    let id;
+    do{id='split-'+player.id+'-'+(++serial);}while(faction.units.some(member=>member.id===id));
+    return id;
+  });
+  const {parent,children}=createV39SplitBodies(unit,plan,ids,turn);
+  const ap=currentAp(unit)-apCost;
+  const units=faction.units.map(member=>member.id===unit.id?
+    {...parent,ap,currentAp:ap,actionPoint:ap,lastCombatTurn:turn,
+      ...(apCost?{lastActionTurn:turn,lastUsedAttack:row.名前}:{})}:member);
+  for(const [i,child] of children.entries()){
+    const {x,y}=reserve?{x:-1,y:0}:chosen[i];
+    units.push({...applyV39DerivedCharacterData(child),x,y,position:[x,y],worldId:reserve||state.activeWorldId||'surface',lastCombatTurn:turn});
+  }
+  const squads=(faction.squads||[]).map(squad=>squad.id==='solo'?{...squad,unitIds:[...squad.unitIds,...ids]}:squad);
+  const runtime=apCost?replaceV39CastOnAction(faction.combatRuntime,unit.id):faction.combatRuntime??{};
+  const cooldownsByUnitId={...runtime.cooldownsByUnitId};
+  for(const id of [unit.id,...ids])cooldownsByUnitId[id]={...runtime.cooldownsByUnitId?.[unit.id],
+    ...(apCost?{[row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}:{})};
+  const combatRuntime={...runtime,cooldownsByUnitId};
+  return {...faction,units,squads,combatRuntime,summonSerial:serial};
+}
+
+function applyForcedSlimeSplits(state,map,entries){
+  const cutting=new Map();
+  for(const entry of entries){
+    if(entry.friendly||entry.forcedMovementCollision||entry.detail?.damageType!=='切断')continue;
+    const loss=Number(entry.beforeHp)-Number(entry.afterHp);
+    if(loss>0)cutting.set(entry.targetId,(cutting.get(entry.targetId)||0)+loss);
+  }
+  for(const [id,damage] of cutting){
+    const player=state.players.find(owner=>owner.factionState.units.some(unit=>unit.id===id));
+    const unit=player?.factionState.units.find(member=>member.id===id);
+    if(!unit||unit.state==='死亡'||damage<unit.maxHp*V39_FORCED_SPLIT_DAMAGE_RATE)continue;
+    const adjusted=resolveV39CurrentUnitAbilities(unit,{state,mapData:map});
+    const passive=[...getV39PassiveRows(adjusted),...getV39UnitTestSkillRows(unit)]
+      .find(row=>row.行動==='P'&&row.効果===V39_FORCED_SPLIT_EFFECT);
+    if(!passive)continue;
+    const plan=planV39SlimeSplit(unit,{効果:'分裂'},[Math.floor(number(unit.hp,unit.currentHp)/2)]);
+    if(!plan)continue;
+    const preview={...unit,status:{...unit.status,SIZ:plan.parts[0].siz}};
+    const tile=window.splitReserveWorld?null:bodyPlacementTiles(state,map,unit,preview)[0];
+    if(!tile&&!window.splitReserveWorld)continue;
+    const next=buildSplitFaction(state,player,unit,plan,tile?[tile]:[],passive,0);
+    state={...state,players:state.players.map(owner=>owner===player?{...owner,factionState:next}:owner)};
+    queueMicrotask(()=>reportSlimeAction(unit,passive,0,unit.name+'は切断を受けて分裂した'));
+  }
+  return state;
+}
+
+function fusionTargets(state,map,unit,row){
+  const faction=state.players.find(owner=>owner.factionState.units.some(member=>member.id===unit.id))?.factionState;
+  return (faction?.units??[]).filter(target=>canV39Reabsorb(unit,target)&&
+    (window.splitReserveWorld?target.worldId===window.splitReserveWorld:
+      target.worldId===unit.worldId&&getV39UnitFootprintDistance(unit,target,map,state)<=slimeFusionRange(row)));
+}
+
+function commitSlimeFusion(state,player,unit,map,target,session){
+  const row=session.skillRow,faction=player.factionState;
+  if(!canPreviewAttack(faction,unit,row,state))return false;
+  const candidate=fusionTargets(state,map,unit,row).find(member=>window.splitReserveWorld?
+    member.id===session.targetUnitId:v39UnitOccupiesTile(member,target,map,state));
+  if(!candidate)return false;
+  const merged=reabsorbV39SplitBody(unit,candidate);
+  const footprint=getV39UnitFootprint(merged,map,state);
+  const occupied=collectV39MovementOccupancy(state,[unit.id,candidate.id],map).stopBlocked;
+  if(!isV39FootprintOnMap(footprint,map)||footprint.some(point=>occupied.has(coordKey(point.x,point.y))||
+    !canUnitEnterV39Tile(map,point.x,point.y,merged)))return false;
+  const turn=currentV39TurnNumber(state),apCost=resolveAttackApCost(row,unit),ap=currentAp(unit)-apCost;
+  const survivor=applyV39DerivedCharacterData({...merged,ap,currentAp:ap,actionPoint:ap,
+    lastActionTurn:turn,lastCombatTurn:turn,lastUsedAttack:row.名前});
+  const runtime=replaceV39CastOnAction(replaceV39CastOnAction(faction.combatRuntime,unit.id),candidate.id);
+  const cooldownsByUnitId={...runtime.cooldownsByUnitId,[unit.id]:{...runtime.cooldownsByUnitId?.[unit.id],
+    [row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}};
+  delete cooldownsByUnitId[candidate.id];
+  const next={...faction,combatRuntime:{...runtime,cooldownsByUnitId},
+    units:faction.units.filter(member=>member!==candidate).map(member=>member.id===unit.id?survivor:member),
+    squads:(faction.squads??[]).map(squad=>({...squad,unitIds:squad.unitIds.filter(id=>id!==candidate.id)}))};
+  window.setV39GameState({players:state.players.map(owner=>owner===player?{...owner,factionState:next}:owner)},{reason:'slime-fusion'});
+  reportSlimeAction(unit,row,apCost,unit.name+'：'+row.名前+' / '+candidate.name+' / AP-'+apCost);
+  return true;
 }
 
 function generateTestClone(state,player,unit,row,map,target){
@@ -1150,7 +1297,7 @@ function generateTestClone(state,player,unit,row,map,target){
   while(faction.units.some(member=>member.id===`test-clone-${unit.id}-${serial}`))serial++;
   const id=`test-clone-${unit.id}-${serial}`;
   const preview=buildTestClonePreview(unit);
-  const tile=testClonePlacementTiles(state,map,unit,preview).find(point=>point.x===target.x&&point.y===target.y);
+  const tile=bodyPlacementTiles(state,map,unit,preview).find(point=>point.x===target.x&&point.y===target.y);
   if(!tile){showToast('このマスには分身を配置できません');return false;}
   const baseBodyType=resolveV39BodyType(effect[1])??terrainAdjusted(unit).bodyType;
   const clone={...preview,id,testOnly:true,baseBodyType,status:{...preview.status,HP:hp},hp,currentHp:hp,maxHp:hp,
@@ -1269,23 +1416,40 @@ function startAttack() {
   if(!releaseCast&&isV39CastingMagic(skillRow)&&castDurationTurns(skillRow)>0){
     return queueCombatCast({unitId:text(unit.id),skillName:text(skillRow.名前),skillRow},unit,state.players.find(p=>p.id===state.activePlayerId),state);
   }
+  if(isV39SlimeSplit(skillRow)){
+    if(!splitCountLimit(unit,skillRow)){showToast('分裂に必要なHPまたはSIZが不足しています');return false;}
+    const places=bodyPlacementTiles(state,ctx.data,unit,{...unit,status:{...unit.status,SIZ:V39_SIZ_STATUS_BALANCE.minimumSiz}}).length;
+    if(!places){showToast('分裂体を置ける隣接マスがありません');return false;}
+    return openV39SplitDialog(unit,skillRow,{places,confirm(shares){
+      const latest=window.getV39GameState({includeWorlds:false});
+      const current=selectedUnit();
+      if(current?.id!==unit.id||latest.activePlayerId!==state.activePlayerId||
+        latest.timeline.turnNumber!==state.timeline.turnNumber||latest.activeWorldId!==state.activeWorldId)return;
+      chooseSplitTile(latest,ctx.data,current,{playerId:state.activePlayerId,worldId:state.activeWorldId,
+        turnNumber:state.timeline.turnNumber,unitId:unit.id,skillName:skillRow.名前,skillRow,range:1,shares,chosen:[]});
+      renderActionPanel();
+    }});
+  }
   const testClone=skillRow.検証分身===true;
-  const range = testClone?1:resolveAttackRange(skillRow, unit, ctx.data,state);
+  const fusion=isV39SlimeFusion(skillRow);
+  const range = fusion?slimeFusionRange(skillRow):testClone?1:resolveAttackRange(skillRow,unit,ctx.data,state);
   const rangeTiles = testClone
-    ?new Map(testClonePlacementTiles(state,ctx.data,unit,buildTestClonePreview(unit)).map(tile=>[coordKey(tile.x,tile.y),tile]))
-    :attackRangeTiles(ctx.data,unit,skillRow,state);
+    ?new Map(bodyPlacementTiles(state,ctx.data,unit,buildTestClonePreview(unit)).map(tile=>[coordKey(tile.x,tile.y),tile]))
+    :fusion?targetableTiles(ctx.data,unit,skillRow,state):attackRangeTiles(ctx.data,unit,skillRow,state);
+  if(fusion&&!rangeTiles.size){showToast('範囲内に融合できる分裂体がいません');return false;}
   if(testClone&&!rangeTiles.size){showToast('分身を置ける隣のマスがありません');return false;}
   if (!canTargetOwnTile(skillRow,unit,ctx.data))for(const tile of getV39UnitFootprint(unit,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
   const support=isV39SupportSkill(skillRow,unit)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
   for (const tile of rangeTiles.values()) tile.rangeScale=support ? 1 : resolveAttackRangeScale(skillRow,unit,tile.distance,ctx.data,state);
   attackSession = { playerId:state.activePlayerId,worldId:state.activeWorldId,turnNumber:state.timeline.turnNumber,
     unitId:text(unit.id), skillName:text(skillRow.名前), skillRow, range, rangeTiles,releaseCast };
-  if(isV39SelfTargetSkill(skillRow)){
+  if(!fusion&&isV39SelfTargetSkill(skillRow)){
     attackSession.confirmedTarget={x:unit.x,y:unit.y};
     return executeAttack({x:unit.x,y:unit.y});
   }
   rangeGraphics = drawTiles(rangeTiles, 0xf3d84a, 0.20, RANGE_DEPTH, rangeGraphics);
   if(testClone){setBanner('黄色のマスから分身の配置先を選択');return true;}
+  if(fusion){setBanner('黄色のマスから融合する分裂体を選択');return true;}
   setBanner(`${text(skillRow.名前)}：黄色が射程、対象位置を選択`);
   if ((resolveV39DefenseKind(skillRow) || isV39SustainedTornado(skillRow)) && ["辺", "三角形"].includes(skillRow.範囲)) {
     const button = document.createElement("button");
@@ -1361,6 +1525,20 @@ function executeAttack(target) {
   if (!session.rangeTiles.has(coordKey(target.x, target.y))) {
     showToast("射程外です");
     return false;
+  }
+  if(isV39SlimeFusion(session.skillRow)){
+    const success=performAttack(target,session);
+    if(success)cancelAttack('slime-fusion');
+    else showToast('融合対象と融合後の空きマスを確認してください');
+    return success;
+  }
+  if(session.shares){
+    const next={...session,chosen:[...session.chosen,{x:target.x,y:target.y}]};
+    if(next.chosen.length<next.shares.length)return chooseSplitTile(state,activeRuntime().data,attacker,next);
+    const created=performAttack(target,next);
+    cancelAttack('split-complete');
+    if(!created)showToast('分裂条件または配置先を確認してください');
+    return created;
   }
   if(session.skillRow.検証分身===true){
     const created=performAttack(target,session);
@@ -1738,6 +1916,7 @@ function performAttack(target, session = attackSession, options = {}) {
   }
   if(!hasV39SkillWeapon(attacker,session.skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',session.skillRow))return false;
   if(isAttackBlockedByCast(state,attacker,session.skillRow))return false;
+  if(!isV39SlimeFusion(session.skillRow)&&isV39ExplicitSelfTarget(session.skillRow))target={x:attacker.x,y:attacker.y};
   const targetKey = coordKey(target.x, target.y);
   if (!options.isCounter && unitRuntimeState(player.factionState, attacker, session.skillRow).cooldownRemainingTurns > 0) {
     showToast("使用済み、またはCT中のスキルです");
@@ -1745,6 +1924,8 @@ function performAttack(target, session = attackSession, options = {}) {
   }
   if (isV39WeaponGeneration(session.skillRow)) return generateWeapon(state,player,attacker,session.skillRow,"");
   if(session.skillRow.検証分身===true)return generateTestClone(state,player,attacker,session.skillRow,ctx.data,target);
+  if(isV39SlimeSplit(session.skillRow))return commitSplit(state,player,attacker,ctx.data,session);
+  if(isV39SlimeFusion(session.skillRow))return commitSlimeFusion(state,player,attacker,ctx.data,target,session);
   const rangeTiles = session.rangeTiles instanceof Map
     ? session.rangeTiles
     : attackRangeTiles(ctx.data,attacker,session.skillRow,state);
@@ -1753,6 +1934,10 @@ function performAttack(target, session = attackSession, options = {}) {
   const transformSpec = resolveV39TileTransformEffect(session.skillRow, TERRAIN_DATA_ROWS);
   const supportSkill = isV39SupportSkill(session.skillRow, adjustedAttacker);
   const defenseKind = resolveV39DefenseKind(session.skillRow);
+  if(isV39ExplicitSelfTarget(session.skillRow)&&!supportSkill&&!transformSpec&&!revivalSpec&&!isV39SustainedTornado(session.skillRow)&&resolveAreaType(session.skillRow)==='single'){
+    showToast(`${session.skillRow.名前}の自身への効果は未対応です。`);
+    return false;
+  }
   if (!canTargetOwnTile(session.skillRow,attacker,ctx.data))for(const tile of getV39UnitFootprint(attacker,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
   if (!rangeTiles.has(targetKey)) {
     showToast("射程外です");
@@ -1812,7 +1997,8 @@ function performAttack(target, session = attackSession, options = {}) {
     return cell&&cell.hp<cell.maxHp;
   });
   const supportTargets = supportSkill&&!forestRestoration
-    ? player.factionState.units.filter(unit => isV39UnitInWorld(unit,state.activeWorldId) && number(unit?.hp, unit?.currentHp) > 0 && areaScale.footprintScale(unit)!==undefined)
+    ? player.factionState.units.filter(unit => (!isV39ExplicitSelfTarget(session.skillRow)||unit.id===attacker.id)
+      && isV39UnitInWorld(unit,state.activeWorldId) && number(unit?.hp, unit?.currentHp) > 0 && areaScale.footprintScale(unit)!==undefined)
     : [];
   if (supportSkill && !supportTargets.length && !forestRestorationTarget && !["壁", "結界"].includes(defenseKind)) {
     showToast(forestRestoration?"対象位置に回復可能な森がありません":"対象位置に生存中の味方がいません");
@@ -1952,16 +2138,17 @@ function performAttack(target, session = attackSession, options = {}) {
   };
   const activeEffectsByUnitId = { ...(runtime.activeEffectsByUnitId || {}) };
   const activeDurationTurns = effectDurationTurns(session.skillRow);
-  const timedModifiers = resolveSkillTimedModifiers(session.skillRow);
+  const timedModifiers = resolveSkillTimedModifiers(session.skillRow,adjustedAttacker);
+  const bodyEnhancement=isBodyEnhancement(session.skillRow);
   const healing = hasV39SkillEffect(session.skillRow,'状態解除')?0:resolveSkillHealing(session.skillRow, adjustedAttacker);
   const grantedGuard = hasV39SkillEffect(session.skillRow,'守護')?0:resolveSkillGuard(session.skillRow, adjustedAttacker, { isCounter:!!options.isCounter });
   const supportTargetIds = new Set(supportTargets.map(unit => text(unit.id)));
-  if (supportSkill && activeDurationTurns > 0 && (Object.keys(timedModifiers).length || isV39TimedWeaponEnhancement(session.skillRow) || transformation)) for (const unitId of supportTargetIds) {
+  if (supportSkill && activeDurationTurns > 0 && (bodyEnhancement || Object.keys(timedModifiers).length || isV39TimedWeaponEnhancement(session.skillRow) || transformation)) for (const unitId of supportTargetIds) {
     const active = Array.isArray(activeEffectsByUnitId[unitId]) ? activeEffectsByUnitId[unitId] : [];
     const targetUnit=player.factionState.units.find(unit=>text(unit.id)===unitId);
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
     const baseMaxHp=number(previousTransformation?.baseMaxHp,targetUnit?.maxHp);
-    const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:Number(adjustedAttacker?.status?.HP)||0}:{}) };
+    const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:Number(adjustedAttacker?.status?.HP)||0}:{}) };
     if(transformation?.bodyType)nextEffect.bodyType=transformation.bodyType;
     activeEffectsByUnitId[unitId] = transformation?replaceV39TransformationEffect(active,nextEffect):[...active.filter(effect=>text(effect?.skillName)!==nextEffect.skillName),nextEffect];
   }
@@ -2371,7 +2558,8 @@ function runNeutralVillageDefenseTurn() {
       const safe=![...(initial.enemies||[]),...v39VillageHostilePlayerUnits(initial,village)].some(enemy=>Number(enemy.hp??enemy.currentHp)>0&&getHexDistance(enemy,village)<=npcDefense.villageDefenseRadius);
       const hp=safe&&getHexDistance(original,village)<=1&&Number(original.lastCombatTurn||0)<turn-1
         ?Math.min(Number(original.maxHp),Number(original.hp??original.currentHp)+Math.max(1,Math.floor(Number(original.maxHp)*npcDefense.safeRecoveryRate))):Number(original.hp??original.currentHp);
-      const restored=applyV39ControlTurnAp({...original,ap:resolveV39MaxAp(original,100)},turn,{restored:true});
+      const turnAp=applyV39RestraintApPenalty(original,resolveV39MaxAp(original,100));
+      const restored=applyV39ControlTurnAp({...original,ap:turnAp},turn,{restored:true});
       const standing=standUpV39Unit(restored,turn);
       const ap=standing.ap;
       patchGuard({ap,currentAp:ap,actionPoint:ap,knockedDown:standing.knockedDown,lastDefenseTurn:turn,hp,currentHp:hp});
@@ -2522,7 +2710,7 @@ function resolvePendingActions(turnNumber = currentV39TurnNumber()) {
   }
 }
 
-function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skillRow, apPaid = false } = {}) {
+function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skillRow, apPaid = false, shares, chosen } = {}) {
     const state = window.getV39GameState?.({ includeWorlds:false });
     const targetUnit = state?.players?.flatMap(player => player?.factionState?.units || [])
       .find(unit => text(unit?.id) === text(targetUnitId))
@@ -2530,7 +2718,7 @@ function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skil
       || neutralVillageGuards(state).find(unit=>text(unit.id)===text(targetUnitId));
     const owner=state?.players.find(p=>p.id===playerId),caster=owner?.factionState?.units?.find(u=>u.id===attackerId),pending=owner?.factionState?.combatRuntime?.pendingActionsByUnitId?.[attackerId];
     const map=activeRuntime()?.data;
-    const targetAtFootprint=map&&caster&&targetUnit&&skillRow
+    const targetAtFootprint=map&&caster&&targetUnit&&skillRow&&!isV39SlimeFusion(skillRow)
       ? attackTargetTile(map,caster,targetUnit,pending?.skillRow||skillRow,state) : null;
     const point = targetAtFootprint || (target && Number.isFinite(Number(target.x)) && Number.isFinite(Number(target.y))
       ? target
@@ -2550,7 +2738,7 @@ function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skil
       playerId:text(playerId),
       unitId:text(attackerId),
       skillName:text(skillRow?.名前),
-      skillRow
+      skillRow,shares,chosen,targetUnitId
     }, { apPaid });
   }
 
@@ -2713,7 +2901,16 @@ window.addEventListener("v39:tile-selected", (event) => {
 }
 
 function targetableTiles(map,unit,row,state) {
+  if(isV39SlimeFusion(row)){
+    const targets=fusionTargets(state,map,unit,row);
+    const tiles=window.splitReserveWorld?(targets.length?[unit]:[]):targets.flatMap(target=>getV39UnitFootprint(target,map,state));
+    return new Map(tiles.map(tile=>[coordKey(tile.x,tile.y),tile]));
+  }
   const tiles=attackRangeTiles(map,unit,row,state);
+  if(isV39ExplicitSelfTarget(row)){
+    const key=coordKey(unit.x,unit.y);
+    return tiles.has(key)?new Map([[key,tiles.get(key)]]):new Map();
+  }
   if(!canTargetOwnTile(row,unit,map))for(const tile of getV39UnitFootprint(unit,map,state))tiles.delete(coordKey(tile.x,tile.y));
   return tiles;
 }
@@ -2727,7 +2924,7 @@ function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
     && (!isV39SustainedSkill(row)||number(unit.hp,unit.currentHp)>number(row.HP消費));
 }
 
-return {install,executeFactionAttack,targetableTiles,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,
+return {install,executeFactionAttack,targetableTiles,fusionTargets,applyForcedSlimeSplits,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,
   performEnemyAttack,performAttack,performNeutralVillageGuardAttack,startAttack,runNeutralVillageDefenseTurn,buildAreaScaleMap};
 }
 

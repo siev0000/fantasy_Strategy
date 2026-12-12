@@ -97,6 +97,11 @@
     :is(.squad-card,.v39-unit-tile) .v39-card-vital.ap .v39-card-vital-fill{
       background:linear-gradient(90deg,#247dc2,#72caff)!important;
     }
+    .v39-card-sustain-fill{
+      position:absolute;inset:0 0 0 auto;z-index:1;pointer-events:none;
+      background:linear-gradient(#f6c267,#a35520);border-radius:inherit;
+    }
+    .v39-card-sustain-fill.overlapping{top:auto;height:40%;min-height:1px}
     .v39-card-defense-fill{
       position:absolute;left:0;bottom:0;height:2px;z-index:3;
       pointer-events:none;
@@ -271,6 +276,49 @@
   line-height:1.2;
 }
 .v39-unit-tile-meta,.v39-unit-tile-status { font-size:var(--font-compact,12px); color:#b5c8cb; }
+/* 外側の選択枠に埋め込む横並びのカード。枠と余白は親に任せる。 */
+.v39-unit-tile.v39-unit-tile-inline {
+  grid-template-columns:min(72px,45%) minmax(0,1fr); grid-template-rows:auto auto;
+  align-content:center; column-gap:6px; padding:0; border:0; background:none; text-align:left;
+}
+.v39-unit-tile-inline .v39-card-portrait {
+  grid-column:1; grid-row:1/3; align-self:center; width:100%; padding:0; background:none;
+}
+.v39-unit-tile-inline .v39-card-portrait-image { background-color:transparent; }
+.v39-unit-tile-inline .v39-unit-tile-meta { grid-column:2; grid-row:1; align-self:end; }
+.v39-unit-tile-inline .v39-unit-tile-name {
+  grid-column:2; grid-row:2; align-self:start; white-space:normal; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
 .v39-unit-tile.dead .v39-card-portrait-image { filter:grayscale(1) brightness(.45); }
+.v39-unit-tile.dead .v39-card-portrait::after {
+  content:"☠\FE0E";
+  position:absolute;right:1px;bottom:1px;z-index:1;pointer-events:none;
+  display:grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;
+  background:#100d10ed;color:#fff;line-height:1;font-size:18px;
+}
 .v39-unit-tile-fallback { display:grid; place-items:center; font-size:2rem; }
 .v39-unit-tile-fallback img { width:100%; height:100%; object-fit:contain; }
+
+/* Shared compact picker for the roster, party replacements and fusion materials. */
+.v39-unit-icon-grid {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:max-content;
+  align-content:start;gap:4px;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:3px;
+}
+.v39-unit-icon-grid > .v39-unit-icon-empty { grid-column:1/-1; }
+.v39-unit-icon-grid > button.v39-unit-icon-card {
+  padding:2px;aspect-ratio:1;min-height:0;align-content:stretch;
+  border:1px solid #45626e;background:#11252f;cursor:pointer;
+}
+.v39-unit-icon-grid > button.v39-unit-icon-card.selected {
+  border-color:var(--v39-selection-accent,#9ce8f1);background:#1a3b44;
+}
+.v39-unit-icon-grid > button.v39-unit-icon-card .v39-card-portrait { width:100%;padding:0;background:none; }
+.v39-unit-icon-card .v39-card-portrait-level { top:0;left:0; }
+.v39-unit-icon-card.unavailable .v39-card-portrait-image { filter:grayscale(1) brightness(.45); }
+.v39-unit-party-mark {
+  position:absolute;top:2px;right:2px;display:grid;place-items:center;pointer-events:none;
+  width:1.6em;height:1.6em;font-size:var(--font-compact,12px);line-height:1;
+  background:#0b171ce6;border-radius:4px;
+}

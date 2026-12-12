@@ -26,7 +26,7 @@ const defaultSounds = {
   }
 };
 
-const seLabels = {"se-confirm.mp3":"決定音","se-cancel.mp3":"戻る音","se-open.mp3":"開く音","se-change.mp3":"切り替え音","se-damage.wav":"ダメージ音","se-gacha-reveal.wav":"ガチャ通常音","se-gacha-rare.wav":"ガチャ大当たり音"};
+const seLabels = {"se-confirm.mp3":"決定音","se-cancel.mp3":"戻る音","se-open.mp3":"開く音","se-change.mp3":"切り替え音","se-damage.wav":"ダメージ音","se-gacha-reveal.wav":"召喚通常音","se-gacha-rare.wav":"召喚大当たり音"};
 const audioCatalog = Object.fromEntries(Object.entries(audioFiles).map(([kind, files]) => [
   kind, files.map(id => ({
     id, src:buildAudioPath(kind,id),

@@ -3,6 +3,7 @@ import {dispatchV39CombatPopupChanges} from '../../lib/v39-combat-popup-rules.js
 import {normalizeV39OperationTimeline} from '../../lib/v39-operation-phases.js';
 import {selectV39InitialRace} from '../../lib/v39-initial-spacing.js';
 import { applyV39DerivedCharacterData } from "../unit/v39-character-derived-rules.js";
+import {recoverV39SplitSize} from '../../lib/v39-slime-split.js';
 import {normalizeV39SpatialUnitWorlds,normalizeV39SavedWorldUnitIds} from '../../lib/v39-spatial-unit-worlds.js';
 import {reconcileV39Casting} from '../../lib/v39-casting-rules.js';
 import {raceData} from '../../lib/game-data-registry.js';
@@ -442,8 +443,12 @@ function setState(patch = {}, options = {}) {
     if(options.reason!=='save-loaded')for(const player of next.players){
       const previous=state.players.find(p=>p.id===player.id)?.factionState?.units||[];
       for(const unit of player.factionState.units){
-        if(!unit.pendingTeleport)continue;
+        if(!unit.pendingTeleport&&!unit.splitBody?.recovery)continue;
         const before=previous.find(u=>u.id===unit.id);
+        if(unit.splitBody?.recovery){
+          const recovered=recoverV39SplitSize(unit,before);
+          if(recovered!==unit)Object.assign(unit,recovered,{splitBody:recovered.splitBody});
+        }
         if(before?.pendingTeleport&&Number(unit.hp??unit.currentHp)<Number(before.hp??before.currentHp))unit.pendingTeleport={...unit.pendingTeleport,interrupted:true};
       }
     }

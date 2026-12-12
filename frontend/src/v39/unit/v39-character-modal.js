@@ -1,4 +1,5 @@
-import {abilityGauges} from "../ui/v39-gacha-comparison.js";
+import {renderV39GachaUnitDetail} from "./v39-gacha-unit-detail.js";
+import "../ui/v39-gacha-comparison.css";
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {getV39OfferingPopulationSources,inspectV39SpecialVillageReincarnation,resolveV39SpecialVillage} from '../../lib/v39-special-villages.js';
 import {isV39VillageContactUnit} from '../../lib/v39-village-contacts.js';
@@ -136,13 +137,12 @@ function rowsForTab(current) {
 
 function statusPanel(unit) {
   const stored=storageOf(unit);
-  return `<div class="squad-detail-tab-panel v39-char-detail-scroll">${renderV39UnitAbility(unit, {statusMarkup:rosterView?abilityGauges(unit):undefined,mapData:stored||rosterView?null:window.__v39FieldRuntime?.mapData,state:rosterView?null:undefined,interactive:!stored&&!rosterView})}</div>`;
+  return `<div class="squad-detail-tab-panel v39-char-detail-scroll">${renderV39UnitAbility(unit, {mapData:stored?null:window.__v39FieldRuntime?.mapData,interactive:!stored})}</div>`;
 }
 function skillsPanel(unit) {
-  return `<div class="squad-detail-tab-panel v39-char-detail-scroll"><div class="technique-list v39-char-technique-list">${renderV39UnitSkills(unit, {mapData:storageOf(unit)||rosterView?null:window.__v39FieldRuntime?.mapData,state:rosterView?null:undefined,expandedName:rosterView?.skillName??expandedSkillName})}</div></div>`;
+  return `<div class="squad-detail-tab-panel v39-char-detail-scroll"><div class="technique-list v39-char-technique-list">${renderV39UnitSkills(unit, {mapData:storageOf(unit)?null:window.__v39FieldRuntime?.mapData,expandedName:expandedSkillName})}</div></div>`;
 }
 function equipmentPanel(unit) {
-  if(rosterView)return `<div class="squad-detail-tab-panel v39-char-detail-scroll">${rosterView.equip?`<button data-roster-equip ${isDead(unit)?"disabled":""}>装備変更</button>`:""}${renderV39UnitEquipment(unit)}</div>`;
   if(storageOf(unit))return `<div class="squad-detail-tab-panel v39-char-detail-scroll"><p class="v39-char-note">保管中は閲覧のみです。変更する場合は施設から取り出してください。</p>${renderV39UnitEquipment(unit)}</div>`;
   const fixed = isDead(unit) || !EQUIPMENT_SLOT_KEYS.some(slot=>canV39ChangeUnitEquipmentSlot(unit,slot));
   return `<div class="squad-detail-tab-panel v39-char-detail-scroll">
@@ -211,17 +211,14 @@ function growthPanel(unit) {
 }
 
 function detailTabs(unit) {
-  const tabs = [["status", "能力"], ["skills", "スキル"], ["equipment", "装備"], ["growth", "成長"]];
-  if(!rosterView)tabs.push(['achievements','実績']);
-  const coordination=rosterView||activeTab==='corpse'||activeTab==='dead'||storageOf(unit)?'':renderV39SquadCoordination(unit,faction());
+  const tabs = [["status", "能力"], ["skills", "スキル"], ["equipment", "装備"], ["growth", "成長"], ["achievements","実績"]];
+  const coordination=activeTab==='corpse'||activeTab==='dead'||storageOf(unit)?'':renderV39SquadCoordination(unit,faction());
   if(coordination)tabs.splice(1,0,['basic','基本']);
-  const requested=rosterView?.tab??detailTab;
-  const active=tabs.some(([key])=>key===requested)?requested:'status';
+  const active=tabs.some(([key])=>key===detailTab)?detailTab:'status';
   const panel = active === "skills" ? skillsPanel(unit)
     : active === "basic" ? `<div class="v39-char-detail-scroll">${coordination}</div>`
     : active === "equipment" ? equipmentPanel(unit)
-    : active === "growth" ? rosterView
-      ? `<div class="squad-detail-tab-panel v39-char-detail-scroll">${renderV39UnitGrowth(unit)}</div>` : growthPanel(unit)
+    : active === "growth" ? growthPanel(unit)
     : active === "achievements" ? `<div class="squad-detail-tab-panel v39-char-detail-scroll">${renderV39UnitAchievements(unit)}</div>`
     : statusPanel(unit);
   return `${renderV39DetailTabs(tabs, active, "data-v39-character-detail-tab")}
@@ -232,13 +229,11 @@ function unitDetail(unit,current=faction()) {
   const remainingTurns = remainingV39Turns(unit?.deadExpireTurn, currentV39TurnNumber());
   return `<div class="detail-pane squad-detail-pane v39-char-unit-detail">
     <div class="v39-char-unit-head">
-      ${rosterView
-        ? renderV39UnitCard(unit,{interactive:false,portrait:true,snapshot:true,collapseUnselected:false,position:""})
-        : `<div class="squad-detail-minihead v39-char-unit-meta">${renderV39UnitHeading(unit)}</div>`}
-      ${!rosterView&&activeTab === "corpse" ? `<p>消滅まで ${remainingTurns}ターン / 座標 (${number(unit.x)}, ${number(unit.y)})</p>` : ""}
-      ${!rosterView&&activeTab === "dead"&&!storageOf(unit) ? `<p>回収: ${new Date(number(unit?.reserveEntry?.storedAtMs, Date.now())).toLocaleTimeString("ja-JP")}</p>` : ""}
+      <div class="squad-detail-minihead v39-char-unit-meta">${renderV39UnitHeading(unit)}</div>
+      ${activeTab === "corpse" ? `<p>消滅まで ${remainingTurns}ターン / 座標 (${number(unit.x)}, ${number(unit.y)})</p>` : ""}
+      ${activeTab === "dead"&&!storageOf(unit) ? `<p>回収: ${new Date(number(unit?.reserveEntry?.storedAtMs, Date.now())).toLocaleTimeString("ja-JP")}</p>` : ""}
       ${storageOf(unit)?`<p class="v39-char-storage-location">${escapeHtml(storageLabel(unit))}${isDead(unit)?' / 遺体保管・消滅停止':' / 施設格納中'}</p>`:''}
-      ${!rosterView&&!isDead(unit)&&activeTab!=='dead'?renderV39AnimalArmyControls(unit):''}
+      ${!isDead(unit)&&activeTab!=='dead'?renderV39AnimalArmyControls(unit):''}
     </div>
     ${detailTabs(unit)}
   </div>`;
@@ -277,8 +272,8 @@ function renderRoster(body) {
          ${select("star","レア度",[...new Set(units.map(u=>String(u.gachaRarity??"合体")))].map(v=>[v,v==="合体"?v:"★"+v]))}
          ${select("life","生存状態",[["alive","生存"],["dead","戦闘不能"]])}${select("state","編成状態",[["party","編成中"],["bench","未編成"]])}
          <button type="reset">解除</button></details><output></output></form>
-         <div class="list-pane" data-v39-list-pane aria-label="所持ユニット一覧"></div></section>`,
-      '<div class="v39-roster-detail-host" data-v39-detail-pane aria-label="ユニット詳細"></div>',
+         <div class="v39-unit-icon-grid" role="group" data-v39-list-pane aria-label="所持ユニット一覧"></div></section>`,
+      '<div class="v39-roster-detail-host v39-party-detail squad-detail-pane" data-v39-detail-pane aria-label="ユニット詳細"></div>',
       {className:"v39-roster-layout"}));
     const form=body.querySelector(".v39-roster-filters");
     form.onsubmit=e=>e.preventDefault();
@@ -307,23 +302,15 @@ function renderRoster(body) {
   const list=layout.querySelector("[data-v39-list-pane]");
   const host=layout.querySelector("[data-v39-detail-pane]");
   const entries=visible.map(unit=>[`roster:${unit.id}`,renderV39UnitCard(unit,{
-    character:true,portrait:true,snapshot:true,selected:unit===selected,collapseUnselected:false,
-    dead:isDead(unit),
-    position:[
-      unit.gachaRarity==null?"合体":`★${unit.gachaRarity}`,
-      party.includes(unit.id)?"編成中":"未編成",
-      isDead(unit)?"戦闘不能":"",
-      unit===selected?"選択中":"",
-      unit.raceOnly?"":unit.className
-    ].filter(Boolean).join(" · ")
+    layout:"icon",character:true,snapshot:true,selected:unit===selected,inParty:party.includes(unit.id)
   })]);
-  if(!entries.length)entries.push(["empty",'<div class="char-row">条件に合うユニットがいません。</div>']);
+  if(!entries.length)entries.push(["empty",'<div class="v39-unit-icon-empty">条件に合うユニットがいません。</div>']);
   updateList(list,entries);
-  for(const row of list.querySelectorAll("[data-v39-character-row]")){
-    row.setAttribute("aria-pressed",String(row.dataset.v39CharacterRow===rosterView.selectedId));
-  }
   const key=JSON.stringify([rosterView.selectedId,rosterView.tab]);
-  const markup=unitDetail(selected,null);
+  const markup=selected?renderV39GachaUnitDetail(selected,{
+    tab:rosterView.tab,skillName:rosterView.skillName,tabAttribute:"data-v39-character-detail-tab",
+    equipmentAction:rosterView.equip?`<button type="button" data-roster-equip${isDead(selected)?" disabled":""}>装備変更</button>`:""
+  }):"<p>表示対象がありません。</p>";
   if(host.dataset.detailKey!==key){
     renderedMarkup.delete(host);
     updateMarkup(host,markup);
@@ -486,26 +473,15 @@ function installStyles() {
     #characterModal .modal-tabs button{flex:0 0 auto;white-space:nowrap}
     #characterModal .modal-body:has(.v39-char-squad-toolbar[hidden]){grid-template-rows:auto minmax(0,1fr)}
     #characterModal .modal-body:has(.v39-roster-layout){grid-template-rows:minmax(0,1fr)}
-    #characterModal .v39-roster-layout .list-pane{
-      min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;
-      grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
-    }
-    #characterModal .v39-roster-layout .list-pane > .char-row{grid-column:1/-1}
-    #characterModal .v39-roster-layout .squad-pos{white-space:normal;overflow-wrap:anywhere}
-    #characterModal .v39-roster-detail-host{min-width:0;min-height:0;overflow:hidden}
-    #characterModal .v39-roster-detail-host .squad-pos:empty{display:none}
-    #characterModal .v39-roster-layout .v39-char-unit-detail{padding:5px;box-sizing:border-box;min-width:0}
-    #characterModal .v39-roster-layout .v39-char-unit-row{box-sizing:border-box;min-width:0}
-    #characterModal .v39-roster-layout .v39-char-unit-row:focus-visible{outline:2px dashed #fff;outline-offset:-3px}
     #characterModal .v39-char-detail-scroll{height:100%;overflow:auto;padding:8px}
     #characterModal .v39-char-detail-scroll h4{margin:5px 0 7px}
     #v39ResistancePopover{position:fixed;z-index:100000;display:none;max-width:min(220px,calc(100vw - 24px));padding:5px 9px;border:1px solid rgba(112,144,153,.9);border-radius:6px;background:#0d171b;color:#eef7f6;box-shadow:0 5px 16px rgba(0,0,0,.36);font-size:var(--font-compact);font-weight:800;line-height:1.2;white-space:pre-line;pointer-events:none;transform:translate(-50%,-100%)}
-    #characterModal .v39-char-equipment-list,#characterModal .v39-char-growth-list{display:grid;gap:6px}
-    #characterModal .v39-char-equipment-row,#characterModal .v39-char-growth-row{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #31464d;border-radius:6px;background:#17252a;padding:7px 9px;min-width:0}
-    #characterModal .v39-char-equipment-row span,#characterModal .v39-char-growth-row span{color:#a8b8ba}
-    #characterModal .v39-char-equipment-row{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer}
-    #characterModal .v39-char-equipment-row:disabled{opacity:.65;cursor:default}
-    #characterModal .v39-char-equipment-row b{overflow-wrap:anywhere;text-align:right}
+    #characterModal .v39-char-unit-detail .v39-char-equipment-list,#characterModal .v39-char-unit-detail .v39-char-growth-list{display:grid;gap:6px}
+    #characterModal .v39-char-unit-detail .v39-char-equipment-row,#characterModal .v39-char-unit-detail .v39-char-growth-row{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #31464d;border-radius:6px;background:#17252a;padding:7px 9px;min-width:0}
+    #characterModal .v39-char-unit-detail .v39-char-equipment-row span,#characterModal .v39-char-unit-detail .v39-char-growth-row span{color:#a8b8ba}
+    #characterModal .v39-char-unit-detail .v39-char-equipment-row{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer}
+    #characterModal .v39-char-unit-detail .v39-char-equipment-row:disabled{opacity:.65;cursor:default}
+    #characterModal .v39-char-unit-detail .v39-char-equipment-row b{overflow-wrap:anywhere;text-align:right}
     #characterModal .v39-char-note,#characterModal .v39-char-empty{color:#9eafb2;font-size:var(--font-secondary)}
     #characterModal .v39-char-empty-panel{display:grid;place-items:center;min-height:160px}
     #characterModal .character-layout{grid-template-columns:minmax(150px,190px) minmax(0,1fr);height:100%;min-height:0;gap:7px}

@@ -500,7 +500,7 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  let initial=createState();initial.players[0].factionState.units[0].hp=100;initial.players[0].factionState.units[0].currentHp=100;
  let drained=act(initial,0,{名前:'ドレイン試験',行動:'A',物理:100,効果:'ドレイン_10'},{random});
  const lost=fixture.hp-drained.state.players[0].factionState.units[1].hp;
- assert.equal(drained.state.players[0].factionState.units[0].hp,100+Math.floor(lost*.1));
+ assert.equal(drained.state.players[0].factionState.units[0].hp,100+Math.round(lost*.1));
  initial.players[0].factionState.units[1].hp=1;initial.players[0].factionState.units[1].currentHp=1;
  drained=act(initial,0,{名前:'過剰ドレイン試験',行動:'A',物理:100,効果:'ドレイン'},{random});
  assert.equal(drained.state.players[0].factionState.units[0].hp,101,'overkill does not generate extra healing');
