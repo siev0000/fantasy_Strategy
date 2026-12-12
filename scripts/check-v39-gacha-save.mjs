@@ -13,6 +13,72 @@ try {
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  const {createV39GachaMatch}=matchModule;
  {
+  const {resolveV39TargetFullExpReward,resolveV39UnitTotalExpForLevel,resolveV39UnitRaceCategory,grantV39UnitExperience}
+    =await vite.ssrLoadModule('/src/lib/v39-unit-experience.js');
+  const wolf=id=>unit.buildV39UnitEntity({id,name:id,race:'ウルフ',className:'ウルフ',level:10,raceOnly:true});
+  const front=wolf('xp-front'),reserve=wolf('xp-reserve'),fallen={...wolf('xp-fallen'),hp:0,state:'死亡'};
+  const foe={...wolf('xp-foe'),hp:100,currentHp:100,maxHp:100};
+  for(const [name,power] of [['xp-chip',1],['xp-kill',10000]]){
+    front.techniques.push({name,source:{名前:name,行動:'A',対象:'敵',切断:power,射程:60,AP消費:1}});
+  }
+  const start=savedMatch=>createV39GachaMatch([front,reserve,fallen],front.id,foe,()=>{},{exploration:true,savedMatch});
+  const match=start();
+  const base=resolveV39TargetFullExpReward(foe).exp;
+  const total=u=>u.totalExp??resolveV39UnitTotalExpForLevel(u.level,resolveV39UnitRaceCategory(u));
+  const attack=name=>{
+    const row=match.actions(0).find(action=>action.名前===name);
+    assert(match.attack(0,row,match.active(1).x));
+  };
+  const random=Math.random;
+  Math.random=()=>0;
+  try{
+    attack('xp-chip');
+    assert(match.active(1).hp>0);
+    assert.equal(total(match.active(0)),total(front));
+    attack('xp-kill');
+    assert.equal(match.active(1).hp,0);
+  }finally{Math.random=random;}
+  const [active,bench,dead]=match.faction(0).units;
+  assert.equal(total(active),total(grantV39UnitExperience(front,base*2).unit));
+  assert.equal(total(bench),total(grantV39UnitExperience(reserve,base).unit));
+  assert.equal(total(dead),total(fallen));
+  const checkpoint=JSON.parse(JSON.stringify(match.snapshot()));
+  const resume=start(checkpoint);
+  assert.deepEqual(resume.snapshot().rewardedDefeats,[foe.id]);
+  Object.assign(resume.active(1),{hp:100,currentHp:100,state:''});
+  Math.random=()=>0;
+  try{
+    resume.nextTurn();
+    Object.assign(resume.active(0),{ap:100,currentAp:100,actionPoint:100,techniques:front.techniques});
+    const skill=resume.actions(0).find(action=>action.名前==='xp-kill');
+    assert(skill);
+    assert(resume.attack(0,skill,resume.active(1).x));
+    assert.equal(resume.active(1).hp,0);
+  }finally{Math.random=random;}
+  assert.deepEqual(resume.faction(0).units.map(total),[active,bench,dead].map(total));
+ }
+ {
+  const [engine,equipment,registry,skills]=await Promise.all(['/src/lib/v39-combat-engine.js',
+    '/src/lib/v39-equipment-rules.js','/src/lib/game-data-registry.js','/src/v39/unit/v39-unit-skills.js'].map(path=>vite.ssrLoadModule(path)));
+  const row=registry.getGameDataRows('スキル一覧').find(skill=>skill.名前==='塵風');
+  assert.equal(row.攻撃タイプ,'加算');
+  const sword=equipment.createV39EquipmentEntry('長剣',undefined,'武器2');
+  const spear=equipment.createV39EquipmentEntry('槍',undefined,'武器1');
+  assert(sword&&spear);
+  const attacker={id:'sword-test',name:'剣技検証',level:30,hp:100,maxHp:100,equipment:[spear,sword],
+    status:{攻撃:284,命中:100},techniques:[{name:row.名前,source:row}]};
+  const power=unit=>engine.resolveAttackPower(row,unit);
+  const skillOnly=power({...attacker,equipment:[spear]});
+  const weaponPower=engine.resolveAttackPower(engine.buildWeaponAttackRow(sword),attacker);
+  assert.equal(power(attacker),skillOnly+weaponPower);
+  assert.equal(skillOnly,96);
+  const target={id:'sword-target',level:10,hp:1000,status:{防御:0,速度:0},resistances:{}};
+  const result=engine.computeAttackDamage({attacker,target,skillRow:row,random:()=>0});
+  assert(Math.abs(result.detail.basePower-power(attacker))<1);
+  const markup=skills.renderV39UnitSkills(attacker);
+  assert(markup.includes('威'+power(attacker)));
+ }
+ {
   const [keys,engine,passive,stats]=await Promise.all(['/src/lib/v39-reduction-keys.js','/src/lib/v39-combat-engine.js',
     '/src/lib/v39-passive-rules.js','/src/composables/unitStatusUtils.js'].map(path=>vite.ssrLoadModule(path)));
   assert.equal(keys.combineV39Resistance('炎耐性',0,-20),-20);
@@ -764,6 +830,39 @@ try {
     assert.deepEqual(result.fusionGrowth.classExp,{[frostClass]:37});
   }
   assert.equal(fusionGrowth.applyV39GachaFusionOutcome(stonyBear,[frost],{id:'add:'+frostClass,className:frostClass},frostClass),null);
+
+  const {grantV39UnitExperience,resolveV39UnitExpDisplay}=await vite.ssrLoadModule('/src/lib/v39-unit-experience.js');
+  const maxBear=grantV39UnitExperience({...bear,isNamed:false},1_000_000).unit;
+  assert.equal(maxBear.level,15);
+  const zombie=recruit('ゾンビ');
+  assert(!fusionGrowth.getV39GachaFusionOutcomes(maxBear,zombie).some(row=>row.id==='base'));
+  const zombieOutcome=fusionGrowth.getV39GachaFusionOutcomes(maxBear,zombie).find(row=>row.id==='undead:ゾンビ');
+  const normalOutcome=fusion.getV39EvolutionFusionOutcomes({},maxBear,zombie).find(row=>row.id==='undead:ゾンビ');
+  for(const outcome of [zombieOutcome,normalOutcome]){
+    assert(outcome);
+    const result=fusionGrowth.applyV39GachaFusionOutcome(maxBear,[zombie],outcome,'',{targetLevel:outcome.targetLevel});
+    assert.equal(result.level,16);
+    assert.deepEqual(result.fusionGrowth.levelsByClass,{ベア:10,ゾンビ:6});
+    const baseOutcome={id:'base',className:'ベア'};
+    const adult=fusionGrowth.applyV39GachaFusionOutcome(result,[zombie],baseOutcome,'',{targetLevel:21});
+    const veteran=fusionGrowth.applyV39GachaFusionOutcome(adult,[zombie],zombieOutcome,'',{targetLevel:27});
+    assert.deepEqual(veteran.fusionGrowth.levelsByClass,{ベア:15,ゾンビ:12});
+    const ghoulOutcome={id:'test-ghoul',className:'グール'};
+    const ghoulBear=fusionGrowth.applyV39GachaFusionOutcome(veteran,[zombie],ghoulOutcome,'',{targetLevel:29});
+    assert.equal(ghoulBear.level,28);
+    assert.deepEqual(ghoulBear.fusionGrowth.levelsByClass,{ベア:10,ゾンビ:10,グール:8});
+    veteran.fusionGrowth.gachaLevelCap=15;
+    const oldSave=JSON.parse(JSON.stringify(veteran));
+    const reinforced=fusionGrowth.applyV39GachaFusionOutcome(oldSave,[zombie],outcome,'',{targetLevel:80});
+    assert.equal(reinforced.level,30);
+    assert.deepEqual(reinforced.fusionGrowth.levelsByClass,{ベア:15,ゾンビ:15});
+    assert.equal(resolveV39UnitExpDisplay(oldSave).atLimit,false);
+    const trained=grantV39UnitExperience(oldSave,1_000_000).unit;
+    assert.equal(trained.level,30);
+    assert.deepEqual(trained.fusionGrowth.levelsByClass,{ベア:15,ゾンビ:15});
+    assert.equal(resolveV39UnitExpDisplay(trained).atLimit,true);
+    assert.equal(grantV39UnitExperience(trained,1000).amount,0);
+  }
  }
  {
   const recipeRow=getGameDataRows('モンスター合成').find(row=>row.合成結果==='フェンリル');
@@ -905,7 +1004,13 @@ try {
  assert.equal(batch.length,7);
  assert(batch.every(unit=>unit.gachaRarity===4&&unit.derivedCharacter.ok));
  assert.equal(new Set([...batchRoster,...batch].map(unit=>unit.id)).size,batchRoster.length+batch.length);
- assert.equal(exploration.getV39GachaTicketDrawLimit({tickets:30}),10);
+ assert.equal(exploration.getV39GachaTicketDrawLimit({tickets:30}),30);
+ const bulkProgress={...batchProgress,tickets:101};
+ assert.equal(exploration.getV39GachaTicketDrawLimit(bulkProgress),100);
+ assert.deepEqual(exploration.drawV39GachaTicketUnits(bulkProgress,batchRoster,{count:101}),[]);
+ const bulk=exploration.drawV39GachaTicketUnits(bulkProgress,batchRoster,{count:100,random:()=>0.5});
+ assert.equal(bulk.length,100);
+ assert.equal(new Set([...batchRoster,...bulk].map(unit=>unit.id)).size,batchRoster.length+100);
  for(const count of [0,1.5,8,NaN])assert.deepEqual(exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count}),[]);
  assert.deepEqual(exploration.drawV39GachaTicketUnits({...batchProgress,expedition:{}},batchRoster,{count:1}),[]);
  assert.deepEqual(exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count:7,forcedRarity:100}),[]);
@@ -1086,7 +1191,8 @@ try {
   const normalOutcome=fusion.getV39EvolutionFusionOutcomes({players:[]},first,second).find(row=>row.className==='モーフスライム');
   const normalMorph=fusionGrowth.applyV39GachaFusionOutcome(first,[second],normalOutcome,'',{targetLevel:normalOutcome.targetLevel});
   assertDrawEvolution(normalMorph,'スライム');
-  const {getV39NewSkillNames,distributeV39CombatExperience}=await vite.ssrLoadModule('/src/lib/v39-unit-experience.js');
+  const {getV39NewSkillNames,distributeV39CombatExperience,grantV39UnitExperience,resolveV39TargetFullExpReward}
+    =await vite.ssrLoadModule('/src/lib/v39-unit-experience.js');
   for(const result of [morph,normalMorph]){
     const newNames=getV39NewSkillNames(first,result);
     assert(newNames.includes('触手Ⅱ')&&newNames.includes('鋭利化'));
@@ -1154,6 +1260,7 @@ try {
   assert.equal(battle.active(0).ap,50);
   assert.deepEqual(battle.faction(0).combatRuntime.activeEffectsByUnitId[legacy.id].map(effect=>effect.skillName),['触手Ⅱ','鋭利化']);
   const hp=battle.active(1).hp,ap=battle.active(0).ap,random=Math.random;
+  const partyBefore=structuredClone(battle.faction(0).units);
   try{
    Math.random=()=>0;
    assert(use('素手',1));
@@ -1164,13 +1271,12 @@ try {
   assert(hit.entries[0].total>0);
   assert.equal(battle.active(1).hp,Math.max(0,hp-hit.entries[0].total));
   assert.equal(battle.active(0).ap,ap-30);
-  for(const member of battle.faction(0).units){
-   const growth=member.fusionGrowth;
-   assert.deepEqual(growth.classExp,{});
-   assert.equal(growth.baseNeed,morph.fusionGrowth.baseNeed);
-   assert.equal(growth.baseExp,hit.experience.awards.find(row=>row.unitId===member.id).amount);
-   assert.equal(member.level,12);
-  }
+  assert.equal(battle.active(1).hp,0);
+  const baseReward=resolveV39TargetFullExpReward(enemy).exp;
+  const expected=partyBefore.map(member=>grantV39UnitExperience(member,baseReward*(member.id===legacy.id?2:1)));
+  assert.deepEqual(battle.faction(0).units.map(member=>member.fusionGrowth),expected.map(result=>result.unit.fusionGrowth));
+  await Promise.resolve();
+  assert.equal(logs.at(-1).summary,`${enemy.name} 撃破 / ${expected.map(result=>`${result.unit.name} EXP+${result.amount}`).join('、')}`);
  }
  const undeadBox=exploration.V39_GACHA_EXPLORATION.drawBoxes.find(box=>box.id==='undead');
  const undeadPool=pools.get(undeadBox.id);

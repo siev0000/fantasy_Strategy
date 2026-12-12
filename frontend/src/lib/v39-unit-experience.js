@@ -5,7 +5,7 @@ import { applyV39DerivedCharacterData } from "../v39/unit/v39-character-derived-
 import { RACE_CLASS_NAME_MAP } from "../constants/unitCommon.js";
 import { resolveV39FacilityClassGrowth } from "./v39-facility-growth-rules.js";
 import fusionDefaults from '../../../config/v39-fusion-defaults.json';
-import {isV39AnimalArmy,isV39OrdinaryAnimal,V39_ANIMAL_ARMY_SETTINGS} from './v39-animal-army-profile.js';
+import {isV39AnimalArmy,isV39OrdinaryAnimal,V39_ANIMAL_ARMY_SETTINGS,resolveV39AnimalFusionClassCap} from './v39-animal-army-profile.js';
 
 export const V39_UNIT_LEVEL_CAP = 120;
 export const V39_UNIT_EXP_LEVEL_SPLIT = 15;
@@ -98,6 +98,17 @@ function fusionBaseProgress(unit,category) {
   return {baseLevel,baseExp,baseNeed};
 }
 
+function fusionExpTargets(unit,growth){
+  if(!isV39OrdinaryAnimal(unit)||!growth.levelsByClass){
+    return {base:unit.className,targets:['',...Object.keys(growth.classExp??{})],canGrow:()=>true};
+  }
+  const levels=growth.levelsByClass;
+  const base=Object.hasOwn(levels,unit.race)?unit.race:unit.className;
+  const canGrow=name=>(levels[name||base]??0)<resolveV39AnimalFusionClassCap(name||base);
+  const targets=['',...Object.keys(levels).filter(name=>name!==base&&levels[name]>0)];
+  return {base,targets:targets.filter(canGrow),canGrow};
+}
+
 export function resolveV39UnitExpDisplay(unit = {}) {
   const category = resolveV39UnitRaceCategory(unit);
   const level = Math.max(1, Math.floor(number(unit?.level, 1)));
@@ -108,8 +119,15 @@ export function resolveV39UnitExpDisplay(unit = {}) {
     return {...progress,exp,totalExp:progress.totalExp-progress.exp+exp,category,percent:atLimit?100:exp/progress.need*100,atLimit};
   }
   if(unit.fusionGrowth&&!unit.reincarnationGrowthStart){
-    const {baseExp:exp,baseNeed:need}=fusionBaseProgress(unit,category);
-    return armyExpDisplay(unit,{exp,need,totalExp:number(unit.totalExp),category,level,percent:Math.min(100,exp/need*100)});
+    const growth=unit.fusionGrowth;
+    const {targets}=fusionExpTargets(unit,growth);
+    const target=targets[0];
+    const base=fusionBaseProgress(unit,category);
+    const exp=target?number(growth.classExp?.[target]):base.baseExp;
+    const need=target?resolveV39UnitExpNeed(growth.levelsByClass[target],resolveV39UnitRaceCategory({race:target})):base.baseNeed;
+    const atLimit=!targets.length||level>=V39_UNIT_LEVEL_CAP;
+    return armyExpDisplay(unit,{exp:atLimit?0:exp,need:atLimit?0:need,totalExp:number(unit.totalExp),category,level,
+      percent:atLimit?100:Math.min(100,exp/need*100),atLimit});
   }
   const baseline = resolveV39UnitTotalExpForLevel(level, category);
   const totalExp = Math.max(baseline, Math.floor(number(unit?.totalExp, number(unit?.status?.totalExp, baseline))));
@@ -423,20 +441,24 @@ function grantFusionExperience(unit,amountRaw) {
   const growth=structuredClone(unit.fusionGrowth),levels=growth.levelsByClass;
   Object.assign(growth,fusionBaseProgress(unit,resolveV39UnitRaceCategory(unit)));
   growth.classExp??={};
-  const targets=['',...Object.keys(growth.classExp)];
+  const {base,targets,canGrow}=fusionExpTargets(unit,growth);
+  if(!targets.length||fromLevel>=V39_UNIT_LEVEL_CAP)return {unit,amount:0,fromLevel,toLevel:fromLevel,leveledUp:false};
   const baseWeight=Math.max(1,Number(fusionDefaults.experienceBaseWeight)||1),classWeight=Math.max(1,Number(fusionDefaults.experienceAcquiredClassWeight)||1);
-  const weight=baseWeight+classWeight*(targets.length-1);
-  growth.baseExp+=amount*baseWeight/weight;
-  for(const name of targets.slice(1))growth.classExp[name]+=amount*classWeight/weight;
+  const weight=targets.reduce((sum,name)=>sum+(name?classWeight:baseWeight),0);
+  for(const name of targets){
+    if(name)growth.classExp[name]=number(growth.classExp[name])+amount*classWeight/weight;
+    else growth.baseExp+=amount*baseWeight/weight;
+  }
   let level=fromLevel,changed=true;
   while(changed&&level<V39_UNIT_LEVEL_CAP){
     changed=false;
     for(const name of targets){
       if(level>=V39_UNIT_LEVEL_CAP)break;
+      if(!canGrow(name))continue;
       const need=name?resolveV39UnitExpNeed(levels[name]||0,resolveV39UnitRaceCategory({race:name})):growth.baseNeed;
       const exp=name?growth.classExp[name]:growth.baseExp;
       if(exp+1e-9<need)continue;
-      const target=name||unit.className;
+      const target=name||base;
       levels[target]=(levels[target]||0)+1;level++;changed=true;
       if(name)growth.classExp[name]=Math.max(0,exp-need);
       else {growth.baseExp=Math.max(0,exp-need);growth.baseLevel++;growth.baseNeed=resolveV39UnitExpNeed(growth.baseLevel,resolveV39UnitRaceCategory(unit));}

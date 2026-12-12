@@ -10,6 +10,7 @@ import {V39_CLASS_PROGRESSION_BALANCE} from './v39-gameplay-balance.js';
 import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-rules.js';
 import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
 import {parseV39ClassCondition} from './v39-class-rules.js';
+import {isV39OrdinaryAnimal,resolveV39AnimalFusionClassCap} from './v39-animal-army-profile.js';
 
 const text=value=>String(value??'').trim();
 const fail=reason=>({ok:false,reason});
@@ -47,6 +48,13 @@ const ownedVariantClasses=(levels,classes)=>Object.keys(levels).filter(name=>lev
 export const isV39FusionVariantClass=name=>attributeAnimalClasses.has(name)||bodyEvolutionClasses.has(name);
 
 export const isV39SizeFormFusionId=id=>id.startsWith('size-form:');
+export function resolveV39FusionTotalLevelCap(unit){
+  if(isV39OrdinaryAnimal(unit))return V39_UNIT_LEVEL_CAP;
+  return unit.fusionGrowth?.gachaLevelCap??resolveV39UnitLevelCap(unit);
+}
+function animalOutcomeCapacity(levels,outcome){
+  return resolveV39AnimalFusionClassCap(outcome.className)-(levels[outcome.className]??0)-(levels[outcome.previous]??0);
+}
 const giantForm='ジャイアントフォーム';
 const isGiantSpecies=unit=>['巨人','ジャイアント'].includes(text(unit.derivedCharacter?.race||unit.race));
 
@@ -96,9 +104,11 @@ export function getV39GachaThreeMaterialOutcomes(main,recipe) {
   const race=speciesClass(main),incoming=recipe.result.name;
   const levels=collectV39FusionClassLevels(main);
   const classes=getGameDataRows('クラス');
-  if(!levels||main.level>=(main.fusionGrowth?.gachaLevelCap??resolveV39UnitLevelCap(main))
+  if(!levels||main.level>=resolveV39FusionTotalLevelCap(main)
     ||!classes.some(row=>row.名前===incoming)||!canShowFusionVariant(race,incoming))return [];
-  return attributeOutcomes(race,levels,incoming).map(outcome=>({...outcome,id:recipe.id+':'+outcome.id}));
+  return attributeOutcomes(race,levels,incoming)
+    .filter(outcome=>!isV39OrdinaryAnimal(main)||animalOutcomeCapacity(levels,outcome)>0)
+    .map(outcome=>({...outcome,id:recipe.id+':'+outcome.id}));
 }
 
 export function getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes=false}={}){
@@ -106,8 +116,7 @@ export function getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes=false}=
   const levels=collectV39FusionClassLevels(main);
   if(!race||!levels)return [];
   const outcomes=[{id:'base',label:'基礎種族を強化',className:race}];
-  const cap=main.fusionGrowth?.gachaLevelCap??resolveV39UnitLevelCap(main);
-  if(main.level>=cap)return outcomes;
+  if(main.level>=resolveV39FusionTotalLevelCap(main))return outcomes;
 
   const classRows=getGameDataRows('クラス');
   const registered=new Set(classRows.map(row=>row.名前));
@@ -152,7 +161,8 @@ export function getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes=false}=
       outcomes.push({id:`undead:${subRace}`,label:`${subRace}${levels[subRace]>0?'を強化':'化'}`,className:subRace});
     }
   }
-  return outcomes;
+  if(!isV39OrdinaryAnimal(main))return outcomes;
+  return outcomes.filter(outcome=>animalOutcomeCapacity(levels,outcome)>0);
 }
 
 export function getV39GachaFusionAppearanceClasses(main,outcome){
@@ -187,11 +197,18 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
   if(family.has(outcome.className)&&!(levels[outcome.className]>0)
     &&ownedVariantClasses(levels,family).some(name=>name!==outcome.previous))return null;
   const initialBaseLevel=main.fusionGrowth?.baseLevel??(main.raceOnly?levels[race]:main.level);
-  const gachaLevelCap=outcome.sizeForm?V39_UNIT_LEVEL_CAP:main.fusionGrowth?.gachaLevelCap??resolveV39UnitLevelCap(main);
+  const animalGrowth=isV39OrdinaryAnimal(main);
+  const gachaLevelCap=outcome.sizeForm?V39_UNIT_LEVEL_CAP:resolveV39FusionTotalLevelCap(main);
   const target=targetLevel??(Math.max(main.level,...subs.map(unit=>unit.level))+V39_GACHA_FUSION_LEVEL_GAIN*subs.length);
-  const availableFormLevels=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit-(levels[outcome.className]??0);
-  const level=Math.min(gachaLevelCap,outcome.sizeForm
-    ?Math.min(Math.max(main.level+1,target),main.level+availableFormLevels):target);
+  const capacity=outcome.sizeForm?V39_CLASS_PROGRESSION_BALANCE.classLevelLimit-(levels[outcome.className]??0)
+    :animalGrowth&&!outcome.replaceBaseClass?animalOutcomeCapacity(levels,outcome):Infinity;
+  const acquiresClass=outcome.className!==race&&!(levels[outcome.className]>0);
+  const transfersAnimalLevels=animalGrowth&&acquiresClass&&!outcome.sizeForm&&!outcome.previous&&!outcome.replaceBaseClass;
+  const transferThreshold=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
+  const animalSurplus=transfersAnimalLevels
+    ?Object.values(levels).reduce((sum,current)=>sum+Math.max(0,current-transferThreshold),0):0;
+  const requestedLevel=animalSurplus>0?main.level+1:outcome.sizeForm?Math.max(main.level+1,target):target;
+  const level=Math.min(gachaLevelCap,main.level+capacity,requestedLevel);
   const increase=level-main.level;
   if(increase<=0)return main;
   if(outcome.replaceBaseClass){
@@ -213,19 +230,17 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
     const hp=Math.max(1,Math.floor(next.maxHp*(main.hp??main.currentHp)/Math.max(1,main.maxHp)));
     return {...next,hp,currentHp:hp,status:{...next.status,exp:baseExp,totalExp}};
   }
-  const acquiresClass=outcome.className!==race&&!(levels[outcome.className]>0);
   const moved=outcome.previous?levels[outcome.previous]:0;
   if(outcome.previous)delete levels[outcome.previous];
   let transferred=0,baseTransferred=0;
-  if(acquiresClass&&!outcome.sizeForm){
-    const limit=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
+  if(animalSurplus>0||acquiresClass&&!outcome.sizeForm&&!animalGrowth){
+    const transferCapacity=capacity-increase;
     for(const [name,current] of Object.entries(levels)){
-      // A separate ancestry level is independent, just as it is in class promotion.
-      if(name===race&&main.className!==race)continue;
-      const excess=Math.max(0,current-limit);
+      if(!animalGrowth&&name===race&&main.className!==race)continue;
+      const excess=Math.min(Math.max(0,current-transferThreshold),transferCapacity-transferred);
       levels[name]-=excess;
       transferred+=excess;
-      if(name===race||name===main.className)baseTransferred+=excess;
+      if(name===race||!animalGrowth&&name===main.className)baseTransferred+=excess;
     }
   }
   levels[outcome.className]=(levels[outcome.className]||0)+moved+transferred+increase;

@@ -143,7 +143,9 @@ export function hasV39SkillWeapon(unit, row) {
 function skillWeaponRow(skillRow, unit) {
   const method=text(skillRow?.攻撃手段);
   if (skillRow?.装備攻撃 && skillRow?.装備元) return buildWeaponAttackRow(skillRow.装備元);
-  if (!["武器","弓","銃"].includes(method)) return null;
+  const legacyWeaponMethod=["武器","弓","銃"].includes(method);
+  const additiveWeaponMethod=text(skillRow?.攻撃タイプ)==="加算"&&isV39WeaponAttackMethod(method);
+  if(!legacyWeaponMethod&&!additiveWeaponMethod)return null;
   if (skillRow?.装備元) return buildWeaponAttackRow(skillRow.装備元);
   const item=equippedWeaponForMethod(unit,method);
   return item ? buildWeaponAttackRow(item) : null;

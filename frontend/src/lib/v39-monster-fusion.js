@@ -1,5 +1,5 @@
 import {getGameDataRows} from './game-data-registry.js';
-import {V39_GACHA_FUSION_LEVEL_GAIN,applyV39GachaFusionOutcome,calculateV39MonsterFusionGrowth,collectV39FusionClassLevels,getV39GachaFusionAppearanceClasses,getV39GachaFusionOutcomes,getV39GachaThreeMaterialOutcomes,getV39SizeFormFusionOutcomes,isV39SizeFormFusionId,threeMaterialAnimalRecipes,isV39FusionVariantClass} from './v39-monster-fusion-growth.js';
+import {V39_GACHA_FUSION_LEVEL_GAIN,applyV39GachaFusionOutcome,calculateV39MonsterFusionGrowth,collectV39FusionClassLevels,getV39GachaFusionAppearanceClasses,getV39GachaFusionOutcomes,getV39GachaThreeMaterialOutcomes,getV39SizeFormFusionOutcomes,isV39SizeFormFusionId,threeMaterialAnimalRecipes,isV39FusionVariantClass,resolveV39FusionTotalLevelCap} from './v39-monster-fusion-growth.js';
 import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-rules.js';
 import {getHexDistance,getHexOffsetNeighbors} from './hex-grid.js';
 import {resolveActionSkillRows} from './v39-combat-engine.js';
@@ -315,7 +315,7 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
 
 export function getV39EvolutionFusionOutcomes(state,main,sub,{sizeFormsOnly=false}={}){
   const level=Math.max(main.level,sub.level)+Math.min(main.level,sub.level)*.2;
-  const targetLevel=Math.min(resolveV39UnitLevelCap(main),Math.floor(level));
+  const targetLevel=Math.min(resolveV39FusionTotalLevelCap(main),Math.floor(level));
   const sizeForms=getV39SizeFormFusionOutcomes(main,sub).map(outcome=>({...outcome,key:outcome.id,targetLevel:Math.floor(level)}));
   if(sizeFormsOnly||targetLevel<=main.level)return sizeForms;
   const classes=new Set(getGameDataRows('クラス').map(row=>row.名前));

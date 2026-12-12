@@ -68,7 +68,7 @@ export function updateV39GachaParty(progress, units, ids, {encounter}={}) {
 }
 
 export function getV39GachaTicketDrawLimit(progress) {
-  return progress.expedition?0:Math.min(config.ticketDrawLimit,Math.floor(progress.tickets/config.ticketCost));
+  return progress.expedition?0:Math.floor(Math.min(progress.tickets,config.ticketSpendLimit)/config.ticketCost);
 }
 
 export function drawV39GachaTicketUnits(progress,units,{count,random=Math.random,forcedRarity}={}) {

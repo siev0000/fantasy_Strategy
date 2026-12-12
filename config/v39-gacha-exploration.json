@@ -1,7 +1,7 @@
 {
   "partyLimit": 6,
   "ticketCost": 1,
-  "ticketDrawLimit": 10,
+  "ticketSpendLimit": 100,
   "drawBoxes": [
     {"id":"standard","label":"通常","representative":"スライム"},
     {"id":"beasts","label":"動物","representative":"タイガー","rarities":[1],"speciesType":"動物","advancedRate":15},

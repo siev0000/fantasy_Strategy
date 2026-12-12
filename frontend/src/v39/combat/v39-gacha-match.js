@@ -1,6 +1,6 @@
 import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
 import {applyV39GachaEquipment} from '../../lib/v39-gacha-equipment.js';
-import {distributeV39CombatExperience} from '../../lib/v39-unit-experience.js';
+import {getV39NewSkillNames,grantV39UnitExperience,resolveV39TargetFullExpReward} from '../../lib/v39-unit-experience.js';
 
 import {getV39UnitFootprint,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
@@ -61,7 +61,12 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     players:[makePlayer(playerKeys[0],roster,selectedId,unit=>1+gachaFootprintLeftOffset(startWidth(unit))),
       makePlayer(playerKeys[1],opponents,opponents[0].id,unit=>V39_GACHA_FIELD_TILES-1-startWidth(unit)+gachaFootprintLeftOffset(startWidth(unit)))]};
   const runtime={mapData:map};
+  const initialIds=new Set(roster.map(unit=>unit.id));
+  const originalOpponents=new Map(opponents.map(unit=>[unit.id,unit]));
+  const rewardedDefeats=new Set(savedMatch?.rewardedDefeats??(savedMatch?.state.players[1].factionState.units??[])
+    .filter(unit=>originalOpponents.has(unit.id)&&!alive(unit)).map(unit=>unit.id));
   const update=patch=>{
+    const previous=state;
     if(patch.players)patch.players=patch.players.map((player,side)=>{
       const units=player.factionState.units;
       if(!units.some(unit=>unit.splitBody?.recovery))return player;
@@ -69,7 +74,9 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return {...player,factionState:{...player.factionState,units:units.map(unit=>
         unit.splitBody?.recovery?recoverV39SplitSize(unit,previous.find(old=>old.id===unit.id)):unit)}};
     });
-    state={...state,...patch};return state;
+    state={...state,...patch};
+    if(exploration&&patch.players)awardDefeatExperience(previous);
+    return state;
   };
   const setNormalCounterattacks=enabled=>update({gameSettings:{...state.gameSettings,normalCounterattacksEnabled:enabled===true}});
   const select=side=>update({activePlayerId:playerKeys[side]});
@@ -86,19 +93,39 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   setField('平地');
   if(savedMatch?.map)Object.assign(map,savedMatch.map);
   const announcedSummaries=new Set();
-  const initialIds=new Set(roster.map(unit=>unit.id));
-  const expRate=1-.1*(initialIds.size-1);
+  function awardDefeatExperience(previous){
+    const aliveBefore=new Set(faction(1,previous).units.filter(alive).map(enemy=>enemy.id));
+    const defeated=faction(1).units.filter(enemy=>originalOpponents.has(enemy.id)
+      &&aliveBefore.has(enemy.id)&&!alive(enemy)&&!rewardedDefeats.has(enemy.id));
+    if(!defeated.length)return;
+    const party=faction(0);
+    const baseRewards=defeated.map(enemy=>resolveV39TargetFullExpReward(originalOpponents.get(enemy.id)).exp);
+    const awards=[];
+    const replacement=party.units.map(unit=>{
+      if(!initialIds.has(unit.id)||!alive(unit))return unit;
+      const share=unit.id===party.selectedUnitId?1:0.5;
+      const amount=baseRewards.reduce((sum,base)=>sum+Math.floor(base*2*share),0);
+      const result=grantV39UnitExperience(unit,amount);
+      if(result.amount>0)awards.push({unitName:unit.name,amount:result.amount,leveledUp:result.leveledUp,
+        newSkillNames:result.leveledUp?getV39NewSkillNames(unit,result.unit):[]});
+      return result.unit;
+    });
+    for(const enemy of defeated)rewardedDefeats.add(enemy.id);
+    if(!awards.length)return;
+    writeFaction(0,{...party,units:replacement});
+    const summary=defeated.map(enemy=>enemy.name).join('、')+' 撃破 / '+awards.map(award=>award.unitName+' EXP+'+award.amount).join('、');
+    const experience={levelUps:awards.filter(award=>award.leveledUp)};
+    if(onCombatLog){
+      const atTurn=turn();
+      queueMicrotask(()=>onCombatLog({summary,entries:[],experience},atTurn));
+    }else report(summary);
+  }
   let chargeMotion=null;
   const host={getV39CombatMap:()=>map,getV39GameState:()=>state,getV39ActiveFactionState:()=>faction(playerKeys.indexOf(state.activePlayerId)),
     setV39GameState:update,canV39AttackFaction:(a,b)=>a!==b,
     reportCombatMessage:message=>{if(!announcedSummaries.has(message))report(message);},
     __v39FieldRuntime:runtime,splitReserveWorld:reserveWorldId,
-    __v39BackgroundWorldTurn:true,__v39SuppressCombatEffects:!playEffect,combatExperienceEnabled:exploration,
-    distributeCombatExperience(faction,attackerId,pool){
-      const recipientIds=initialIds.has(attackerId)
-        ?faction.units.filter(unit=>initialIds.has(unit.id)&&unit.hp>0&&unit.state!=="死亡").map(unit=>unit.id):[];
-      return distributeV39CombatExperience(faction,attackerId,recipientIds.length?pool*expRate:0,{recipientIds,divide:false});
-    },
+    __v39BackgroundWorldTurn:true,__v39SuppressCombatEffects:!playEffect,combatExperienceEnabled:false,
     playV39MapEffect:request=>playEffect?.(chargeMotion&&chargeMotion.id===request.attacker?.id
       ? {...request,motionCharge:true,motionTravel:chargeMotion.travel,motionAfterCharge:true} : request,{mapData:map,state}),
     updateV39FieldData(next){Object.assign(map,next);return true;},
@@ -394,7 +421,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
 
   function snapshot(){
     const mapData=Object.fromEntries(Object.entries(map).filter(([,value])=>typeof value!=='function'));
-    return structuredClone({state,map:mapData,firstSide,lastOpponentTurn,settledTurns:[...settledTurns]});
+    return structuredClone({state,map:mapData,firstSide,lastOpponentTurn,settledTurns:[...settledTurns],
+      rewardedDefeats:[...rewardedDefeats]});
   }
   return {get state(){return state;},map,active,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,opponentTurn,endFactionTurn,nextTurn,snapshot};
 }
