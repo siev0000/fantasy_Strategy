@@ -86,12 +86,23 @@ export function addV39PassiveValues(base,bonus) {
   return result;
 }
 
+function transformationPassiveRows(unit,system){
+  if(!text(system))return [];
+  const transformed={...unit,activeTransformationSystem:system};
+  return getV39PassiveRows(unit).filter(row=>text(row.条件)==='変身中'&&matchV39PassiveCondition(row,transformed,null).matches);
+}
+
+export function resolveV39TransformationPassiveSiz(unit,system){
+  return collectV39PassiveBonuses(transformationPassiveRows(unit,system)).status.SIZ||0;
+}
+
 export function applyV39TransformationPassives(unit){
-  if(!text(unit?.activeTransformationSystem))return unit;
-  const rows=getV39PassiveRows(unit).filter(row=>text(row?.条件)==='変身中'&&matchV39PassiveCondition(row,unit,null).matches);
+  const rows=transformationPassiveRows(unit,unit?.activeTransformationSystem);
   if(!rows.length)return unit;
   const bonuses=collectV39PassiveBonuses(rows);
-  return {...unit,status:addV39PassiveValues(unit.status,bonuses.status),
+  const status={...bonuses.status};
+  delete status.SIZ; // The active-effect calculation applies SIZ before its dependent stats.
+  return {...unit,status:addV39PassiveValues(unit.status,status),
     skillLevels:addV39PassiveValues(unit.skillLevels,bonuses.skillLevels),
     resistances:mergeV39Resistances(unit.resistances,bonuses.resistances),
     passiveContextSkillNames:[...(unit.passiveContextSkillNames||[]),...rows.map(row=>row.名前)]};

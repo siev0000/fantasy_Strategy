@@ -14,7 +14,7 @@ function actionButton({attribute, label, ariaLabel, pressed, disabled = false}) 
 export function renderV39ItemListScreen3({
   title, titleId, closeAction, headerAction, caption, recipes, recipeAttribute, preview = "", controls = "", slots = [],
   slotAttribute, candidates = [], candidateHeading, candidateScope, emptyText, detail = "",
-  status, actions = [], showCandidates = true, stage, relationship = false
+  status, actions = [], showCandidates = true, stage, relationship = false, multipleMaterials = false
 }) {
   const headingId = escapeHtml(titleId);
   const backButton=action=>action.label==="戻る"?renderV39IconButton({icon:"戻る",label:"戻る",attributes:dataAttribute(action.attribute)}):actionButton(action);
@@ -36,7 +36,7 @@ export function renderV39ItemListScreen3({
   const candidateGrid=`<div class="v39-unit-icon-grid" role="group" aria-label="素材候補" data-fusion-candidates>${candidates.join("")||(emptyText?`<div class="v39-unit-icon-empty squad-empty">${escapeHtml(emptyText)}</div>`:"")}</div>`;
   if (stage) {
     const choosing=stage==="candidate", confirming=stage==="confirm";
-    const slotList=`<section class="fusion-overview-slots" aria-label="必要素材"><h4>素材枠 <small>${slots.filter(slot=>slot.content).length}/${slots.length}</small></h4><div class="fusion-slot-grid">${slots.map(slot=>{
+    const slotList=`<section class="fusion-overview-slots${multipleMaterials?' fusion-overview-multiple':''}" aria-label="必要素材"><h4>素材枠 <small>${slots.filter(slot=>slot.content).length}/${slots.length}</small></h4><div class="fusion-slot-grid">${slots.map(slot=>{
       const content=slot.content||`<span class="fusion-slot-label">${escapeHtml(slot.label)}</span><span class="fusion-empty-slot">未選択</span>`;
       return confirming?`<div class="fusion-slot-card">${content}</div>`:`<button type="button" class="fusion-slot-card v39-choice"${dataAttribute(slotAttribute,slot.id)} aria-label="${escapeHtml(slot.label+(slot.content?" 選択済み":" 未選択"))}">${content}</button>`;
     }).join("")}</div></section>`;

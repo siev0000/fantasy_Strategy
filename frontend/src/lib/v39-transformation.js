@@ -1,4 +1,5 @@
 import {applyV39SizChangeToDerived,resolveV39Siz} from './v39-siz-status-rules.js';
+import {resolveV39TransformationPassiveSiz} from './v39-passive-rules.js';
 import {resolveV39BodyType} from './v39-body-types.js';
 
 const text=value=>String(value??'').trim();
@@ -27,9 +28,14 @@ export function resolveV39TransformedSiz(baseSiz,sizeSpec){
   return resolveV39Siz(size);
 }
 
-export function resolveV39TransformationMaxHp(baseMaxHp,baseSiz,sizeSpec){
-  if(!sizeSpec)return Math.max(1,Math.round(Number(baseMaxHp)||1));
-  const nextSiz=resolveV39TransformedSiz(baseSiz,sizeSpec);
+export function resolveV39TransformationSizeBonus(unit,effect){
+  if(!effect)return 0;
+  return (Number(effect.modifiers?.SIZ)||0)+resolveV39TransformationPassiveSiz(unit,effect.system);
+}
+
+export function resolveV39TransformationMaxHp(baseMaxHp,baseSiz,sizeSpec,sizeBonus=0){
+  if(!sizeSpec&&!sizeBonus)return Math.max(1,Math.round(Number(baseMaxHp)||1));
+  const nextSiz=resolveV39TransformedSiz(baseSiz,sizeSpec)+sizeBonus;
   return applyV39SizChangeToDerived({HP:Math.max(1,Number(baseMaxHp)||1)}, {},baseSiz,nextSiz).status.HP;
 }
 
@@ -58,6 +64,7 @@ export function resolveV39ActiveTransformationAppearance(unit,state){
 
 export function resolveV39TransformedUnitSiz(unit,state){
   const base=unit?.status?.SIZ??unit?.SIZ??100;
-  return resolveV39TransformedSiz(base,resolveV39ActiveTransformationEffect(unit,state)?.sizeSpec);
+  const effect=resolveV39ActiveTransformationEffect(unit,state);
+  return resolveV39Siz(resolveV39TransformedSiz(base,effect?.sizeSpec)+resolveV39TransformationSizeBonus(unit,effect));
 }
 

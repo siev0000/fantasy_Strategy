@@ -30,7 +30,8 @@ export function isV39FootprintOnMap(tiles,map) {
 }
 
 export function getV39UnitFootprint(unit,map,state,anchor=unit) {
-  return v39FootprintForSiz(anchor,resolveV39TransformedUnitSiz(unit,state),map);
+  const siz=map?.resolveUnitSiz?.(unit,state)??resolveV39TransformedUnitSiz(unit,state);
+  return v39FootprintForSiz(anchor,siz,map);
 }
 
 export function getV39AttackFootprint(unit,map,state) {

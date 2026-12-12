@@ -1,7 +1,7 @@
 import {buildV39ChargeTravelFrames,buildV39UnitMotionFrames,getV39UnitMotion,playV39DomUnitMotion,stopV39DomUnitMotion} from "../../lib/v39-unit-motion.js";
 import field from "../../../../config/v39-gacha-field.json";
 import {resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
-import {resolveV39GachaFighterImageSize} from "../../lib/map-entity-size-rules.js";
+
 import {V39_GACHA_FIELD_TILES,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
 import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
@@ -508,7 +508,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     const fighters=[0,1].map(side=>{
       const unit=match.active(side);
-      const imageSize=resolveV39GachaFighterImageSize(unit);
+      const imageSize=match.fighterImageSize(unit);
       return {unit,imageSize,...fighterFootprint(unit)};
     });
     const movement=moveMode?match.movement(selected):null;

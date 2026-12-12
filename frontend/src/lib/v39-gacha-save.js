@@ -3,6 +3,7 @@ import {migrateV39LegacyGiantFormSave} from "./v39-legacy-giant-form-save.js";
 import {normalizeV39LegacyCombatSave} from "./v39-legacy-combat-save.js";
 import {applyV39DerivedCharacterData} from "../v39/unit/v39-character-derived-rules.js";
 import {applyV39GachaEquipment} from "./v39-gacha-equipment.js";
+import {resolveV39TransformationMaxHp,resolveV39TransformationSizeBonus,scaleV39TransformationHp} from "./v39-transformation.js";
 
 const storageKey='v39-gacha-battle-save-v1';
 const version=1;
@@ -97,13 +98,24 @@ export function serializeV39GachaSave(progress){
   if(!normalized)throw new Error("召喚バトルのセーブデータが無効です。");
   return JSON.stringify(normalized);
 }
-function refreshSavedResistances(progress){
-  // Older saves can contain resistance totals calculated by addition.
-  const refresh=units=>units.map(unit=>{
+function refreshSavedAbilities(progress){
+  // Older saves can contain additive resistances and abilities calculated before passive SIZ was applied.
+  const refresh=(units,runtime,turn)=>units.map(unit=>{
     if(!unit.derivedCharacter?.ok)return unit;
     unit=applyV39GachaEquipment(unit);
     const updated=applyV39DerivedCharacterData(unit);
     if(!updated.derivedCharacter?.ok)return unit;
+    const effects=runtime?.activeEffectsByUnitId?.[unit.id]??[];
+    const transformation=effects.find(effect=>effect.stackGroup==='transformation'&&effect.expiresAtTurn>turn);
+    const passiveSizeChanged=Boolean(unit.derivedCharacter.passiveBonuses?.status?.SIZ||unit.golemBuild?.bonuses?.status?.SIZ);
+    const transformBonus=resolveV39TransformationSizeBonus(updated,transformation);
+    if(transformation&&(passiveSizeChanged||transformBonus)){
+      transformation.baseMaxHp=passiveSizeChanged?updated.maxHp:transformation.baseMaxHp??updated.maxHp;
+      const maxHp=resolveV39TransformationMaxHp(transformation.baseMaxHp,
+        updated.status.SIZ,transformation.sizeSpec,transformBonus);
+      return scaleV39TransformationHp({...updated,maxHp:unit.maxHp,hp:unit.hp,currentHp:unit.currentHp},maxHp);
+    }
+    if(passiveSizeChanged)return updated;
     return {...unit,resistances:updated.resistances,
       derivedCharacter:{...unit.derivedCharacter,resistances:updated.derivedCharacter.resistances}};
   });
@@ -114,8 +126,10 @@ function refreshSavedResistances(progress){
   if(battle){
     battle.members=refresh(battle.members);
     battle.rounds=battle.rounds.map(refresh);
-    for(const player of battle.checkpoint?.match.state.players??[]){
-      player.factionState.units=refresh(player.factionState.units);
+    const matchState=battle.checkpoint?.match.state;
+    for(const player of matchState?.players??[]){
+      const faction=player.factionState;
+      faction.units=refresh(faction.units,faction.combatRuntime,matchState.timeline?.turnNumber);
     }
   }
   return progress;
@@ -129,7 +143,7 @@ export function parseV39GachaSave(text,{throwOnError=false}={}){
     const progress=normalizeV39GachaSave(data);
     if(!progress)throw new Error("無効または非対応の召喚バトルのセーブです。");
     const migrated=migrateV39LegacyGiantFormSave(normalizeV39LegacyCombatSave(progress,"召喚バトル"),applyV39DerivedCharacterData);
-    return refreshSavedResistances(migrated);
+    return refreshSavedAbilities(migrated);
   }catch(error){
     if(throwOnError)throw error;
     return null;

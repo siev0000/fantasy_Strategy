@@ -319,6 +319,75 @@ try {
  }
  const {gachaFootprint,gachaFootprintLeftOffset,canV39GachaReachBody,fitGachaFighters}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-rules.js');
  assert.deepEqual([299,300,699,700,1049,1050].map(gachaFootprint),[1,2,2,3,3,4]);
+ {
+   const {resolveV39CurrentUnitAbilities}=await vite.ssrLoadModule('/src/lib/v39-current-unit-abilities.js');
+   const {resolveV39GachaFighterImageSize}=await vite.ssrLoadModule('/src/lib/map-entity-size-rules.js');
+   const build=(id,race)=>unit.buildV39UnitEntity({id,name:race,race,className:race,level:10,raceOnly:true,isNamed:false});
+   const ogre=build('size-ogre','オーガ'),wolf=build('size-wolf','ウルフ');
+   ogre.status.SIZ=300;
+   ogre.techniques.push({name:'検証・変身時サイズ',source:{名前:'検証・変身時サイズ',行動:'P',対象:'自身',条件:'変身中',SIZ:700}});
+   const match=createV39GachaMatch([ogre],ogre.id,wolf,()=>{});
+   const fighter=match.active(0);
+   assert.equal(match.footprint(fighter).length,2);
+   const runtime=match.faction(0).combatRuntime;
+   runtime.activeEffectsByUnitId={[fighter.id]:[{stackGroup:'transformation',system:'変身',expiresAtTurn:2}]};
+   const current=resolveV39CurrentUnitAbilities(fighter,{state:match.state,mapData:match.map});
+   assert.equal(current.status.SIZ,1000);
+   assert(current.status.攻撃>fighter.status.攻撃);
+   assert(current.status.HP>fighter.status.HP);
+   assert(current.status.速度<fighter.status.速度);
+   const {resolveV39TransformationMaxHp,scaleV39TransformationHp}=await vite.ssrLoadModule('/src/lib/v39-transformation.js');
+   const transformedMax=resolveV39TransformationMaxHp(fighter.maxHp,300,null,700);
+   assert.equal(transformedMax,current.status.HP);
+   const transformed=scaleV39TransformationHp({...fighter,hp:Math.round(fighter.maxHp/2)},transformedMax);
+   const restored=scaleV39TransformationHp(transformed,fighter.maxHp);
+   assert.equal(restored.hp,Math.round(fighter.maxHp/2));
+   assert.equal(restored.maxHp,fighter.maxHp);
+   assert.equal(match.fighterImageSize(fighter),resolveV39GachaFighterImageSize(current));
+   assert.equal(match.fighterImageSize(current),match.fighterImageSize(fighter));
+   assert.equal(match.footprint(fighter).length,3);
+   assert.equal(fighter.status.SIZ,300);
+   match.state.timeline.turnNumber=2;
+   assert.equal(match.footprint(fighter).length,2);
+   assert.equal(match.fighterImageSize(fighter),resolveV39GachaFighterImageSize(fighter));
+   const form={名前:'検証・SIZ変身',行動:'A',系統:'変身',効果:'変身_竜',対象:'自身',効果時間:'3t',AP消費:10,射程:0};
+   fighter.techniques.push({name:form.名前,source:form});
+   Object.assign(fighter,{hp:Math.round(fighter.maxHp/2),currentHp:Math.round(fighter.maxHp/2)});
+   assert(match.attack(0,match.actions(0).find(row=>row.名前===form.名前),fighter.x));
+   assert.equal(match.active(0).maxHp,transformedMax);
+   assert.equal(match.active(0).hp,transformed.hp);
+   assert.equal(match.footprint(match.active(0)).length,3);
+
+   const giant='ジャイアントフォーム';
+   const source={id:'permanent-size',name:'オーガ',race:'オーガ',className:'オーガ',level:15,
+     raceOnly:true,isNamed:false,unitType:'通常ユニット',prerequisiteClassLevels:{[giant]:5},
+     fusionGrowth:{levelsByClass:{オーガ:10,[giant]:5},baseLevel:10,classExp:{[giant]:0}}};
+   const large=unit.buildV39UnitEntity(source);
+   const bonus=large.derivedCharacter.passiveBonuses.status.SIZ;
+   assert(bonus>0);
+   const {applyV39SizChangeToDerived}=await vite.ssrLoadModule('/src/lib/v39-siz-status-rules.js');
+   const {getGameDataRows}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
+   const sizePassives=getGameDataRows('スキル一覧').filter(row=>large.passiveBaseSkillNames.includes(row.名前)&&Number(row.SIZ));
+   const sizes=sizePassives.map(row=>row.SIZ);
+   let baseline;
+   try{
+     sizePassives.forEach(row=>{row.SIZ=0;});
+     baseline=unit.buildV39UnitEntity(source);
+   }finally{sizePassives.forEach((row,index)=>{row.SIZ=sizes[index];});}
+   assert.equal(large.status.SIZ,baseline.status.SIZ+bonus);
+   const keys=['HP','攻撃','魔力','速度','命中'];
+   const flat=large.derivedCharacter.passiveBonuses.status;
+   const baseStats=Object.fromEntries(keys.map(key=>[key,baseline.status[key]-(flat[key]??0)]));
+   const expected=applyV39SizChangeToDerived(baseStats,{},baseline.status.SIZ,large.status.SIZ).status;
+   for(const key of keys)assert(Math.abs(large.status[key]-expected[key]-(flat[key]??0))<=1,key);
+   assert(large.maxHp>baseline.maxHp&&large.status.攻撃>baseline.status.攻撃);
+   const stale={...large,hp:Math.round(baseline.maxHp/2),currentHp:Math.round(baseline.maxHp/2),maxHp:baseline.maxHp,
+     status:{...baseline.status,SIZ:large.status.SIZ}};
+   const loaded=save.parseV39GachaSave(save.serializeV39GachaSave({units:[stale],selectedId:stale.id,mixedFusionSpecies:[]})).units[0];
+   assert.equal(loaded.maxHp,large.maxHp);
+   assert.equal(loaded.status.攻撃,large.status.攻撃);
+   assert(Math.abs(loaded.hp/loaded.maxHp-stale.hp/stale.maxHp)<1/loaded.maxHp);
+ }
  const body=(left,width,imageSize)=>({anchor:left+gachaFootprintLeftOffset(width),tiles:Array.from({length:width},(_,i)=>({x:left+i,y:0})),imageSize});
  assert.equal(canV39GachaReachBody(body(4,2,1.2),body(2,1,.7)),false,'even footprint must not reach farther to its left');
  assert.equal(canV39GachaReachBody(body(4,2,1.2),body(7,1,.7)),false);
@@ -688,7 +757,7 @@ try {
       const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
         timeline:{phase:'player',turnNumber:1},territoryOwnerByTile:{'0,0':'p','1,0':'p','2,0':'p'},
         facilitiesByTile:{'2,0':['魔獣研究所']},players:[{id:'p',factionState:{units:[main,other,material,actor]}}]};
-      const recipeId=mode==='prebattle'?fusion.V39_GACHA_EXP_FUSION_ID:fusion.V39_EVOLUTION_FUSION_ID;
+      const recipeId=mode==='prebattle'?fusion.V39_GACHA_MUTATION_FUSION_ID:fusion.V39_EVOLUTION_FUSION_ID;
       const request={playerId:'p',mode,recipeId,actorId:actor.id,materialIds:[main.id,material.id],
         outcomeId:`size-form:${giant}`};
       assert(!fusion.executeV39MonsterFusion(state,{...request,materialIds:[main.id,other.id]}).ok);
@@ -712,7 +781,7 @@ try {
     const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
       timeline:{phase:'player',turnNumber:1},territoryOwnerByTile:{'0,0':'p','1,0':'p','2,0':'p'},
       facilitiesByTile:{'2,0':['魔獣研究所']},players:[{id:'p',factionState:{units:[growing,largeMaterial,actor]}}]};
-    const recipeId=mode==='prebattle'?fusion.V39_GACHA_EXP_FUSION_ID:fusion.V39_EVOLUTION_FUSION_ID;
+    const recipeId=mode==='prebattle'?fusion.V39_GACHA_MUTATION_FUSION_ID:fusion.V39_EVOLUTION_FUSION_ID;
     const request={playerId:'p',mode,recipeId,actorId:actor.id,materialIds:[growing.id,material.id]};
     const titanRequest={...request,outcomeId:`size-form:${titan}`};
     assert.equal(fusion.executeV39MonsterFusion(state,titanRequest).ok,false);
@@ -847,7 +916,8 @@ try {
     ['base',[tiger.id,frost.id],{タイガー:10,スパークアニマル:7}],
     ['animal-spark:keep:スパークアニマル',[tiger.id,flame.id,air.id],{タイガー:10,スパークアニマル:9}]
   ]){
-    const request={playerId:'p',mode:'prebattle',recipeId:fusion.V39_GACHA_EXP_FUSION_ID,outcomeId,materialIds};
+    const recipeId=outcomeId==='base'?fusion.V39_GACHA_EXP_FUSION_ID:fusion.V39_GACHA_MUTATION_FUSION_ID;
+    const request={playerId:'p',mode:'prebattle',recipeId,outcomeId,materialIds};
     const result=fusion.executeV39MonsterFusion(state,request);
     assert(result.ok,`${outcomeId}: ${result.reason}`);
     assert.deepEqual(result.created.fusionGrowth.levelsByClass,expected);
@@ -1269,7 +1339,21 @@ try {
   assert.deepEqual(next.fusionGrowth.levelsByClass,{スライム:10,モーフスライム:2,アダプティブスライム:4});
   assert.deepEqual(next.fusionGrowth.priorSpecies,['スライム','モーフスライム']);
   const state={gachaPreparation:true,activePlayerId:'p',players:[{id:'p',factionState:{units:[first,second]}}]};
-  const request={playerId:'p',mode:'prebattle',recipeId:fusion.V39_GACHA_EXP_FUSION_ID,materialIds:[first.id,second.id],outcomeId:outcome.id};
+  const request={playerId:'p',mode:'prebattle',recipeId:fusion.V39_GACHA_MUTATION_FUSION_ID,materialIds:[first.id,second.id],outcomeId:outcome.id};
+  const experienceRequest={...request,recipeId:fusion.V39_GACHA_EXP_FUSION_ID};
+  assert.equal(fusion.executeV39MonsterFusion(state,experienceRequest).ok,false);
+  const third={...second,id:'exp-third'},fourth={...second,id:'exp-fourth'};
+  const batchState={...state,players:[{id:'p',factionState:{units:[first,second,third,fourth]}}]};
+  const batchRequest={...experienceRequest,outcomeId:'',materialIds:[first.id,second.id,third.id]};
+  const batch=fusion.executeV39MonsterFusion(batchState,batchRequest);
+  assert(batch.ok,batch.reason);
+  assert.equal(batch.created.id,first.id);
+  assert.equal(batch.created.race,first.race);
+  assert.equal(batch.created.level,first.level+4);
+  assert.deepEqual(batch.state.players[0].factionState.units.map(unit=>unit.id),[first.id,fourth.id]);
+  assert.equal(batchState.players[0].factionState.units.length,4);
+  assert.equal(fusion.executeV39MonsterFusion(batchState,{...batchRequest,
+    materialIds:[first.id,second.id,second.id]}).ok,false);
   const committed=fusion.executeV39MonsterFusion(state,request);
   assert(committed.ok,committed.reason);
   assertDrawEvolution(committed.created,'スライム');

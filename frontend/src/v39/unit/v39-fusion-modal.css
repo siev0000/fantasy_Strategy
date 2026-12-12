@@ -176,6 +176,7 @@
 .v39-item-list-screen-3 .fusion-stage-panes{flex:1;min-height:0;height:auto;padding:4px 6px}
 .v39-item-list-screen-3 .fusion-overview-slots{padding:3px;min-width:0;min-height:0}
 .v39-item-list-screen-3 .fusion-overview-slots h4{margin:2px 0 6px;display:flex;justify-content:space-between;gap:4px}
+.v39-item-list-screen-3 .fusion-overview-multiple .fusion-slot-grid{max-height:clamp(92px,25dvh,240px);overflow:auto;overscroll-behavior:contain}
 .v39-item-list-screen-3 .fusion-slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));align-content:start;gap:5px}
 .v39-item-list-screen-3 .fusion-slot-card{box-sizing:border-box;min-width:0;min-height:80px;display:grid;align-items:center;gap:4px;text-align:left;padding:3px;border:1px solid #4a6b75;border-radius:6px;background:#14262c}
 .v39-item-list-screen-3 .fusion-slot-label{font-size:.85em;overflow-wrap:anywhere}

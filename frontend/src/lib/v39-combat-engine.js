@@ -16,7 +16,7 @@ import {resolveV39DamageMultiplier} from './v39-combat-settings.js';
 import { hasV39SkillEffect } from "./v39-combat-ray.js";
 import {bodyRangeBonus,enhanceBodyAttack,isBodyEnhancement,isMethodStat,percentChange} from './v39-body-enhancements.js';
 import {resolveV39TransformationSpec} from './v39-transformation.js';
-import {resolveV39TransformedSiz} from './v39-transformation.js';
+import {resolveV39TransformedSiz,resolveV39TransformationSizeBonus} from './v39-transformation.js';
 import {applyV39SizChangeToDerived} from './v39-siz-status-rules.js';
 import { getV39PassiveRows, matchV39PassiveCondition, resolveV39PassiveContext } from "./v39-passive-rules.js";
 import { resolveV39BodyAttackBaseAp, resolveV39BodyWeaponAttackRows, resolveV39BodyWeaponBasePower } from "./v39-body-weapon-rules.js";
@@ -360,15 +360,18 @@ export function applyV39ActiveCombatEffects(unit, effects) {
   let status = { ...(unit?.status || {}) };
   const resistances = { ...(unit?.resistances || {}) };
   let skillLevels={...unit?.skillLevels};
-  const transformation=active.find(effect=>effect?.stackGroup==='transformation'&&effect?.sizeSpec);
-  if(transformation){
+  const transformation=active.find(effect=>effect?.stackGroup==='transformation');
+  const sizeBonus=transformation?resolveV39TransformationSizeBonus(unit,transformation):0;
+  if(transformation?.sizeSpec||sizeBonus){
     const originalSiz=number(unit?.status?.SIZ,number(unit?.SIZ,100));
-    const changed=applyV39SizChangeToDerived(status,skillLevels,originalSiz,resolveV39TransformedSiz(originalSiz,transformation.sizeSpec));
+    const nextSiz=resolveV39TransformedSiz(originalSiz,transformation.sizeSpec)+sizeBonus;
+    const changed=applyV39SizChangeToDerived(status,skillLevels,originalSiz,nextSiz);
     status=changed.status;
     skillLevels=changed.skillLevels;
   }
   const persistent={},stacked={};
   for(const effect of active)for(const [key,value] of Object.entries(normalizeV39ReductionFields(effect?.modifiers))){
+    if(effect===transformation&&key==='SIZ')continue;
     if(RESISTANCE_FIELDS.includes(key)&&!isV39FlatReduction(key)){
       resistances[key]=combineV39Resistance(key,resistances[key],value);
       continue;

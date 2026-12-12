@@ -16,7 +16,7 @@ import {applyV39ControlTurnAp,getV39ActionBlock,resolveV39MaxAp,standUpV39Unit,V
 import {reduceV39BlockedHealing} from '../../lib/v39-ability-damage.js';
 import {runV39ChainAttacks} from '../../lib/v39-chain-attacks.js';
 import {attachV39HitStatusPopups} from '../../lib/v39-combat-popup-rules.js';
-import {resolveV39TransformationSpec,replaceV39TransformationEffect,resolveV39TransformationMaxHp,resolveV39TransformedSiz,scaleV39TransformationHp} from '../../lib/v39-transformation.js';
+import {resolveV39TransformationSpec,replaceV39TransformationEffect,resolveV39TransformationMaxHp,resolveV39TransformedSiz,resolveV39TransformationSizeBonus,scaleV39TransformationHp} from '../../lib/v39-transformation.js';
 import {cancelV39SustainedEffect,isV39SustainedSkill,isV39SustainedTornado,moveV39SustainedTornado,v39TornadoTiles} from '../../lib/v39-sustained-effects.js';
 import {applyV39ForcedMovement} from '../../lib/v39-forced-movement.js';
 import {resolveV39SkillForcedMovement} from '../../lib/v39-skill-forced-movement.js';
@@ -2006,10 +2006,15 @@ function performAttack(target, session = attackSession, options = {}) {
     return false;
   }
   const transformation = resolveV39TransformationSpec(session.skillRow);
-  if(transformation?.sizeSpec){
+  const timedModifiers = resolveSkillTimedModifiers(session.skillRow,adjustedAttacker);
+  if(transformation){
     const reserved=new Set();
+    const effect={system:text(session.skillRow?.系統),modifiers:timedModifiers};
     for(const unit of supportTargets){
-      const footprint=v39FootprintForSiz(unit,resolveV39TransformedSiz(unit.status?.SIZ??unit.SIZ,transformation.sizeSpec),ctx.data);
+      const sizeBonus=resolveV39TransformationSizeBonus(unit,effect);
+      if(!transformation.sizeSpec&&!sizeBonus)continue;
+      const nextSiz=resolveV39TransformedSiz(unit.status?.SIZ??unit.SIZ,transformation.sizeSpec)+sizeBonus;
+      const footprint=v39FootprintForSiz(unit,nextSiz,ctx.data);
       if(footprint.length===1)continue;
       const occupied=collectV39MovementOccupancy(state,[unit.id],ctx.data).stopBlocked;
       const keys=footprint.map(tile=>coordKey(tile.x,tile.y));
@@ -2139,7 +2144,6 @@ function performAttack(target, session = attackSession, options = {}) {
   };
   const activeEffectsByUnitId = { ...(runtime.activeEffectsByUnitId || {}) };
   const activeDurationTurns = effectDurationTurns(session.skillRow);
-  const timedModifiers = resolveSkillTimedModifiers(session.skillRow,adjustedAttacker);
   const bodyEnhancement=isBodyEnhancement(session.skillRow);
   const healing = hasV39SkillEffect(session.skillRow,'状態解除')?0:resolveSkillHealing(session.skillRow, adjustedAttacker);
   const grantedGuard = hasV39SkillEffect(session.skillRow,'守護')?0:resolveSkillGuard(session.skillRow, adjustedAttacker, { isCounter:!!options.isCounter });
@@ -2187,11 +2191,11 @@ function performAttack(target, session = attackSession, options = {}) {
         if (!own && !supportTarget && !guardTarget) return unit;
         const ap = own && !options.apPaid ? Math.max(0, currentAp(unit) - apCost) : currentAp(unit);
         const transformationEffect=transformation&&supportTarget?activeEffectsByUnitId[text(unit.id)]?.find(effect=>effect.stackGroup==='transformation'):null;
-        const sizedUnit=transformationEffect?.sizeSpec
-          ?scaleV39TransformationHp({...unit,hp:paidHp,currentHp:paidHp},resolveV39TransformationMaxHp(transformationEffect.baseMaxHp,unit?.status?.SIZ,transformationEffect.sizeSpec))
-          :transformation&&supportTarget&&number(unit?.maxHp)!==number(transformationEffect?.baseMaxHp)
-            ?scaleV39TransformationHp({...unit,hp:paidHp,currentHp:paidHp},transformationEffect?.baseMaxHp)
-            :{...unit,hp:paidHp,currentHp:paidHp};
+        const healedUnit={...unit,hp:paidHp,currentHp:paidHp};
+        const sizedUnit=transformationEffect
+          ?scaleV39TransformationHp(healedUnit,resolveV39TransformationMaxHp(transformationEffect.baseMaxHp,
+            unit.status?.SIZ??unit.SIZ,transformationEffect.sizeSpec,resolveV39TransformationSizeBonus(unit,transformationEffect)))
+          :healedUnit;
         return {
           ...sizedUnit, ap, currentAp:ap,
           ...(own ? { lastActionTurn:currentV39TurnNumber() } : {}),

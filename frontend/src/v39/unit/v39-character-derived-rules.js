@@ -350,8 +350,11 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
   const passiveBonuses=collectV39PassiveBonuses(basePassives);
   const rawStatus=statusResult.status||{};
   const fixedSiz=Number(unit.golemBuild?.siz);
-  const sized=applyV39SizStatusModifiers(fixedSiz>0?{...rawStatus,SIZ:fixedSiz}:rawStatus,skillLevels);
   const golemBonuses=unit.golemBuild?.bonuses;
+  const {SIZ:passiveSiz,...passiveStatus}=passiveBonuses.status;
+  const {SIZ:golemSiz,...golemStatus}=golemBonuses?.status||{};
+  const siz=(fixedSiz>0?fixedSiz:number(rawStatus.SIZ))+number(passiveSiz)+number(golemSiz);
+  const sized=applyV39SizStatusModifiers({...rawStatus,SIZ:siz},skillLevels);
   const pilotBase=collectV39PassiveBonuses(pilotPassives.filter(row=>!isV39ConditionalPassive(row)));
   // The stored rider already has personal passives in its effective stats.
   const pilotMagic=pilot?{
@@ -362,8 +365,8 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     key,number(pilot.skillLevels?.[key])-number(pilotBase.skillLevels[key])
   ])):sized.skillLevels;
   const status = addV39PassiveValues(
-    addV39PassiveValues(applyMilitaryProfileToStatus({...sized.status,...pilotMagic}, unit?.combatProfile),passiveBonuses.status),
-    golemBonuses?.status||{}
+    addV39PassiveValues(applyMilitaryProfileToStatus({...sized.status,...pilotMagic}, unit?.combatProfile),passiveStatus),
+    golemStatus
   );
   status.SIZ=resolveV39Siz(status.SIZ);
   const bodyWeaponLevels=deriveV39BodyWeaponLevels([raceRow,classRow,secondClassRow,strongAnimalClassRow,...prerequisiteClasses.map(prior=>prior.row)]);

@@ -47,8 +47,16 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:V39_GACHA_FIELD_TILES,h:1,worldWrapEnabled:false,defenseStructures:[],
     attackRangeMultiplier:V39_CAVE_BALANCE.attackRangeMultiplier,attackFromAnchor:true,
-    canReachMeleeBody(attacker,target,position){
-      const body=unit=>({anchor:unit.x,tiles:getV39UnitFootprint(unit,map,position),imageSize:resolveV39GachaFighterImageSize(unit)});
+    resolveUnitSiz(unit,snapshot=state){
+      // Common combat callers can supply an attacker whose bonuses were already applied.
+      const stored=snapshot?.players.find(player=>player.factionState.units.some(row=>row.id===unit.id))
+        ?.factionState.units.find(row=>row.id===unit.id);
+      const positioned=stored&&(stored.x!==unit.x||stored.y!==unit.y)?{...stored,x:unit.x,y:unit.y}:stored??unit;
+      const current=resolveV39CurrentUnitAbilities(positioned,{state:snapshot,mapData:map});
+      return current.status?.SIZ??current.SIZ;
+    },
+    canReachMeleeBody(attacker,target,snapshot){
+      const body=unit=>({tiles:getV39UnitFootprint(unit,map,snapshot),imageSize:fighterImageSize(unit,snapshot)});
       return canV39GachaReachBody(body(attacker),body(target));
     },
     resolveUnitFootprint(anchor,siz){
@@ -145,6 +153,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     }};
   const combat=createV39CombatRuntime(host,{getElementById:()=>null});
   const footprint=unit=>getV39UnitFootprint(unit,map,state);
+  const fighterImageSize=(unit,snapshot=state)=>resolveV39GachaFighterImageSize({SIZ:map.resolveUnitSiz(unit,snapshot)});
 
   function movement(side,snapshot=state){
     const unit=active(side,snapshot);
@@ -424,5 +433,5 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return structuredClone({state,map:mapData,firstSide,lastOpponentTurn,settledTurns:[...settledTurns],
       rewardedDefeats:[...rewardedDefeats]});
   }
-  return {get state(){return state;},map,active,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,opponentTurn,endFactionTurn,nextTurn,snapshot};
+  return {get state(){return state;},map,active,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,fighterImageSize,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,opponentTurn,endFactionTurn,nextTurn,snapshot};
 }
