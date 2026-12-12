@@ -1,4 +1,5 @@
 import {getV39PassiveRows,collectV39PassiveBonuses,addV39PassiveValues} from "./v39-passive-rules.js";
+import {mergeV39Resistances} from "./v39-reduction-keys.js";
 import {isV39SquadPassive,getV39SquadMembers,matchV39SquadCondition} from "./v39-squad-passive-context.js";
 const living=unit=>Number(unit?.hp ?? unit?.currentHp)>0&&unit?.state!=="死亡";
 const sourceCache=new WeakMap();
@@ -28,9 +29,15 @@ export function applyV39SquadSupport(unit,state) {
   const bonus=collectV39PassiveBonuses([...rows.values()]);
   const replace=(base,old,next)=>addV39PassiveValues(addV39PassiveValues(base,
     Object.fromEntries(Object.entries(old || {}).map(([key,value])=>[key,-value]))),next);
+  const baseResistance=replace(unit.resistances,unit.squadSupportResistanceModifiers,{});
+  const resistances=mergeV39Resistances(baseResistance,bonus.resistances);
+  const resistanceDeltas=Object.fromEntries(Object.entries(resistances).flatMap(([key,value])=>{
+    const delta=value-(Number(baseResistance[key])||0);
+    return delta?[[key,delta]]:[];
+  }));
   return {...unit,status:replace(unit.status,unit.squadSupportModifiers,bonus.status),
     skillLevels:replace(unit.skillLevels,unit.squadSupportSkillModifiers,bonus.skillLevels),
-    resistances:replace(unit.resistances,unit.squadSupportResistanceModifiers,bonus.resistances),
+    resistances,
     squadSupportModifiers:bonus.status,squadSupportSkillModifiers:bonus.skillLevels,
-    squadSupportResistanceModifiers:bonus.resistances,squadSupportSkillNames:[...rows.keys()]};
+    squadSupportResistanceModifiers:resistanceDeltas,squadSupportSkillNames:[...rows.keys()]};
 }

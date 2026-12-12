@@ -1,5 +1,5 @@
 import { toFiniteNumber as number } from "./finite-number.js";
-import {normalizeV39ReductionKey,readV39ReductionField} from './v39-reduction-keys.js';
+import {combineV39Resistance,normalizeV39ReductionKey,readV39ReductionField} from './v39-reduction-keys.js';
 import { cityData } from "./game-data-registry.js";
 import { V39_CITY_SPECIALIZATION_BALANCE } from "./v39-gameplay-balance.js";
 import {resolveCurrentResearchLevel} from './research-progress.js';
@@ -141,7 +141,8 @@ export function resolveV39CitySpecializationModifiers(settlement,context=null) {
     for(const key of V39_CITY_SKILL_FIELDS)result.skills[key]+=number(row[key]);
     for(const [column,key] of Object.entries(effectColumns))result[key]+=number(row[column]);
     const settings=parseV39CityEffectSettings(row);
-    for(const bucket of ['resistances','disasterResistances'])for(const [key,value] of Object.entries(settings[bucket]))result[bucket][key]=(result[bucket][key]||0)+value;
+    for(const [key,value] of Object.entries(settings.resistances))result.resistances[key]=combineV39Resistance(key,result.resistances[key],value);
+    for(const [key,value] of Object.entries(settings.disasterResistances))result.disasterResistances[key]=(result.disasterResistances[key]||0)+value;
     result.constantSkills.push(...settings.skills);result.events.push(...settings.events);result.diagnostics.push(...settings.diagnostics);
   }
   result.defenseBonus=Math.min(90,Math.max(0,result.defenseBonus));

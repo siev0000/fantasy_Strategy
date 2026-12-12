@@ -20,6 +20,21 @@
       "カリュブディス": 9
     }
   },
+  "specialRecipes": [
+    {
+      "id": "fusion-azure-dullahan",
+      "合成結果": "蒼炎のデュラハン",
+      "状態": "確定",
+      "requirements": [
+        {"name":"デュラハン","count":1,"testSpecies":"ゾンビ"},
+        {"name":"炎の素養","count":1,"aptitude":"FIRE","testSpecies":"フレイムエレメンタル"},
+        {"name":"ゴースト","count":1,"species":true}
+      ],
+      "bonuses": ["蒼炎のデュラハン"],
+      "mainClassRequirement": {"className":"デュラハン","level":10},
+      "retainMainClassLevels": true
+    }
+  ],
   "speciesEvolutionResults": [
     "ヴェロキラプトル", "ティラノサウロス", "ステゴサウルス", "アンキロサウルス",
     "スピノサウルス", "トリケラトプス", "パキケファロサウルス", "ブラキオサウルス",

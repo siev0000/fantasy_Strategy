@@ -1,4 +1,5 @@
 import {getGameDataRows,cityData} from './game-data-registry.js';
+import {mergeV39Resistances} from './v39-reduction-keys.js';
 import {resolveV39CityAtTile,getV39SelectedCityDefinitions} from './v39-city-specialization-rules.js';
 import {getV39PassiveRows,matchV39PassiveCondition,collectV39PassiveBonuses,addV39PassiveValues} from './v39-passive-rules.js';
 import {isV39SquadPassive,getV39SquadMembers,matchV39SquadCondition} from './v39-squad-passive-context.js';
@@ -31,7 +32,13 @@ export function applyV39CityAura(unit,state,terrainName='') {
     if(isV39SquadPassive(row))return ['自身','部隊全員'].includes(row.対象||'自身')&&matchV39SquadCondition(row,getV39SquadMembers(unit,state));
     return matchV39PassiveCondition(row,base,null,{terrainName}).matches;
   });
-  const bonuses=collectV39PassiveBonuses(matched),deltas={status:bonuses.status,skillLevels:bonuses.skillLevels,resistances:bonuses.resistances};
+  const bonuses=collectV39PassiveBonuses(matched);
+  const resistances=mergeV39Resistances(base.resistances,bonuses.resistances);
+  const resistanceDeltas=Object.fromEntries(Object.entries(resistances).flatMap(([key,value])=>{
+    const delta=value-(Number(base.resistances[key])||0);
+    return delta?[[key,delta]]:[];
+  }));
+  const deltas={status:bonuses.status,skillLevels:bonuses.skillLevels,resistances:resistanceDeltas};
   const techniques=[...base.techniques,...rows.map(row=>({name:row.名前,source:row,cityAuraSource:true}))];
   return {...base,techniques,...Object.fromEntries(Object.entries(deltas).map(([key,value])=>[key,addV39PassiveValues(base[key],value)])),
     cityAuraDeltas:deltas,cityAuraSkillNames:rows.map(row=>row.名前),

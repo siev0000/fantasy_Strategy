@@ -563,6 +563,36 @@ try {
   '/src/lib/v39-monster-fusion-growth.js','/src/lib/v39-gacha-fusion-recipes.js'
  ].map(path=>vite.ssrLoadModule(path)));
  {
+  const recipeId='fusion-azure-dullahan';
+  const make=(id,race,x,level,classLevels)=>({...unit.buildV39UnitEntity({
+    id,race,className:race==='只人'?'ファイター':race,level,x,y:0,raceOnly:race!=='只人',isNamed:false,
+    prerequisiteClassLevels:classLevels??{},
+    ...(classLevels?{fusionGrowth:{baseLevel:level,levelsByClass:{[race]:level-Object.values(classLevels).reduce((a,b)=>a+b,0),...classLevels}}}:{})
+  }),isMob:false});
+  const actor=make('actor','只人',3,10);
+  const main=make('dullahan','ゾンビ',0,20,{デュラハン:10});
+  const fire=make('fire','フレイムエレメンタル',1,10);
+  const ghost=make('ghost','ゴースト',2,10);
+  const nonFire=make('ice','フロストエレメンタル',1,10);
+  for(const mode of ['facility','prebattle']){
+    const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
+      timeline:{phase:'player',turnNumber:1},territoryOwnerByTile:{'0,0':'p','1,0':'p','2,0':'p','3,0':'p'},
+      facilitiesByTile:{'3,0':['魔獣研究所']},players:[{id:'p',factionState:{units:[main,fire,ghost,nonFire,actor]}}]};
+    const request={playerId:'p',mode,recipeId,actorId:actor.id,materialIds:[main.id,fire.id,ghost.id]};
+    assert(!fusion.executeV39MonsterFusion(state,{...request,materialIds:[main.id,nonFire.id,ghost.id]}).ok);
+    assert(!fusion.executeV39MonsterFusion(state,{...request,materialIds:[main.id,fire.id]}).ok);
+    const lower={...state,players:[{id:'p',factionState:{units:[make(main.id,'ゾンビ',0,20,{デュラハン:9}),fire,ghost,actor]}}]};
+    assert.match(fusion.executeV39MonsterFusion(lower,request).reason,/デュラハン Lv10/);
+    if(mode==='prebattle')assert(fusion.getV39AvailableGachaFusionRecipes(state,'p').some(recipe=>recipe.id===recipeId));
+    const result=fusion.executeV39MonsterFusion(state,request);
+    assert(result.ok,result.reason);
+    assert.equal(result.created.name,'蒼炎のデュラハン');
+    assert.equal(result.created.race,'ゾンビ');
+    assert.deepEqual(fusionGrowth.collectV39FusionClassLevels(result.created),{ゾンビ:10,デュラハン:10,蒼炎のデュラハン:4});
+    assert(!result.state.players[0].factionState.units.some(unit=>[main.id,fire.id,ghost.id].includes(unit.id)));
+  }
+ }
+ {
   const giant='ジャイアントフォーム',titan='タイタンフォーム';
   const recruit=(id,race,x,level,giantLevel=0)=>{
     const className=race==='只人'?'ファイター':race==='巨人'?'ジャイアント':race;

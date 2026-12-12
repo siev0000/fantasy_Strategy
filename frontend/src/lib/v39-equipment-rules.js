@@ -1,7 +1,7 @@
 import { toFiniteNumber as number } from "./finite-number.js";
 import {resolveV39WeaponPhysicalPower,sumV39WeaponPhysicalPower,V39_WEAPON_PHYSICAL_TYPES} from "./v39-weapon-physical-power.js";
 import {getV39GeneratedWeapon} from "./v39-generated-weapon.js";
-import {readV39ReductionField,normalizeV39ReductionFields} from './v39-reduction-keys.js';
+import {combineV39Resistance,isV39FlatReduction,readV39ReductionField,normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import { getGameDataRows } from "./game-data-registry.js";
 import { MATERIAL_RESOURCE_KEYS, normalizeV39Village } from "./v39-economy-rules.js";
 import { resolveCompletedResearchLevel } from "./research-progress.js";
@@ -133,7 +133,7 @@ export function createV39EquipmentEntry(rowOrName, rarityValue = DEFAULT_V39_EQU
   const slot = slotCandidates.includes(requestedSlot) ? requestedSlot : slotCandidates[0];
   if (!slot) return null;
   const craft = getV39EquipmentCraftCost(row, rarity.key);
-  const resistanceBonus = Object.fromEntries(RESISTANCE_FIELDS.map(key => [key, Math.round(number(row?.[key]) * multiplier)]));
+  const resistanceBonus = Object.fromEntries(RESISTANCE_FIELDS.map(key => [key,combineV39Resistance(key,Math.round(number(row?.[key])*multiplier))]));
   const statusBonus = Object.fromEntries(STATUS_FIELDS.map(key => [key, Math.round(number(row?.[key]) * multiplier)]));
   const armorBase = Math.max(0, number(row?.耐性)) * multiplier;
   const consumption = equipmentConsumptionRow(rarity.level);
@@ -181,7 +181,13 @@ export function normalizeV39EquipmentItem(item, index = 0, options = {}) {
   const sum=key=>enchanted.reduce((total,row)=>total+number(row[key]),0);
   const hasSavedAttack=Array.isArray(item?.enchantments)&&item.enchantments.length&&item.enchantAttackFields;
   const rangeBonus=sum("射程")+sum("射程補正");
-  for (const key of RESISTANCE_FIELDS) resistanceBonus[key] += number(readV39ReductionField(item?.enchantResistanceBonus,key));
+  const enchantResistanceBonus=normalizeV39ReductionFields(item?.enchantResistanceBonus);
+  for (const key of RESISTANCE_FIELDS){
+    if(enchantments.length&&enchanted.length===enchantments.length&&!isV39FlatReduction(key)){
+      enchantResistanceBonus[key]=combineV39Resistance(key,...enchanted.map(row=>row[key]));
+    }
+    resistanceBonus[key]=combineV39Resistance(key,resistanceBonus[key],readV39ReductionField(enchantResistanceBonus,key));
+  }
   return {
     ...normalized,
     slot:normalized.slot,
@@ -204,7 +210,7 @@ export function normalizeV39EquipmentItem(item, index = 0, options = {}) {
     enchantSkillNames:[...new Set(enchanted.flatMap(enchantmentSkillNames))],
     enchantAttackCount:item?.enchantAttackCount??sum("攻撃回数"),
     enchantBonus:item?.enchantBonus && typeof item.enchantBonus === "object" ? { ...item.enchantBonus } : {},
-    enchantResistanceBonus:item?.enchantResistanceBonus && typeof item.enchantResistanceBonus === "object" ? normalizeV39ReductionFields(item.enchantResistanceBonus) : {}
+    enchantResistanceBonus
   };
 }
 
@@ -212,7 +218,7 @@ export function buildV39EquipmentResistanceBonus(equipment) {
   const result = Object.fromEntries(RESISTANCE_FIELDS.map(key => [key, 0]));
   for (const [index, item] of (Array.isArray(equipment) ? equipment : []).entries()) {
     const normalized = normalizeV39EquipmentItem(item, index);
-    for (const key of RESISTANCE_FIELDS) result[key] += Math.round(number(normalized?.resistanceBonus?.[key]));
+    for (const key of RESISTANCE_FIELDS) result[key]=combineV39Resistance(key,result[key],Math.round(number(normalized?.resistanceBonus?.[key])));
   }
   return result;
 }
@@ -731,7 +737,7 @@ function applyNormalizedEnchantment(next, row) {
   const enchantBonus = { ...(next.enchantBonus || {}) };
   const enchantResistanceBonus = { ...(next.enchantResistanceBonus || {}) };
   for (const key of [...STATUS_FIELDS,...SKILL_LEVEL_FIELDS]) enchantBonus[key] = number(enchantBonus[key]) + number(row?.[key]);
-  for (const key of RESISTANCE_FIELDS) enchantResistanceBonus[key] = number(enchantResistanceBonus[key]) + number(row?.[key]);
+  for (const key of RESISTANCE_FIELDS) enchantResistanceBonus[key]=combineV39Resistance(key,enchantResistanceBonus[key],row?.[key]);
   next.power = Math.round(number(next.power) + number(row?.全威力));
   next.guard = Math.round(number(next.guard) + number(row?.ガード) + number(row?.防御));
   next.criticalRate = Math.round(number(next.criticalRate) + number(row?.Cr率));
@@ -745,7 +751,7 @@ function applyNormalizedEnchantment(next, row) {
   next.enchantBonus = enchantBonus;
   next.enchantResistanceBonus = enchantResistanceBonus;
   next.enchantAttackFields = Object.fromEntries(enchantAttackFields.map(key => [key, number(next?.enchantAttackFields?.[key]) + number(row?.[key])]));
-  next.resistanceBonus = Object.fromEntries(RESISTANCE_FIELDS.map(key => [key, number(next.resistanceBonus?.[key]) + number(row?.[key])]));
+  next.resistanceBonus = Object.fromEntries(RESISTANCE_FIELDS.map(key => [key,combineV39Resistance(key,next.resistanceBonus?.[key],row?.[key])]));
   return next;
 }
 

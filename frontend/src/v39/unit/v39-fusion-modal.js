@@ -169,8 +169,13 @@ function renderRecipePicker(host,state,recipes,check){
   const rows=recipes.map(recipe=>{
     const requirements=recipe.sharedClasses?.length
       ? 'メイン '+recipe.requirements[0].name+' · 2体で '+recipe.sharedClasses.join('、')
-      : recipe.requirements.filter(Boolean).map(({name,count})=>{
+      : recipe.requirements.filter(Boolean).map(({name,count,aptitude,species},index)=>{
       if(!session.source)return `${name} ×${count}`;
+      if(aptitude||species){
+        const slot=recipe.requirements.slice(0,index).reduce((sum,row)=>sum+(row?.count??0),0);
+        const owned=materials.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,slot,name)).length;
+        return `${name} ×${count}（所持${owned}体）`;
+      }
       if(!ownedCounts.has(name)){
         ownedCounts.set(name,materials.filter(unit=>matchV39FusionMaterialRequirement(unit,name)).length);
       }
@@ -431,7 +436,7 @@ document.addEventListener('click',event=>{
   if(testMaterials&&el.closest('[data-fusion-test-fill]')){
     const check=inspectV39MonsterFusion(currentState(),session);
     const result=testMaterials.fillSlots(check.slots??[],session.materialIds,Math.max(0,check.levelRequirement?.mainSlot??0),
-      check.recipe?.sharedClasses,check.mainClassRequirement);
+      check.recipe?.sharedClasses,check.mainClassRequirement,check.recipe);
     if(result){
       Object.assign(session,{materialIds:result.materialIds,pickingSlot:false,detailSource:'result',confirming:false,
         message:result.added.length?`不足素材を${result.added.length}体追加しました。`:'所持ユニットから素材を選びました。'});

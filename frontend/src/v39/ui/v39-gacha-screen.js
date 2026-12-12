@@ -1016,8 +1016,8 @@ export function openV39GachaScreen({testMode=false}={}) {
             render();
             return added.length;
           },
-          fillSlots(slots,selectedIds,mainSlot,sharedClasses,mainClassRequirement){
-            const result=prepareV39GachaTestRecipeMaterials(slots,units,selectedIds,mainSlot,sharedClasses,mainClassRequirement);
+          fillSlots(slots,selectedIds,mainSlot,sharedClasses,mainClassRequirement,recipe){
+            const result=prepareV39GachaTestRecipeMaterials(slots,units,selectedIds,mainSlot,sharedClasses,mainClassRequirement,recipe);
             if(result){units=[...units,...result.added];render();}
             return result;
           }

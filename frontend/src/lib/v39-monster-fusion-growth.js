@@ -286,7 +286,7 @@ function inheritedLevels(weights,required,budget){
   return {ok:true,levels:Object.fromEntries(rows.filter(row=>row.level>0).map(row=>[row.name,row.level]))};
 }
 
-export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[],acquiredClasses=[],levelCap=120,gachaLevelGain=null,catalogLevels=null,evolutionSpecies=null}={}){
+export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[],acquiredClasses=[],levelCap=120,gachaLevelGain=null,catalogLevels=null,evolutionSpecies=null,retainMainClassLevels=false}={}){
   if(materials.length<2)return fail('合体には異なる素材ユニットが2体以上必要です');
   const ids=materials.map(unit=>text(unit.id));
   if(ids.some(id=>!id)||new Set(ids).size!==ids.length)return fail('同じ素材ユニットを重複して使用できません');
@@ -321,14 +321,24 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
   }
   const catalogEntries=Object.entries(catalogLevels||{});
   const catalogTotal=catalogEntries.reduce((sum,[,lv])=>sum+lv,0);
-  const base=catalogTotal?inheritedLevels(
+  let preserved=null;
+  if(retainMainClassLevels){
+    const [addedClass]=acquired;
+    const levels=collectV39FusionClassLevels(materials[0]);
+    const held=Object.values(levels).reduce((sum,value)=>sum+value,0);
+    const current=levels[addedClass]??0;
+    const increase=Math.min(Math.floor(targetValue)-held,V39_CLASS_PROGRESSION_BALANCE.classLevelLimit-current);
+    if(!addedClass||acquired.length!==1||increase<1)return fail('新しいクラスに配分できるLvがありません');
+    preserved={ok:true,levels:{...levels,[addedClass]:current+increase}};
+  }
+  const base=preserved??(catalogTotal?inheritedLevels(
     Object.fromEntries(catalogEntries.map(([name,lv])=>[name,Math.max(0,lv*targetValue/catalogTotal-1)])),
     new Set(Object.keys(catalogLevels)),targetValue
-  ):inheritedLevels(weights,new Set([...required,...acquired]),Math.floor(targetValue));
+  ):inheritedLevels(weights,new Set([...required,...acquired]),Math.floor(targetValue)));
   if(!base.ok)return base;
   const levelsByClass={...base.levels};
   const acquiredPool=acquired.reduce((sum,name)=>sum+levelsByClass[name],0);
-  const baseValue=targetValue-acquiredPool;
+  const baseValue=(preserved?Object.values(levelsByClass).reduce((sum,value)=>sum+value,0)+(targetValue%1):targetValue)-acquiredPool;
   const baseProgress=fractionalProgress(baseValue,resolveV39UnitRaceCategory(materials[0]));
   const acquiredProgress=Object.fromEntries(acquired.map(name=>[name,{
     ...fractionalProgress(levelsByClass[name],resolveV39UnitRaceCategory({race:name})),finalLevel:levelsByClass[name]
