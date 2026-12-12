@@ -10,19 +10,19 @@
       {
         "name": "白虎",
         "race": "タイガー",
-        "className": "神獣",
+        "className": "ディヴァインビースト",
         "unique": true
       },
       {
         "name": "スフィンクス",
         "race": "ライオン",
-        "className": "幻獣",
+        "className": "ミシカルビースト",
         "unique": true
       },
       {
         "name": "応龍",
         "race": "ドレイク",
-        "className": "神獣",
+        "className": "ディヴァインビースト",
         "unique": true
       }
     ],
@@ -58,19 +58,19 @@
       {
         "name": "麒麟",
         "race": "ホース",
-        "className": "神獣",
+        "className": "ディヴァインビースト",
         "unique": true
       },
       {
         "name": "白沢",
         "race": "ライオン",
-        "className": "神獣",
+        "className": "ディヴァインビースト",
         "unique": true
       },
       {
         "name": "九尾狐",
         "race": "フォックス",
-        "className": "神獣",
+        "className": "ディヴァインビースト",
         "unique": true
       }
     ],
@@ -106,7 +106,7 @@
       {
         "name": "朱雀",
         "race": "ホーク",
-        "className": "神獣",
+        "className": "ディヴァインビースト",
         "unique": true,
         "lowerForm": "フェニックス"
       },
@@ -153,19 +153,19 @@
       {
         "name": "玄武",
         "race": "タートル",
-        "className": "神獣",
+        "className": "ディヴァインビースト",
         "unique": true
       },
       {
         "name": "青龍",
         "race": "スネーク",
-        "className": "神獣",
+        "className": "ディヴァインビースト",
         "unique": true
       },
       {
         "name": "クラーケン",
         "race": "ウォーターエレメンタル",
-        "className": "幻獣",
+        "className": "ミシカルビースト",
         "unique": true
       }
     ],
