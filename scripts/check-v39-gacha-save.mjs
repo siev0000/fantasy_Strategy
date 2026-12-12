@@ -832,9 +832,65 @@ try {
   assert.equal(fusionGrowth.applyV39GachaFusionOutcome(stonyBear,[frost],{id:'add:'+frostClass,className:frostClass},frostClass),null);
 
   const {grantV39UnitExperience,resolveV39UnitExpDisplay}=await vite.ssrLoadModule('/src/lib/v39-unit-experience.js');
+  const tiger=unit.buildV39UnitEntity({
+    id:'spark-tiger',name:'タイガー',race:'タイガー',className:'タイガー',level:15,
+    raceOnly:true,isMob:true,isNamed:false,unitType:'通常ユニット',
+    fusionGrowth:{levelsByClass:{タイガー:10,スパークアニマル:5},baseLevel:10,gachaLevelCap:15,classExp:{スパークアニマル:0}}
+  });
+  const flame=recruit('フレイムエレメンタル'), air=recruit('エアエレメンタル');
+  const roster=[tiger,...[flame,air,frost].map(material=>({...material,isNamed:false}))];
+  const state={gachaPreparation:true,activePlayerId:'p',activeWorldId:'surface',gachaExploration:true,
+    timeline:{phase:'player',turnNumber:1},players:[{id:'p',factionState:{units:roster}}]};
+  const available=fusion.getV39AvailableGachaMutationTargets(state,'p',tiger.id);
+  assert(available[0]?.outcomes.some(row=>row.id==='animal-spark:keep:スパークアニマル'));
+  for(const [outcomeId,materialIds,expected] of [
+    ['base',[tiger.id,frost.id],{タイガー:10,スパークアニマル:7}],
+    ['animal-spark:keep:スパークアニマル',[tiger.id,flame.id,air.id],{タイガー:10,スパークアニマル:9}]
+  ]){
+    const request={playerId:'p',mode:'prebattle',recipeId:fusion.V39_GACHA_EXP_FUSION_ID,outcomeId,materialIds};
+    const result=fusion.executeV39MonsterFusion(state,request);
+    assert(result.ok,`${outcomeId}: ${result.reason}`);
+    assert.deepEqual(result.created.fusionGrowth.levelsByClass,expected);
+  }
+  const lion=unit.buildV39UnitEntity({
+    id:'flame-lion',name:'ライオン',race:'ライオン',className:'ライオン',level:16,
+    raceOnly:true,isMob:true,isNamed:false,unitType:'通常ユニット',
+    fusionGrowth:{levelsByClass:{ライオン:14,フレイムアニマル:2},baseLevel:14,classExp:{フレイムアニマル:0}}
+  });
+  const lionBase={id:'base',className:'ライオン'};
+  const grownLion=fusionGrowth.applyV39GachaFusionOutcome(lion,[frost],lionBase,'',{targetLevel:18});
+  assert.deepEqual(grownLion.fusionGrowth.levelsByClass,{ライオン:10,フレイムアニマル:8});
+  assert.equal(grownLion.fusionGrowth.baseLevel,10);
+  const overflowLion=fusionGrowth.applyV39GachaFusionOutcome(grownLion,[frost],lionBase,'',{targetLevel:27});
+  assert.deepEqual(overflowLion.fusionGrowth.levelsByClass,{ライオン:12,フレイムアニマル:15});
+  const flameOutcome={id:'keep:フレイムアニマル',className:'フレイムアニマル'};
+  const flameOverflow=fusionGrowth.applyV39GachaFusionOutcome(grownLion,[flame],flameOutcome,'',{targetLevel:27});
+  assert.deepEqual(flameOverflow.fusionGrowth.levelsByClass,overflowLion.fusionGrowth.levelsByClass);
+
   const maxBear=grantV39UnitExperience({...bear,isNamed:false},1_000_000).unit;
   assert.equal(maxBear.level,15);
   const zombie=recruit('ゾンビ');
+  const skeleton=recruit('スケルトン');
+  const {resolveAnimalArtworkReference}=await vite.ssrLoadModule('/src/lib/animal-artwork-config.js');
+  for(const options of [fusionGrowth.getV39GachaFusionOutcomes(stonyBear,zombie),fusion.getV39EvolutionFusionOutcomes({},stonyBear,zombie)]){
+    const change=options.find(row=>row.previous===stoneClass&&row.className==='ゾンビ');
+    assert(change);
+    const zombified=fusionGrowth.applyV39GachaFusionOutcome(stonyBear,[zombie],change,'',{targetLevel:change.targetLevel});
+    assert.deepEqual(zombified.fusionGrowth.levelsByClass,{ベア:10,ゾンビ:4});
+    assert.deepEqual(zombified.fusionGrowth.classExp,{ゾンビ:37});
+    assert.deepEqual(resolveAnimalArtworkReference(zombified),resolveAnimalArtworkReference({race:'ベア',className:'ゾンビ'}));
+    assert.equal(fusionGrowth.applyV39GachaFusionOutcome(stonyBear,[zombie],{className:'ゾンビ'},''),null);
+
+    for(const [material,nextClass] of [[skeleton,'スケルトン'],[earth,stoneClass]]){
+      const replacement=fusionGrowth.getV39GachaFusionOutcomes(zombified,material)
+        .find(row=>row.previous==='ゾンビ'&&row.className===nextClass);
+      assert(replacement);
+      const next=fusionGrowth.applyV39GachaFusionOutcome(zombified,[material],replacement,nextClass);
+      assert.deepEqual(next.fusionGrowth.levelsByClass,{ベア:10,[nextClass]:6});
+      assert.deepEqual(next.fusionGrowth.classExp,{[nextClass]:37});
+      assert.deepEqual(resolveAnimalArtworkReference(next),resolveAnimalArtworkReference({race:'ベア',className:nextClass}));
+    }
+  }
   assert(!fusionGrowth.getV39GachaFusionOutcomes(maxBear,zombie).some(row=>row.id==='base'));
   const zombieOutcome=fusionGrowth.getV39GachaFusionOutcomes(maxBear,zombie).find(row=>row.id==='undead:ゾンビ');
   const normalOutcome=fusion.getV39EvolutionFusionOutcomes({},maxBear,zombie).find(row=>row.id==='undead:ゾンビ');
@@ -843,10 +899,12 @@ try {
     const result=fusionGrowth.applyV39GachaFusionOutcome(maxBear,[zombie],outcome,'',{targetLevel:outcome.targetLevel});
     assert.equal(result.level,16);
     assert.deepEqual(result.fusionGrowth.levelsByClass,{ベア:10,ゾンビ:6});
-    const baseOutcome={id:'base',className:'ベア'};
-    const adult=fusionGrowth.applyV39GachaFusionOutcome(result,[zombie],baseOutcome,'',{targetLevel:21});
-    const veteran=fusionGrowth.applyV39GachaFusionOutcome(adult,[zombie],zombieOutcome,'',{targetLevel:27});
-    assert.deepEqual(veteran.fusionGrowth.levelsByClass,{ベア:15,ゾンビ:12});
+    const veteran=unit.buildV39UnitEntity({
+      id:result.id,name:result.name,race:result.race,className:result.className,level:27,
+      raceOnly:true,isMob:true,isNamed:false,unitType:'通常ユニット',
+      prerequisiteClassLevels:{ゾンビ:12},
+      fusionGrowth:{...result.fusionGrowth,levelsByClass:{ベア:15,ゾンビ:12},baseLevel:15}
+    });
     const ghoulOutcome={id:'test-ghoul',className:'グール'};
     const ghoulBear=fusionGrowth.applyV39GachaFusionOutcome(veteran,[zombie],ghoulOutcome,'',{targetLevel:29});
     assert.equal(ghoulBear.level,28);

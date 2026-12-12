@@ -43,6 +43,7 @@ function canShowFusionVariant(race,className){
 }
 
 const attributeAnimalClasses=new Set([...Object.keys(動物属性クラス対応),'フォレストアニマル']);
+const animalMutationClasses=new Set([...attributeAnimalClasses,...undeadMutations]);
 const bodyEvolutionClasses=new Set(Object.values(INSECT_EVOLUTION_CLASSES));
 const ownedVariantClasses=(levels,classes)=>Object.keys(levels).filter(name=>levels[name]>0&&classes.has(name));
 export const isV39FusionVariantClass=name=>attributeAnimalClasses.has(name)||bodyEvolutionClasses.has(name);
@@ -54,6 +55,17 @@ export function resolveV39FusionTotalLevelCap(unit){
 }
 function animalOutcomeCapacity(levels,outcome){
   return resolveV39AnimalFusionClassCap(outcome.className)-(levels[outcome.className]??0)-(levels[outcome.previous]??0);
+}
+function animalBaseGrowthOrder(race,levels){
+  const mutations=ownedVariantClasses(levels,animalMutationClasses);
+  const raceCap=resolveV39AnimalFusionClassCap(race);
+  if(mutations.length!==1)return [[race,raceCap]];
+  const [mutation]=mutations;
+  return [[race,V39_CLASS_PROGRESSION_BALANCE.classLevelLimit],[mutation,resolveV39AnimalFusionClassCap(mutation)],[race,raceCap]];
+}
+function animalBaseGrowthCapacity(race,levels){
+  const growth=animalBaseGrowthOrder(race,levels);
+  return [...new Map(growth)].reduce((sum,[name,cap])=>sum+Math.max(0,cap-(levels[name]??0)),0);
 }
 const giantForm='ジャイアントフォーム';
 const isGiantSpecies=unit=>['巨人','ジャイアント'].includes(text(unit.derivedCharacter?.race||unit.race));
@@ -78,19 +90,21 @@ export function getV39SizeFormFusionOutcomes(main,sub){
     label:`${className}${levels[className]?'を強化':'を取得'}`}];
 }
 
+function animalMutationChange(race,levels,incoming,id,label){
+  if(!canShowFusionVariant(race,incoming))return null;
+  const owned=ownedVariantClasses(levels,animalMutationClasses);
+  if(!owned.length)return {id,label,className:incoming};
+  if(owned.length!==1||owned[0]===incoming)return null;
+  const [previous]=owned;
+  return {id:'replace:'+previous+':'+incoming,label:previous+'から'+incoming+'へ変更',className:incoming,previous};
+}
+
 function attributeOutcomes(race,levels,incoming) {
-  const outcomes=[];
-  const attributes=ownedVariantClasses(levels,attributeAnimalClasses);
-  for(const name of attributes){
-    if(canShowFusionVariant(race,name))outcomes.push({id:'keep:'+name,label:name+'を維持・強化',className:name});
-  }
-  if(!attributes.includes(incoming)&&canShowFusionVariant(race,incoming)){
-    if(!attributes.length)outcomes.push({id:'add:'+incoming,label:incoming+'を取得',className:incoming});
-    if(attributes.length===1){
-      const [previous]=attributes;
-      outcomes.push({id:'replace:'+previous+':'+incoming,label:previous+'から'+incoming+'へ変更',className:incoming,previous});
-    }
-  }
+  const outcomes=ownedVariantClasses(levels,attributeAnimalClasses)
+    .filter(name=>canShowFusionVariant(race,name))
+    .map(name=>({id:'keep:'+name,label:name+'を維持・強化',className:name}));
+  const change=animalMutationChange(race,levels,incoming,'add:'+incoming,incoming+'を取得');
+  if(change)outcomes.push(change);
   return outcomes;
 }
 
@@ -155,21 +169,26 @@ export function getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes=false}=
   }
   outcomes.push(...variants.values());
   if(undeadMutations.includes(subRace)&&registered.has(subRace)){
-    const hasUndead=undeadMutations.some(name=>levels[name]>0);
-    const hasArtwork=canShowFusionVariant(race,subRace);
-    if(hasArtwork&&(levels[subRace]>0||(!hasUndead&&canV39SpeciesBecomeUndead(main,subRace)))){
-      outcomes.push({id:`undead:${subRace}`,label:`${subRace}${levels[subRace]>0?'を強化':'化'}`,className:subRace});
+    const id='undead:'+subRace;
+    if(levels[subRace]>0){
+      if(canShowFusionVariant(race,subRace))outcomes.push({id,label:subRace+'を強化',className:subRace});
+    }else{
+      const alreadyMutated=undeadMutations.some(name=>levels[name]>0);
+      const eligible=canV39SpeciesBecomeUndead(alreadyMutated?{race}:main,subRace);
+      const change=eligible&&animalMutationChange(race,levels,subRace,id,subRace+'化');
+      if(change)outcomes.push(change);
     }
   }
   if(!isV39OrdinaryAnimal(main))return outcomes;
-  return outcomes.filter(outcome=>animalOutcomeCapacity(levels,outcome)>0);
+  return outcomes.filter(outcome=>(outcome.id==='base'
+    ?animalBaseGrowthCapacity(race,levels):animalOutcomeCapacity(levels,outcome))>0);
 }
 
 export function getV39GachaFusionAppearanceClasses(main,outcome){
   if(!outcome||outcome.replaceBaseClass||outcome.sizeForm)return [];
   const race=speciesClass(main);
   const levels=collectV39FusionClassLevels(main);
-  if(undeadMutations.includes(outcome.className)||undeadMutations.some(name=>levels[name]>0))return [];
+  if(undeadMutations.includes(outcome.className)||undeadMutations.some(name=>name!==outcome.previous&&levels[name]>0))return [];
   return [...new Set([outcome.className,...Object.keys(levels).filter(name=>levels[name]>0)])]
     .filter(name=>name!==outcome.previous
       &&(動物属性クラス対応[name]||getInsectEvolutionParts({race}).some(part=>INSECT_EVOLUTION_CLASSES[part]===name))
@@ -193,14 +212,21 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
   const race=speciesClass(main);
   const levels=collectV39FusionClassLevels(main);
   if(!levels)return null;
-  const family=bodyEvolutionClasses.has(outcome.className)?bodyEvolutionClasses:attributeAnimalClasses;
-  if(family.has(outcome.className)&&!(levels[outcome.className]>0)
-    &&ownedVariantClasses(levels,family).some(name=>name!==outcome.previous))return null;
+  const family=bodyEvolutionClasses.has(outcome.className)?bodyEvolutionClasses:animalMutationClasses;
+  if(family.has(outcome.className)){
+    if(outcome.previous&&(!family.has(outcome.previous)||!(levels[outcome.previous]>0)))return null;
+    if(!(levels[outcome.className]>0)&&ownedVariantClasses(levels,family).some(name=>name!==outcome.previous))return null;
+  }
   const initialBaseLevel=main.fusionGrowth?.baseLevel??(main.raceOnly?levels[race]:main.level);
   const animalGrowth=isV39OrdinaryAnimal(main);
   const gachaLevelCap=outcome.sizeForm?V39_UNIT_LEVEL_CAP:resolveV39FusionTotalLevelCap(main);
   const target=targetLevel??(Math.max(main.level,...subs.map(unit=>unit.level))+V39_GACHA_FUSION_LEVEL_GAIN*subs.length);
+  const growsAnimalBase=animalGrowth&&outcome.className===race&&outcome.id==='base';
+  const animalGrowthOrder=animalGrowth?animalBaseGrowthOrder(race,levels):[];
+  const existingMutation=animalGrowthOrder[1]?.[0];
+  const growsAnimalMutation=existingMutation===outcome.className&&!outcome.previous&&!outcome.replaceBaseClass;
   const capacity=outcome.sizeForm?V39_CLASS_PROGRESSION_BALANCE.classLevelLimit-(levels[outcome.className]??0)
+    :growsAnimalBase||growsAnimalMutation?animalBaseGrowthCapacity(race,levels)
     :animalGrowth&&!outcome.replaceBaseClass?animalOutcomeCapacity(levels,outcome):Infinity;
   const acquiresClass=outcome.className!==race&&!(levels[outcome.className]>0);
   const transfersAnimalLevels=animalGrowth&&acquiresClass&&!outcome.sizeForm&&!outcome.previous&&!outcome.replaceBaseClass;
@@ -243,10 +269,25 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
       if(name===race||!animalGrowth&&name===main.className)baseTransferred+=excess;
     }
   }
-  levels[outcome.className]=(levels[outcome.className]||0)+moved+transferred+increase;
+  if(growsAnimalBase||growsAnimalMutation){
+    const growth=growsAnimalMutation?animalGrowthOrder.slice(1):animalGrowthOrder;
+    if(existingMutation){
+      const [[,firstCap],[mutation,mutationCap]]=animalGrowthOrder;
+      const excess=Math.min(Math.max(0,levels[race]-firstCap),Math.max(0,mutationCap-levels[mutation]));
+      levels[race]-=excess;
+      levels[mutation]+=excess;
+    }
+    let remaining=increase;
+    for(const [name,cap] of growth){
+      const current=levels[name]??0;
+      const gained=Math.min(remaining,Math.max(0,cap-current));
+      levels[name]=current+gained;
+      remaining-=gained;
+    }
+  }else levels[outcome.className]=(levels[outcome.className]||0)+moved+transferred+increase;
   if(Object.values(levels).reduce((total,current)=>total+current,0)!==level)return null;
   const category=resolveV39UnitRaceCategory(main);
-  const baseLevel=initialBaseLevel-baseTransferred+(outcome.className===race?increase:0);
+  const baseLevel=animalGrowth?levels[race]:initialBaseLevel-baseTransferred+(outcome.className===race?increase:0);
   const classExp={...main.fusionGrowth?.classExp};
   if(outcome.previous&&Object.hasOwn(classExp,outcome.previous)){
     classExp[outcome.className]=(classExp[outcome.className]||0)+classExp[outcome.previous];
@@ -270,6 +311,13 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
 export function collectV39FusionClassLevels(unit){
   const derived=unit?.derivedCharacter;
   if(!derived?.ok)return null;
+  // Older saves may have the fusion allocation without a matching derived prerequisite list.
+  const savedLevels=unit.fusionGrowth?.levelsByClass;
+  if(savedLevels){
+    const entries=Object.entries(savedLevels);
+    if(entries.every(([name,level])=>text(name)&&Number.isSafeInteger(level)&&level>=0)
+      &&entries.reduce((sum,[,level])=>sum+level,0)===unit.level)return {...savedLevels};
+  }
   const levels={};
   const add=(name,value)=>{if(text(name)&&Number.isFinite(Number(value))&&Number(value)>=0)levels[text(name)]=(levels[text(name)]||0)+Math.floor(Number(value));};
   const race=derived.race||unit.race;
