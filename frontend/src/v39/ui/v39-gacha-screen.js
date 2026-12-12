@@ -951,7 +951,7 @@ export function openV39GachaScreen({testMode=false}={}) {
             render();
             if(!keepBattle&&exploration.expedition)openBaseDialog("search",{lastResult:summary});
             else if(!keepBattle)showBankedResult(screen,expedition,units,previous,loss,battleEnd);
-          },{enemyAi:true,exploration:true,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,
+          },{enemyAi:true,exploration:true,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,bossBattle:encounter.final===true,
             allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint});
           setup.hidden=true;
           screen.append(preview);
@@ -968,7 +968,7 @@ export function openV39GachaScreen({testMode=false}={}) {
           if(!battle&&pendingReward)claimPendingReward();
           else battleButton.focus({preventScroll:true});
         },{
-          round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,initialHistory,clearReward:pendingReward,showDefeatTickets:!testMode,
+          round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,initialHistory,clearReward:pendingReward,showDefeatTickets:!testMode,bossBattle:!testMode&&last,
           ...(testMode?{initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"拠点へ戻る"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{

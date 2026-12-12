@@ -1,6 +1,7 @@
 import {buildV39ChargeTravelFrames,buildV39UnitMotionFrames,getV39UnitMotion,playV39DomUnitMotion,stopV39DomUnitMotion} from "../../lib/v39-unit-motion.js";
 import field from "../../../../config/v39-gacha-field.json";
 import {resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
+import {getGameAudioController} from "../../lib/audio-player.js";
 
 import {V39_GACHA_FIELD_TILES,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
@@ -64,7 +65,7 @@ function renderBattleUnit(host,unit) {
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false
+  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
 }={}) {
   let opponentActing=false;
   let closed=false;
@@ -407,7 +408,19 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     updateStage();
   }
+  let battleBgmScene;
+  let releaseBattleBgm;
+  function syncBattleBgm(){
+    if(!panel.isConnected||closed)return;
+    const scene=bossBattle?"boss":field.shrineNames.includes(fieldSelect.value)?"shrine":"battle";
+    if(scene===battleBgmScene)return;
+    const releasePrevious=releaseBattleBgm;
+    releaseBattleBgm=getGameAudioController().overrideBgmScene(scene);
+    battleBgmScene=scene;
+    releasePrevious?.();
+  }
   for(const select of [fieldSelect,periodSelect,weatherSelect])select.addEventListener("change",()=>{
+    if(select===fieldSelect)syncBattleBgm();
     if(select===fieldSelect)groundEditor?.sync();
     clearAction();
     updateLayers();
@@ -892,8 +905,20 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   else if(enemyAi&&!finished()&&!living(match.active(1)))queueMicrotask(replaceOpponent);
   const observer=new ResizeObserver(updateStage);
   observer.observe(stage);
+  const connectionObserver=new MutationObserver(()=>{
+    if(!panel.isConnected)dispose();
+  });
+  queueMicrotask(()=>{
+    if(closed)return;
+    if(!panel.isConnected){dispose();return;}
+    syncBattleBgm();
+    connectionObserver.observe(document.body,{childList:true,subtree:true});
+  });
   function dispose(){
+    if(closed)return;
     closed=true;
+    connectionObserver.disconnect();
+    releaseBattleBgm?.();
     observer.disconnect();
     cancelAnimationFrame(cameraFrame);
     stopEnvironmentAnimations();

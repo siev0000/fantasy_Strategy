@@ -7,7 +7,8 @@ const volumeFields = [
   ["seVolume","SE音量","setSeVolume"]
 ];
 const soundFields = [
-  ["BGM","bgm",[["title","タイトル"],["field","フィールド"]]],
+  ["BGM","bgm",[["title","タイトル"],["field","フィールド"],
+    ["battle","通常戦闘"],["boss","ボス戦"],["shrine","神域"]]],
   ["SE","se",[["open","開く"],["confirm","決定"],["cancel","戻る・閉じる"],["actionCancel","操作のキャンセル"],["equipmentChange","装備変更"],
     ["change","切り替え"],["namedWeapon","ネームド武器生成"],["damage","ダメージ"],
     ["gachaReveal","召喚・通常"],["gachaRare","召喚・大当たり"],

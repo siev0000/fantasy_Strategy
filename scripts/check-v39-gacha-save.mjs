@@ -13,6 +13,46 @@ try {
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  const {createV39GachaMatch}=matchModule;
  {
+   const {audioCatalog,getGameAudioController}=await vite.ssrLoadModule('/src/lib/audio-player.js');
+   const tracks=audioCatalog.bgm.filter(track=>track.id.startsWith('戦闘用/'));
+   assert(tracks.some(track=>track.id.endsWith('.m4a')));
+   for(const track of tracks){
+     assert(statSync(new URL('../assets/audio/bgm/'+track.id,import.meta.url)).isFile());
+     assert(track.src.includes(encodeURIComponent('戦闘用')+'/'));
+   }
+   const audio=getGameAudioController();
+   for(const scene of ['battle','boss','shrine'])assert(tracks.some(track=>track.id===audio.getSoundSelection('bgm',scene)));
+   audio.setBgmScene('field');
+   const leaveBattle=audio.overrideBgmScene('battle');
+   const leaveShrine=audio.overrideBgmScene('shrine');
+   leaveBattle();
+   assert.equal(audio.activeBgmScene,'shrine');
+   audio.setBgmScene('title');
+   assert.equal(audio.activeBgmScene,'shrine');
+   leaveShrine();
+   assert.equal(audio.activeBgmScene,'title');
+   assert.deepEqual(audio.getVolumeSettings(),{masterVolume:.25,bgmVolume:.10,seVolume:.50,muted:false});
+
+   const previousStorage=window.localStorage;
+   const stored=new Map();
+   window.localStorage={getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)};
+   try{
+     audio.setMasterVolume(.35);
+     audio.setBgmVolume(0);
+     audio.setSeVolume(.65);
+     audio.setMuted(true);
+     audio.setSoundSelection('bgm','battle',tracks[0].id);
+     const {getGameAudioController:getReloadedAudio}=await vite.ssrLoadModule('/src/lib/audio-player.js?audio-settings-reload');
+     const reloaded=getReloadedAudio();
+     assert.deepEqual(reloaded.getVolumeSettings(),{masterVolume:.35,bgmVolume:0,seVolume:.65,muted:true});
+     assert.equal(reloaded.getSoundSelection('bgm','battle'),tracks[0].id);
+   }finally{
+     window.localStorage=previousStorage;
+     audio.setMasterVolume(.25);audio.setBgmVolume(.10);audio.setSeVolume(.50);audio.setMuted(false);
+     audio.setSoundSelection('bgm','battle','戦闘用/桜の剣士.mp3');
+   }
+ }
+ {
   const {resolveV39TargetFullExpReward,resolveV39UnitTotalExpForLevel,resolveV39UnitRaceCategory,grantV39UnitExperience}
     =await vite.ssrLoadModule('/src/lib/v39-unit-experience.js');
   const wolf=id=>unit.buildV39UnitEntity({id,name:id,race:'ウルフ',className:'ウルフ',level:10,raceOnly:true});

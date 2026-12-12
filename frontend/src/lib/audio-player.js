@@ -8,7 +8,10 @@ function buildAudioPath(folder, filename) {
 const defaultSounds = {
   bgm: {
     title: "著作権フリーBGM 【たそがれて】ゲーム音楽   オープニングBGM.mp3",
-    field: "古の世界地図.mp3"
+    field: "古の世界地図.mp3",
+    battle: "戦闘用/桜の剣士.mp3",
+    boss: "戦闘用/最強の竜人.mp3",
+    shrine: "戦闘用/天地砲哮.mp3"
   },
   se: {
     confirm: "se-confirm.mp3",
@@ -30,7 +33,7 @@ const seLabels = {"se-confirm.mp3":"決定音","se-cancel.mp3":"戻る音","se-o
 const audioCatalog = Object.fromEntries(Object.entries(audioFiles).map(([kind, files]) => [
   kind, files.map(id => ({
     id, src:buildAudioPath(kind,id),
-    label:seLabels[id] ?? id.match(/【(.+?)】/)?.[1] ?? id.split("/").at(-1).replace(/\.(mp3|wav|ogg|flac)$/i,"")
+    label:seLabels[id] ?? id.match(/【(.+?)】/)?.[1] ?? id.split("/").at(-1).replace(/\.(mp3|wav|ogg|flac|m4a)$/i,"")
   }))
 ]));
 const soundUrls = Object.fromEntries(Object.entries(audioCatalog).map(([kind, files]) => [
@@ -50,6 +53,7 @@ class GameAudioController {
   constructor() {
     this.bgmAudio = null;
     this.bgmScene = "title";
+    this.bgmSceneOverrides = new Map();
     this.bgmRequested = false;
     this.preview = null;
     this.seCache = new Map();
@@ -58,8 +62,8 @@ class GameAudioController {
     this.sounds = {bgm:{...defaultSounds.bgm},se:{...defaultSounds.se}};
     this.soundOverrides = {bgm:{},se:{}};
     this.soundNotes = new Map();
-    this.masterVolume = 0.5;
-    this.bgmVolume = 0.15;
+    this.masterVolume = 0.25;
+    this.bgmVolume = 0.10;
     this.seVolume = 0.5;
     this.muted = false;
     this.loadVolumeSettings();
@@ -125,7 +129,7 @@ class GameAudioController {
 
   ensureBgm() {
     if (this.bgmAudio) return this.bgmAudio;
-    const src = soundUrls.bgm.get(this.sounds.bgm[this.bgmScene]);
+    const src = soundUrls.bgm.get(this.sounds.bgm[this.activeBgmScene]);
     if (!src) return null;
     const audio = new Audio(src);
     audio.loop = true;
@@ -149,10 +153,26 @@ class GameAudioController {
     }
   }
 
+  get activeBgmScene() {
+    return Array.from(this.bgmSceneOverrides.values()).at(-1) ?? this.bgmScene;
+  }
+
   setBgmScene(scene) {
     if (scene === this.bgmScene || !Object.hasOwn(this.sounds.bgm,scene)) return;
+    const previous = this.activeBgmScene;
     this.bgmScene = scene;
-    this.refreshBgm();
+    if (previous !== this.activeBgmScene) this.refreshBgm();
+  }
+
+  overrideBgmScene(scene) {
+    const key = Symbol(scene);
+    const previous = this.activeBgmScene;
+    if (Object.hasOwn(this.sounds.bgm,scene)) this.bgmSceneOverrides.set(key,scene);
+    if (previous !== this.activeBgmScene) this.refreshBgm();
+    return () => {
+      const current = this.activeBgmScene;
+      if (this.bgmSceneOverrides.delete(key) && current !== this.activeBgmScene) this.refreshBgm();
+    };
   }
 
   refreshBgm() {
@@ -225,7 +245,7 @@ class GameAudioController {
     this.sounds[kind][key] = id;
     this.soundOverrides[kind][key] = id;
     this.saveVolumeSettings();
-    if (kind === "bgm" && key === this.bgmScene) this.refreshBgm();
+    if (kind === "bgm" && key === this.activeBgmScene) this.refreshBgm();
   }
 
   getSoundNote(kind,id) {
