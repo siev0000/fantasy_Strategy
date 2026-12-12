@@ -2,6 +2,7 @@ import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {migrateV39LegacyGiantFormSave} from "./v39-legacy-giant-form-save.js";
 import {normalizeV39LegacyCombatSave} from "./v39-legacy-combat-save.js";
 import {applyV39DerivedCharacterData} from "../v39/unit/v39-character-derived-rules.js";
+import {applyV39GachaEquipment} from "./v39-gacha-equipment.js";
 
 const storageKey='v39-gacha-battle-save-v1';
 const version=1;
@@ -100,6 +101,7 @@ function refreshSavedResistances(progress){
   // Older saves can contain resistance totals calculated by addition.
   const refresh=units=>units.map(unit=>{
     if(!unit.derivedCharacter?.ok)return unit;
+    unit=applyV39GachaEquipment(unit);
     const updated=applyV39DerivedCharacterData(unit);
     if(!updated.derivedCharacter?.ok)return unit;
     return {...unit,resistances:updated.resistances,

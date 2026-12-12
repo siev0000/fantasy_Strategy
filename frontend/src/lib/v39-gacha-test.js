@@ -1,5 +1,6 @@
 import config from "../../../config/v39-gacha-test.json";
 import {createV39EquipmentEntry} from "./v39-equipment-rules.js";
+import {resolveV39GachaEquipment} from "./v39-gacha-equipment.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {buildV39UnitEntity} from "./v39-unit-creation-rules.js";
 import {classData} from "./game-data-registry.js";
@@ -22,6 +23,7 @@ function buildTestUnits(definitions,roster){
     const prerequisiteLevels=Object.values(prerequisiteClassLevels).reduce((sum,value)=>sum+value,0);
     const unit=buildV39UnitEntity({id,name,race,className,level,raceOnly,isNamed:false,
       isMob:raceOnly,unitType:raceOnly?"通常ユニット":"ヒーロー",fusionGrowth,
+      equipment:resolveV39GachaEquipment({name,race,className,fusionGrowth}),
       ...(prerequisiteLevels?{prerequisiteClassLevels,
         classGrowthStart:{level,raceLevels:level-prerequisiteLevels,classLevels:0}}:{})});
     if(!unit.derivedCharacter?.ok)throw new Error(`召喚バトル検証用ユニットを生成できません: ${race} / ${className}`);

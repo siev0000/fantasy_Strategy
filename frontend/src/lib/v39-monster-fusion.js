@@ -16,6 +16,7 @@ import {resolveV39FusionRequirementNames} from './v39-fusion-material-types.js';
 import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
 import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
+import {applyV39GachaEquipment,resolveV39GachaEquipment} from './v39-gacha-equipment.js';
 import {getV39GachaDisallowedJobs} from './v39-gacha-job-rules.js';
 import {gachaAdaptiveSlimeRecipe,gachaClassReplacementRecipes,getV39GachaBaseClassOutcomes,getV39GachaDedicatedRecipes,getV39SlimeEvolutionOutcomes,hasV39GachaFusionReplacement} from './v39-gacha-fusion-recipes.js';
 import {findV39FusionMaterialAssignment,getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
@@ -196,7 +197,7 @@ export function inspectV39FusionMaterial(state,playerId,actor,unit,settings=defa
     ||(territoryScope?state.territoryOwnerByTile?.[`${unit.x},${unit.y}`]!==playerId:getHexDistance(actor,unit)>radius)))
     reasons.push(territoryScope?'同じワールドの自領内にいる素材が必要':`同じワールドの周囲${radius}マス以内が必要`);
   const squads=faction.squads||[];
-  if(!retainedMain&&(unit.equipment?.length||hasCargo(unit.equipmentInventory)||hasCargo(unit.cargo)||hasCargo(unit.expeditionCargoByType)||hasCargo(unit.toolStockByType)||squads.some(s=>s.unitIds?.includes(unit.id)&&(hasCargo(s.cargo)||hasCargo(s.cargoByUnitId?.[unit.id])))))reasons.push('装備・荷物を先に預けてください');
+  if(!retainedMain&&((!prebattle&&unit.equipment?.length)||hasCargo(unit.equipmentInventory)||hasCargo(unit.cargo)||hasCargo(unit.expeditionCargoByType)||hasCargo(unit.toolStockByType)||squads.some(s=>s.unitIds?.includes(unit.id)&&(hasCargo(s.cargo)||hasCargo(s.cargoByUnitId?.[unit.id])))))reasons.push('装備・荷物を先に預けてください');
   if(unit.caveDuty||unit.autoTransport||unit.tradeAssignment||unit.transportAssignment||unit.instructorAssignment||faction.combatRuntime?.pendingActionsByUnitId?.[unit.id])reasons.push('自動任務・行動予約を解除してください');
   if(['recruitInstructorByTile','recruitInstructorTransfers'].some(field=>Object.values(faction[field]||{}).some(row=>row.unitId===unit.id)))reasons.push('教官の指定を解除してください');
   if((faction.combatRuntime?.activeEffectsByUnitId?.[unit.id]||[]).length)reasons.push('効果時間中の素材は使用できません');
@@ -288,7 +289,8 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
         if(jobs.length)return {...access,recipe,slots,materials,growth,preview:null,warnings,
           reasons:[`合成後の種族の職業適正外: ${jobs.join('、')}`],available:false};
       }
-      const equipment=recipe.catalog?getV39SummonEquipmentGroups(
+      const equipment=gacha?resolveV39GachaEquipment({name:recipe.合成結果,race,className},recipe.catalog):
+        recipe.catalog?getV39SummonEquipmentGroups(
         {catalog:recipe.catalog,spec:{target:recipe.合成結果}}, {className}
       ).map(({items})=>items[0]):[];
       preview=applyV39DerivedCharacterData({id:'fusion-preview',name:recipe.合成結果,race,className,level:growth.level,
@@ -562,7 +564,8 @@ function inspectGachaExpFusion(state,playerId,materialIds,outcomeId,appearanceCl
   if(levelFailure)reasons.push(levelFailure);
   if(appearanceClass&&!appearanceClasses.includes(appearanceClass))reasons.push('この外見は合成結果に対応していません');
   const appearance=appearanceClass||defaultAppearance;
-  const preview=reasons.length?null:applyV39GachaFusionOutcome(main,subs,outcome,appearance);
+  const result=reasons.length?null:applyV39GachaFusionOutcome(main,subs,outcome,appearance);
+  const preview=result?applyV39GachaEquipment(result):null;
   if(!reasons.length&&!preview?.derivedCharacter?.ok)reasons.push('合成後の能力を計算できません');
   if(preview&&preview.level<=main.level)reasons.push('メインはLv上限です');
   return {...access,recipe:gachaExpFusionRecipe,slots,materials,outcomes,outcome,appearanceClasses,appearance,

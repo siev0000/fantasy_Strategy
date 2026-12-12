@@ -8,7 +8,8 @@ import {canV39GachaRaceUseJob} from './v39-gacha-job-rules.js';
 import {classData,getGameDataRows} from "./game-data-registry.js";
 import {parseV39EnemyClassColumn,parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {getV39PlayableRaceDefinitions,normalizeV39RaceName} from "./v39-race-definitions.js";
-import {getV39SummonEquipmentGroups,resolveV39SummonCatalogComposition} from "./v39-summon-rules.js";
+import {resolveV39SummonCatalogComposition} from "./v39-summon-rules.js";
+import {resolveV39GachaEquipment} from "./v39-gacha-equipment.js";
 import {buildV39UnitEntity,getV39InitialJobClasses} from "./v39-unit-creation-rules.js";
 
 export const V39_GACHA_DRAW_COUNT = 20;
@@ -186,7 +187,7 @@ export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT
         fusionGrowth:structuredClone(fusionGrowth),fusionAppearanceClass,
         prerequisiteClassLevels:Object.fromEntries(Object.entries(fusionGrowth.levelsByClass).filter(([key])=>key!==race&&key!==className))
       }:{}),
-      ...(catalog?{equipment:getV39SummonEquipmentGroups({catalog,spec:{target:name}},{className}).map(({items})=>items[0])}:{}),
+      equipment:resolveV39GachaEquipment({name,race,className:drawnClass,fusionGrowth},catalog),
       ...(startsAsGiantInsect?{
         prerequisiteClassLevels:{[giantFormClass]:1},
         classGrowthStart:{level:V39_GACHA_UNIT_LEVEL,raceLevels:V39_GACHA_UNIT_LEVEL-1,classLevels:0}
@@ -204,7 +205,8 @@ export function buildV39GachaBattleRounds() {
     const unit=buildV39UnitEntity({
       id:`gacha-enemy-${round+1}-${index+1}`,
       name:species,race:species,className:species,level,raceOnly:true,
-      unitType:"通常ユニット",isMob:true,isNamed:false
+      unitType:"通常ユニット",isMob:true,isNamed:false,
+      equipment:resolveV39GachaEquipment({name:species,race:species,className:species})
     });
     if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid gacha battle opponent: ${species}`);
     return unit;
@@ -242,7 +244,8 @@ function buildGachaRewardUnit(roster,{species,level}) {
   while(ids.has(`gacha-clear-reward-${serial}`))serial++;
   const unit=buildV39UnitEntity({
     id:`gacha-clear-reward-${serial}`,name:species,race:species,className:species,level,
-    raceOnly:true,unitType:"通常ユニット",isMob:true,isNamed:false
+    raceOnly:true,unitType:"通常ユニット",isMob:true,isNamed:false,
+    equipment:resolveV39GachaEquipment({name:species,race:species,className:species})
   });
   if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid gacha clear reward: ${species}`);
   return {...unit,gachaClearReward:true};

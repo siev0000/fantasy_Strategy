@@ -734,11 +734,11 @@ export function openV39GachaScreen({testMode=false}={}) {
     batchDialog.close();
     drawTickets(count);
   });
-  function openBaseDialog(initialTab,{initialUnitId,onClosed,lastResult}={}){
+  function openBaseDialog(initialTab,{lastResult}={}){
     if(entry.pending||reveal||battle||pendingReward)return;
-    openV39GachaExplorationDialog(screen,{initialTab,testMode,initialUnitId,onClosed,lastResult,
+    openV39GachaExplorationDialog(screen,{initialTab,testMode,lastResult,
       progress:exploration,units,save:()=>{save();setRevealControls(false);},
-      updateUnits(next){units=next;save();render();},
+
       start(){
         const encounter=exploration.expedition?.encounter;
         const members=getV39GachaParty(exploration,units);
@@ -1041,8 +1041,7 @@ export function openV39GachaScreen({testMode=false}={}) {
     });
   });
   screen.querySelector("[data-v39-gacha-list]").addEventListener("click",()=>{
-    if(units.length)window.openV39CharacterModal?.({roster:units,party:exploration.parties[exploration.activeParty],
-      equip:battle||pendingReward||exploration.expedition?null:(initialUnitId,onClosed)=>openBaseDialog("loot",{initialUnitId,onClosed})});
+    if(units.length)window.openV39CharacterModal?.({roster:units,party:exploration.parties[exploration.activeParty]});
   });
   setup.querySelector("[data-v39-gacha-back]").addEventListener("click",()=>{
     if(reveal||readingFile)return;

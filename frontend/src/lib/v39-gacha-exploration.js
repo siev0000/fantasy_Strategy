@@ -2,7 +2,7 @@ import config from "../../../config/v39-gacha-exploration.json";
 import {settleV39BattleSplits} from "./v39-slime-split.js";
 import {getGameDataRows,equipmentData} from "./game-data-registry.js";
 import {countV39GachaDefeats,drawV39GachaUnits} from "./v39-gacha-rules.js";
-import {changeV39UnitEquipment,createV39EquipmentEntry,normalizeV39EquipmentInventory} from "./v39-equipment-rules.js";
+import {createV39EquipmentEntry,normalizeV39EquipmentInventory} from "./v39-equipment-rules.js";
 import {parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {resolveV39UnitExpDisplay,resolveV39UnitTotalExpForLevel} from "./v39-unit-experience.js";
 import {getV39EnemySpawnDefinitions,createV39EventEnemy} from "../v39/ai/v39-enemy-spawn.js";
@@ -193,23 +193,6 @@ export function mergeV39GachaExplorationLoot(a,b) {
   const defeatTickets=(a?.defeatTickets??0)+(b.defeatTickets??0);
   return {tickets:(a?.tickets??0)+b.tickets,...(defeatTickets?{defeatTickets}:{}),recipes:[...new Set([...(a?.recipes??[]),...b.recipes])],
     items:[...(a?.items??[]),...b.items]};
-}
-
-export function equipV39GachaExplorationReward(progress,units,request) {
-  if(progress.expedition)return {ok:false,reason:"拠点に帰還してから装備を変更してください。"};
-  const playerId="gacha-exploration-base";
-  const result=changeV39UnitEquipment({players:[{id:playerId,factionState:{
-    settlements:[{id:playerId,placed:true,equipmentInventory:progress.inventory}],units
-  }}]},playerId,request,{allowHero:true});
-  if(!result.ok)return result;
-  const faction=result.state.players[0].factionState;
-  progress.inventory=faction.settlements[0].equipmentInventory;
-  return {...result,units:faction.units.map(unit=>unit.id===request.unitId?applyV39DerivedCharacterData(unit):unit)};
-}
-
-export function previewV39GachaExplorationEquipment(progress,units,request) {
-  if(progress.expedition)return {ok:false,reason:"拠点に帰還してから装備を変更してください。"};
-  return equipV39GachaExplorationReward(structuredClone(progress),structuredClone(units),request);
 }
 
 export function carryV39GachaExplorationUnits(units,battleUnits) {

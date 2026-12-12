@@ -1,8 +1,7 @@
 import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
-import {getGameDataRows} from '../../lib/game-data-registry.js';
+import {applyV39GachaEquipment} from '../../lib/v39-gacha-equipment.js';
 import {distributeV39CombatExperience} from '../../lib/v39-unit-experience.js';
-import {buildV39ClassEquipment} from '../../lib/v39-unit-creation-rules.js';
-import {createV39EquipmentEntry} from '../../lib/v39-equipment-rules.js';
+
 import {getV39UnitFootprint,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,resolveAttackRows} from '../../lib/v39-combat-engine.js';
@@ -35,18 +34,12 @@ const bodyAttackMethods=new Set(['肉体','素手','角','牙','爪','尾','翼'
 const alive=unit=>Number(unit?.hp??unit?.currentHp)>0&&unit.state!=='死亡';
 const setAp=(unit,ap)=>({...unit,ap,currentAp:ap,actionPoint:ap});
 
-function makePlayer(id,units,selectedId,start,{fillDefaultSlots=false}={}){
-  const classes=getGameDataRows('クラス');
+function makePlayer(id,units,selectedId,start){
   return {id,isPlayer:true,factionState:{selectedUnitId:selectedId,combatRuntime:{},squads:[],units:units.map(unit=>{
-    const member=structuredClone(unit);
+    const member=applyV39GachaEquipment(structuredClone(unit));
     const active=member.id===selectedId;
-    const current=member.equipment??[];
-    const defaults=()=>buildV39ClassEquipment(classes.find(row=>row.名前===member.className))
-      .map(({name,slot})=>createV39EquipmentEntry(name,undefined,slot)).filter(Boolean);
-    const equipment=fillDefaultSlots?[...current,...defaults().filter(item=>!current.some(owned=>owned.slot===item.slot))]
-      :current.length?current:defaults();
     const x=active?start(member):-1;
-    return {...member,equipment,x,y:0,position:[x,0],worldId:active?worldId:reserveWorldId};
+    return {...member,x,y:0,position:[x,0],worldId:active?worldId:reserveWorldId};
   })}};
 }
 
@@ -65,7 +58,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const startWidth=unit=>gachaFootprint(unit.status?.SIZ??unit.SIZ);
   let state=savedMatch?.state??{timeline:{phase:'player',turnNumber:1},activePlayerId:playerKeys[0],activeWorldId:worldId,
     enemies:[],neutralVillages:[],settlements:[],gameSettings:{...gameSettings},worldEnvironment:{activeDisasters:[]},
-    players:[makePlayer(playerKeys[0],roster,selectedId,unit=>1+gachaFootprintLeftOffset(startWidth(unit)),{fillDefaultSlots:exploration}),
+    players:[makePlayer(playerKeys[0],roster,selectedId,unit=>1+gachaFootprintLeftOffset(startWidth(unit))),
       makePlayer(playerKeys[1],opponents,opponents[0].id,unit=>V39_GACHA_FIELD_TILES-1-startWidth(unit)+gachaFootprintLeftOffset(startWidth(unit)))]};
   const runtime={mapData:map};
   const update=patch=>{

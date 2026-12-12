@@ -74,7 +74,15 @@ try {
  }
  {
   const guardRows=[25,30].map(value=>({名前:`検証ガード${value}`,行動:'A',対象:'自身',ガード:value,AP消費:10}));
-  const fighter=unit.buildV39UnitEntity({id:'guard-test',name:'ガード検証',race:'只人',className:'ファイター',level:1});
+  const {resolveV39GachaEquipment}=await vite.ssrLoadModule('/src/lib/v39-gacha-equipment.js');
+  const definition={id:'guard-test',name:'ガード検証',race:'只人',className:'ファイター',level:1};
+  const fighter=unit.buildV39UnitEntity({...definition,equipment:resolveV39GachaEquipment(definition)});
+  assert(fighter.equipment.some(item=>item.slot==='武器1'));
+  const old=save.serializeV39GachaSave({units:[{...fighter,equipment:[]}],selectedId:fighter.id,mixedFusionSpecies:[]});
+  assert.deepEqual(save.parseV39GachaSave(old).units[0].equipment.map(item=>[item.slot,item.name,item.quality]),
+    fighter.equipment.map(item=>[item.slot,item.name,item.quality]));
+  const wolf=resolveV39GachaEquipment({name:'ウルフ',race:'ウルフ',className:'ウルフ'});
+  assert.equal(wolf.length,0);
   fighter.status.防御=0;
   fighter.techniques=guardRows.map(source=>({source}));
   const enemy={...fighter,id:'guard-opponent'};
