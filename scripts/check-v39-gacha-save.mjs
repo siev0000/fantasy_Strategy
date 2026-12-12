@@ -149,6 +149,18 @@ try {
   assert.equal(scaled.power,72);
   assert.equal(scaled.guard,36);
 
+  const {getGameDataRows}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
+  const {resolveV39StateInfliction,resolveSkillHealing}=await vite.ssrLoadModule('/src/lib/v39-combat-engine.js');
+  const gaze=getGameDataRows('スキル一覧').find(row=>row.名前==='恐怖の視線');
+  assert.equal(gaze.追加威力,'-APP');
+  const target={level:10,status:{精神:0},resistances:{}};
+  const appCases=[-50,0,50,undefined].map(APP=>({level:10,status:{APP,魔力:100}}));
+  assert.deepEqual(appCases.map(actor=>computeSkillScaledTriplet(gaze,actor.status).bonusValue),[50,0,-50,0]);
+  const [strong,normal,weak,missing]=appCases.map(actor=>resolveV39StateInfliction(actor,target,gaze,'精神攻撃'));
+  assert(strong>normal&&normal>weak);
+  assert.equal(missing,normal);
+  assert.deepEqual(appCases.map(actor=>resolveSkillHealing({回復:100,追加威力:'-APP'},actor)),[110,100,90,100]);
+
   const ally=unit.buildV39UnitEntity({id:'bounty-ally',race:'ウルフ',className:'ウルフ',level:10,raceOnly:true});
   const originals=[{id:'e1',hp:10},{id:'e2',hp:10}];
   const enemies=[{...originals[0],hp:0},originals[1],{id:'summoned',hp:0},{...originals[0],hp:0}];

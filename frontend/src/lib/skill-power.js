@@ -24,9 +24,9 @@ function parseTokenList(text) {
 
 export function resolveStatusValue(statusSource, key) {
   if (!statusSource || !key) return 0;
-  const num = toSafeNumber(statusSource?.[key], null);
-  if (num === null) return 0;
-  return num;
+  const reverseApp = key === "-APP";
+  const num = toSafeNumber(statusSource[reverseApp ? "APP" : key], 0);
+  return reverseApp && num !== 0 ? -num : num;
 }
 
 export function resolveScaleStatValue(raw, statusSource) {

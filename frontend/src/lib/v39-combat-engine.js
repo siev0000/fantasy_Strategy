@@ -8,7 +8,7 @@ import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
 import {hasV39CityAuraSources} from './v39-city-aura.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
-import { computeSkillScaledTriplet, resolveSkillAllPowerMultiplier, resolveSkillBasePower, resolveSkillBaseState, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
+import { computeSkillScaledTriplet, resolveSkillAllPowerMultiplier, resolveSkillBasePower, resolveSkillBaseState, resolveStatusValue, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
 import { findGameDataRow } from "./game-data-registry.js";
 import { getV39UnitTestSkillRows } from "./v39-test-skill-rules.js";
 import { resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
@@ -319,7 +319,9 @@ export function resolveSkillHealing(skillRow, attacker) {
   skillRow=adjusted.skillRow; attacker=adjusted.attacker;
   const base = Math.max(0, number(skillRow?.回復));
   if (!base) return 0;
-  const bonus = Math.max(0, number(attacker?.status?.[text(skillRow?.追加威力)]));
+  const reference = text(skillRow?.追加威力);
+  const value = resolveStatusValue(attacker?.status,reference);
+  const bonus = reference === "-APP" ? value : Math.max(0,value);
   return Math.max(0, Math.round(base * (1 + bonus / 500)));
 }
 
