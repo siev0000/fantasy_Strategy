@@ -271,7 +271,7 @@ try {
    }
  }
  const units=rules.drawV39GachaUnits({random:()=>0.1});
- assert.equal(units.length,6);
+ assert.equal(units.length,20);
  let progress={units,selectedId:units[0].id,mixedFusionSpecies:['ベア','ウルフ','ホーク','スライム'],battle:null,pendingReward:''};
  {
   const json=save.serializeV39GachaSave(progress);
@@ -449,14 +449,17 @@ try {
  {
   const giant='ジャイアントフォーム',titan='タイタンフォーム';
   const recruit=(id,race,x,level,giantLevel=0)=>{
-    const className=race==='只人'?'ファイター':race;
+    const className=race==='只人'?'ファイター':race==='巨人'?'ジャイアント':race;
     return unit.buildV39UnitEntity({id,name:race,race,className,level,x,y:0,worldId:'surface',
       raceOnly:race===className,isNamed:false,unitType:'通常ユニット',
       prerequisiteClassLevels:giantLevel?{[giant]:giantLevel}:{},
       classGrowthStart:{level,raceLevels:level-giantLevel,classLevels:0}});
   };
   const actor=recruit('form-operator','只人',2,10);
-  const material=recruit('form-material','アント',1,1);
+  const material=recruit('form-material','巨人',1,1);
+  const other=recruit('form-other','アント',1,12,1);
+  const inherited=fusionGrowth.calculateV39MonsterFusionGrowth({materials:[recruit('ordinary','ウルフ',0,10),other]});
+  assert(inherited.ok&&!inherited.levelsByClass[giant]);
   for(const mode of ['facility','prebattle']){
     for(const main of [
       {...recruit('form-main','只人',0,1),isNamed:true},
@@ -464,13 +467,14 @@ try {
     ]){
       const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
         timeline:{phase:'player',turnNumber:1},territoryOwnerByTile:{'0,0':'p','1,0':'p','2,0':'p'},
-        facilitiesByTile:{'2,0':['魔獣研究所']},players:[{id:'p',factionState:{units:[main,material,actor]}}]};
+        facilitiesByTile:{'2,0':['魔獣研究所']},players:[{id:'p',factionState:{units:[main,other,material,actor]}}]};
       const recipeId=mode==='prebattle'?fusion.V39_GACHA_EXP_FUSION_ID:fusion.V39_EVOLUTION_FUSION_ID;
       const request={playerId:'p',mode,recipeId,actorId:actor.id,materialIds:[main.id,material.id],
         outcomeId:`size-form:${giant}`};
+      assert(!fusion.executeV39MonsterFusion(state,{...request,materialIds:[main.id,other.id]}).ok);
       if(mode==='prebattle'){
         const target=fusion.getV39AvailableGachaMutationTargets(state,'p',main.id)[0];
-        assert(target.outcomes.some(outcome=>outcome.id===request.outcomeId&&outcome.subIds.includes(material.id)));
+        assert.deepEqual(target.outcomes.find(outcome=>outcome.id===request.outcomeId)?.subIds,[material.id]);
         const expOnly=fusion.inspectV39MonsterFusion(state,{...request,outcomeId:''});
         assert(!expOnly.outcomes.some(outcome=>outcome.id===request.outcomeId));
       }
@@ -481,10 +485,10 @@ try {
       assert.equal(created.race,main.race);
       assert.equal(created.className,main.className);
       assert(fusionGrowth.collectV39FusionClassLevels(created)[giant]>0);
-      assert.deepEqual(result.state.players[0].factionState.units.map(unit=>unit.id),[main.id,actor.id]);
+      assert.deepEqual(result.state.players[0].factionState.units.map(unit=>unit.id),[main.id,other.id,actor.id]);
     }
     const growing=recruit('form-main','ウルフ',0,19,9);
-    const largeMaterial=recruit('form-material','アント',1,20,10);
+    const largeMaterial=recruit('form-material','巨人',1,20,10);
     const state={gachaPreparation:mode==='prebattle',activePlayerId:'p',activeWorldId:'surface',
       timeline:{phase:'player',turnNumber:1},territoryOwnerByTile:{'0,0':'p','1,0':'p','2,0':'p'},
       facilitiesByTile:{'2,0':['魔獣研究所']},players:[{id:'p',factionState:{units:[growing,largeMaterial,actor]}}]};
@@ -690,6 +694,12 @@ try {
   }finally{Object.assign(row,previous);}
  }
  const normalStorage=[...localStorage.data];
+ const {buildV39MonsterCatalog}=await vite.ssrLoadModule('/src/v39/ui/v39-monster-catalog.js');
+ const catalog=buildV39MonsterCatalog();
+ for(const race of ['只人','エルフ'])assert(catalog.some(entry=>entry.family==='主要種族'&&entry.unit?.race===race));
+ for(const family of ['動物進化','蟲進化'])assert(catalog.some(entry=>entry.family===family&&entry.unit?.fusionAppearanceClass));
+ assert(catalog.some(entry=>entry.name==='モササウルス'&&entry.family==='動物'));
+ assert(!catalog.some(entry=>entry.family==='恐竜'));
  const sandbox=testMode.createV39GachaTestProgress();
  assert(sandbox.exploration.starterConfirmed&&sandbox.exploration.tickets>0);
  assert(sandbox.units.length>100);
@@ -1097,6 +1107,7 @@ try {
    assert(pool.some(entry=>entry.race===recruit.race&&entry.rarity===recruit.gachaRarity),box.id);
   }
   const starting=exploration.normalizeV39GachaExploration(null,draft,'');
+  assert.equal(starting.parties[0].length,6,'出撃編成は6体');
   assert(save.writeV39GachaSave({...progress,units:draft,exploration:{...starting,drawBox:box.id}}));
   const restored=save.readV39GachaSave();
   assert.equal(restored.exploration.starterConfirmed,false,'unconfirmed draw returns to its results');
@@ -1180,7 +1191,7 @@ try {
  const rewards=rules.buildV39GachaClearRewardChoice(pending.units,'chaos',pending.mixedFusionSpecies.length);
  assert.equal(rewards.length,2);
  assert(save.writeV39GachaSave({...pending,units:[...pending.units,...rewards],pendingReward:''}));
- assert.equal(save.readV39GachaSave().units.length,9);
+ assert.equal(save.readV39GachaSave().units.length,units.length+3);
  assert.equal(save.readV39GachaSave().pendingReward,'');
  assert.equal(save.normalizeV39GachaSave({...pending,version:0}),null);
  assert.equal(save.normalizeV39GachaSave({...pending,units:[pending.units[0],pending.units[0]]}),null);

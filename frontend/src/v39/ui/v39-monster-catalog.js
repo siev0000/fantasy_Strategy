@@ -1,6 +1,9 @@
 import {FACTION_UNIT_ARTWORK_SLOTS} from "../../constants/factionUnitArtwork.js";
 import {lookupKey, pathStem, text} from "../../lib/artwork-path.js";
 import {resolveBeastArtworkReference} from "../../lib/beast-artwork-config.js";
+import {resolveAnimalArtworkReference, 動物属性クラス対応, 属性ホース名称} from "../../lib/animal-artwork-config.js";
+import {getInsectEvolutionParts, INSECT_EVOLUTION_CLASSES} from "../../lib/insect-artwork-config.js";
+import {hasV39MonsterSheetFrame} from "../../lib/monster-sheet-artwork.js";
 import {escapeHtml} from "../../lib/escape-html.js";
 import {classData, enemySpawnData, getGameDataRows, raceData} from "../../lib/game-data-registry.js";
 import {resolveEnemyArtwork, resolveUnitArtwork, resolveUnitImageArtwork} from "../../lib/map-entity-artwork.js";
@@ -12,8 +15,9 @@ import {parseV39EnemyClassColumn} from "../../lib/v39-enemy-class-composition.js
 import "./v39-monster-catalog.css";
 
 const sourceLabels = {fusion:"合成", summon:"召喚"};
-const families = ["精霊", "恐竜", "天使", "悪魔", "粘体", "不死者", "魔蟲", "魔獣", "動物", "虫", "傀儡", "その他"];
-const monsterKinds = new Set([...families, "蟲", "魔族", "亜人", "機械"]);
+const monsterFamilies = ["精霊", "天使", "悪魔", "粘体", "不死者", "魔蟲", "魔獣", "動物", "虫", "傀儡", "その他"];
+const families = ["主要種族", ...monsterFamilies, "動物進化", "蟲進化"];
+const monsterKinds = new Set([...monsterFamilies, "恐竜", "蟲", "魔族", "亜人", "機械"]);
 const summonFamilies = new Map([["エレメンタル","精霊"], ["セレスチャル","天使"], ["デヴィル","悪魔"], ["アンデッド","不死者"]]);
 const dinosaurSheets = new Set(["アンキロサウルス・ステゴサウルス", "スピノサウルス・プテラノドン",
   "ティラノサウルス・ディノサウルス", "トリケラトプス・ブラキオサウルス_", "パキケファロサウルス・ケツァルコアトルス"]);
@@ -21,11 +25,11 @@ const pageSize = 48;
 
 function classifyMonster(entry, classRow, summonFamily, recipeFamily) {
   const kind = text(classRow?.種類);
-  const explicitFamily = families.find(family => family === kind && family !== "その他");
+  const explicitFamily = kind === "恐竜" ? "動物" : monsterFamilies.find(family => family === kind && family !== "その他");
   if (explicitFamily || summonFamily) return explicitFamily || summonFamily;
   for (const row of entry.artworkUnits) {
     const sheet = pathStem(row.画像ファイル);
-    if (dinosaurSheets.has(sheet) || row.name === "モササウルス") return "恐竜";
+    if (dinosaurSheets.has(sheet) || row.name === "モササウルス") return "動物";
     if (sheet.startsWith("粘体_")) return "粘体";
     if (sheet.startsWith("エレメンタル_") || sheet.startsWith("精霊_")) return "精霊";
     if (sheet.startsWith("アンデッド")) return "不死者";
@@ -103,12 +107,30 @@ export function buildV39MonsterCatalog() {
     ...FACTION_UNIT_ARTWORK_SLOTS.map(slot => slot.aliases.find(name => classes.has(name)) || slot.artworkName)])];
   const units = raceData.filter(race => race.key).flatMap(race => occupations.map(className => ({
     name:`${race.name || race.key}・${className}`,
-    kind:"unit", terms:[race.className], unit:{race:race.key,className}
+    kind:"unit", family:"主要種族", terms:[race.className,race.key === "只人" ? "人間" : race.name], unit:{race:race.key,className}
   })));
   const named = getGameDataRows("ネームドユニット").filter(row => !isV39InvalidDataToken(row.name)).map(row => ({
     name:row.name, kind:"unit", terms:["ネームド",row.requiredRace], named:true, unit:{namedUnit:{name:row.name}}
   }));
-  return [...monsters.values(), ...units, ...named].sort((a,b) => a.name.localeCompare(b.name, "ja"));
+  const variants = [...monsters.values()].flatMap(entry => {
+    const race = entry.name;
+    const base = resolveAnimalArtworkReference({race});
+    if (!base) return [];
+    const insect = entry.family === "虫";
+    if (!insect && entry.family !== "動物") return [];
+    const classes = insect
+      ? getInsectEvolutionParts({race}).map(part => INSECT_EVOLUTION_CLASSES[part]).filter(Boolean)
+      : [...Object.keys(動物属性クラス対応), ...(race === "ホース" ? Object.keys(属性ホース名称) : [])];
+    return classes.flatMap(className => {
+      const unit = {race, className, fusionAppearanceClass:className, fusionGrowth:{gachaAppearance:className}};
+      const art = resolveAnimalArtworkReference(unit);
+      if (!art || (art.fileName === base.fileName && art.slotNumber === base.slotNumber) || !hasV39MonsterSheetFrame(art)) return [];
+      const name = race === "ホース" && 属性ホース名称[className] ? 属性ホース名称[className] : `${race}（${className}）`;
+      return [{name,kind:"monster",family:insect?"蟲進化":"動物進化",
+        terms:[race,className],unit,sources:new Set(["fusion"]),artworkUnits:[],variant:true}];
+    });
+  });
+  return [...monsters.values(), ...variants, ...units, ...named].sort((a,b) => a.name.localeCompare(b.name, "ja"));
 }
 
 function resolveMonsterPortrait(entry) {
@@ -190,10 +212,10 @@ export function openV39MonsterCatalog() {
     if (!button) return;
     kind = button.dataset.kind;
     filters.querySelectorAll("[data-kind]").forEach(option => option.setAttribute("aria-pressed", String(option === button)));
-    for (const select of [source,family]) {
-      select.disabled = kind === "unit";
-      if (select.disabled) select.value = "";
-    }
+    source.disabled = kind === "unit";
+    if (source.disabled) source.value = "";
+    if (kind === "unit" && family.value !== "主要種族") family.value = "";
+    if (kind === "monster" && family.value === "主要種族") family.value = "";
     resetPage();
   });
   source.addEventListener("change", resetPage);

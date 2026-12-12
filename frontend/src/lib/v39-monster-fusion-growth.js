@@ -47,16 +47,19 @@ const ownedVariantClasses=(levels,classes)=>Object.keys(levels).filter(name=>lev
 export const isV39FusionVariantClass=name=>attributeAnimalClasses.has(name)||bodyEvolutionClasses.has(name);
 
 export const isV39SizeFormFusionId=id=>id.startsWith('size-form:');
+const giantForm='ジャイアントフォーム';
+const isGiantSpecies=unit=>['巨人','ジャイアント'].includes(text(unit.derivedCharacter?.race||unit.race));
 
 export function getV39SizeFormFusionOutcomes(main,sub){
   if(!sub||main.id===sub.id||main.level>=V39_UNIT_LEVEL_CAP)return [];
   const levels=collectV39FusionClassLevels(main);
   if(!levels)return [];
   const classes=getGameDataRows('クラス');
-  const giant='ジャイアントフォーム',titan='タイタンフォーム';
+  const titan='タイタンフォーム';
   const limit=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
-  const current=levels[giant]??0;
-  const className=current<limit?giant:titan;
+  const current=levels[giantForm]??0;
+  const className=current<limit?giantForm:titan;
+  if(className===giantForm&&!isGiantSpecies(sub))return [];
   const classRow=classes.find(row=>row.名前===className);
   if(!classRow||(levels[className]??0)>=limit)return [];
   if(className===titan){
@@ -291,10 +294,14 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
   const required=new Set(requiredClasses.map(text).filter(Boolean));
   const acquired=[...new Set(acquiredClasses.map(text).filter(Boolean))];
   const weights={};
-  for(const unit of materials){
+  const canInheritGiantForm=materials.slice(1).some(isGiantSpecies);
+  for(const [index,unit] of materials.entries()){
     const levels=collectV39FusionClassLevels(unit);
     if(!levels)return fail(`種族・クラスLvを取得できません: ${unit.name||unit.id}`);
-    for(const [name,value] of Object.entries(levels))weights[name]=(weights[name]||0)+value;
+    for(const [name,value] of Object.entries(levels)){
+      if(name===giantForm&&index>0&&!canInheritGiantForm)continue;
+      weights[name]=(weights[name]||0)+value;
+    }
   }
   const sourceLevel=materials.reduce((sum,unit)=>sum+unit.level,0);
   if(!Number.isSafeInteger(sourceLevel))return fail('素材Lvの合計が大きすぎます');

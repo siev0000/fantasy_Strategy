@@ -433,10 +433,16 @@ export function getV39AvailableGachaMutationTargets(state,playerId,mainId,{inclu
         outcomes.get(outcome.id).subIds.push(sub.id);
       }
     }
-    const firstSub=subs[0];
-    for(const outcome of getV39SizeFormFusionOutcomes(main,firstSub)){
-      const result=inspectGachaExpFusion(state,playerId,[main.id,firstSub.id],outcome.id,'');
-      if(result.available)outcomes.set(outcome.id,{...outcome,appearanceClass:'',preview:result.preview,subIds:subs.map(unit=>unit.id)});
+    for(const sub of subs){
+      for(const outcome of getV39SizeFormFusionOutcomes(main,sub)){
+        const existing=outcomes.get(outcome.id);
+        if(existing){
+          existing.subIds.push(sub.id);
+          continue;
+        }
+        const result=inspectGachaExpFusion(state,playerId,[main.id,sub.id],outcome.id,'');
+        if(result.available)outcomes.set(outcome.id,{...outcome,appearanceClass:'',preview:result.preview,subIds:[sub.id]});
+      }
     }
     for(const recipe of standardMain?threeMaterialAnimalRecipes:[]){
       const options=recipe.materials.slice(1).map(({name})=>units.filter(unit=>

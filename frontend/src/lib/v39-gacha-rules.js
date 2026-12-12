@@ -11,7 +11,7 @@ import {getV39PlayableRaceDefinitions,normalizeV39RaceName} from "./v39-race-def
 import {getV39SummonEquipmentGroups,resolveV39SummonCatalogComposition} from "./v39-summon-rules.js";
 import {buildV39UnitEntity,getV39InitialJobClasses} from "./v39-unit-creation-rules.js";
 
-export const V39_GACHA_DRAW_COUNT = 6;
+export const V39_GACHA_DRAW_COUNT = 20;
 export const V39_GACHA_UNIT_LEVEL = 10;
 const giantFormClass="ジャイアントフォーム";
 

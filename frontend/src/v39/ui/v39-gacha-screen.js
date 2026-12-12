@@ -107,7 +107,9 @@ function setRevealControls(revealing) {
   screen.querySelector("[data-v39-gacha-up]").hidden=page!=="ticket";
   screen.querySelector("[data-v39-gacha-review]").hidden=page!=="starter"||!units.length;
   screen.querySelector("[data-v39-gacha-result-back]").hidden=revealing||page!=="starterResult";
-  screen.querySelector("[data-v39-gacha-confirm]").hidden=revealing||page!=="starterResult";
+  const confirmStarter=screen.querySelector("[data-v39-gacha-confirm]");
+  confirmStarter.hidden=revealing||page!=="starterResult";
+  if(page==="starterResult")confirmStarter.textContent=`この${units.length}体で始める`;
   screen.querySelector("[data-v39-gacha-ticket-done]").hidden=revealing||page!=="ticketResult";
   const locked=!!battle||!!pendingReward;
   const draw=screen.querySelector("[data-v39-gacha-draw]");
@@ -663,7 +665,7 @@ export function openV39GachaScreen({testMode=false}={}) {
     render();
   });
   screen.querySelector("[data-v39-gacha-confirm]").addEventListener("click",()=>{
-    if(reveal||setup.dataset.page!=="starterResult"||units.length!==V39_GACHA_DRAW_COUNT)return;
+    if(reveal||setup.dataset.page!=="starterResult"||!units.length)return;
     exploration.starterConfirmed=true;
     selectedId=getV39GachaParty(exploration,units)[0]?.id??"";
     save();

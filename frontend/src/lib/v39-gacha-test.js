@@ -34,7 +34,7 @@ export function createV39GachaTestProgress(){
   const seededNames=new Set(starting.map(unit=>unit.name));
   const classes=new Set(classData.filter(row=>Number(row.HP)>0).map(row=>row.名前));
   const definitions=buildV39MonsterCatalog().flatMap(entry=>{
-    if(entry.kind!=="monster"||seededNames.has(entry.name))return [];
+    if(entry.kind!=="monster"||entry.variant||seededNames.has(entry.name))return [];
     if(classes.has(entry.name))return [{race:entry.name,level:10}];
     const variant=entry.artworkUnits.find(unit=>classes.has(unit.race)&&classes.has(unit.className));
     return variant?[{name:entry.name,race:variant.race,className:variant.className,level:10}]:[];
