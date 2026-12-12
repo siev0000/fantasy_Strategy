@@ -220,8 +220,13 @@ def logical_table_rows(reader, table_name):
         header = next(iter(reader.sheet_rows(source)), (0, {}))[1]
         key = UNIQUE_KEYS[table_name][0]
         first = next((col for col, cell in header.items() if cell.value == key), first)
+        # Adjacent tables may have no blank separator. Never consume another table's key.
+        other_keys = {UNIQUE_KEYS[name][0] for name, spec in MERGED_SHEET_TABLES.items()
+                      if spec[0] == source and name != table_name}
         end = first
         while end in header and not is_blank(header[end].value):
+            if end > first and header[end].value in other_keys:
+                break
             end += 1
     for number, cells in reader.sheet_rows(source):
         selected = {col-first: cell for col, cell in cells.items() if first <= col < end}
