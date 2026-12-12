@@ -1,4 +1,4 @@
-import {normalizeV39ReductionKey,normalizeV39ReductionFields} from './v39-reduction-keys.js';
+import {combineV39Resistance,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import { COMBAT_STATUS_FIELDS, SKILL_LEVEL_FIELDS, SKILL_FIELD_DEFS, RESISTANCE_FIELDS, DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
 import { getGameDataRows } from "./game-data-registry.js";
 import { resolveSkillBasePower, resolveSkillAllPowerMultiplier } from "./skill-power.js";
@@ -73,7 +73,8 @@ export function collectV39PassiveBonuses(rows) {
     else if (resistanceFields.has(key)) bucket=result.resistances;
     else if (bodyFields.has(key)) bucket=result.bodyWeaponValues;
     else if (actionFields.has(key)) bucket=result.action;
-    if (bucket) bucket[key]=(bucket[key]||0)+n;
+    if(bucket===result.resistances)bucket[key]=combineV39Resistance(key,bucket[key],n);
+    else if (bucket) bucket[key]=(bucket[key]||0)+n;
     else result.unsupported.push({skillName:row.名前,field:raw,value:n});
   }
   return result;
@@ -92,7 +93,7 @@ export function applyV39TransformationPassives(unit){
   const bonuses=collectV39PassiveBonuses(rows);
   return {...unit,status:addV39PassiveValues(unit.status,bonuses.status),
     skillLevels:addV39PassiveValues(unit.skillLevels,bonuses.skillLevels),
-    resistances:addV39PassiveValues(unit.resistances,bonuses.resistances),
+    resistances:mergeV39Resistances(unit.resistances,bonuses.resistances),
     passiveContextSkillNames:[...(unit.passiveContextSkillNames||[]),...rows.map(row=>row.名前)]};
 }
 
@@ -103,7 +104,7 @@ export function applyV39TerrainPassiveBonuses(unit, terrainName) {
   const bonuses=collectV39PassiveBonuses(rows);
   return {...unit,status:addV39PassiveValues(unit.status,bonuses.status),
     skillLevels:addV39PassiveValues(unit.skillLevels,bonuses.skillLevels),
-    resistances:addV39PassiveValues(unit.resistances,bonuses.resistances),
+    resistances:mergeV39Resistances(unit.resistances,bonuses.resistances),
     passiveContextSkillNames:[...(unit.passiveContextSkillNames||[]),...rows.map(row=>row.名前)]};
 }
 
@@ -142,7 +143,7 @@ export function resolveV39PassiveContext(unit,action,options={}) {
   const stats=collectV39PassiveBonuses(statRows),bonuses=collectV39PassiveBonuses(rows);
   const boostedAction=applyV39PassiveActionBonuses(action,bonuses);
   return {unit:{...unit,status:addV39PassiveValues(unit?.status,stats.status),
-    skillLevels:addV39PassiveValues(unit?.skillLevels,stats.skillLevels),resistances:addV39PassiveValues(unit?.resistances,stats.resistances)},
+    skillLevels:addV39PassiveValues(unit?.skillLevels,stats.skillLevels),resistances:mergeV39Resistances(unit?.resistances,stats.resistances)},
     action:timedPhysical?{...boostedAction,__timedWeaponFlatPower:(Number(boostedAction.__timedWeaponFlatPower)||0)+timedPhysical}:boostedAction,rows,unsupported:[...unsupported,...bonuses.unsupported]};
 }
 

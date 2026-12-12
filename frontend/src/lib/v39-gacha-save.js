@@ -1,5 +1,6 @@
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {migrateV39LegacyGiantFormSave} from "./v39-legacy-giant-form-save.js";
+import {normalizeV39LegacyCombatSave} from "./v39-legacy-combat-save.js";
 import {applyV39DerivedCharacterData} from "../v39/unit/v39-character-derived-rules.js";
 
 const storageKey='v39-gacha-battle-save-v1';
@@ -38,9 +39,9 @@ export function inspectV39GachaSave(){
   try{
     const raw=localStorage.getItem(storageKey);
     if(raw===null)return {status:"missing"};
-    const progress=parseV39GachaSave(raw);
-    return progress?{status:"loaded",progress}:{status:"error"};
-  }catch{return {status:"error"};}
+    const progress=parseV39GachaSave(raw,{throwOnError:true});
+    return {status:"loaded",progress};
+  }catch(error){return {status:"error",reason:error.message};}
 }
 
 export function readV39GachaSave(){
@@ -95,11 +96,42 @@ export function serializeV39GachaSave(progress){
   if(!normalized)throw new Error("召喚バトルのセーブデータが無効です。");
   return JSON.stringify(normalized);
 }
-export function parseV39GachaSave(text){
+function refreshSavedResistances(progress){
+  // Older saves can contain resistance totals calculated by addition.
+  const refresh=units=>units.map(unit=>{
+    if(!unit.derivedCharacter?.ok)return unit;
+    const updated=applyV39DerivedCharacterData(unit);
+    if(!updated.derivedCharacter?.ok)return unit;
+    return {...unit,resistances:updated.resistances,
+      derivedCharacter:{...unit.derivedCharacter,resistances:updated.derivedCharacter.resistances}};
+  });
+  progress.units=refresh(progress.units);
+  const expedition=progress.exploration.expedition;
+  if(expedition?.encounter?.enemies)expedition.encounter.enemies=refresh(expedition.encounter.enemies);
+  const battle=progress.battle;
+  if(battle){
+    battle.members=refresh(battle.members);
+    battle.rounds=battle.rounds.map(refresh);
+    for(const player of battle.checkpoint?.match.state.players??[]){
+      player.factionState.units=refresh(player.factionState.units);
+    }
+  }
+  return progress;
+}
+
+export function parseV39GachaSave(text,{throwOnError=false}={}){
   try{
-    const progress=normalizeV39GachaSave(JSON.parse(text));
-    return migrateV39LegacyGiantFormSave(progress,applyV39DerivedCharacterData);
-  }catch{return null;}
+    let data;
+    try{data=JSON.parse(text);}
+    catch{throw new Error("セーブJSONを読み取れませんでした。");}
+    const progress=normalizeV39GachaSave(data);
+    if(!progress)throw new Error("無効または非対応の召喚バトルのセーブです。");
+    const migrated=migrateV39LegacyGiantFormSave(normalizeV39LegacyCombatSave(progress,"召喚バトル"),applyV39DerivedCharacterData);
+    return refreshSavedResistances(migrated);
+  }catch(error){
+    if(throwOnError)throw error;
+    return null;
+  }
 }
 export function downloadV39GachaSave(progress){
   const json=serializeV39GachaSave(progress);

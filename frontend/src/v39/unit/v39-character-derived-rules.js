@@ -1,4 +1,4 @@
-import {normalizeV39ReductionFields} from '../../lib/v39-reduction-keys.js';
+import {combineV39Resistance,isV39FlatReduction,mergeV39Resistances,normalizeV39ReductionFields} from '../../lib/v39-reduction-keys.js';
 import {applyAbilityDamage} from '../../lib/v39-ability-damage.js';
 import { getGameDataRows, classData as classDb, skillData as skillDb, testClassData as testClassDb, testSkillData as testSkillDb } from "../../lib/game-data-registry.js";
 import { getV39NamedUnitTestRewards, isV39TestSkillModeEnabled } from "../../lib/v39-test-skill-rules.js";
@@ -266,7 +266,7 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     const skills = buildUnitSkillLevelsFromRules({classRow:prior.row,classLevels:prior.levels,
       skillLevelFields:SKILL_LEVEL_FIELDS,statusGrowthDivisor:STATUS_GROWTH_DIVISOR});
     for (const key of SKILL_LEVEL_FIELDS) skillLevels[key] += skills[key];
-    for (const key of RESISTANCE_FIELDS) resistances[key] += number(prior.row[key]);
+    for (const key of RESISTANCE_FIELDS) resistances[key]=combineV39Resistance(key,resistances[key],prior.row[key]);
   }
 
   if (strongAnimalClassRow && strongAnimalClassLevel > 0) {
@@ -275,7 +275,7 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     const skills = buildUnitSkillLevelsFromRules({classRow:strongAnimalClassRow,classLevels:strongAnimalClassLevel,
       skillLevelFields:SKILL_LEVEL_FIELDS,statusGrowthDivisor:STATUS_GROWTH_DIVISOR});
     for (const key of SKILL_LEVEL_FIELDS) skillLevels[key] += skills[key];
-    for (const key of RESISTANCE_FIELDS) resistances[key] += number(strongAnimalClassRow[key]);
+    for (const key of RESISTANCE_FIELDS) resistances[key]=combineV39Resistance(key,resistances[key],strongAnimalClassRow[key]);
   }
 
   const classUnlockLevels = classSkillUnlockLevels(unit);
@@ -389,7 +389,7 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     status,
     skillLevels:addV39PassiveValues(addV39PassiveValues(baseSkills,passiveBonuses.skillLevels),golemBonuses?.skillLevels||{}),
     sizModifiers:sized.modifiers,
-    resistances:addV39PassiveValues(addV39PassiveValues(resistances,passiveBonuses.resistances),golemBonuses?.resistances||{}),
+    resistances:mergeV39Resistances(resistances,passiveBonuses.resistances,golemBonuses?.resistances),
     passiveBaseSkillNames:basePassives.map(row=>row.名前),
     passiveDiagnostics:passiveBonuses.unsupported,
     passiveBonuses,
@@ -421,11 +421,10 @@ export function applyV39DerivedCharacterData(unit = {}) {
     .filter(Boolean);
   const effectiveEquipment = getV39EffectiveEquipment({...unit,equipment});
   const equipmentResistances = buildV39EquipmentResistanceBonus(effectiveEquipment);
-  const resistances = Object.fromEntries(RESISTANCE_FIELDS.map(key => [
-    key,
-    number(derived.resistances?.[key]) + number(equipmentResistances?.[key])
-      + number(unit.golemBuild?.enchantment?.resistanceBonus?.[key])
-  ]));
+  const resistances=mergeV39Resistances(derived.resistances,equipmentResistances,unit.golemBuild?.enchantment?.resistanceBonus);
+  for(const [key,value] of Object.entries(normalizeV39ReductionFields(unit.resistanceOverrides))){
+    resistances[key]=isV39FlatReduction(key)?value:combineV39Resistance(key,resistances[key],value);
+  }
   const status = { ...derived.status };
   for (const [key, value] of Object.entries(unit.golemBuild?.enchantment?.statusBonus || {})) {
     if (Object.hasOwn(status,key)) status[key] = number(status[key]) + number(value);
@@ -480,7 +479,7 @@ export function applyV39DerivedCharacterData(unit = {}) {
     squadSupportResistanceModifiers:{},
     skillLevels: { ...damaged.skillLevels },
     abilityDamageAppliedDeltas:damaged.abilityDamageAppliedDeltas,
-    resistances: { ...resistances, ...normalizeV39ReductionFields(unit?.resistanceOverrides) },
+    resistances,
     equipment,
     acquiredSkillNames: [...derived.acquiredSkillNames],
     passiveBaseSkillNames:[...derived.passiveBaseSkillNames],

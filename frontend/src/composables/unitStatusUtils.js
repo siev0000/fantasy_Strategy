@@ -1,4 +1,4 @@
-import {readV39ReductionField} from '../lib/v39-reduction-keys.js';
+import {combineV39Resistance,readV39ReductionField} from '../lib/v39-reduction-keys.js';
 import {V39_SIZ_STATUS_BALANCE} from '../lib/v39-gameplay-balance.js';
 
 export function formatStatusCompact(status) {
@@ -88,11 +88,8 @@ export function buildUnitResistances(raceRow, classRowOrRows, options = {}) {
   const out = {};
   for (const key of fields) {
     const raceValue = toSafeNumber(readV39ReductionField(raceRow,key), 0);
-    const classValue = classRows.reduce(
-      (sum, row) => sum + toSafeNumber(readV39ReductionField(row,key), 0),
-      0
-    );
-    out[key] = Math.round(raceValue + classValue);
+    const classValues = classRows.map(row=>toSafeNumber(readV39ReductionField(row,key),0));
+    out[key] = Math.round(combineV39Resistance(key,raceValue,...classValues));
   }
   return out;
 }

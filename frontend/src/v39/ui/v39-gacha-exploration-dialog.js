@@ -85,6 +85,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
           return renderV39UnitCard(end??u,{attribute:"data-result-unit",portrait:true,snapshot:true,position:role,collapseUnselected:false});
         }).join("")}</section>`,
         `<section class="v39-expedition-pane">${lastResult?.html??""}<h3>持ち帰り予定</h3><ul class="v39-expedition-rewards"><li>チケット <strong>${loot?.tickets??0}枚</strong></li>
+        ${loot?.defeatTickets?`<li>撃破チケット <strong>${esc(loot.defeatTickets)}枚</strong></li>`:""}
         ${(loot?.items??[]).map(item=>`<li><span>${esc(item.name)} ${esc(item.qualityLabel||"")}</span><strong>×${esc(item.count??1)}</strong></li>`).join("")}
         ${(loot?.recipes??[]).map(name=>`<li>合成情報 · ${esc(name)}</li>`).join("")}</ul></section>`);
     }

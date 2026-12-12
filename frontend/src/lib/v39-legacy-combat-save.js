@@ -4,6 +4,10 @@ const legacyForcedSkills=new Set(['打ち倒す一撃','守りの去なし']);
 
 export function normalizeV39LegacyCombatSave(value,path='gameState'){
   if(Array.isArray(value))return value.map((entry,index)=>normalizeV39LegacyCombatSave(entry,`${path}[${index}]`));
+  if(value instanceof Map)return new Map([...value].map(([key,entry],index)=>
+    [key,normalizeV39LegacyCombatSave(entry,`${path}.map[${index}]`)]));
+  if(value instanceof Set)return new Set([...value].map((entry,index)=>
+    normalizeV39LegacyCombatSave(entry,`${path}.set[${index}]`)));
   if(!value||typeof value!=='object'||Object.getPrototypeOf(value)!==Object.prototype)return value;
   const result={...value};
   for(const [oldKey,newKey] of aliases){

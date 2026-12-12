@@ -4,7 +4,7 @@ import { escapeHtml } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
   carryV39GachaRoster,collectV39GachaMixedFusionSpecies,drawV39GachaUnits,getV39GachaClearRewardChoices,getV39GachaPoolEntries,
-  V39_GACHA_DRAW_COUNT} from "../../lib/v39-gacha-rules.js";
+  claimV39GachaRoundDefeatTickets,V39_GACHA_DRAW_COUNT} from "../../lib/v39-gacha-rules.js";
 import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {createV39GachaEntry} from "../../lib/v39-gacha-entry.js";
@@ -331,10 +331,10 @@ async function revealRareUnit(host, unit, signal, skip) {
 }
 
 function lootSummary(loot,title){
-  const labels=[`チケット ${loot?.tickets??0}枚`,
-    ...(loot?.items??[]).map(row=>`${row.name} ${row.qualityLabel??""} ×${row.count??1}`),
-    ...(loot?.recipes??[]).map(name=>"合成情報 · "+name)];
-  return `<h3>${escapeHtml(title)}</h3><ul>${labels.map((label,i)=>`<li>${loot?.items?.[i-1]?renderV39EquipmentIcon(loot.items[i-1].item??loot.items[i-1]):""}${escapeHtml(label)}</li>`).join("")}</ul>`;
+  const items=(loot?.items??[]).map(row=>`<li>${renderV39EquipmentIcon(row.item??row)}${escapeHtml(`${row.name} ${row.qualityLabel??""} ×${row.count??1}`)}</li>`);
+  const recipes=(loot?.recipes??[]).map(name=>`<li>${escapeHtml("合成情報 · "+name)}</li>`);
+  return `<h3>${escapeHtml(title)}</h3><ul><li>チケット ${escapeHtml(loot?.tickets??0)}枚</li>
+    ${loot?.defeatTickets?`<li>撃破チケット ${escapeHtml(loot.defeatTickets)}枚</li>`:""}${items.join("")}${recipes.join("")}</ul>`;
 }
 
 function showBankedResult(host,expedition,roster,previous,lostExp,battleEnd=[]){
@@ -352,7 +352,7 @@ function showBankedResult(host,expedition,roster,previous,lostExp,battleEnd=[]){
       const change=Number.isFinite(u.totalExp)&&Number.isFinite(before?.totalExp)?u.totalExp-before.totalExp:null;
       const position=[state,defeat&&change!=null?"EXP "+(change>0?"+":"")+change:"",before&&u.level>before.level?`Lv${before.level} → ${u.level}`:""].filter(Boolean).join(" · ");
       return renderV39UnitCard(end?{...u,hp:end.hp,ap:end.ap}:u,{interactive:false,snapshot:true,portrait:true,collapseUnselected:false,position});
-    }).join("")}</section>`,`<section>${defeat?`<p>今回の新規報酬なし · EXP −${escapeHtml(lostExp)}</p>`:""}${lootSummary(expedition.loot,defeat?"前戦までの入庫済み報酬":"入庫済み報酬")}</section>`)}
+    }).join("")}</section>`,`<section>${defeat?`<p>EXP −${escapeHtml(lostExp)}</p>`:""}${lootSummary(expedition.loot,"入庫済み報酬")}</section>`)}
     <form method="dialog"><button autofocus>拠点へ</button></form>`;
   dialog.onclose=()=>dialog.remove();
   host.append(dialog);
@@ -751,7 +751,7 @@ export function openV39GachaScreen({testMode=false}={}) {
       returnToBase(){
         const returning=exploration.expedition,previous=units;
         if(!returning||returning.encounter)return;
-        const tickets=returning.loot?.tickets??0;
+        const tickets=(returning.loot?.tickets??0)+(returning.loot?.defeatTickets??0);
         units=returnV39GachaExploration(exploration,units);
         status.textContent=`拠点へ帰還しました。${tickets?` チケット${tickets}枚を獲得。`:""}`;
         save();
@@ -831,9 +831,9 @@ export function openV39GachaScreen({testMode=false}={}) {
     updateRevivalSetting();
     fileStatus.textContent="読み込み中…";
     try{
-      const progress=parseV39GachaSave(await file.text());
+      const progress=parseV39GachaSave(await file.text(),{throwOnError:true});
       if(screen!==host||!settings.open||testReturnState)return;
-      if(!progress){fileStatus.textContent="無効または非対応のセーブJSONです。現在の進行は変更していません。";return;}
+
       if(hasUnsavedProgress()&&!window.confirm("現在の未保存の進行を破棄して、選択したJSONから再開しますか？")){
         fileStatus.textContent="読み込みを取り消しました。";return;
       }
@@ -846,7 +846,7 @@ export function openV39GachaScreen({testMode=false}={}) {
       showInitialPage();
       render();
     }catch(error){
-      if(screen===host)fileStatus.textContent="ファイルを読み込めませんでした。";
+      if(screen===host)fileStatus.textContent=error instanceof Error?error.message:"ファイルを読み込めませんでした。";
     }finally{
       readingFile=false;
       if(screen===host){
@@ -931,11 +931,14 @@ export function openV39GachaScreen({testMode=false}={}) {
               const prior=expedition.loot;
               const allies=latest.match.state.players[0].factionState.units;
               battleEnd=settleV39BattleSplits(allies,members);
-              const outcome=settleV39GachaExplorationBattle(exploration,units,allies);
+              const outcome=settleV39GachaExplorationBattle(exploration,units,allies,Math.random,{
+                battleEnemies:testMode?[]:latest.match.state.players[1].factionState.units
+              });
               units=outcome.units;
               if(outcome.won){
                 const total=expedition.loot;
-                summary={battleEnd,previous,html:lootSummary({tickets:total.tickets-(prior?.tickets??0),items:total.items.slice(prior?.items?.length??0),
+                summary={battleEnd,previous,html:lootSummary({tickets:total.tickets-(prior?.tickets??0),
+                  defeatTickets:(total.defeatTickets??0)-(prior?.defeatTickets??0),items:total.items.slice(prior?.items?.length??0),
                   recipes:total.recipes.filter(r=>!prior?.recipes?.includes(r))},"今回獲得 · 帰還時に入庫")};
               }else loss=outcome.lostExp;
               status.textContent=outcome.won?"勝利。地域探索から続けるか、帰還して報酬を受け取れます。"
@@ -948,14 +951,15 @@ export function openV39GachaScreen({testMode=false}={}) {
             render();
             if(!keepBattle&&exploration.expedition)openBaseDialog("search",{lastResult:summary});
             else if(!keepBattle)showBankedResult(screen,expedition,units,previous,loss,battleEnd);
-          },{enemyAi:true,exploration:true,initialField,checkpoint:activeCheckpoint,initialHistory,
+          },{enemyAi:true,exploration:true,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,
             allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint});
           setup.hidden=true;
           screen.append(preview);
           return;
         }
         const last=index===rounds.length-1;
-        const preview=createV39GachaBattlePreview(members,initialId,rounds[index],({checkpoint:latest,keepBattle})=>{
+        const preview=createV39GachaBattlePreview(members,initialId,rounds[index],({checkpoint:latest,keepBattle,decided})=>{
+          if(decided&&!testMode)claimV39GachaRoundDefeatTickets(exploration,battle,latest.match.state.players[1].factionState.units);
           battle=!testMode&&keepBattle?{...battle,checkpoint:latest}:null;
           if(keepBattle&&!save({announce:true})&&!mayLeaveUnsaved())return false;
           preview.remove();
@@ -964,7 +968,7 @@ export function openV39GachaScreen({testMode=false}={}) {
           if(!battle&&pendingReward)claimPendingReward();
           else battleButton.focus({preventScroll:true});
         },{
-          round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,initialHistory,clearReward:pendingReward,
+          round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,initialHistory,clearReward:pendingReward,showDefeatTickets:!testMode,
           ...(testMode?{initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"拠点へ戻る"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{
@@ -977,7 +981,8 @@ export function openV39GachaScreen({testMode=false}={}) {
             save();
             return pendingReward;
           }:null,
-          onNext:last?null:(battleUnits,lastActiveId)=>{
+          onNext:last?null:(battleUnits,lastActiveId,battleEnemies)=>{
+            if(!testMode)claimV39GachaRoundDefeatTickets(exploration,battle,battleEnemies);
             const survivors=carryV39GachaRoster(members,battleUnits);
             const next=survivors.find(unit=>unit.id===lastActiveId&&unit.hp>0)??survivors.find(unit=>unit.hp>0);
             battle={...battle,roundIndex:index+1,members:survivors,selectedId:next.id,checkpoint:null};

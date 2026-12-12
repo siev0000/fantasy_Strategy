@@ -13,6 +13,89 @@ try {
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  const {createV39GachaMatch}=matchModule;
  {
+  const [keys,engine,passive,stats]=await Promise.all(['/src/lib/v39-reduction-keys.js','/src/lib/v39-combat-engine.js',
+    '/src/lib/v39-passive-rules.js','/src/composables/unitStatusUtils.js'].map(path=>vite.ssrLoadModule(path)));
+  assert.equal(keys.combineV39Resistance('炎耐性',0,-20),-20);
+  assert.equal(keys.combineV39Resistance('炎耐性',40,60,0),60);
+  assert.equal(keys.combineV39Resistance('炎耐性',200,40),100);
+  assert.equal(keys.combineV39Resistance('物理軽減',120,50),170);
+  assert.equal(stats.buildUnitResistances({炎耐性:60},[{炎耐性:40},{炎耐性:70}],
+    {resistanceFields:['炎耐性']}).炎耐性,70);
+  assert.equal(passive.collectV39PassiveBonuses([{炎耐性:50},{炎耐性:60}]).resistances.炎耐性,60);
+  const base={status:{},resistances:{炎耐性:40,氷耐性:-15}};
+  const effects=[{stackGroup:'transformation',modifiers:{炎耐性:60,氷耐性:0}},
+    {stackGroup:'oneTurn',modifiers:{炎耐性:130}}];
+  assert.deepEqual(engine.applyV39ActiveCombatEffects(base,effects).resistances,{炎耐性:100,氷耐性:-15});
+  assert.equal(engine.applyV39ActiveCombatEffects(base,effects.slice(0,1)).resistances.炎耐性,60);
+  assert.equal(keys.readV39UnitResistance({status:{炎耐性:0},resistances:{炎耐性:130}},'炎耐性'),100);
+  const fighter=unit.buildV39UnitEntity({id:'resist-save',race:'只人',className:'ファイター',level:10});
+  fighter.resistanceOverrides={炎耐性:60};
+  fighter.resistances.炎耐性=90;
+  const restored=save.parseV39GachaSave(save.serializeV39GachaSave({units:[fighter],
+    selectedId:fighter.id,mixedFusionSpecies:[]}));
+  assert.equal(restored.units[0].resistances.炎耐性,60);
+  assert.equal(restored.units[0].hp,fighter.hp);
+ }
+ {
+  const {computeSkillScaledTriplet}=await vite.ssrLoadModule('/src/lib/skill-power.js');
+  const scaled=computeSkillScaledTriplet({判定:'攻撃',切断:20,ガード:20,追加威力:'指揮'},
+    {攻撃:200,防御:50,指揮:100});
+  assert.equal(scaled.power,72);
+  assert.equal(scaled.guard,36);
+
+  const ally=unit.buildV39UnitEntity({id:'bounty-ally',race:'ウルフ',className:'ウルフ',level:10,raceOnly:true});
+  const originals=[{id:'e1',hp:10},{id:'e2',hp:10}];
+  const enemies=[{...originals[0],hp:0},originals[1],{id:'summoned',hp:0},{...originals[0],hp:0}];
+  const progress=exploration.normalizeV39GachaExploration({tickets:2},[ally],ally.id);
+  const battle={roundIndex:0,rounds:[originals]};
+  assert.equal(rules.claimV39GachaRoundDefeatTickets(progress,battle,enemies),1);
+  assert.equal(rules.claimV39GachaRoundDefeatTickets(progress,JSON.parse(JSON.stringify(battle)),enemies),0);
+  assert.equal(progress.tickets,3);
+
+  for(const won of [true,false]){
+    const expedition={partyIds:[ally.id],encounter:{region:'平地',depth:0,threat:0,enemies:originals}};
+    const progress=exploration.normalizeV39GachaExploration({tickets:0,expedition},[ally],ally.id);
+    const allies=[won?ally:{...ally,hp:0,state:'死亡'}];
+    const battleEnemies=won?originals.map(enemy=>({...enemy,hp:0})):enemies;
+    const result=exploration.settleV39GachaExplorationBattle(progress,[ally],allies,()=>.99,{battleEnemies});
+    assert.equal(result.won,won);
+    if(won){
+      assert.deepEqual([expedition.loot.tickets,expedition.loot.defeatTickets,progress.tickets],[1,2,0]);
+      const restored=save.parseV39GachaSave(save.serializeV39GachaSave({units:result.units,
+        selectedId:ally.id,exploration:progress,mixedFusionSpecies:[]}));
+      exploration.returnV39GachaExploration(restored.exploration,restored.units);
+      exploration.returnV39GachaExploration(restored.exploration,restored.units);
+      assert.equal(restored.exploration.tickets,3);
+    }else{
+      assert.equal(progress.expedition,null);
+      assert.equal(progress.tickets,1);
+    }
+  }
+ }
+ {
+  const guardRows=[25,30].map(value=>({名前:`検証ガード${value}`,行動:'A',対象:'自身',ガード:value,AP消費:10}));
+  const fighter=unit.buildV39UnitEntity({id:'guard-test',name:'ガード検証',race:'只人',className:'ファイター',level:1});
+  fighter.status.防御=0;
+  fighter.techniques=guardRows.map(source=>({source}));
+  const enemy={...fighter,id:'guard-opponent'};
+  for(const values of [[25,30],[30,25]]){
+    const match=createV39GachaMatch([fighter],fighter.id,enemy,()=>{});
+    const use=value=>{
+      const row=match.actions(0).find(action=>action.名前===`検証ガード${value}`);
+      assert(match.attack(0,row,match.active(0).x));
+    };
+    use(values[0]);
+    assert.equal(match.active(0).guard,values[0]);
+    use(values[1]);
+    assert.equal(match.active(0).guard,30);
+  }
+  const depleted={...fighter,guard:10,guardExpiresAtTurn:2};
+  const match=createV39GachaMatch([depleted],depleted.id,enemy,()=>{});
+  const row=match.actions(0).find(action=>action.名前==='検証ガード25');
+  assert(match.attack(0,row,match.active(0).x));
+  assert.equal(match.active(0).guard,25);
+ }
+ {
   const {planV39SlimeSplit,settleV39BattleSplits,recoverV39SplitSize}=await vite.ssrLoadModule('/src/lib/v39-slime-split.js');
   const {applyV39DerivedCharacterData}=await vite.ssrLoadModule('/src/v39/unit/v39-character-derived-rules.js');
   const {createV39CombatRuntime}=await vite.ssrLoadModule('/src/v39/combat/v39-combat.js');
@@ -343,14 +426,31 @@ try {
   try{
     const worldSave=await vite.ssrLoadModule('/src/v39/core/v39-save-system.js');
     const oldWorld={format:'fantasy-strategy-v39',version:4,gameState:{players:[{id:'p',factionState:{
-      units:[insect],facilityStorage:[{unit:animal}],soulStorage:[overlap]
+      units:[insect],facilityStorage:[{unit:animal}],soulStorage:[overlap],
+      combatRuntime:{activeEffectsByUnitId:{sample:[
+        {skillRow:{名前:'打ち倒す一撃',スタン:12,ノックバック:20}},
+        {skillRow:{名前:'守りの去なし',スタン:12,怯み:0,ノックバック:20,体幹:0}},
+        {skillRow:{名前:'守りの去なし',体幹:20}}
+      ]}}
     }}]}};
     const imported=worldSave.importV39SaveJson(JSON.stringify(oldWorld));
     const faction=imported.players[0].factionState;
     check(applyV39DerivedCharacterData(faction.units[0]),insect,23.5);
     check(faction.facilityStorage[0].unit,animal,0);
     assert.deepEqual(faction.soulStorage[0].prerequisiteClassLevels,overlap.prerequisiteClassLevels);
-    const reimported=worldSave.importV39SaveJson(worldSave.exportV39SaveJson());
+    const rows=state=>state.players[0].factionState.combatRuntime.activeEffectsByUnitId.sample.map(effect=>effect.skillRow);
+    const expected=[{名前:'打ち倒す一撃',怯み:12,体幹:20,効果:'吹き飛ばし'},
+      {名前:'守りの去なし',怯み:0,体幹:0},{名前:'守りの去なし',体幹:20}];
+    assert.deepEqual(rows(imported),expected);
+    assert.equal(rows(oldWorld.gameState)[0].スタン,12);
+    const broken=structuredClone(oldWorld);
+    rows(broken.gameState)[1].ノックバック='invalid';
+    assert.throws(()=>worldSave.importV39SaveJson(JSON.stringify(broken)),/sample\[1\]\.skillRow\.ノックバック/);
+    assert.equal(window.getV39GameState(),imported);
+    const exported=worldSave.exportV39SaveJson();
+    const reimported=worldSave.importV39SaveJson(exported);
+    assert(!exported.includes('"スタン":')&&!exported.includes('"ノックバック":'));
+    assert.deepEqual(rows(reimported),[undefined,undefined,undefined],'本編の通常保存はスキル定義のスナップショットを省略する');
     check(reimported.players[0].factionState.units[0],insect,23.5);
   }finally{
     delete window.getV39GameState;
@@ -382,6 +482,22 @@ try {
    denyRead=false;
    assert.equal(save.inspectV39GachaSave().status,'loaded');
    assert.equal(raw,legacy);
+   const oldCombat=JSON.parse(legacy);
+   oldCombat.units[0].techniques=[{source:{名前:'打ち倒す一撃',スタン:8,ノックバック:12}}];
+   raw=JSON.stringify(oldCombat);
+   const oldRaw=raw;
+   const migrated=save.inspectV39GachaSave();
+   assert.deepEqual(migrated.progress.units[0].techniques[0].source,{名前:'打ち倒す一撃',怯み:8,体幹:12,効果:'吹き飛ばし'});
+   assert.equal(raw,oldRaw);
+   assert.equal(writes,0);
+   assert(!save.serializeV39GachaSave(migrated.progress).includes('"スタン":'));
+   oldCombat.units[0].techniques[0].source.スタン=null;
+   raw=JSON.stringify(oldCombat);
+   const invalidRaw=raw;
+   assert.match(save.inspectV39GachaSave().reason,/units\[0\]\.techniques\[0\]\.source\.スタン/);
+   assert.equal(raw,invalidRaw);
+   assert.equal(writes,0);
+   raw=legacy;
    let isolated=false;
    const writer=save.createV39GachaSaver({isolated:()=>isolated});
    const stored=save.readV39GachaSave();

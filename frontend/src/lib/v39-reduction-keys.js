@@ -14,8 +14,26 @@ export function readV39ReductionField(record,key){
   }
   return undefined;
 }
+export const V39_RESISTANCE_MAX=100;
+
+export function combineV39Resistance(key,...values){
+  const numbers=values.map(Number).filter(value=>Number.isFinite(value)&&value!==0);
+  if(isV39FlatReduction(key))return numbers.reduce((sum,value)=>sum+value,0);
+  return numbers.length?Math.min(V39_RESISTANCE_MAX,Math.max(...numbers)):0;
+}
+
+export function mergeV39Resistances(...sources){
+  const result={};
+  for(const source of sources)for(const [key,value] of Object.entries(normalizeV39ReductionFields(source))){
+    result[key]=combineV39Resistance(key,result[key],value);
+  }
+  return result;
+}
+
 export function readV39UnitResistance(unit,key){
-  return readV39ReductionField(unit?.status,key)??readV39ReductionField(unit?.resistances,key);
+  const status=readV39ReductionField(unit?.status,key);
+  const resistance=readV39ReductionField(unit?.resistances,key);
+  return isV39FlatReduction(key)?status??resistance:combineV39Resistance(key,status,resistance);
 }
 // Canonical fields take precedence when a save contains both old and new names.
 export function normalizeV39ReductionFields(record={}){

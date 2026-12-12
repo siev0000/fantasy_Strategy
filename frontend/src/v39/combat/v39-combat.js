@@ -246,9 +246,10 @@ function guardStatePatch(unit, damage, grantedGuard = 0, turnNumber = currentV39
   if (unit.knockedDown) return {guard:0,guardExpiresAtTurn:0,...v39DefenseDamagePatch(unit,damage),...pilotPatch};
   const remaining = Math.max(0, number(damage?.guardRemaining, number(unit?.guard, 0)));
   const granted = Math.max(0, integer(grantedGuard, 0));
-  const guard = remaining + granted;
+  const guard = Math.max(remaining, granted);
+  const refresh = granted > 0 && granted >= remaining;
   const patch = guard > 0
-    ? { guard, guardExpiresAtTurn:granted > 0 ? resolveV39DeadlineTurn(turnNumber, 1) : integer(unit?.guardExpiresAtTurn, turnNumber) }
+    ? { guard, guardExpiresAtTurn:refresh ? resolveV39DeadlineTurn(turnNumber, 1) : integer(unit?.guardExpiresAtTurn, turnNumber) }
     : { guard:0, guardExpiresAtTurn:0 };
   return { ...patch, ...v39DefenseDamagePatch(unit, damage), ...pilotPatch };
 }

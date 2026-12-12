@@ -6,6 +6,7 @@ import {V39_GACHA_FIELD_TILES,fitGachaFighters,getV39GachaPositionCells} from ".
 import {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
 import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
+import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
 import {createV39CombatVisualHp} from "../../lib/v39-combat-visual-state.js";
 import {getV39SustainApByUnit} from "../../lib/v39-sustained-effects.js";
@@ -63,7 +64,7 @@ function renderBattleUnit(host,unit) {
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null
+  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false
 }={}) {
   let opponentActing=false;
   let closed=false;
@@ -649,6 +650,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(decided)result.textContent=cleared?(clearRewardName?`勝ち抜き成功 · ${clearRewardName}を獲得`:'勝ち抜き成功')
       :won?(round?`第${round}戦 勝利`:'勝利'):'敗北';
     if(duel&&decided&&!sides.some(side=>match.faction(side).units.some(living)))result.textContent="引き分け";
+    if(decided&&showDefeatTickets){
+      const tickets=countV39GachaDefeats(Array.isArray(enemy)?enemy:[enemy],match.faction(1).units);
+      if(tickets)result.textContent+=` · 撃破チケット ${tickets}枚`;
+    }
     if(duel)back.textContent=decided?"結果へ":"退室";
     else back.textContent=backLabel??(decided?exploration?"探索結果へ":cleared?"報酬へ":"拠点へ":"保存して中断");
     showDetail();
@@ -903,13 +908,13 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const decided=finished();
     if(duel&&!decided&&!window.confirm("対戦を終了して退室しますか？"))return;
     const canAdvance=decided&&!!onNext&&survivors().some(living);
-    if(onBack({checkpoint:battleSnapshot(),keepBattle:!decided||canAdvance})===false)return;
+    if(onBack({checkpoint:battleSnapshot(),keepBattle:!decided||canAdvance,decided})===false)return;
     dispose();
   });
   nextBattle.addEventListener("click",()=>{
     if(closed||nextBattle.hidden||isBusy()||!onNext)return;
     dispose();
-    onNext(match.faction(0).units,match.active(0).splitBody?.rootId??match.active(0).id);
+    onNext(match.faction(0).units,match.active(0).splitBody?.rootId??match.active(0).id,match.faction(1).units);
   });
   if(groundEditor)void groundEditor.load();
   else void fetch(import.meta.env.BASE_URL+"config/v39-gacha-field.json",{cache:"no-cache"})

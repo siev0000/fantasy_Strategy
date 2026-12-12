@@ -1,6 +1,6 @@
 import {getV39EffectiveEquipment,isV39WeaponGeneration,normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
 import {resolveV39WeaponPhysicalPower} from "./v39-weapon-physical-power.js";
-import {normalizeV39ReductionKey,normalizeV39ReductionFields,readV39UnitResistance} from './v39-reduction-keys.js';
+import {combineV39Resistance,isV39FlatReduction,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields,readV39UnitResistance} from './v39-reduction-keys.js';
 import {resolveV39PerceptionDamage,V39_ELEMENTAL_CONTROL_RESISTANCES} from './v39-control-status.js';
 import {applyV39RestraintPenalties} from './v39-restraint.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
@@ -353,7 +353,7 @@ export function isV39TimedWeaponEnhancement(skillRow) {
 
 export function applyV39ActiveCombatEffects(unit, effects) {
   const active = Array.isArray(effects) ? effects : [];
-  unit={...unit,status:normalizeV39ReductionFields(unit?.status),resistances:normalizeV39ReductionFields(unit?.resistances)};
+  unit={...unit,status:normalizeV39ReductionFields(unit?.status),resistances:mergeV39Resistances(unit?.resistances)};
   if (!active.length) return unit;
   let status = { ...(unit?.status || {}) };
   const resistances = { ...(unit?.resistances || {}) };
@@ -367,6 +367,10 @@ export function applyV39ActiveCombatEffects(unit, effects) {
   }
   const persistent={},stacked={};
   for(const effect of active)for(const [key,value] of Object.entries(normalizeV39ReductionFields(effect?.modifiers))){
+    if(RESISTANCE_FIELDS.includes(key)&&!isV39FlatReduction(key)){
+      resistances[key]=combineV39Resistance(key,resistances[key],value);
+      continue;
+    }
     if(effect.stackGroup==='oneTurn'||effect.stackGroup==='transformation')stacked[key]=number(stacked[key])+number(value);
     else persistent[key]=persistent[key]===undefined?number(value):Math.max(persistent[key],number(value));
   }
@@ -698,11 +702,11 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const criticalRate=physicalCritical?Math.max(0,Math.min(100,
     number(adjusted.attacker?.status?.Cr率)+number(adjusted.skillRow?.Cr率)
     +number(weapon?.criticalRate,number(weapon?.source?.Cr率))
-    -number(target?.status?.Cr率耐性,number(target?.resistances?.Cr率耐性))))/100:0;
+    -number(readV39UnitResistance(target,'Cr率耐性'))))/100:0;
   const criticalMultiplier=Math.max(1,(
     number(weapon?.criticalPower,number(weapon?.source?.Cr威力,100))
     +number(adjusted.attacker?.status?.Cr威力)+number(adjusted.skillRow?.Cr威力)
-    -number(target?.status?.Cr威力耐性,number(target?.resistances?.Cr威力耐性)))/100);
+    -number(readV39UnitResistance(target,'Cr威力耐性')))/100);
   const spiritAccuracy = magicalAttack || skillRow.生成武器追撃 === true;
   const accuracyKey = spiritAccuracy ? "精神" : "命中";
   const weatherAccuracy=ranged?Math.min(getV39DisasterFieldAt(fieldMap,attacker?.x,attacker?.y).rangedAccuracyMultiplier,getV39DisasterFieldAt(fieldMap,target?.x,target?.y).rangedAccuracyMultiplier):1;

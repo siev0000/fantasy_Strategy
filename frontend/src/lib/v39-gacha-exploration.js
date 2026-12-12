@@ -1,7 +1,7 @@
 import config from "../../../config/v39-gacha-exploration.json";
 import {settleV39BattleSplits} from "./v39-slime-split.js";
 import {getGameDataRows,equipmentData} from "./game-data-registry.js";
-import {drawV39GachaUnits} from "./v39-gacha-rules.js";
+import {countV39GachaDefeats,drawV39GachaUnits} from "./v39-gacha-rules.js";
 import {changeV39UnitEquipment,createV39EquipmentEntry,normalizeV39EquipmentInventory} from "./v39-equipment-rules.js";
 import {parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {resolveV39UnitExpDisplay,resolveV39UnitTotalExpForLevel} from "./v39-unit-experience.js";
@@ -190,7 +190,8 @@ export function rollV39GachaExplorationLoot(encounter,knownRecipes,random=Math.r
 }
 
 export function mergeV39GachaExplorationLoot(a,b) {
-  return {tickets:(a?.tickets??0)+b.tickets,recipes:[...new Set([...(a?.recipes??[]),...b.recipes])],
+  const defeatTickets=(a?.defeatTickets??0)+(b.defeatTickets??0);
+  return {tickets:(a?.tickets??0)+b.tickets,...(defeatTickets?{defeatTickets}:{}),recipes:[...new Set([...(a?.recipes??[]),...b.recipes])],
     items:[...(a?.items??[]),...b.items]};
 }
 
@@ -223,12 +224,14 @@ export function carryV39GachaExplorationUnits(units,battleUnits) {
   });
 }
 
-export function settleV39GachaExplorationBattle(progress,units,battleUnits,random=Math.random) {
+export function settleV39GachaExplorationBattle(progress,units,battleUnits,random=Math.random,{battleEnemies=[]}={}) {
   const expedition=progress.expedition;
   const encounter=expedition?.encounter;
   if(!encounter)return null;
   const next=carryV39GachaExplorationUnits(units,battleUnits);
   const won=battleUnits.some(living);
+  const defeatTickets=countV39GachaDefeats(encounter.enemies??[],battleEnemies);
+  if(defeatTickets)expedition.loot=mergeV39GachaExplorationLoot(expedition.loot,{tickets:0,defeatTickets,recipes:[],items:[]});
   if(!won){
     bankV39GachaExplorationLoot(progress,expedition.loot);
     progress.expedition=null;
@@ -273,7 +276,7 @@ export function returnV39GachaExploration(progress,units) {
 
 export function bankV39GachaExplorationLoot(progress,loot) {
   if(loot){
-    progress.tickets+=loot.tickets;
+    progress.tickets+=(loot.tickets??0)+(loot.defeatTickets??0);
     progress.recipes=[...new Set([...progress.recipes,...loot.recipes])];
     progress.inventory=normalizeV39EquipmentInventory([...progress.inventory,...loot.items]);
   }

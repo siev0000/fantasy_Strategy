@@ -248,6 +248,21 @@ function buildGachaRewardUnit(roster,{species,level}) {
   return {...unit,gachaClearReward:true};
 }
 
+export function countV39GachaDefeats(originalEnemies,battleEnemies) {
+  const ids=new Set(originalEnemies.map(unit=>unit.id));
+  return new Set(battleEnemies.filter(unit=>ids.has(unit.id)
+    &&(unit.state==="死亡"||Number(unit.hp??unit.currentHp)<=0)).map(unit=>unit.id)).size;
+}
+
+export function claimV39GachaRoundDefeatTickets(progress,battle,battleEnemies) {
+  const round=battle.roundIndex;
+  if(battle.defeatTicketsPaidRound===round)return 0;
+  const earned=countV39GachaDefeats(battle.rounds[round],battleEnemies);
+  battle.defeatTicketsPaidRound=round;
+  progress.tickets+=earned;
+  return earned;
+}
+
 export function carryV39GachaRoster(roster,battleUnits) {
   const byId=new Map(settleV39BattleSplits(battleUnits,roster).map(unit=>[unit.id,unit]));
   return roster.map(unit=>{

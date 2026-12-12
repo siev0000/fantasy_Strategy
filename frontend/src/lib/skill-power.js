@@ -96,7 +96,9 @@ export function computeSkillScaledTriplet(row, statusSource = null) {
   const guardBase = resolveSkillBaseGuard(row);
   const judgeValue = resolveScaleStatValue(row?.判定, statusSource);
   const bonusValue = resolveScaleStatValue(row?.追加威力, statusSource);
-  const multiplier = (1 + judgeValue / 100) * (1 + bonusValue / 500);
+  const bonusMultiplier = 1 + bonusValue / 500;
+  const multiplier = (1 + judgeValue / 100) * bonusMultiplier;
+  const guardMultiplier = (1 + resolveScaleStatValue("防御", statusSource) / 100) * bonusMultiplier;
   return {
     multiplier,
     judgeValue,
@@ -106,6 +108,6 @@ export function computeSkillScaledTriplet(row, statusSource = null) {
     guardBase,
     power: Math.round(powerBase * multiplier),
     state: Math.round(stateBase * multiplier),
-    guard: Math.round(guardBase * multiplier)
+    guard: Math.round(guardBase * guardMultiplier)
   };
 }
