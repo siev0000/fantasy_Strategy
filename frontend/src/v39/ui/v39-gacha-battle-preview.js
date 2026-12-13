@@ -641,7 +641,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const {icon,name,hp,ap}=hud[index];
       const values=getV39UnitCardVitals(unit,sustainAp[index].get(String(unit.id)));
       icon.textContent=renderBattleUnit(icon,unit)?'':'◆';
-      name.textContent=unit.name;
+      name.textContent=unit.name+(index===1&&unit.gachaRarity&&!duel?` ★${unit.gachaRarity}`:"");
       hp.innerHTML=renderV39CardVital('hp','HP',values.hp);
       ap.innerHTML=renderV39CardVital('ap','AP',values.ap);
     });
@@ -855,9 +855,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     opponentActing=true;
     syncControls();
     try{
-      if(match.opponentTurn())render();
-      await effects.waitForIdle();
-      await Promise.allSettled([...motions.values()].map(animation=>animation.finished));
+      await match.opponentTurn(async()=>{
+        render();
+        await effects.waitForIdle();
+        await Promise.allSettled([...motions.values()].map(animation=>animation.finished));
+        return !closed&&!finished();
+      });
       if(!opening&&!closed&&!finished())match.nextTurn();
     }finally{
       opponentActing=false;

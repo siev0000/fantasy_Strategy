@@ -1,5 +1,6 @@
 {
   "partyLimit": 6,
+  "rosterLimit": 100,
   "ticketCost": 1,
   "ticketSpendLimit": 100,
   "drawBoxes": [

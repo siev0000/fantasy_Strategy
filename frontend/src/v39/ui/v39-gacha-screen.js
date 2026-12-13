@@ -4,7 +4,7 @@ import { escapeHtml } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
   carryV39GachaRoster,collectV39GachaMixedFusionSpecies,drawV39GachaUnits,getV39GachaClearRewardChoices,getV39GachaPoolEntries,
-  claimV39GachaRoundDefeatTickets,V39_GACHA_DRAW_COUNT} from "../../lib/v39-gacha-rules.js";
+  claimV39GachaRoundDefeatTickets,rollV39GachaStreakReward,V39_GACHA_BATTLE_DIFFICULTIES,V39_GACHA_DRAW_COUNT} from "../../lib/v39-gacha-rules.js";
 import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {createV39GachaEntry} from "../../lib/v39-gacha-entry.js";
@@ -116,7 +116,9 @@ function setRevealControls(revealing) {
   draw.disabled=locked||exploration.starterConfirmed;
   const ticket=screen.querySelector("[data-v39-gacha-ticket]");
   const ticketBatch=screen.querySelector("[data-v39-gacha-ticket-batch]");
-  const ticketLimit=getV39GachaTicketDrawLimit(exploration);
+  const ownedCount=testMode?0:units.length;
+  const ticketLimit=getV39GachaTicketDrawLimit(exploration,ownedCount);
+  const rosterFull=ownedCount>=V39_GACHA_EXPLORATION.rosterLimit;
   ticket.disabled=locked||ticketLimit<1;
   ticketBatch.disabled=locked||ticketLimit<2;
   ticket.textContent=testMode?"1体召喚":`1体召喚（${V39_GACHA_EXPLORATION.ticketCost}枚）`;
@@ -154,8 +156,11 @@ function setRevealControls(revealing) {
   screen.querySelector("[data-v39-gacha-open-ticket]").disabled=locked||!!exploration.expedition;
   screen.querySelector("[data-v39-gacha-duel]").disabled=locked||!!exploration.expedition;
   const battleButton=screen.querySelector("[data-v39-gacha-battle]");
-  battleButton.disabled=!battle&&(!!pendingReward||!units.some(unit=>unit.hp>0));
-  battleButton.hidden=!battle&&(!!pendingReward||(testMode?!!exploration.expedition:exploration.started));
+  const rewardSlots=Math.max(1,...getV39GachaClearRewardChoices(mixedFusionSpecies.size)
+    .filter(choice=>choice.available).map(choice=>choice.count));
+  const noRewardSpace=ownedCount+rewardSlots>V39_GACHA_EXPLORATION.rosterLimit;
+  battleButton.disabled=!battle&&(!!pendingReward||noRewardSpace||!units.some(unit=>unit.hp>0));
+  battleButton.hidden=!battle&&(!!pendingReward||!!exploration.expedition);
   battleButton.textContent=battle?.kind==="exploration"?"探索戦闘を再開":testMode?"テスト戦闘":battle?`第${battle.roundIndex+1}戦を再開`:"3戦勝ち抜き";
   const explore=screen.querySelector("[data-v39-gacha-explore]");
   explore.disabled=locked||!units.length;
@@ -169,9 +174,11 @@ function setRevealControls(revealing) {
     if(battle)notice.textContent="戦闘を再開してください。";
     else if(pendingReward)notice.textContent="報酬を受け取ってください。";
     else if(exploration.expedition)notice.textContent="帰還後に召喚・合体・対戦が使えます。";
+    else if(noRewardSpace)notice.textContent=`勝ち抜き報酬用に所持枠を${rewardSlots}体分空けてください。`;
     else if(units.length<2)notice.textContent="合体には2体以上必要です。";
   }else if(page==="ticket"&&ticketLimit<2){
-    notice.textContent=ticketLimit<1?"チケットが足りません。":"まとめて召喚するには2回分のチケットが必要です。";
+    notice.textContent=rosterFull?`所持上限（${V39_GACHA_EXPLORATION.rosterLimit}体）に達しました。`
+      :ticketLimit<1?"チケットが足りません。":"まとめて召喚するにはチケットと空き枠が2体分必要です。";
   }
   for(const button of screen.querySelectorAll("[data-v39-gacha-base-dialog]"))
     button.disabled=locked||!units.length;
@@ -363,13 +370,15 @@ function chooseClearReward(host,claim) {
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-reward-choice";
   dialog.setAttribute("aria-labelledby","v39-gacha-reward-choice-title");
-  dialog.innerHTML='<h2 id="v39-gacha-reward-choice-title">追加報酬を選ぶ</h2>';
-  const choices=getV39GachaClearRewardChoices(mixedFusionSpecies.size);
+  const reward=pendingReward;
+  const difficulty=V39_GACHA_BATTLE_DIFFICULTIES.find(row=>row.id===reward?.difficultyId);
+  dialog.innerHTML='<h2 id="v39-gacha-reward-choice-title">勝ち抜き報酬を選ぶ</h2>';
+  const choices=getV39GachaClearRewardChoices(mixedFusionSpecies.size,reward);
   let selected=null, claimed=false;
   const earned=document.createElement("p");
-  earned.textContent=`3戦勝ち抜き · 獲得済み ${pendingReward}`;
+  earned.textContent=difficulty?`${difficulty.label}クリア · 報酬を1枠選択`:`3戦勝ち抜き · 獲得済み ${reward}`;
   dialog.append(earned);
-  const fixed=units.findLast(unit=>unit.name===pendingReward);
+  const fixed=typeof reward==="string"?units.findLast(unit=>unit.name===reward):null;
   if(fixed)earned.insertAdjacentHTML("beforeend",renderV39UnitCard(fixed,{portrait:true,interactive:false,snapshot:true,showVitals:false,position:"獲得済み"}));
   const confirm=document.createElement("button");
   confirm.disabled=true;
@@ -379,7 +388,7 @@ function chooseClearReward(host,claim) {
     button.type="button";
     button.disabled=!choice.available;
     button.setAttribute("aria-pressed","false");
-    button.innerHTML=`${renderUnitPortrait({name:choice.species,race:choice.species,className:choice.species})}<span>${escapeHtml(choice.species)} Lv${choice.level} ×${choice.count}</span>`;
+    button.innerHTML=`${renderUnitPortrait({name:choice.species,race:choice.species,className:choice.species})}<span>${choice.rarity?`★${choice.rarity} `:""}${escapeHtml(choice.species)} Lv${choice.level} ×${choice.count}</span>`;
     if(!choice.available){
       const condition=document.createElement("small");
       condition.textContent=`異種族合体に使った種族 ${mixedFusionSpecies.size}/${choice.mixedSpeciesRequired}`;
@@ -394,10 +403,10 @@ function chooseClearReward(host,claim) {
     dialog.append(button);
   }
   confirm.onclick=()=>{
-    if(claimed||!pendingReward||battle||!dialog.open||
-      !getV39GachaClearRewardChoices(mixedFusionSpecies.size).some(c=>c.id===selected&&c.available))return;
+    if(claimed||pendingReward!==reward||battle||!dialog.open||
+      !getV39GachaClearRewardChoices(mixedFusionSpecies.size,reward).some(c=>c.id===selected&&c.available))return;
     claimed=true;
-    const rewards=buildV39GachaClearRewardChoice(units,selected,mixedFusionSpecies.size);
+    const rewards=buildV39GachaClearRewardChoice(units,selected,mixedFusionSpecies.size,reward);
     if(!rewards.length){claimed=false;return;}
     dialog.close();
     dialog.remove();
@@ -680,7 +689,7 @@ export function openV39GachaScreen({testMode=false}={}) {
   function drawTickets(count){
     if(reveal||battle||pendingReward||setup.dataset.page!=="ticket")return false;
     const rarity=screen.querySelector("[data-v39-gacha-test-rarity]")?.value;
-    const drawn=drawV39GachaTicketUnits(exploration,units,{count,forcedRarity:rarity?Number(rarity):undefined});
+    const drawn=drawV39GachaTicketUnits(exploration,units,{count,forcedRarity:rarity?Number(rarity):undefined,ignoreRosterLimit:testMode});
     if(!drawn.length){
       status.textContent="召喚できるユニットがありません。";
       return false;
@@ -700,7 +709,7 @@ export function openV39GachaScreen({testMode=false}={}) {
   const batchNext=batchDialog.querySelector("[data-v39-gacha-batch-next]");
   const batchConfirm=batchDialog.querySelector("[data-v39-gacha-batch-confirm]");
   function updateBatchCost(){
-    const max=getV39GachaTicketDrawLimit(exploration);
+    const max=getV39GachaTicketDrawLimit(exploration,testMode?0:units.length);
     batchCount.max=String(max);
     const count=batchCount.valueAsNumber;
     const valid=Number.isInteger(count)&&count>=1&&count<=max;
@@ -711,7 +720,7 @@ export function openV39GachaScreen({testMode=false}={}) {
       :`1〜${max}回を指定してください。`;
   }
   screen.querySelector("[data-v39-gacha-ticket-batch]").addEventListener("click",()=>{
-    const max=getV39GachaTicketDrawLimit(exploration);
+    const max=getV39GachaTicketDrawLimit(exploration,testMode?0:units.length);
     if(batchDialog.open||max<2||setup.dataset.page!=="ticket")return;
     batchCount.value="1";
     updateBatchCost();
@@ -721,7 +730,7 @@ export function openV39GachaScreen({testMode=false}={}) {
   batchCount.addEventListener("input",updateBatchCost);
   batchNext.addEventListener("click",()=>{
     const count=batchCount.valueAsNumber;
-    const max=getV39GachaTicketDrawLimit(exploration);
+    const max=getV39GachaTicketDrawLimit(exploration,testMode?0:units.length);
     batchCount.value=String(Number.isInteger(count)&&count>=1&&count<max?count+1:1);
     updateBatchCost();
   });
@@ -755,11 +764,16 @@ export function openV39GachaScreen({testMode=false}={}) {
   }
   function openBaseDialog(initialTab){
     if(entry.pending||reveal||battle||pendingReward)return;
-    openV39GachaExplorationDialog(screen,{initialTab,testMode,progress:exploration,units,
-      save:()=>{save();setRevealControls(false);},
-      start(){if(prepareExplorationBattle())battleButton.click();},
-      returnToBase:returnFromExploration
-    });
+    try {
+      openV39GachaExplorationDialog(screen,{initialTab,testMode,progress:exploration,units,
+        save:()=>{save();setRevealControls(false);},
+        start(){if(prepareExplorationBattle())battleButton.click();},
+        returnToBase:returnFromExploration
+      });
+    } catch(error) {
+      console.error("[v39 gacha] base dialog failed",error);
+      status.textContent="画面を開けませんでした。";
+    }
   }
   const duelButton=setup.querySelector("[data-v39-gacha-duel]");
   duelButton.addEventListener("click",()=>{
@@ -876,12 +890,12 @@ export function openV39GachaScreen({testMode=false}={}) {
   });
   function claimPendingReward(){
     if(!pendingReward||battle||screen.querySelector("#v39-gacha-reward-choice-title"))return;
-    const name=pendingReward;
+    const name=typeof pendingReward==="string"?pendingReward:"";
     chooseClearReward(screen,rewards=>{
       units=[...units,...rewards];
       pendingReward="";
       const extra=rewards[0].name+(rewards.length>1?` ×${rewards.length}`:"");
-      status.textContent=`${name}、${extra}が加入しました。`;
+      status.textContent=`${name?`${name}、`:""}${extra}が加入しました。`;
       save();
       render();
       battleButton.focus({preventScroll:true});
@@ -889,6 +903,26 @@ export function openV39GachaScreen({testMode=false}={}) {
   }
   screen.querySelector("[data-v39-gacha-reward]").addEventListener("click",claimPendingReward);
   battleButton.addEventListener("click",()=>{
+    if(battle||testMode){startBattle();return;}
+    if(battleButton.disabled||pendingReward||exploration.expedition||reveal||entry.pending)return;
+    if(screen.querySelector("[data-v39-streak-difficulty]"))return;
+    const dialog=document.createElement("dialog");
+    dialog.className="v39-gacha-reward-choice";
+    dialog.dataset.v39StreakDifficulty="";
+    dialog.setAttribute("aria-labelledby","v39-streak-difficulty-title");
+    dialog.innerHTML=`<h2 id="v39-streak-difficulty-title">勝ち抜きの難易度</h2>
+      ${V39_GACHA_BATTLE_DIFFICULTIES.map(row=>`<button type="button" value="${row.id}">${row.label} · 初戦 Lv${row.minLevel}〜${row.maxLevel} · 完走報酬 ★${row.rewardRarity}</button>`).join("")}
+      <form method="dialog"><button>戻る</button></form>`;
+    dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+    for(const button of dialog.querySelectorAll("button[value]"))button.onclick=()=>{
+      if(!dialog.open)return;
+      dialog.close();
+      startBattle(button.value);
+    };
+    setup.append(dialog);
+    dialog.showModal();
+  });
+  function startBattle(difficultyId){
     const roster=units;
     const testField=screen.querySelector("[data-v39-gacha-test-field]")?.value;
     const testFighter=screen.querySelector("[data-v39-gacha-test-fighter]")?.value;
@@ -901,10 +935,11 @@ export function openV39GachaScreen({testMode=false}={}) {
           ??getV39GachaParty(exploration,roster)[0]??roster.find(unit=>unit.hp>0);
         if(!leader)return;
         selectedId=leader.id;
-        const rounds=buildV39GachaBattleRounds();
+        const rounds=buildV39GachaBattleRounds(difficultyId);
         const members=testMode?[leader,...getV39GachaParty(exploration,roster)
           .filter(unit=>unit.id!==leader.id)].slice(0,V39_GACHA_EXPLORATION.partyLimit):roster;
-        battle={roundIndex:0,members,selectedId,rounds:testMode?rounds.slice(0,1):rounds,checkpoint:null};
+        battle={roundIndex:0,members,selectedId,rounds:testMode?rounds.slice(0,1):rounds,checkpoint:null,
+          ...(difficultyId?{difficultyId}:{})};
         save();
       }
       function openContinuedEncounter(encounter,previousPreview){
@@ -1045,18 +1080,23 @@ export function openV39GachaScreen({testMode=false}={}) {
           if(!battle&&pendingReward)claimPendingReward();
           else battleButton.focus({preventScroll:true});
         },{
-          round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,initialHistory,clearReward:pendingReward,showDefeatTickets:!testMode,bossBattle:!testMode&&last,
+          round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,initialHistory,
+          clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
+          showDefeatTickets:!testMode,bossBattle:!testMode&&last,
           ...(testMode?{initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"拠点へ戻る"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{
             if(!pendingReward){
-              const earned=buildV39GachaClearReward(units);
-              units=[...units,earned];
-              pendingReward=earned.name;
+              if(battle.difficultyId)pendingReward=rollV39GachaStreakReward(battle.difficultyId);
+              else {
+                const earned=buildV39GachaClearReward(units);
+                units=[...units,earned];
+                pendingReward=earned.name;
+              }
             }
             battle={...battle,checkpoint:latest};
             save();
-            return pendingReward;
+            return typeof pendingReward==="string"?pendingReward:"報酬の選択権";
           }:null,
           onNext:last?null:(battleUnits,lastActiveId,battleEnemies)=>{
             if(!testMode)claimV39GachaRoundDefeatTickets(exploration,battle,battleEnemies);
@@ -1078,7 +1118,7 @@ export function openV39GachaScreen({testMode=false}={}) {
       status.textContent='バトル画面を開けませんでした。';
       setRevealControls(!!reveal);
     });
-  });
+  }
   screen.querySelector("[data-v39-gacha-fusion]").addEventListener("click",()=>{
     void runEntry(()=>import('../unit/v39-fusion-modal.js'),
       ()=>!battle&&!pendingReward&&!exploration.expedition&&units.length>=2,({openV39PrebattleFusion})=>{

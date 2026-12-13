@@ -315,6 +315,24 @@ try {
   assert(Math.abs(result.detail.basePower-power(attacker))<1);
   const markup=skills.renderV39UnitSkills(attacker);
   assert(markup.includes('威'+power(attacker)));
+
+  const stomp=registry.getGameDataRows('スキル一覧').find(skill=>skill.名前==='踏みつけ');
+  const dinosaur=unit.buildV39UnitEntity({id:'stomp-test',race:'ブラキオサウルス',className:'ブラキオサウルス',level:12,raceOnly:true});
+  assert.equal(stomp.攻撃タイプ,'加算');
+  const unarmed=engine.resolveAttackRows(dinosaur).find(skill=>skill.名前==='素手');
+  assert(unarmed);
+  const stompPower=engine.resolveAttackPower(stomp,dinosaur);
+  assert(stompPower>engine.resolveAttackPower(unarmed,dinosaur));
+  const stompResult=engine.computeAttackDamage({attacker:dinosaur,target,skillRow:stomp,random:()=>0});
+  assert(Math.abs(stompResult.detail.basePower-stompPower)<1);
+  assert(skills.renderV39UnitSkills(dinosaur).includes('威'+stompPower));
+  for(const method of ['素手','肉体','蹴り']){
+    const addedSkill={名前:'新規加算技',行動:'A',対象:'相手',攻撃タイプ:'加算',攻撃手段:method,判定:'攻撃',打撃:4};
+    const skillOnly=engine.resolveAttackPower({...addedSkill,攻撃タイプ:'独立'},dinosaur);
+    const power=engine.resolveAttackPower(addedSkill,dinosaur);
+    assert(power>skillOnly,method);
+    assert(Math.abs(engine.computeAttackDamage({attacker:dinosaur,target,skillRow:addedSkill,random:()=>0}).detail.basePower-power)<1);
+  }
  }
  {
   const [keys,engine,passive,stats]=await Promise.all(['/src/lib/v39-reduction-keys.js','/src/lib/v39-combat-engine.js',
@@ -1056,6 +1074,18 @@ try {
   const actor=recruit('form-operator','只人',2,10);
   const material=recruit('form-material','巨人',1,1);
   const other=recruit('form-other','アント',1,12,1);
+  const large=recruit('form-large','ブラキオサウルス',1,30);
+  const atSize=siz=>({...large,status:{...large.status,SIZ:siz}});
+  const wolf=recruit('form-wolf','ウルフ',0,10);
+  const grownWolf=recruit('form-grown','ウルフ',0,20,10);
+  assert.equal(fusionGrowth.getV39SizeFormFusionOutcomes(wolf,atSize(499)).length,0);
+  assert.equal(fusionGrowth.getV39SizeFormFusionOutcomes(wolf,atSize(500))[0]?.className,giant);
+  assert.equal(fusionGrowth.getV39SizeFormFusionOutcomes(grownWolf,atSize(499)).length,0);
+  assert.equal(fusionGrowth.getV39SizeFormFusionOutcomes(grownWolf,atSize(500))[0]?.className,titan);
+  const slime=recruit('form-slime','スライム',0,20);
+  const grownSlime=recruit('form-ooze','スライム',0,30,10,giantOoze);
+  assert.equal(fusionGrowth.getV39SizeFormFusionOutcomes(slime,atSize(500))[0]?.className,giantOoze);
+  assert.equal(fusionGrowth.getV39SizeFormFusionOutcomes(grownSlime,atSize(500))[0]?.className,titanOoze);
   const inherited=fusionGrowth.calculateV39MonsterFusionGrowth({materials:[recruit('ordinary','ウルフ',0,10),other]});
   assert(inherited.ok&&!inherited.levelsByClass[giant]);
   for(const mode of ['facility','prebattle']){
@@ -1098,8 +1128,11 @@ try {
     assert(trained.ok,trained.reason);
     assert.equal(fusionGrowth.collectV39FusionClassLevels(trained.created)[giant],10);
     const remaining=trained.state.players[0].factionState.units;
-    remaining.push(material);
+    remaining.push({...material,status:{...material.status,SIZ:499}});
     assert.equal(fusion.executeV39MonsterFusion(trained.state,titanRequest).ok,false);
+    remaining[remaining.length-1]=atSize(500);
+    const fromLarge=fusion.executeV39MonsterFusion(trained.state,{...titanRequest,materialIds:[growing.id,large.id]});
+    assert(fromLarge.ok,fromLarge.reason);
     remaining[remaining.length-1]=other;
     const result=fusion.executeV39MonsterFusion(trained.state,{...titanRequest,materialIds:[growing.id,other.id]});
     assert(result.ok,result.reason);
@@ -1122,7 +1155,8 @@ try {
     const firstLevels=fusionGrowth.collectV39FusionClassLevels(firstForm.created);
     assert(firstLevels[giantOoze]>0&&!firstLevels[giant]);
     assert.equal(executeOoze(slimeAtNine,highOoze,titanOoze).ok,false);
-    assert.equal(executeOoze(slimeAtTen,highGiant,titanOoze).ok,false);
+    const largeOoze=executeOoze(slimeAtTen,atSize(500),titanOoze);
+    assert(largeOoze.ok,largeOoze.reason);
     assert.match(executeOoze(slimeAtTen,other,titanOoze).reason,/総合Lv30以上/);
     const finalForm=executeOoze(slimeAtTen,highOoze,titanOoze);
     assert(finalForm.ok,finalForm.reason);
@@ -1463,11 +1497,13 @@ try {
    assert(fusion.executeV39MonsterFusion(playableTestState,request).ok);
   }
  }
- const rareTest=exploration.drawV39GachaTicketUnit(sandbox.exploration,sandbox.units,()=>0.5,{forcedRarity:4});
+ const [rareTest]=exploration.drawV39GachaTicketUnits(sandbox.exploration,sandbox.units,
+   {count:1,random:()=>0.5,forcedRarity:4,ignoreRosterLimit:true});
  assert.equal(rareTest?.gachaRarity,4);
- assert.equal(exploration.drawV39GachaTicketUnit(sandbox.exploration,sandbox.units,()=>0.5,{forcedRarity:100}),null);
+ assert.deepEqual(exploration.drawV39GachaTicketUnits(sandbox.exploration,sandbox.units,
+   {count:1,random:()=>0.5,forcedRarity:100,ignoreRosterLimit:true}),[]);
  const batchProgress={drawBox:'standard',tickets:7};
- const batchRoster=[...sandbox.units,rareTest];
+ const batchRoster=[...sandbox.units.slice(0,10),rareTest];
  const batch=exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count:7,random:()=>0.5,forcedRarity:4});
  assert.equal(batch.length,7);
  assert(batch.every(unit=>unit.gachaRarity===4&&unit.derivedCharacter.ok));
@@ -1476,9 +1512,15 @@ try {
  const bulkProgress={...batchProgress,tickets:101};
  assert.equal(exploration.getV39GachaTicketDrawLimit(bulkProgress),100);
  assert.deepEqual(exploration.drawV39GachaTicketUnits(bulkProgress,batchRoster,{count:101}),[]);
- const bulk=exploration.drawV39GachaTicketUnits(bulkProgress,batchRoster,{count:100,random:()=>0.5});
- assert.equal(bulk.length,100);
- assert.equal(new Set([...batchRoster,...bulk].map(unit=>unit.id)).size,batchRoster.length+100);
+ assert.equal(exploration.getV39GachaTicketDrawLimit(bulkProgress,98),2);
+ assert.equal(exploration.getV39GachaTicketDrawLimit(bulkProgress,100),0);
+ assert.equal(exploration.getV39GachaTicketDrawLimit(bulkProgress,101),0);
+ const room=100-batchRoster.length;
+ assert.deepEqual(exploration.drawV39GachaTicketUnits(bulkProgress,batchRoster,{count:room+1}),[]);
+ const bulk=exploration.drawV39GachaTicketUnits(bulkProgress,batchRoster,{count:room,random:()=>0.5});
+ assert.equal(bulk.length,room);
+ assert.equal(new Set([...batchRoster,...bulk].map(unit=>unit.id)).size,100);
+ assert.deepEqual(exploration.drawV39GachaTicketUnits(bulkProgress,[...batchRoster,...bulk],{count:1}),[]);
  for(const count of [0,1.5,8,NaN])assert.deepEqual(exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count}),[]);
  assert.deepEqual(exploration.drawV39GachaTicketUnits({...batchProgress,expedition:{}},batchRoster,{count:1}),[]);
  assert.deepEqual(exploration.drawV39GachaTicketUnits(batchProgress,batchRoster,{count:7,forcedRarity:100}),[]);
@@ -1862,6 +1904,49 @@ try {
  }
 
  const ally=unit.buildV39UnitEntity({id:'winner',name:'ライオン',race:'ライオン',className:'ライオン',level:60,raceOnly:true,isNamed:false,unitType:'通常ユニット'});
+
+ for(const difficulty of rules.V39_GACHA_BATTLE_DIFFICULTIES){
+  for(const random of [()=>0,()=>0.9999]){
+   const generated=rules.buildV39GachaBattleRounds(difficulty.id,random);
+   assert.deepEqual(generated.map(round=>round.length),[2,2,3]);
+   generated.flat().forEach((enemy,index)=>{
+    assert.equal(enemy.level,(random()===0?difficulty.minLevel:difficulty.maxLevel)+index);
+    const rarity=enemy.level>=25?4:enemy.level>=20?3:enemy.level>=15?2:1;
+    assert.equal(enemy.gachaRarity,rarity);
+   });
+  }
+  const generated=rules.buildV39GachaBattleRounds(difficulty.id,()=>0);
+  const pendingReward=rules.rollV39GachaStreakReward(difficulty.id,()=>0);
+  const restored=save.parseV39GachaSave(save.serializeV39GachaSave({...progress,units:[ally],selectedId:ally.id,pendingReward,
+    battle:{difficultyId:difficulty.id,roundIndex:0,rounds:generated,members:[ally],selectedId:ally.id}}));
+  assert.equal(restored.battle.difficultyId,difficulty.id);
+  assert.deepEqual(restored.battle.rounds.flat().map(({race,level,gachaRarity})=>[race,level,gachaRarity]),
+    generated.flat().map(({race,level,gachaRarity})=>[race,level,gachaRarity]));
+  assert.deepEqual(restored.pendingReward,pendingReward);
+  assert.equal(new Set(pendingReward.choices.map(choice=>choice.species)).size,3);
+  assert(pendingReward.choices.every(choice=>choice.rarity===difficulty.rewardRarity));
+  assert.equal(rules.getV39GachaClearRewardChoices(3,pendingReward).find(row=>row.id==='chaos').available,false);
+  assert.equal(rules.getV39GachaClearRewardChoices(4,pendingReward).find(row=>row.id==='chaos').available,true);
+  const [choice]=pendingReward.choices;
+  const [reward]=rules.buildV39GachaClearRewardChoice([ally],choice.id,0,restored.pendingReward);
+  assert.equal(reward.race,choice.species);
+  assert.equal(reward.gachaRarity,difficulty.rewardRarity);
+ }
+ {
+  const enemy=unit.buildV39UnitEntity({id:'ai-wolf',name:'ウルフ',race:'ウルフ',className:'ウルフ',level:10,raceOnly:true,isNamed:false});
+  const actions=[];
+  const match=createV39GachaMatch([ally],ally.id,enemy,()=>{},{
+    onMovement:side=>{if(side===1)actions.push('move');},
+    onCombatLog:({summary})=>{if(summary.startsWith('ウルフ：'))actions.push('attack');}
+  });
+  Object.assign(match.active(0),{x:3,position:[3,0]});
+  Object.assign(match.active(1),{x:6,position:[6,0]});
+  await match.opponentTurn(()=>{});
+  assert.equal(actions[0],'move','AI approaches the target');
+  assert(actions.includes('attack'),'AI uses remaining AP to attack in the same turn');
+  assert.equal(match.opponentTurn(),false,'AI does not replay the same turn');
+ }
+
  const rounds=rules.buildV39GachaBattleRounds();
  const testRoster=[ally,...units.slice(1)];
  let members=testRoster, selected=ally.id;

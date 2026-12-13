@@ -233,6 +233,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",editEn
   }
   function renderLoot(){
       const stockCount=progress.inventory.reduce((total,row)=>total+row.count,0);
+      const knownRecipes=new Set(progress.recipes);
+      const recipes=getV39GachaExplorationRecipes().filter(row=>knownRecipes.has(row.合成結果));
       const equipped=equippedRows();
       const tabs=[["inventory","装備 "+stockCount],["equipped","装備中 "+equipped.filter(r=>r.item).length],["recipes","レシピ "+recipes.length]];
       let contents;
@@ -429,7 +431,12 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",editEn
   });
   dialog.addEventListener("close",()=>{dialog.remove();onClosed?.(units);},{once:true});
   screen.append(dialog);
-  render();
-  dialog.showModal();
-  title.focus({preventScroll:true});
+  try {
+    render();
+    dialog.showModal();
+    title.focus({preventScroll:true});
+  } catch(error) {
+    dialog.remove();
+    throw error;
+  }
 }

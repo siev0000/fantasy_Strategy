@@ -73,6 +73,8 @@ const giantOoze='ジャイアントウーズ';
 const titanOoze='タイタンウーズ';
 const sizeFormClasses=[giantForm,titanForm,giantOoze,titanOoze,'ジャイアントインセクト','ラージビースト'];
 const isGiantSpecies=unit=>['巨人','ジャイアント'].includes(text(unit.derivedCharacter?.race||unit.race));
+const isLargeFusionMaterial=unit=>Number(unit.status?.SIZ??unit.derivedCharacter?.status?.SIZ??unit.SIZ)>=500;
+const canSupplyGiantForm=unit=>isGiantSpecies(unit)||isLargeFusionMaterial(unit);
 
 export function getV39SizeFormFusionOutcomes(main,sub){
   if(!sub||main.id===sub.id||main.level>=V39_UNIT_LEVEL_CAP)return [];
@@ -86,14 +88,14 @@ export function getV39SizeFormFusionOutcomes(main,sub){
   for(const [oldName,newName] of sizeClassRenames)levels[newName]=levels[oldName];
   const limit=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
   const className=(levels[giant]??0)<limit?giant:titan;
-  if(className===giant&&!isGiantSpecies(sub))return [];
+  if(className===giant&&!canSupplyGiantForm(sub))return [];
   const classRow=classes.find(row=>row.名前===className);
   if(!classRow||(levels[className]??0)>=limit)return [];
   if(className===titan){
     const prerequisite=parseV39ClassCondition(classRow.条件クラス);
     const materialLevels=collectV39FusionClassLevels(sub);
     if(!prerequisite||(levels[prerequisite.token]??0)<prerequisite.required
-      ||!sizeFormClasses.some(name=>materialLevels?.[name]>0))return [];
+      ||(!isLargeFusionMaterial(sub)&&!sizeFormClasses.some(name=>materialLevels?.[name]>0)))return [];
   }
   return [{id:`size-form:${className}`,className,sizeForm:true,sizeClassRenames,
     label:`${className}${levels[className]?'を強化':'を取得'}`}];
@@ -376,7 +378,7 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
   const required=new Set(requiredClasses.map(text).filter(Boolean));
   const acquired=[...new Set(acquiredClasses.map(text).filter(Boolean))];
   const weights={};
-  const canInheritGiantForm=materials.slice(1).some(isGiantSpecies);
+  const canInheritGiantForm=materials.slice(1).some(canSupplyGiantForm);
   for(const [index,unit] of materials.entries()){
     const levels=collectV39FusionClassLevels(unit);
     if(!levels)return fail(`種族・クラスLvを取得できません: ${unit.name||unit.id}`);

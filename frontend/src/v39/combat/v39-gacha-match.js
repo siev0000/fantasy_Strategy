@@ -362,17 +362,28 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
 
   let lastOpponentTurn=savedMatch?.lastOpponentTurn??0;
 
-  function opponentTurn(){
-    if(lastOpponentTurn===turn()||!alive(active(0))||!alive(active(1)))return false;
+  function* opponentActions(){
+    if(lastOpponentTurn===turn()||!alive(active(0))||!alive(active(1)))return;
     lastOpponentTurn=turn();
+    const freeActions=new Set();
     try{
-      return executeOpponentPlan();
+      while(alive(active(0))&&alive(active(1))&&executeOpponentPlan(freeActions))yield true;
     }finally{
       select(0);
     }
   }
 
-  function executeOpponentPlan(){
+  function opponentTurn(afterAction){
+    const actions=opponentActions();
+    if(afterAction)return (async()=>{
+      for(const acted of actions)if(await afterAction(acted)===false)break;
+    })();
+    let acted=false;
+    for(const step of actions)acted=step;
+    return acted;
+  }
+
+  function executeOpponentPlan(freeActions){
     const enemy=active(1),target=active(0);
     const planningState={...state,players:[state.players[0]],enemies:[{
       ...enemy,ap:unitCurrentAp(enemy),neverFlee:true,aggroTargetUnitId:target.id
@@ -382,15 +393,19 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       writeFaction(1,{...faction(1),units:faction(1).units.map(unit=>unit.id===enemy.id?standUpV39Unit(unit,turn()):unit)});
       return true;
     }
-    const skills=actions(1).filter(row=>!isV39SupportSkill(row,enemy)&&canAim(1,row));
+    const skills=actions(1).filter(row=>!freeActions.has(row.名前)&&!isV39SupportSkill(row,enemy)&&canAim(1,row));
     const preferred=skills.find(row=>row.名前===plan?.skillName);
     const ordered=preferred?[preferred,...skills.filter(row=>row!==preferred)]:skills;
     const targetTiles=[target.x,...footprint(target).map(tile=>tile.x).filter(x=>x!==target.x)];
     for(const row of ordered){
       const reachable=range(1,row);
       const tile=targetTiles.find(x=>reachable.has(`${x},0`));
-      if(tile!==undefined&&attack(1,row,tile))return true;
+      if(tile!==undefined&&attack(1,row,tile)){
+        if(unitCurrentAp(active(1))>=unitCurrentAp(enemy))freeActions.add(row.名前);
+        return true;
+      }
     }
+    if(faction(1).combatRuntime.pendingActionsByUnitId?.[enemy.id])return false;
     const moves=movement(1);
     if(!moves)return false;
     const distance=Math.abs(enemy.x-target.x);

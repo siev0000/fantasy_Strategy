@@ -68,12 +68,13 @@ export function updateV39GachaParty(progress, units, ids, {encounter}={}) {
   return true;
 }
 
-export function getV39GachaTicketDrawLimit(progress) {
-  return progress.expedition?0:Math.floor(Math.min(progress.tickets,config.ticketSpendLimit)/config.ticketCost);
+export function getV39GachaTicketDrawLimit(progress,ownedCount=0) {
+  const freeSlots=Math.max(0,config.rosterLimit-ownedCount);
+  return progress.expedition?0:Math.min(freeSlots,Math.floor(Math.min(progress.tickets,config.ticketSpendLimit)/config.ticketCost));
 }
 
-export function drawV39GachaTicketUnits(progress,units,{count,random=Math.random,forcedRarity}={}) {
-  if(!Number.isInteger(count)||count<1||count>getV39GachaTicketDrawLimit(progress))return [];
+export function drawV39GachaTicketUnits(progress,units,{count,random=Math.random,forcedRarity,ignoreRosterLimit=false}={}) {
+  if(!Number.isInteger(count)||count<1||count>getV39GachaTicketDrawLimit(progress,ignoreRosterLimit?0:units.length))return [];
   const box=config.drawBoxes.find(row=>row.id===progress.drawBox)??config.drawBoxes[0];
   const drawn=drawV39GachaUnits({...box,random,count,forcedRarity});
   if(drawn.length!==count)return [];

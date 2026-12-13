@@ -9,7 +9,7 @@ import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
 import {hasV39CityAuraSources} from './v39-city-aura.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import { computeSkillScaledTriplet, resolveSkillAllPowerMultiplier, resolveSkillBasePower, resolveSkillBaseState, resolveStatusValue, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
-import { findGameDataRow } from "./game-data-registry.js";
+import { findGameDataRow, getGameDataRows } from "./game-data-registry.js";
 import { getV39UnitTestSkillRows } from "./v39-test-skill-rules.js";
 import { resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
 import {resolveV39DamageMultiplier} from './v39-combat-settings.js';
@@ -93,7 +93,8 @@ function weaponMatchesMethod(item, method) {
   return actual === method || name === method;
 }
 
-const requiredWeaponMethods = new Set(["武器","弓","銃","剣","槍","斧","棍棒","戦槌","杖","短剣","長剣"]);
+const requiredWeaponMethods = new Set(["武器","弓","銃","剣","槍",...getGameDataRows("装備")
+  .filter(row=>row.装備箇所==="武器"&&row.武器分類!=="盾").map(row=>text(row.装備名)).filter(Boolean)]);
 export const isV39WeaponAttackMethod = value => requiredWeaponMethods.has(text(value));
 
 function equippedWeaponForMethod(unit, method) {
@@ -227,6 +228,13 @@ export function buildWeaponAttackRow(item) {
   };
 }
 
+function innateAttackRow(method) {
+  const source=findGameDataRow("装備","装備名",method);
+  if(!source)return null;
+  return {...buildWeaponAttackRow({source}),攻撃手段:method,身体武器:true,
+    攻撃回数:number(source.攻撃回数,1),ガード:number(source.ガード)};
+}
+
 export function resolveAttackRows(unit) {
   const weapons = getV39EffectiveEquipment(unit)
     .filter((item) => ["武器1", "武器2"].includes(text(item?.slot)))
@@ -234,12 +242,8 @@ export function resolveAttackRows(unit) {
   const bodyWeapons = resolveV39BodyWeaponAttackRows(unit);
   const unarmed = !weapons.some(row=>text(row.装備元?.source?.武器分類)!=="盾")
     && getV39PassiveRows(unit).some(row=>text(row.名前)==="素手")
-    ? findGameDataRow("装備","装備名","素手")
-    : null;
-  if (unarmed && !bodyWeapons.some(row=>row.名前==="素手")) {
-    const row = buildWeaponAttackRow({source:unarmed});
-    bodyWeapons.push({...row, 攻撃手段:"素手", 身体武器:true, 攻撃回数:number(unarmed.攻撃回数,1), ガード:number(unarmed.ガード)});
-  }
+    ? innateAttackRow("素手") : null;
+  if (unarmed && !bodyWeapons.some(row=>row.名前==="素手")) bodyWeapons.push(unarmed);
   const bodyNames = new Set(bodyWeapons.map(row => row.名前));
   return [...weapons, ...bodyWeapons, ...resolveActionSkillRows(unit).filter(row => !bodyNames.has(row.名前) && !/^(召喚|呼集)_|^転移(?:_|$)/.test(text(row.効果)))];
 }
@@ -552,26 +556,34 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
     && resolveSkillBasePower(effectiveSkill) <= 0
     && resolveSkillBaseState(effectiveSkill) <= 0
     && number(effectiveSkill?.回復) <= 0;
-  const bodyPower = !pureGuardSkill && !poisonOnly ? bodySkillBasePower(effectiveSkill,effectiveAttacker) : 0;
+  const base = !pureGuardSkill && !poisonOnly ? resolveAttackPowerBase(effectiveSkill,effectiveAttacker) : {};
+  const bodyPower = base.bodyPower??0;
   const explicitPower = toSafeNumber(effectiveSkill.全威力);
   let power = scaledPower(bodyPower > 0 ? {
     ...effectiveSkill,
     物理:number(effectiveSkill.物理)+bodyPower,
     ...(explicitPower === null ? {} : {全威力:explicitPower+bodyPower})
   } : effectiveSkill);
-  if (effectiveSkill?.装備攻撃 !== true && !pureGuardSkill && !poisonOnly) {
-    const weapon = skillWeaponRow(effectiveSkill,effectiveAttacker);
-    if (weapon) power += scaledPower(weapon);
-  }
+  if (base.row) power += scaledPower(base.row);
   if (!onlyDamageType && !pureGuardSkill && !poisonOnly) power += number(effectiveSkill?.__timedWeaponFlatPower);
   power *= allPowerMultiplier??1;
   return options.unrounded?power:Math.round(power);
 }
 
-function bodySkillBasePower(row,attacker) {
-  if(row.装備攻撃||row.身体武器||text(row.行動).toUpperCase()!=="A"
-    ||["自身","自分","味方"].includes(text(row.対象)))return 0;
-  return resolveV39BodyWeaponBasePower(attacker,text(row.攻撃手段));
+const innateBaseMethods=new Map([["素手","素手"],["蹴り","蹴り"],["肉体","素手"]]);
+
+function resolveAttackPowerBase(row,attacker) {
+  if(row.装備攻撃||row.身体武器)return {};
+  const weapon=skillWeaponRow(row,attacker);
+  if(weapon)return {row:weapon};
+  if(text(row.行動).toUpperCase()!=="A"||["自身","自分","味方"].includes(text(row.対象)))return {};
+  const method=text(row.攻撃手段);
+  const bodyPower=resolveV39BodyWeaponBasePower(attacker,method);
+  if(bodyPower>0)return {bodyPower};
+  if(text(row.攻撃タイプ)!=="加算")return {};
+  const innateMethod=innateBaseMethods.get(method);
+  const innate=innateMethod&&innateAttackRow(innateMethod);
+  return innate?{row:{...innate,判定:row.判定||innate.判定}}:{};
 }
 
 export function resolveV39SkillStatePower(row,attacker) {

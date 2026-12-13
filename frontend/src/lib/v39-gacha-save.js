@@ -31,9 +31,16 @@ export function normalizeV39GachaSave(value){
           &&includesUnit(player.factionState.units,player.factionState.selectedUnitId)))return null;
     }
   }
+  const reward=value.pendingReward;
+  const choices=reward?.choices;
+  if(reward&&typeof reward!=='string'&&
+    !(typeof reward.difficultyId==='string'&&Array.isArray(choices)&&choices.length>=1&&choices.length<=3&&
+      new Set(choices.map(choice=>choice?.id)).size===choices.length&&choices.every(choice=>
+        /^streak-[1-3]$/.test(choice?.id)&&typeof choice.species==='string'&&choice.species&&
+        Number.isInteger(choice.level)&&choice.level>0&&[2,3,4].includes(choice.rarity))))return null;
   return {version,units,selectedId:includesUnit(units,value.selectedId)?value.selectedId:'',
     mixedFusionSpecies:[...new Set(value.mixedFusionSpecies.filter(name=>typeof name==='string'&&name))],
-    battle:battle||null,pendingReward:typeof value.pendingReward==='string'?value.pendingReward:'',
+    battle:battle||null,pendingReward:reward||'',
     exploration};
 }
 

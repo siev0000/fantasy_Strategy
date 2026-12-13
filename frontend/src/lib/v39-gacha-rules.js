@@ -93,13 +93,13 @@ function getAdvancedBeastCandidates(speciesType) {
   return [...candidates.values()];
 }
 
-function classDrawCandidate(name,tier){
+function classDrawCandidate(name,tier,baseLevel=V39_GACHA_UNIT_LEVEL+V39_GACHA_FUSION_LEVEL_GAIN){
   const candidate={name,race:name,className:name,raceOnly:true,weight:1,tier};
   const row=classData.find(entry=>entry.名前===name);
   const parent=parseV39ClassCondition(row?.条件クラス)?.token??drawConfig.evolutionParentFallbacks[name];
   if(!parent||parent===name||!classData.some(entry=>entry.名前===parent))return candidate;
-  const baseLevel=V39_GACHA_UNIT_LEVEL+V39_GACHA_FUSION_LEVEL_GAIN;
   const evolution=evolveV39SpeciesLevels({[parent]:V39_GACHA_UNIT_LEVEL},parent,name,baseLevel);
+  if(!evolution)return candidate;
   const baseNeed=resolveV39UnitExpNeed(baseLevel,resolveV39UnitRaceCategory(candidate));
   return {...candidate,fusionGrowth:{...evolution,baseLevel,baseNeed,baseExp:0,classExp:{},recipeName:name}};
 }
@@ -197,9 +197,40 @@ export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT
   });
 }
 
-export function buildV39GachaBattleRounds() {
+export const V39_GACHA_BATTLE_DIFFICULTIES=battleConfig.difficulties;
+
+function streakPool(rarity){
+  return [...new Set(classData.filter(row=>Number(row.Tire)===rarity&&Number(row.HP)>0
+    &&battleConfig.creatureTypes.includes(row.種類)&&row.名前!=="ショゴスタイプ").map(row=>row.名前))];
+}
+
+function buildStreakUnit(id,species,level,rarity){
+  const candidate=classDrawCandidate(species,rarity,level);
+  const {fusionGrowth}=candidate;
+  const unit=buildV39UnitEntity({id,name:species,race:species,className:species,level,raceOnly:true,
+    unitType:"通常ユニット",isMob:true,isNamed:false,
+    equipment:resolveV39GachaEquipment(candidate),
+    ...(fusionGrowth?{fusionGrowth,prerequisiteClassLevels:Object.fromEntries(
+      Object.entries(fusionGrowth.levelsByClass).filter(([name])=>name!==species))}:{})});
+  if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid streak unit: ${species}`);
+  return {...unit,gachaRarity:rarity};
+}
+
+export function buildV39GachaBattleRounds(difficultyId,random=Math.random) {
   if(!battleConfig.rounds?.length||battleConfig.rounds.some(round=>!round.enemies?.length)){
     throw new Error("Each gacha battle round needs at least one opponent.");
+  }
+  const difficulty=V39_GACHA_BATTLE_DIFFICULTIES.find(row=>row.id===difficultyId);
+  if(difficulty){
+    let defeated=0;
+    return battleConfig.rounds.map(({enemies},round)=>enemies.map((_,index)=>{
+      const increase=defeated++*battleConfig.levelIncreasePerDefeat;
+      const level=difficulty.minLevel+increase+Math.floor(random()*(difficulty.maxLevel-difficulty.minLevel+1));
+      const rarity=battleConfig.enemyRarityThresholds.filter(minimum=>level>=minimum).length;
+      const pool=streakPool(rarity);
+      const species=pickWeighted(pool,()=>1,random);
+      return buildStreakUnit(`gacha-enemy-${round+1}-${index+1}`,species,level,rarity);
+    }));
   }
   return battleConfig.rounds.map(({enemies},round)=>enemies.map(({species,level},index)=>{
     const unit=buildV39UnitEntity({
@@ -218,8 +249,25 @@ export function collectV39GachaMixedFusionSpecies(previous,materials) {
   return species.size>=2?new Set([...previous,...species]):previous;
 }
 
-export function getV39GachaClearRewardChoices(mixedSpeciesCount) {
-  return battleConfig.clearRewardChoices.map(({count=1,mixedSpeciesRequired=0,...choice})=>({
+export function rollV39GachaStreakReward(difficultyId,random=Math.random){
+  const difficulty=V39_GACHA_BATTLE_DIFFICULTIES.find(row=>row.id===difficultyId);
+  if(!difficulty)return null;
+  const pool=streakPool(difficulty.rewardRarity);
+  const choices=[];
+  for(let index=0;index<battleConfig.clearRewardCandidateCount&&pool.length;index++){
+    const [species]=pool.splice(Math.floor(random()*pool.length),1);
+    const rarity=difficulty.rewardRarity;
+    const level=classDrawCandidate(species,rarity).fusionGrowth?.baseLevel??V39_GACHA_UNIT_LEVEL;
+    choices.push({id:`streak-${index+1}`,species,level,rarity});
+  }
+  return {difficultyId,choices};
+}
+
+export function getV39GachaClearRewardChoices(mixedSpeciesCount,pendingReward) {
+  const candidates=pendingReward?.choices
+    ?[...pendingReward.choices,...battleConfig.clearRewardChoices.filter(row=>row.mixedSpeciesRequired)]
+    :battleConfig.clearRewardChoices;
+  return candidates.map(({count=1,mixedSpeciesRequired=0,...choice})=>({
     ...choice,count,mixedSpeciesRequired,available:mixedSpeciesCount>=mixedSpeciesRequired
   }));
 }
@@ -228,8 +276,8 @@ export function buildV39GachaClearReward(roster) {
   return buildGachaRewardUnit(roster,battleConfig.clearReward);
 }
 
-export function buildV39GachaClearRewardChoice(roster,choiceId,mixedSpeciesCount) {
-  const choice=getV39GachaClearRewardChoices(mixedSpeciesCount).find(row=>row.id===choiceId&&row.available);
+export function buildV39GachaClearRewardChoice(roster,choiceId,mixedSpeciesCount,pendingReward) {
+  const choice=getV39GachaClearRewardChoices(mixedSpeciesCount,pendingReward).find(row=>row.id===choiceId&&row.available);
   if(!choice)return [];
   const rewards=[];
   for(let index=0;index<choice.count;index++){
@@ -238,10 +286,11 @@ export function buildV39GachaClearRewardChoice(roster,choiceId,mixedSpeciesCount
   return rewards;
 }
 
-function buildGachaRewardUnit(roster,{species,level}) {
+function buildGachaRewardUnit(roster,{species,level,rarity}) {
   const ids=new Set(roster.map(unit=>unit.id));
   let serial=1;
   while(ids.has(`gacha-clear-reward-${serial}`))serial++;
+  if(rarity)return {...buildStreakUnit(`gacha-clear-reward-${serial}`,species,level,rarity),gachaClearReward:true};
   const unit=buildV39UnitEntity({
     id:`gacha-clear-reward-${serial}`,name:species,race:species,className:species,level,
     raceOnly:true,unitType:"通常ユニット",isMob:true,isNamed:false,
