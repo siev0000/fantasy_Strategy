@@ -392,6 +392,26 @@ try {
     assert.equal(loot.recipes.length,1);
     assert.deepEqual(loot.items,[]);
   }
+  const shallow=exploration.getV39GachaRegionRewardPreview('平地',0);
+  const deep=exploration.getV39GachaRegionRewardPreview('海域',8);
+  assert.deepEqual([shallow.minEnemies,shallow.maxEnemies,shallow.defeatTicketsPerEnemy],[1,2,1]);
+  assert.deepEqual([deep.minEnemies,deep.maxEnemies,deep.defeatTicketsPerEnemy],[3,5,1]);
+  assert.deepEqual(shallow.byThreat.map(row=>row.recipeChance),[.1,.3,1]);
+  for(const [depth,preview] of [[0,shallow],[8,deep]]){
+    preview.byThreat.forEach(({tickets,recipeChance},threat)=>{
+      const loot=exploration.rollV39GachaExplorationLoot({depth,threat},[],()=>0);
+      assert.equal(tickets,loot.tickets);
+      assert(preview.fallbackRecipes.includes(loot.recipes[0]));
+      assert.deepEqual(exploration.rollV39GachaExplorationLoot({depth,threat},[],()=>recipeChance).recipes,[]);
+    });
+  }
+  assert(shallow.regionalRecipes.length&&deep.regionalRecipes.length);
+  assert.notDeepEqual(shallow.regionalRecipes,deep.regionalRecipes);
+  const learned=[...shallow.regionalRecipes,...shallow.fallbackRecipes];
+  const filtered=exploration.getV39GachaRegionRewardPreview('平地',0,learned);
+  assert.deepEqual(filtered.regionalRecipes,[]);
+  assert.deepEqual(filtered.fallbackRecipes,[]);
+  assert.equal(exploration.getV39GachaRegionRewardPreview('平地',5),null);
   const material=(id,race)=>unit.buildV39UnitEntity({id,race,className:race,level:10,raceOnly:true,isNamed:false});
   const stone=material('reward-stone','ストーンゴーレム');
   const air=material('reward-air','エアエレメンタル');

@@ -74,6 +74,13 @@ function recipeSlots(recipe){
   return recipe.requirements.filter(Boolean).flatMap(row=>Array(Math.min(13,row.count)).fill(row.name));
 }
 
+export function matchesV39FusionRecipeEnemyMaterial(recipe,enemy){
+  if(recipe.requirements.some(row=>!row))return false;
+  if(recipe.sharedClasses?.length)return matchesV39FusionRecipeSlot(recipe,enemy,0,recipe.requirements[0].name)
+    ||matchV39SharedFusionClasses(recipe,[enemy]).some(Boolean);
+  return recipeSlots(recipe).some((name,index)=>matchesV39FusionRecipeSlot(recipe,enemy,index,name));
+}
+
 export function matchesV39EncounterFusionMaterials(recipe,roster,enemies){
   if(recipe.requirements.some(row=>!row))return false;
   const slots=recipeSlots(recipe);

@@ -391,6 +391,13 @@
 .v39-expedition-search-layout .v39-expedition-shrines img { width:100%; aspect-ratio: 3/1; object-fit:cover; border-radius:4px; }
 .v39-expedition-search-layout .v39-expedition-depth { grid-template-columns:repeat(auto-fit,minmax(36px,1fr)); }
 .v39-expedition-search-layout .v39-expedition-depth button { min-height:40px; padding-inline:2px; }
+.v39-expedition-reward-preview { display:grid; gap:4px; margin-block:4px; padding:6px; border:1px solid var(--exp-border); border-radius:5px; }
+.v39-expedition-reward-preview :is(h3,p) { margin:0; }
+.v39-expedition-reward-preview table { width:100%; border-collapse:collapse; }
+.v39-expedition-reward-preview :is(th,td) { padding:3px; border-bottom:1px solid var(--exp-border); text-align:right; }
+.v39-expedition-reward-preview tr > :first-child { text-align:left; }
+.v39-expedition-reward-preview summary { padding-block:4px; cursor:pointer; }
+.v39-expedition-reward-preview ul { margin:0; padding-inline-start:1.4em; }
 .v39-expedition-depth-pane {
   position:relative;
   isolation:isolate;
