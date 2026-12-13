@@ -697,6 +697,35 @@
       "supersedesLegacyRecipeIds": [
         "golem-crystal"
       ]
+    },
+    {
+      "id": "undead-banshee",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "バンシー"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ゴースト"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "MENTAL"
+          }
+        }
+      ],
+      "pending": [
+        "召喚系の結果クラス構成・Lv配分・素材消費を既存合体処理に接続し、実行検証する"
+      ]
     }
   ]
 }
