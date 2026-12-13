@@ -2,7 +2,7 @@ import {canEditPartySlot} from "../../lib/v39-gacha-presentation.js";
 import {abilityGauges,teamComparison,selectComparison} from "./v39-gacha-comparison.js";
 import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
 import {escapeHtml as esc} from "../../lib/escape-html.js";
-import {createV39GachaEncounter,getV39GachaExplorationRecipes,getV39GachaParty,updateV39GachaParty,
+import {scoutV39GachaEncounter,getV39GachaExplorationRecipes,getV39GachaParty,updateV39GachaParty,
   V39_GACHA_EXPLORATION as config} from "../../lib/v39-gacha-exploration.js";
 import {getV39EquipmentSlotCandidates} from "../../lib/v39-equipment-rules.js";
 import {getV39EquipmentDisplayStats,renderV39EquipmentTile,renderV39EquipmentDisplayRow} from "./v39-equipment-display.js";
@@ -21,7 +21,7 @@ const regionArt=import.meta.glob("../../../../assets/images/background/terrain/�
 const regionPortraits=new Map(Object.entries(regionArt).map(([path,src])=>[path.split("/").at(-1).replace("_背景.webp",""),src]));
 const pageTitles={search:"探索先",party:"編成",loot:"所持品"};
 
-export function openV39GachaExplorationDialog(screen,{initialTab="search",lastResult,onClosed,progress,units,save,start,returnToBase,testMode=false}) {
+export function openV39GachaExplorationDialog(screen,{initialTab="search",editEncounterOnly=false,lastResult,onClosed,progress,units,save,start,returnToBase,testMode=false}) {
   if(screen.querySelector(".v39-gacha-expedition"))return;
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-expedition";
@@ -35,7 +35,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",lastRe
   const searchTabButton=tabs.querySelector('[data-page="search"]');
   let page=initialTab, searchTab="region", unassignedOnly=false;
   let region="", depth=null;
-  let editIndex=null, candidateId=null, editingEncounter=null;
+  let editIndex=null, candidateId=null, editingEncounter=editEncounterOnly?progress.expedition?.encounter:null;
   let lootTab="inventory";
   let lootCategory="",lootType="",lootSort="type";
   const party=()=>getV39GachaParty(progress,units);
@@ -191,6 +191,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",lastRe
     (body.querySelector(`[data-view-slot="${slot}"],[data-edit-slot="${slot}"]:not(:disabled)`)??title).focus({preventScroll:true});
   }
   function returnToEncounter(){
+    if(editEncounterOnly){dialog.close();return;}
     editingEncounter=null;editIndex=null;candidateId=null;page="search";
     render({reset:true});
     (body.querySelector('[data-action="encounter-party"]')??title).focus({preventScroll:true});
@@ -211,7 +212,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",lastRe
     viewedId=action==="party-confirm"?candidateId:action==="party-leader"?before.id:next[editIndex];
     if(!updateV39GachaParty(progress,units,next,{encounter:editingEncounter}))return;
     save();
-    if(isEncounterEdit())returnToEncounter();
+    if(isEncounterEdit()&&!editEncounterOnly)returnToEncounter();
     else finishPartyChange();
   }
   function equippedRows(){
@@ -263,7 +264,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",lastRe
     dialog.dataset.editing=String(editing);
     title.textContent=editing?"ユニット変更":search&&expedition?(encounter?"遭遇確認":"探索結果"):pageTitles[page];
     const back=dialog.querySelector('[data-action="close"]');
-    back.title=isEncounterEdit()&&!editing?"遭遇確認へ戻る":search&&!expedition&&searchTab==="region"&&region?"地域選択へ戻る":search&&encounter?"拠点へ（探索を保持）":editing?"編成へ戻る":"拠点へ";
+    back.title=isEncounterEdit()&&!editing?(editEncounterOnly?"次の敵へ戻る":"遭遇確認へ戻る"):search&&!expedition&&searchTab==="region"&&region?"地域選択へ戻る":search&&encounter?"拠点へ（探索を保持）":editing?"編成へ戻る":"拠点へ";
     back.setAttribute("aria-label",back.title);
     tabs.hidden=editing||isEncounterEdit()||page==="loot"||(!!expedition&&page!=="party");
     const searchLabel=expedition?"探索を確認":"探索先";
@@ -317,11 +318,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",lastRe
   function scout(request){
     if(!party().length||progress.expedition?.encounter)return;
     comparison.length=0;lastResult=null;
-    const encounter=createV39GachaEncounter(request,progress,Math.random,{testMode});
+    const encounter=scoutV39GachaEncounter(request,progress,units,Math.random,{testMode});
     if(!encounter){status.textContent="この条件で出現する敵編成を作れませんでした。";return;}
-    progress.started=true;
-    progress.expedition={...progress.expedition,region:encounter.region,depth:encounter.depth,
-      partyIds:progress.expedition?.partyIds??party().map(unit=>unit.id),encounter};
     save();
     render({reset:true});
     title.focus({preventScroll:true});

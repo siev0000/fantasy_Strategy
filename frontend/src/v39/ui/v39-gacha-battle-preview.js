@@ -65,7 +65,7 @@ function renderBattleUnit(host,unit) {
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
+  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
 }={}) {
   let opponentActing=false;
   let closed=false;
@@ -262,6 +262,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const visualHp=createV39CombatVisualHp(()=>{if(panel.isConnected)render();});
   const isPresenting=()=>effects.busy||motions.size>0;
   const isBusy=()=>groundEditing||opponentActing||isPresenting();
+  let victoryShown=false;
+  function openVictoryWhenReady(){
+    if(closed||victoryShown||!onVictory||!panel.isConnected||isBusy()||!finished()||!survivors().some(living))return;
+    victoryShown=true;
+    onVictory(battleSnapshot());
+  }
   const syncControls=()=>{
     const busy=isBusy();
     stage.classList.toggle("v39-gacha-effect-playing",busy);
@@ -269,6 +275,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     nextBattle.disabled=busy;
     back.disabled=busy;
     openSettings.disabled=opponentActing||isPresenting();
+    if(onVictory&&!victoryShown&&!busy&&finished())queueMicrotask(openVictoryWhenReady);
     if(enemyAi&&panel.isConnected&&!busy&&!finished()&&!living(match.active(1))){
       queueMicrotask(replaceOpponent);
     }
@@ -913,6 +920,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(!panel.isConnected){dispose();return;}
     syncBattleBgm();
     connectionObserver.observe(document.body,{childList:true,subtree:true});
+    openVictoryWhenReady();
   });
   function dispose(){
     if(closed)return;

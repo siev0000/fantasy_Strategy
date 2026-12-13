@@ -176,6 +176,18 @@ export function createV39GachaEncounter({region,depth,shrineId,final=false},prog
   return {region,depth,field:terrain.field,label:threatNames[threat],threat,enemies};
 }
 
+export function scoutV39GachaEncounter(request,progress,units,random=Math.random,{testMode=false}={}) {
+  const expedition=progress.expedition;
+  const party=getV39GachaParty(progress,units);
+  if(!party.length||expedition?.encounter||expedition?.finished)return null;
+  const encounter=createV39GachaEncounter(request,progress,random,{testMode});
+  if(!encounter)return null;
+  progress.started=true;
+  progress.expedition={...expedition,region:encounter.region,depth:encounter.depth,
+    partyIds:expedition?.partyIds??party.map(unit=>unit.id),encounter};
+  return encounter;
+}
+
 export function getV39GachaExplorationRecipes() {
   return getGameDataRows("モンスター合成").filter(row=>row.状態==="確定"&&row.合成結果&&row.素材);
 }

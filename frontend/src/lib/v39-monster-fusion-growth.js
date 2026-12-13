@@ -68,6 +68,10 @@ function animalBaseGrowthCapacity(race,levels){
   return [...new Map(growth)].reduce((sum,[name,cap])=>sum+Math.max(0,cap-(levels[name]??0)),0);
 }
 const giantForm='ジャイアントフォーム';
+const titanForm='タイタンフォーム';
+const giantOoze='ジャイアントウーズ';
+const titanOoze='タイタンウーズ';
+const sizeFormClasses=[giantForm,titanForm,giantOoze,titanOoze,'ジャイアントインセクト','ラージビースト'];
 const isGiantSpecies=unit=>['巨人','ジャイアント'].includes(text(unit.derivedCharacter?.race||unit.race));
 
 export function getV39SizeFormFusionOutcomes(main,sub){
@@ -75,18 +79,23 @@ export function getV39SizeFormFusionOutcomes(main,sub){
   const levels=collectV39FusionClassLevels(main);
   if(!levels)return [];
   const classes=getGameDataRows('クラス');
-  const titan='タイタンフォーム';
+  const slime=classes.some(row=>row.名前===speciesClass(main)&&row.種類==='粘体');
+  const [giant,titan]=slime?[giantOoze,titanOoze]:[giantForm,titanForm];
+  const sizeClassRenames=slime?[[giantForm,giantOoze],[titanForm,titanOoze]]
+    .filter(([oldName,newName])=>levels[oldName]>0&&!levels[newName]&&main.className!==oldName):[];
+  for(const [oldName,newName] of sizeClassRenames)levels[newName]=levels[oldName];
   const limit=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
-  const current=levels[giantForm]??0;
-  const className=current<limit?giantForm:titan;
-  if(className===giantForm&&!isGiantSpecies(sub))return [];
+  const className=(levels[giant]??0)<limit?giant:titan;
+  if(className===giant&&!isGiantSpecies(sub))return [];
   const classRow=classes.find(row=>row.名前===className);
   if(!classRow||(levels[className]??0)>=limit)return [];
   if(className===titan){
     const prerequisite=parseV39ClassCondition(classRow.条件クラス);
-    if(!prerequisite||(levels[prerequisite.token]??0)<prerequisite.required)return [];
+    const materialLevels=collectV39FusionClassLevels(sub);
+    if(!prerequisite||(levels[prerequisite.token]??0)<prerequisite.required
+      ||!sizeFormClasses.some(name=>materialLevels?.[name]>0))return [];
   }
-  return [{id:`size-form:${className}`,className,sizeForm:true,
+  return [{id:`size-form:${className}`,className,sizeForm:true,sizeClassRenames,
     label:`${className}${levels[className]?'を強化':'を取得'}`}];
 }
 
@@ -212,6 +221,11 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
   const race=speciesClass(main);
   const levels=collectV39FusionClassLevels(main);
   if(!levels)return null;
+  const sizeClassRenames=outcome.sizeClassRenames??[];
+  for(const [oldName,newName] of sizeClassRenames){
+    levels[newName]=levels[oldName];
+    delete levels[oldName];
+  }
   const family=bodyEvolutionClasses.has(outcome.className)?bodyEvolutionClasses:animalMutationClasses;
   if(family.has(outcome.className)){
     if(outcome.previous&&(!family.has(outcome.previous)||!(levels[outcome.previous]>0)))return null;
@@ -289,6 +303,11 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
   const category=resolveV39UnitRaceCategory(main);
   const baseLevel=animalGrowth?levels[race]:initialBaseLevel-baseTransferred+(outcome.className===race?increase:0);
   const classExp={...main.fusionGrowth?.classExp};
+  for(const [oldName,newName] of sizeClassRenames){
+    if(!Object.hasOwn(classExp,oldName))continue;
+    classExp[newName]=classExp[oldName];
+    delete classExp[oldName];
+  }
   if(outcome.previous&&Object.hasOwn(classExp,outcome.previous)){
     classExp[outcome.className]=(classExp[outcome.className]||0)+classExp[outcome.previous];
     delete classExp[outcome.previous];

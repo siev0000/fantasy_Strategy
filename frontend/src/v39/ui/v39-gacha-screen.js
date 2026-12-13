@@ -10,7 +10,7 @@ import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwo
 import {createV39GachaEntry} from "../../lib/v39-gacha-entry.js";
 import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39GachaLegacySave} from "../../lib/v39-gacha-save.js";
 import {drawV39GachaTicketUnits,getV39GachaTicketDrawLimit,getV39GachaParty,normalizeV39GachaExploration,returnV39GachaExploration,
-  settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
+  scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
 import {buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
 import baseBackground from "../../../../assets/images/background/scenery/settlement/village/村_背景.webp";
@@ -734,30 +734,31 @@ export function openV39GachaScreen({testMode=false}={}) {
     batchDialog.close();
     drawTickets(count);
   });
-  function openBaseDialog(initialTab,{lastResult}={}){
+  function returnFromExploration(){
+    const returning=exploration.expedition,previous=units;
+    if(!returning||returning.encounter)return;
+    const tickets=(returning.loot?.tickets??0)+(returning.loot?.defeatTickets??0);
+    units=returnV39GachaExploration(exploration,units);
+    status.textContent=`拠点へ帰還しました。${tickets?` チケット${tickets}枚を獲得。`:""}`;
+    save();
+    render();
+    showBankedResult(screen,returning,units,previous);
+  }
+  function prepareExplorationBattle(){
+    const encounter=exploration.expedition?.encounter;
+    const members=getV39GachaParty(exploration,units);
+    if(!encounter||!members.length)return false;
+    battle={kind:"exploration",roundIndex:0,members,selectedId:members[0].id,rounds:[encounter.enemies],checkpoint:null};
+    save();
+    setRevealControls(false);
+    return true;
+  }
+  function openBaseDialog(initialTab){
     if(entry.pending||reveal||battle||pendingReward)return;
-    openV39GachaExplorationDialog(screen,{initialTab,testMode,lastResult,
-      progress:exploration,units,save:()=>{save();setRevealControls(false);},
-
-      start(){
-        const encounter=exploration.expedition?.encounter;
-        const members=getV39GachaParty(exploration,units);
-        if(!encounter||!members.length)return;
-        battle={kind:"exploration",roundIndex:0,members,selectedId:members[0].id,rounds:[encounter.enemies],checkpoint:null};
-        save();
-        setRevealControls(false);
-        battleButton.click();
-      },
-      returnToBase(){
-        const returning=exploration.expedition,previous=units;
-        if(!returning||returning.encounter)return;
-        const tickets=(returning.loot?.tickets??0)+(returning.loot?.defeatTickets??0);
-        units=returnV39GachaExploration(exploration,units);
-        status.textContent=`拠点へ帰還しました。${tickets?` チケット${tickets}枚を獲得。`:""}`;
-        save();
-        render();
-        showBankedResult(screen,returning,units,previous);
-      }
+    openV39GachaExplorationDialog(screen,{initialTab,testMode,progress:exploration,units,
+      save:()=>{save();setRevealControls(false);},
+      start(){if(prepareExplorationBattle())battleButton.click();},
+      returnToBase:returnFromExploration
     });
   }
   const duelButton=setup.querySelector("[data-v39-gacha-duel]");
@@ -906,10 +907,44 @@ export function openV39GachaScreen({testMode=false}={}) {
         battle={roundIndex:0,members,selectedId,rounds:testMode?rounds.slice(0,1):rounds,checkpoint:null};
         save();
       }
+      function openContinuedEncounter(encounter,previousPreview){
+        const members=getV39GachaParty(exploration,units);
+        // Position the next opponents while the encounter is still open for party edits.
+        const preview=createV39GachaBattlePreview(members,members[0].id,encounter.enemies,()=>false,
+          {exploration:true,initialField:encounter.field});
+        const dialog=document.createElement("dialog");
+        dialog.className="v39-gacha-reward-choice";
+        dialog.setAttribute("aria-labelledby","v39-expedition-next-enemies");
+        dialog.innerHTML=`<h2 id="v39-expedition-next-enemies">次の敵 · ${escapeHtml(encounter.label)}</h2>
+          ${encounter.enemies.map((enemy,index)=>renderV39UnitCard(enemy,{portrait:true,snapshot:true,
+            interactive:false,showVitals:false,position:index===0?"先発":"控え"})).join("")}
+          <button type="button" data-edit-party>編成変更</button>
+          <button type="button" data-start-battle autofocus>戦闘開始</button>`;
+        dialog.addEventListener("cancel",event=>event.preventDefault());
+        dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+        dialog.querySelector("[data-start-battle]").onclick=()=>{
+          if(!dialog.open||!prepareExplorationBattle())return;
+          dialog.close();
+          preview.remove();
+          openRound();
+        };
+        dialog.querySelector("[data-edit-party]").onclick=()=>{
+          if(!dialog.open)return;
+          dialog.close();
+          openV39GachaExplorationDialog(screen,{initialTab:"party",editEncounterOnly:true,testMode,
+            progress:exploration,units,save,
+            onClosed(){openContinuedEncounter(encounter,preview);}
+          });
+        };
+        previousPreview.remove();
+        screen.append(preview,dialog);
+        dialog.showModal();
+      }
       function openRound(){
         const {roundIndex:index,members,selectedId:initialId,rounds,checkpoint}=battle;
         const initialHistory=checkpoint?[]:exploration.pendingFusionSkillLogs??[];
         function saveRoundCheckpoint(latest){
+          if(!battle)return;
           battle={...battle,checkpoint:latest};
           // Hand the pending entries to the first checkpoint exactly once.
           if(initialHistory.length&&exploration.pendingFusionSkillLogs===initialHistory)exploration.pendingFusionSkillLogs=[];
@@ -923,36 +958,78 @@ export function openV39GachaScreen({testMode=false}={}) {
           const initialField=shrine?.name??encounter.field;
           const activeCheckpoint=shrine&&encounter.field!==initialField&&checkpoint?.field===encounter.field
             ?{...checkpoint,field:initialField}:checkpoint;
-          const preview=createV39GachaBattlePreview(members,initialId,rounds[index],({checkpoint:latest,keepBattle})=>{
-            let summary,loss,battleEnd;
-            const previous=units;
-            if(keepBattle)battle={...battle,checkpoint:latest};
-            else{
-              const prior=expedition.loot;
-              const allies=latest.match.state.players[0].factionState.units;
-              battleEnd=settleV39BattleSplits(allies,members);
-              const outcome=settleV39GachaExplorationBattle(exploration,units,allies,Math.random,{
-                battleEnemies:testMode?[]:latest.match.state.players[1].factionState.units
-              });
-              units=outcome.units;
-              if(outcome.won){
-                const total=expedition.loot;
-                summary={battleEnd,previous,html:lootSummary({tickets:total.tickets-(prior?.tickets??0),
-                  defeatTickets:(total.defeatTickets??0)-(prior?.defeatTickets??0),items:total.items.slice(prior?.items?.length??0),
-                  recipes:total.recipes.filter(r=>!prior?.recipes?.includes(r))},"今回獲得 · 帰還時に入庫")};
-              }else loss=outcome.lostExp;
-              status.textContent=outcome.won?"勝利。地域探索から続けるか、帰還して報酬を受け取れます。"
-                :`全滅しました。戦闘不能は維持されます。${outcome.lostExp?` 出撃部隊のEXPを合計${Math.round(outcome.lostExp)}減らしました。`:""}`;
-              battle=null;
-            }
-            if(keepBattle&&!save({announce:true})&&!mayLeaveUnsaved())return false;
+          let settled, victoryDialog;
+          function settleBattle(latest){
+            if(settled)return settled;
+            const previous=units,prior=expedition.loot;
+            const allies=latest.match.state.players[0].factionState.units;
+            const battleEnd=settleV39BattleSplits(allies,members);
+            const outcome=settleV39GachaExplorationBattle(exploration,units,allies,Math.random,{
+              battleEnemies:testMode?[]:latest.match.state.players[1].factionState.units
+            });
+            units=outcome.units;
+            battle=null;
+            save();
+            settled={...outcome,previous,prior,battleEnd};
+            return settled;
+          }
+          function closeBattle(){
             preview.remove();
             setup.hidden=false;
             render();
-            if(!keepBattle&&exploration.expedition)openBaseDialog("search",{lastResult:summary});
-            else if(!keepBattle)showBankedResult(screen,expedition,units,previous,loss,battleEnd);
+          }
+          function showVictory(latest){
+            if(victoryDialog?.open)return;
+            const {prior}=settleBattle(latest);
+            const total=expedition.loot;
+            const dialog=document.createElement("dialog");
+            victoryDialog=dialog;
+            dialog.className="v39-gacha-reward-choice";
+            dialog.setAttribute("aria-labelledby","v39-expedition-victory-title");
+            dialog.innerHTML=`<h2 id="v39-expedition-victory-title">${escapeHtml(expedition.region)} · 深度${expedition.depth}　勝利</h2>
+              ${lootSummary({tickets:total.tickets-(prior?.tickets??0),
+                defeatTickets:(total.defeatTickets??0)-(prior?.defeatTickets??0),items:total.items.slice(prior?.items?.length??0),
+                recipes:total.recipes.filter(name=>!prior?.recipes?.includes(name))},"今回獲得 · 帰還時に入庫")}
+              <output role="status"></output>
+              ${expedition.finished?"":'<button type="button" data-continue autofocus>探索を続ける</button>'}
+              <button type="button" data-return>拠点へ帰還</button>`;
+            dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+            dialog.querySelector("[data-return]").onclick=()=>{
+              dialog.close();
+              closeBattle();
+              returnFromExploration();
+            };
+            const continueButton=dialog.querySelector("[data-continue]");
+            if(continueButton)continueButton.onclick=()=>{
+              const nextEncounter=scoutV39GachaEncounter({region:expedition.region,depth:expedition.depth},exploration,units,Math.random,{testMode});
+              if(!nextEncounter){
+                dialog.querySelector("output").textContent="次の敵編成を作れませんでした。";
+                return;
+              }
+              dialog.close();
+              save();
+              openContinuedEncounter(nextEncounter,preview);
+            };
+            screen.append(dialog);
+            dialog.showModal();
+          }
+          const preview=createV39GachaBattlePreview(members,initialId,rounds[index],({checkpoint:latest,keepBattle})=>{
+            if(keepBattle){
+              battle={...battle,checkpoint:latest};
+              if(!save({announce:true})&&!mayLeaveUnsaved())return false;
+              closeBattle();
+              return;
+            }
+            const result=settleBattle(latest);
+            if(result.won){
+              showVictory(latest);
+              return false;
+            }
+            status.textContent=`全滅しました。戦闘不能は維持されます。${result.lostExp?` 出撃部隊のEXPを合計${Math.round(result.lostExp)}減らしました。`:""}`;
+            closeBattle();
+            showBankedResult(screen,expedition,units,result.previous,result.lostExp,result.battleEnd);
           },{enemyAi:true,exploration:true,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,bossBattle:encounter.final===true,
-            allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint});
+            allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint,onVictory:showVictory});
           setup.hidden=true;
           screen.append(preview);
           return;

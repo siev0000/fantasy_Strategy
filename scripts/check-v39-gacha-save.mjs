@@ -421,6 +421,25 @@ try {
       exploration.returnV39GachaExploration(restored.exploration,restored.units);
       exploration.returnV39GachaExploration(restored.exploration,restored.units);
       assert.equal(restored.exploration.tickets,3);
+      const continuation=save.parseV39GachaSave(save.serializeV39GachaSave({units:result.units,
+        selectedId:ally.id,exploration:progress,mixedFusionSpecies:[]}));
+      const request={region:'平地',depth:0};
+      const pending=continuation.exploration;
+      const next=exploration.scoutV39GachaEncounter(request,pending,continuation.units,()=>.5);
+      assert(next?.enemies.length);
+      assert.deepEqual(pending.expedition.partyIds,[ally.id]);
+      assert.equal(pending.expedition.loot.defeatTickets,2);
+      assert.equal(pending.tickets,0);
+      assert.equal(exploration.scoutV39GachaEncounter(request,pending,continuation.units,()=>.5),null);
+      assert.equal(pending.expedition.encounter,next);
+      const replacement={...ally,id:'continue-party-replacement'};
+      const nextRoster=[...continuation.units,replacement];
+      assert(exploration.updateV39GachaParty(pending,nextRoster,[replacement.id],{encounter:next}));
+      assert.deepEqual(exploration.getV39GachaParty(pending,nextRoster).map(unit=>unit.id),[replacement.id]);
+      assert.equal(pending.expedition.encounter,next);
+      assert.equal(pending.expedition.loot.defeatTickets,2);
+      pending.expedition={...pending.expedition,finished:true,encounter:null};
+      assert.equal(exploration.scoutV39GachaEncounter(request,pending,continuation.units,()=>.5),null);
     }else{
       assert.equal(progress.expedition,null);
       assert.equal(progress.tickets,1);
@@ -1026,11 +1045,12 @@ try {
  }
  {
   const giant='ジャイアントフォーム',titan='タイタンフォーム';
-  const recruit=(id,race,x,level,giantLevel=0)=>{
+  const giantOoze='ジャイアントウーズ',titanOoze='タイタンウーズ';
+  const recruit=(id,race,x,level,giantLevel=0,giantClass=giant)=>{
     const className=race==='只人'?'ファイター':race==='巨人'?'ジャイアント':race;
     return unit.buildV39UnitEntity({id,name:race,race,className,level,x,y:0,worldId:'surface',
       raceOnly:race===className,isNamed:false,unitType:'通常ユニット',
-      prerequisiteClassLevels:giantLevel?{[giant]:giantLevel}:{},
+      prerequisiteClassLevels:giantLevel?{[giantClass]:giantLevel}:{},
       classGrowthStart:{level,raceLevels:level-giantLevel,classLevels:0}});
   };
   const actor=recruit('form-operator','只人',2,10);
@@ -1077,14 +1097,45 @@ try {
     const trained=fusion.executeV39MonsterFusion(state,{...request,outcomeId:`size-form:${giant}`});
     assert(trained.ok,trained.reason);
     assert.equal(fusionGrowth.collectV39FusionClassLevels(trained.created)[giant],10);
-    trained.state.players[0].factionState.units.push(material);
-    const result=fusion.executeV39MonsterFusion(trained.state,titanRequest);
+    const remaining=trained.state.players[0].factionState.units;
+    remaining.push(material);
+    assert.equal(fusion.executeV39MonsterFusion(trained.state,titanRequest).ok,false);
+    remaining[remaining.length-1]=other;
+    const result=fusion.executeV39MonsterFusion(trained.state,{...titanRequest,materialIds:[growing.id,other.id]});
     assert(result.ok,result.reason);
     const levels=fusionGrowth.collectV39FusionClassLevels(result.created);
     assert.equal(levels[giant],10);
     assert(levels[titan]>0);
     assert.equal(result.created.id,growing.id);
+
+    const slime=recruit('form-slime','スライム',0,10);
+    const slimeAtNine=recruit('form-slime','スライム',0,19,9,giantOoze);
+    const slimeAtTen=recruit('form-slime','スライム',0,20,10,giantOoze);
+    const executeOoze=(main,sub,wanted)=>fusion.executeV39MonsterFusion(
+      {...state,players:[{id:'p',factionState:{units:[main,sub,actor]}}]},
+      {...request,materialIds:[main.id,sub.id],outcomeId:`size-form:${wanted}`});
+    const highGiant=recruit('form-plain-giant','巨人',1,30);
+    const highOoze=recruit('form-ooze','スライム',1,30,10,giantOoze);
+    assert.match(executeOoze(slime,material,giantOoze).reason,/総合Lv20以上/);
+    const firstForm=executeOoze(slime,highGiant,giantOoze);
+    assert(firstForm.ok,firstForm.reason);
+    const firstLevels=fusionGrowth.collectV39FusionClassLevels(firstForm.created);
+    assert(firstLevels[giantOoze]>0&&!firstLevels[giant]);
+    assert.equal(executeOoze(slimeAtNine,highOoze,titanOoze).ok,false);
+    assert.equal(executeOoze(slimeAtTen,highGiant,titanOoze).ok,false);
+    assert.match(executeOoze(slimeAtTen,other,titanOoze).reason,/総合Lv30以上/);
+    const finalForm=executeOoze(slimeAtTen,highOoze,titanOoze);
+    assert(finalForm.ok,finalForm.reason);
+    const finalLevels=fusionGrowth.collectV39FusionClassLevels(finalForm.created);
+    assert.equal(finalLevels[giantOoze],10);
+    assert(finalLevels[titanOoze]>0&&!finalLevels[titan]);
   }
+  const legacySlime=recruit('legacy-form-slime','スライム',0,19,9);
+  const [oozeGrowth]=fusionGrowth.getV39SizeFormFusionOutcomes(legacySlime,material);
+  const upgraded=fusionGrowth.applyV39GachaFusionOutcome(legacySlime,[material],oozeGrowth);
+  const converted=fusionGrowth.collectV39FusionClassLevels(upgraded);
+  assert.equal(converted[giantOoze],10);
+  assert(!converted[giant]);
  }
  {
   const {findV39FusionMaterialAssignment,getV39FusionLevelRequirement}=await vite.ssrLoadModule('/src/lib/v39-fusion-level-requirements.js');
