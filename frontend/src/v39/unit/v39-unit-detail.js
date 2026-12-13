@@ -161,12 +161,16 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   for(const [bucket,label]of [['abilityDamage','能力ダメージ'],['abilityCurses','呪い'],['abilityPoison','毒による低下']])for(const [key,value]of Object.entries(unit?.[bucket]||{}))if(Number(value)>0)debuffs.push([label+'：'+key,'-'+value]);
   for(const kind of ['毒','燃焼']){
     const doses=(unit?.periodicDamage||[]).filter(effect=>effect.kind===kind&&effect.remainingTurns>0);
-    if(doses.length)debuffs.push([kind,'次回の内訳 '+Number(doses.reduce((sum,e)=>sum+Number(e.value||0),0).toFixed(4))+' / 残り'+Math.max(...doses.map(e=>e.remainingTurns))+'T']);
+    if(!doses.length)continue;
+    const nextDamage=Math.round(doses.reduce((sum,e)=>sum+Number(e.value||0),0));
+    const turns=Math.max(...doses.map(e=>e.remainingTurns));
+    const stacks=doses.length>1?` / ${doses.length}件重複`:'';
+    debuffs.push([kind,`次回 約${nextDamage}ダメージ / 残り${turns}T${stacks}`]);
   }
   const hold=inspectV39Restraint(unit),holdPenalty=getV39RestraintPenalty(unit,state);
   if(hold.value)debuffs.push(['拘束',hold.value+' / '+hold.cap+'（段階'+hold.stage+'） / 自然抵抗 '+resolveV39RestraintRecovery(resolveV39UnitAbilityDisplay(unit,{state}).current.status)+'/T']);
   if(holdPenalty)debuffs.push(['命中・回避','-'+Math.round(holdPenalty*100)+'%'+(unit.restraint?.grapplerId?' / 組み付かれ中':'' )]);
-  if(bleed)debuffs.push(['出血',bleed.value+' / 次回の内訳 '+Number(bleed.damage.toFixed(4))+' / 残り'+bleed.remainingTurns+'T']);
+  if(bleed)debuffs.push(['出血',`蓄積 ${Math.round(bleed.value)} / 次回 約${Math.round(bleed.damage)}ダメージ / 残り${bleed.remainingTurns}T`]);
   if(Number(unit?.guard)>0&&active(unit.guardExpiresAtTurn))buffs.push(['ガード',String(unit.guard),null,null,null,
     durationLabel({expiresAtTurn:unit.guardExpiresAtTurn,durationTurns:1})]);
   for(const [key,label]of [['shield','盾'],['barrier','障壁']]){

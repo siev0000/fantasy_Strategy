@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {createServer} from 'vite';
+import {resolveEffectPowerAxes,resolveEffectSheetLayout} from '../配布用/アニメーション再生機能/phaser-effect-player.mjs';
 globalThis.HTMLElement=class {};
 globalThis.window={addEventListener(){},dispatchEvent(){},setTimeout(){}};
 globalThis.document={getElementById:()=>null,addEventListener(){},querySelector:()=>null};
@@ -12,6 +13,203 @@ Math.random=()=>{randomSeed=(Math.imul(1664525,randomSeed)+1013904223)>>>0;retur
 try {
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  const {createV39GachaMatch}=matchModule;
+ {
+   const {addV39PeriodicStatus}=await vite.ssrLoadModule('/src/lib/v39-periodic-status.js');
+   const {formatV39SkillTriggerLog}=await vite.ssrLoadModule('/src/lib/v39-skill-triggers.js');
+   const {renderV39UnitConditions}=await vite.ssrLoadModule('/src/v39/unit/v39-unit-detail.js');
+   const poisonValue=33.0732;
+   const poisoned=addV39PeriodicStatus({},'毒',poisonValue,2,1);
+   assert.match(renderV39UnitConditions(poisoned),/次回 約33ダメージ \/ 残り2T/);
+   assert.equal(poisoned.periodicDamage[0].value,poisonValue);
+   assert.equal(formatV39SkillTriggerLog({kind:'periodic-damage',status:'毒',damage:33,entries:[{kind:'毒',damage:poisonValue}]}),'毒：33ダメージ');
+   assert.equal(formatV39SkillTriggerLog({kind:'periodic-state',status:'毒',amount:poisonValue}),'毒：+33');
+   assert.equal(formatV39SkillTriggerLog({kind:'periodic-damage',status:'出血・毒',damage:5,
+     entries:[{kind:'出血',damage:2.4},{kind:'毒',damage:2.4}]}),'出血・毒：5ダメージ（内訳の目安 出血2＋毒2）');
+ }
+ {
+   const {getGameDataRows}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
+   const {resolveV39AttackPreview,playV39MapEffect}=await vite.ssrLoadModule('/src/v39/combat/v39-effect-player.js');
+   const {resolveV39EffectBeam,resolveV39BreathOrigin}=await vite.ssrLoadModule('/src/lib/v39-effect-transform.js');
+   const origin={x:20,y:24}, breathTarget={x:180,y:24};
+   assert.deepEqual(resolveV39BreathOrigin(origin,breathTarget,40),{x:40,y:24});
+   assert.deepEqual(resolveV39BreathOrigin(origin,breathTarget,40,{x:60,y:24}),{x:80,y:24});
+   assert.deepEqual(resolveV39BreathOrigin(breathTarget,origin,40,{x:140,y:24}),{x:120,y:24});
+   assert.deepEqual(resolveV39BreathOrigin(origin,{x:60,y:24},40),{x:40,y:24});
+   const breathChecks=[
+     ['火炎の直進する吐息','炎／大きい直線','beam-x'],
+     ['火炎の拡散する吐息','炎／大きい拡散','beam-x'],
+     ['暗黒の直進する吐息','闇・暗黒弾・暗黒霧／大きい直線','beam-x'],
+     ['暗黒の拡散する吐息','闇・暗黒弾・暗黒霧／炸裂','target'],
+     ['雷の吐息','雷・電撃球・連続放電／吐息','beam-x'],
+     ['闇の吐息','闇・暗黒弾・暗黒霧／炸裂','target'],
+     ['石礫の吐息','地・石礫／吐息','beam-x'],
+     ['地の吐息','地・岩石／吐息','beam-x'],
+     ['太陽の吐息','炎／吐息','beam-x']
+   ];
+   for(const [name,prefix,placement] of breathChecks){
+     const row=getGameDataRows('スキル一覧').find(skill=>skill.名前===name);
+     const result=resolveV39AttackPreview(row);
+     assert(result?.effect.effectName.startsWith(prefix),name);
+     assert.equal(result.descriptor.placementMode,placement,name);
+     assert(decodeURIComponent(result.descriptor.sequenceSources[0].src).includes(prefix),name);
+     if(placement==='beam-x'){
+       const source=result.descriptor.sequenceSources[0];
+       assert.equal(source.sourceScaleMultiplier,1,name);
+       const frames=prefix.includes("／大きい")?25:18;
+       const layout=resolveEffectSheetLayout(128*frames,128);
+       assert.equal(layout.frameWidth,128,name);
+       assert.equal(layout.frameCount,frames,name);
+       assert.equal(result.descriptor.powerScaleAxis,'x',name);
+       for(const distance of [40,200]){
+         const beam=resolveV39EffectBeam(result.descriptor,{x:0,y:0},{x:distance,y:0});
+         assert.equal(beam.stretchLengthPx,distance,name);
+         assert.equal(beam.stretchAxis,'x',name);
+         assert.deepEqual(resolveEffectPowerAxes({...result.descriptor,...beam,powerScale:2}),{x:1,y:1},name);
+       }
+     }
+   }
+
+   const {resolveV39CombatEffect}=await vite.ssrLoadModule('/src/lib/v39-combat-effect-rules.js');
+   const {getV39EffectCategories,updateV39EffectCategory,resetV39EffectCategory}=await vite.ssrLoadModule('/src/lib/v39-effect-category-settings.js');
+   const {tileCenter}=await vite.ssrLoadModule('/src/v39/combat/v39-combat-tile-center.js');
+   const {resolveAttackRange}=await vite.ssrLoadModule('/src/lib/v39-combat-engine.js');
+   const groundBreath=getGameDataRows('スキル一覧').find(row=>row.名前==='地の吐息');
+   assert.equal(groundBreath.射程,20);
+   const tiger=unit.buildV39UnitEntity({id:'breath-tiger',race:'タイガー',className:'タイガー',level:10,raceOnly:true,isNamed:false});
+   tiger.techniques.push({name:groundBreath.名前,source:groundBreath});
+   const bee=unit.buildV39UnitEntity({id:'breath-bee',race:'ビー',className:'ビー',level:10,raceOnly:true,isNamed:false});
+   const breathRequests=[];
+   const breathMatch=createV39GachaMatch([tiger],tiger.id,bee,()=>{},{playEffect:request=>breathRequests.push(request)});
+   const attacker=breathMatch.active(0);
+   const aimColumn=attacker.x+4;
+   breathMatch.active(1).x=attacker.x+2;
+   assert.equal(resolveAttackRange(groundBreath,attacker,{},breathMatch.state),2);
+   assert.equal(resolveAttackRange(groundBreath,attacker,{isUnderground:true},breathMatch.state),4);
+   const summonRange=breathMatch.range(0,groundBreath);
+   assert(summonRange.has(`${aimColumn},0`));
+   assert(!summonRange.has(`${aimColumn+1},0`));
+   assert(breathMatch.attack(0,groundBreath,aimColumn));
+   const breathRequest=breathRequests.find(request=>request.skillRow?.名前===groundBreath.名前);
+   assert.equal(breathRequest.tileX,attacker.x+2);
+   assert.deepEqual(breathRequest.aimedTile,{x:aimColumn,y:0});
+   assert.equal(breathRequest.effectRangeEnd.x,aimColumn);
+   assert(breathRequest.effectAreaTiles.some(tile=>tile.x===aimColumn));
+   updateV39EffectCategory('breath',{placementMode:'target'});
+   try {
+     for(const [from,to] of [[2,4],[2,6],[6,2]]){
+       const scene={};
+       let playback;
+       await playV39MapEffect({
+         skillRow:groundBreath,attackerTile:{x:from,y:0},aimedTile:{x:to,y:0},
+         tileX:(from+to)/2,tileY:0,power:1
+       },{getScene:()=>scene,player:{play(request){playback=request;return false;}}});
+       const tileWidth=tileCenter(1,0).x-tileCenter(0,0).x;
+       const front=tileCenter(from,0).x+Math.sign(to-from)*tileWidth/2;
+       const end=tileCenter(to,0).x;
+       assert.equal(playback.x,(front+end)/2);
+       assert.equal(playback.stretchLengthPx,Math.abs(end-front));
+       assert.equal(playback.angleDeg,to>from?0:180);
+       assert.equal(playback.sequenceSources.length,1);
+       assert.equal(playback.instances,undefined);
+     }
+   } finally {
+     resetV39EffectCategory('breath');
+   }
+   const spit=getGameDataRows('スキル一覧').find(row=>row.名前==='炎の唾');
+   const spell={名前:'検証・飛翔魔法',行動:'A',攻撃手段:'魔法',判定:'魔力',対象:'敵',炎:20,射程:20};
+   const flightScene={add:{},textures:{}};
+   const playToAim=async (skillRow,areaOptions={})=>{
+     const calls=[];
+     await playV39MapEffect({skillRow,attackerTile:{x:2,y:0},aimedTile:{x:6,y:0},
+       tileX:4,tileY:0,power:1,...areaOptions},{getScene:()=>flightScene,player:{play(request){calls.push(request);return false;}}});
+     return calls;
+   };
+   for(const row of [spit,spell]){
+     const [request]=await playToAim(row);
+     assert.equal(request.x,tileCenter(6,0).x);
+     assert.equal(request.flight.from.x,(tileCenter(2,0).x+tileCenter(3,0).x)/2);
+     assert.equal(request.stretchLengthPx,undefined);
+   }
+   const effectAreaTiles=[3,4,5,6].map(x=>({x,y:0}));
+   const [carrier,impact]=await playToAim({...spell,範囲:'放射'},{effectAreaTiles,areaTiles:[{x:4,y:0}]});
+   const [,wholeImpact]=await playToAim({...spell,範囲:'放射'},{effectAreaTiles,areaTiles:effectAreaTiles});
+   assert(carrier.flight);
+   assert(impact.fitDiameterPx>0);
+   assert.equal(impact.fitDiameterPx,wholeImpact.fitDiameterPx);
+   const [fullBreath]=await playToAim(groundBreath,{aimedTile:{x:4,y:0},effectRangeEnd:{x:6,y:0},effectAreaTiles});
+   assert.equal(fullBreath.x+fullBreath.stretchLengthPx/2,tileCenter(6,0).x);
+   const {getV39MagicEffectSpells}=await vite.ssrLoadModule('/src/lib/v39-magic-effect-settings.js');
+   const breathSpell=getV39MagicEffectSpells().find(spell=>spell.name==='雷の吐息');
+   assert(breathSpell,'吐息が魔法一覧に表示される');
+   const editedCategories=getV39EffectCategories().map(category=>category.id==='breath'
+     ? {...category,placementMode:'beam-y',powerScaleAxis:'y',scaleMultiplierPercent:80}
+     : category);
+   const editedBreath=resolveV39CombatEffect(breathSpell.row,{},editedCategories);
+   assert.equal(editedBreath.settings.placementMode,'beam-y');
+   assert.equal(editedBreath.settings.powerScaleAxis,'y');
+   assert.equal(editedBreath.settings.scaleMultiplierPercent,80);
+   const namedSheet=resolveV39AttackPreview({名前:'超音波',行動:'A',攻撃手段:'吐息',系統:'炎'});
+   assert.equal(namedSheet.effect.effectName,'超音波 [magic-cs-372]');
+   assert(namedSheet.effect.dedicated);
+   assert(decodeURIComponent(namedSheet.descriptor.sequenceSources[0].src).endsWith('/超音波.webp'));
+   const sameMethod=resolveV39AttackPreview({名前:'カウンター（1回）',行動:'A',攻撃手段:'カウンター（1回）'});
+   const noMethod=resolveV39AttackPreview({名前:'カウンター（1回）',行動:'A'});
+   assert.equal(sameMethod.effect.effectName,'カウンター（1回）');
+   assert.equal(noMethod.effect.effectName,sameMethod.effect.effectName);
+
+   const spitSheets={
+     炎:'炎',氷:'氷・氷片・冷気',雷:'雷・電撃球・連続放電',毒:'毒・毒液',
+     水:'水・水弾・水流',風:'風・圧縮風・風噴流',地:'地・岩石',
+     光:'光・光弾・光線',闇:'闇・暗黒弾・暗黒霧',音:'音・音波・振動',太陽:'炎',月:'氷・氷片・冷気'
+   };
+   const spits=getGameDataRows('スキル一覧').filter(row=>row.名前.endsWith('の唾'));
+   assert.equal(spits.length,Object.keys(spitSheets).length);
+   for(const row of spits){
+     const expected=spitSheets[row.系統]+'／唾（玉）';
+     const preview=resolveV39AttackPreview(row);
+     assert(preview?.effect.effectName.startsWith(expected),row.名前);
+     assert.equal(preview.descriptor.placementMode,'target',row.名前);
+     assert(decodeURIComponent(preview.descriptor.sequenceSources[0].src).includes(expected),row.名前);
+     const withCustomBreath=resolveV39CombatEffect(row,{},[
+       {id:'breath',name:'吐息',baseEffect:'青熱戦',customized:true,artworkCustomized:true}
+     ]);
+     assert.equal(withCustomBreath.effectName,preview.effect.effectName,row.名前);
+   }
+
+   const breathRows=getGameDataRows('スキル一覧').filter(row=>/の(?:直進|拡散)する吐息$/.test(row.名前));
+   assert.equal(breathRows.length,20);
+   for(const row of breathRows){
+     const form=row.名前.includes("直進")?"大きい直線":row.系統==="闇"?"炸裂":"大きい拡散";
+     assert(decodeURIComponent(resolveV39AttackPreview(row).descriptor.sequenceSources[0].src).includes('／'+form),row.名前);
+   }
+
+   const build=(id,race)=>unit.buildV39UnitEntity({id,race,className:race,level:10,raceOnly:true,isNamed:false});
+   const fighter=build('unarmed-lock','マンティス'),target=build('unarmed-target','ウルフ');
+   const strike={名前:'検証・素手',行動:'A',攻撃手段:'素手',対象:'敵',AP消費:5,射程:60,打撃:1};
+   fighter.techniques.push({name:strike.名前,source:strike});
+   const match=createV39GachaMatch([fighter],fighter.id,target,()=>{});
+   const claw=match.actions(0).find(row=>row.名前==='爪');
+   const clawSkill=match.actions(0).find(row=>row.攻撃手段==='爪'&&row.名前!=='爪');
+   assert(claw&&clawSkill);
+   assert(match.canAim(0,claw)&&match.canAim(0,clawSkill));
+   assert(match.attack(0,strike,match.active(1).x));
+   assert(!match.canAim(0,claw)&&!match.canAim(0,clawSkill));
+   assert(!match.attack(0,claw,match.active(1).x));
+   match.state.timeline.turnNumber++;
+   assert(match.canAim(0,claw)&&match.canAim(0,clawSkill));
+
+   for(const action of [claw,clawSkill]){
+     const reverse=createV39GachaMatch([fighter],fighter.id,target,()=>{});
+     reverse.active(1).x=reverse.active(0).x+1;
+     assert(reverse.canAim(0,strike));
+     assert(reverse.attack(0,action,reverse.active(1).x),action.名前);
+     Object.assign(reverse.active(0),{ap:100,currentAp:100,actionPoint:100});
+     assert(!reverse.canAim(0,strike),action.名前);
+     assert(!reverse.attack(0,strike,reverse.active(1).x),action.名前);
+     reverse.state.timeline.turnNumber++;
+     assert(reverse.canAim(0,strike),action.名前);
+   }
+ }
  {
    const {audioCatalog,getGameAudioController}=await vite.ssrLoadModule('/src/lib/audio-player.js');
    const tracks=audioCatalog.bgm.filter(track=>track.id.startsWith('戦闘用/'));
@@ -169,6 +367,45 @@ try {
   assert.equal(rules.claimV39GachaRoundDefeatTickets(progress,battle,enemies),1);
   assert.equal(rules.claimV39GachaRoundDefeatTickets(progress,JSON.parse(JSON.stringify(battle)),enemies),0);
   assert.equal(progress.tickets,3);
+
+  for(const threat of [0,1,2]){
+    const loot=exploration.rollV39GachaExplorationLoot({depth:2,threat},[],()=>0);
+    assert.equal(loot.tickets,2+threat);
+    assert.equal(loot.recipes.length,1);
+    assert.deepEqual(loot.items,[]);
+  }
+  const material=(id,race)=>unit.buildV39UnitEntity({id,race,className:race,level:10,raceOnly:true,isNamed:false});
+  const stone=material('reward-stone','ストーンゴーレム');
+  const air=material('reward-air','エアエレメンタル');
+  const earth=material('reward-earth','アースエレメンタル');
+  const encounter={depth:0,threat:2,enemies:[earth]};
+  const targetedRecipe='ロックフォートゴーレム';
+  const roster=[stone,air];
+  assert.deepEqual(exploration.rollV39GachaExplorationLoot(encounter,[],()=>.9,roster).recipes,[targetedRecipe]);
+  assert(!exploration.rollV39GachaExplorationLoot(encounter,[targetedRecipe],()=>.9,roster).recipes.includes(targetedRecipe));
+  const {getV39GachaFusionRecipeList,matchesV39EncounterFusionMaterials}=await vite.ssrLoadModule('/src/lib/v39-monster-fusion.js');
+  const recipeState=units=>({gachaPreparation:true,activePlayerId:'p',players:[{id:'p',factionState:{units}}]});
+  assert(!getV39GachaFusionRecipeList(recipeState(roster),'p').some(recipe=>recipe.合成結果===targetedRecipe));
+  const missingRecipe=getV39GachaFusionRecipeList(recipeState(roster),'p',[targetedRecipe])
+    .find(recipe=>recipe.合成結果===targetedRecipe);
+  assert.equal(missingRecipe?.materialFailure,'不足：アースエレメンタル ×1');
+  const readyRecipe=getV39GachaFusionRecipeList(recipeState([stone,earth]),'p',[targetedRecipe])
+    .find(recipe=>recipe.合成結果===targetedRecipe);
+  assert(readyRecipe&&!readyRecipe.materialFailure&&!readyRecipe.levelFailure);
+  const pairRecipe={requirements:[{name:'ストーンゴーレム',count:1},{name:'アースエレメンタル',count:2}]};
+  assert(!matchesV39EncounterFusionMaterials(pairRecipe,[stone],[earth]));
+  assert(matchesV39EncounterFusionMaterials(pairRecipe,[stone,material('reward-earth-owned','アースエレメンタル')],[earth]));
+  assert(!matchesV39EncounterFusionMaterials(pairRecipe,[stone,earth,material('reward-earth-owned','アースエレメンタル')],[air]));
+  assert.deepEqual(exploration.rollV39GachaExplorationLoot({...encounter,threat:0},[],()=>.9,roster).recipes,[]);
+
+  const {createV39EquipmentEntry}=await vite.ssrLoadModule('/src/lib/v39-equipment-rules.js');
+  const previousEquipment=createV39EquipmentEntry('長剣');
+  assert(previousEquipment);
+  const merged=exploration.mergeV39GachaExplorationLoot({tickets:0,recipes:[],items:[previousEquipment]},
+    exploration.rollV39GachaExplorationLoot({depth:0,threat:0},[],()=>0));
+  const legacy=exploration.normalizeV39GachaExploration({},[ally],ally.id);
+  exploration.bankV39GachaExplorationLoot(legacy,merged);
+  assert(legacy.inventory.some(item=>item.name===previousEquipment.name));
 
   for(const won of [true,false]){
     const expedition={partyIds:[ally.id],encounter:{region:'平地',depth:0,threat:0,enemies:originals}};

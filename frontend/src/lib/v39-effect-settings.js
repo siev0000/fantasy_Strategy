@@ -17,6 +17,7 @@ const DEFAULT_GRADIENT_SPEED = 80;
 
 let effectCatalog = [];
 let effectCatalogSet = new Set();
+let effectCatalogAliases = new Map();
 const editorProxies = new Map();
 let state = loadState();
 
@@ -188,9 +189,19 @@ function emitChanged(detail = {}) {
   }));
 }
 
-export function setV39EffectSettingsCatalog(names = []) {
+export function setV39EffectSettingsCatalog(names = [], aliases = []) {
   effectCatalog = [...new Set((Array.isArray(names) ? names : []).map(name => text(name)).filter(Boolean))];
   effectCatalogSet = new Set(effectCatalog);
+  effectCatalogAliases = new Map();
+  const ambiguous = new Set();
+  for (const [rawAlias,name] of aliases) {
+    const alias = text(rawAlias).replace(/\.webp$/i,"");
+    if (!alias || !effectCatalogSet.has(name) || ambiguous.has(alias)) continue;
+    if (effectCatalogAliases.has(alias) && effectCatalogAliases.get(alias) !== name) {
+      ambiguous.add(alias);
+      effectCatalogAliases.delete(alias);
+    } else effectCatalogAliases.set(alias,name);
+  }
   const sanitized = {};
   for (const [effectName, rawSetting] of Object.entries(state.effects || {})) {
     if (!effectCatalogSet.has(effectName)) continue;
@@ -213,6 +224,11 @@ export function registerV39EffectEditorProxy(name, baseEffect) {
 
 export function isV39EffectSettingsTarget(name) {
   return effectCatalogSet.has(name) || editorProxies.has(name);
+}
+
+export function resolveV39EffectCatalogName(rawName) {
+  const name = text(rawName).replace(/\.webp$/i,"");
+  return isV39EffectSettingsTarget(name) ? name : effectCatalogAliases.get(name) || "";
 }
 
 export function getV39EffectSetting(effectName) {

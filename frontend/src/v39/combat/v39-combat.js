@@ -689,14 +689,16 @@ function directionLine(data, from, target, length,ignoreOcclusion=false) {
     .map(tile=>({...tile,key:coordKey(tile.x,tile.y)}));
 }
 
-function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0, origin = attacker, rangeTiles) {
+function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0, origin = attacker, rangeTiles, visualRange) {
   if (["壁", "結界"].includes(resolveV39DefenseKind(skillRow)) || isV39SustainedTornado(skillRow)) return new Map(
     resolveV39DefenseFootprint(data, target, skillRow, facing).map(tile => [coordKey(tile.x, tile.y), 1]));
   const arc=hasV39SkillEffect(skillRow,'曲射');
+  const visual=visualRange!==undefined;
+  const range=()=>visualRange??resolveAttackRange(skillRow,attacker,data);
   const type = resolveAreaType(skillRow);
   const result = new Map([[coordKey(target.x, target.y), 1]]);
   if (type === "circle") {
-    for (const [key] of tilesWithin(data, target, 1)) result.set(key, 1);
+    for (const [key] of tilesWithin(data,target,1,{ignoreOcclusion:visual})) result.set(key,1);
   } else if (type === "around") {
     result.clear();
     for (const [key, tile] of rangeTiles) {
@@ -704,12 +706,12 @@ function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0
     }
   } else if (type === "line") {
     result.clear();
-    for (const tile of directionLine(data, origin, target, resolveAttackRange(skillRow, attacker, data),arc)) result.set(tile.key, 1);
+    for (const tile of directionLine(data,origin,target,range(),arc||visual)) result.set(tile.key,1);
   } else if (type === "fan" || type === "front") {
-    for (const tile of directionLine(data, origin, target, resolveAttackRange(skillRow, attacker, data))) {
+    for (const tile of directionLine(data,origin,target,range(),visual)) {
       result.set(tile.key, 1);
       for (const adjacent of neighbors(data, tile.x, tile.y)) {
-        if(arc||hasV39CaveLineOfSight(data,origin,adjacent))result.set(adjacent.key, 1);
+        if(visual||arc||hasV39CaveLineOfSight(data,origin,adjacent))result.set(adjacent.key,1);
       }
     }
   } else if (type === "all") {
@@ -721,12 +723,29 @@ function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0
   const splash = resolveSplashSpec(skillRow);
   if (splash.fullRadius > 0 || splash.fractionalRadius > 0) {
     const radius = Math.max(splash.fullRadius, splash.fractionalRadius);
-    for (const [key, tile] of tilesWithin(data, target, radius)) {
+    for (const [key,tile] of tilesWithin(data,target,radius,{ignoreOcclusion:visual})) {
       if (tile.distance <= splash.fullRadius) result.set(key, 1);
       else if (tile.distance === splash.fractionalRadius) result.set(key, splash.fractionalRatio);
     }
   }
   return result;
+}
+
+function attackEffectGeometry(data,attacker,row,area,aim,state) {
+  const method=text(row.攻撃手段);
+  if(isV39SupportSkill(row,attacker)||!isV39CastingMagic(row)&&!["ブレス","吐息"].includes(method))return {};
+  const aimedTile={x:aim.x,y:aim.y};
+  const type=resolveAreaType(row);
+  if(type==="single"&&resolveSplashSpec(row).value<=0)return {aimedTile};
+  const range=resolveAttackRange(row,attacker,data,state);
+  const origin=area.origin;
+  const reach=["around","all"].includes(type)?tilesWithin(data,origin,range,{ignoreOcclusion:true}):undefined;
+  const tiles=buildUnblockedAreaScaleMap(data,attacker,aim,row,0,origin,reach,range);
+  return {
+    aimedTile,
+    effectAreaTiles:[...tiles.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),
+    effectRangeEnd:["line","fan","front"].includes(type)?v39HexRay(data,origin,aim,range).at(-1):undefined
+  };
 }
 
 function combatRayUnits(state) {
@@ -1946,6 +1965,7 @@ function performAttack(target, session = attackSession, options = {}) {
     return false;
   }
   const apCost = options.apPaid?0:resolveAttackApCost(session.skillRow, attacker);
+  const aimedTile = {x:target.x,y:target.y};
   const areaScale = buildAreaScaleMap(ctx.data, attacker, target, session.skillRow, session.defenseFacing || 0);
   if (!areaScale.size) {
     showToast("壁・結界・遮断で届きません");
@@ -2036,6 +2056,7 @@ function performAttack(target, session = attackSession, options = {}) {
     areaTiles:[...areaScale.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),
     fitArea:["壁","結界"].includes(defenseKind),
     attackerTile:areaScale.origin,
+    ...attackEffectGeometry(ctx.data,attacker,session.skillRow,areaScale,aimedTile,state),
     tileX:target.x,
     tileY:target.y,
     splash:resolveV39DefenseKind(session.skillRow) ? 0 : resolveSplashSpec(session.skillRow).value
@@ -2333,6 +2354,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if (!suppressEffect && window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
       skillRow, attacker,hitEntries:combatLog,
       attackerTile:areaScale.origin,
+      ...attackEffectGeometry(ctx.data,attacker,skillRow,areaScale,targetTile,state),
       tileX:areaScale.impact.x,
       tileY:areaScale.impact.y,
       areaTiles:[...areaScale.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),
@@ -2526,6 +2548,7 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   ));
   if (!suppressEffect && window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
     skillRow, attacker,hitEntries:entries, attackerTile:area.origin, tileX:area.impact.x, tileY:area.impact.y,
+    ...attackEffectGeometry(ctx.data,attacker,skillRow,area,targetTile,state),
     areaTiles:[...area.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),splash:resolveSplashSpec(skillRow).value
   });
   placeV39SkillFog(ctx.data,area,skillRow,currentV39TurnNumber(state));

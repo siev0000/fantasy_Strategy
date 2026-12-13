@@ -115,9 +115,11 @@
     "breath": {
       "group": "attack",
       "name": "吐息",
-      "rotationDeg": 90,
+      "placementMode": "beam-x",
+      "powerScaleAxis": "x",
+      "rotationDeg": 0,
       "offsetX": 0,
-      "offsetY": 11,
+      "offsetY": 0,
       "orientToAttack": true,
       "baseEffect": "青熱戦",
       "scaleMultiplierPercent": 150

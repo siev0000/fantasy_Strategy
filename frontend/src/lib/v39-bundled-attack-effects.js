@@ -15,8 +15,52 @@ const breathSheets = {
   音:"音・音波・振動／吐息（2倍表示用・噴流調整） [v29]",
   重力:"重力・重力球・収縮波／吐息（2倍表示用・噴流調整） [v29]",
   力場:"力場・圧縮力場・圧力／吐息（2倍表示用・噴流調整） [v29]",
+  善:"信仰・金・白金の神聖光／吐息（2倍表示用・噴流調整）",
   信仰:"信仰・金・白金の神聖光／吐息（2倍表示用・噴流調整）"
 };
+const breathBursts = {
+  炎:"炎／炸裂（試作）",
+  氷:"氷・氷片・冷気／炸裂（試作）",
+  雷:"雷・電撃球・連続放電／炸裂（試作）",
+  水:"水・水弾・水流／炸裂（試作）",
+  風:"風・圧縮風・風噴流／炸裂（試作）",
+  地:"地・砂／炸裂（試作）",
+  毒:"毒・毒液／炸裂（試作）",
+  酸:"毒・酸液／炸裂（試作）",
+  光:"光・光弾・光線／炸裂（試作）",
+  闇:"闇・暗黒弾・暗黒霧／炸裂（試作）",
+  音:"超音波 [magic-cs-372]",
+  善:"信仰・金・白金の神聖光／炸裂（試作）",
+  信仰:"信仰・金・白金の神聖光／炸裂（試作）"
+};
+const breathElementAliases={太陽:"炎",月:"氷"};
+
+export function v39BreathSheetKey(name) {
+  return String(name).match(/^.+?／(?:唾（玉）|吐息|大きい拡散|大きい直線)(?=（|$)/)?.[0] || "";
+}
+
+function chooseBreathSheet(row, name, attributeName, straight, findName) {
+  const system=String(row.系統??"").trim();
+  const element=breathElementAliases[system]??(breathSheets[system]||breathBursts[system]?system:attributeName);
+  const spit=name.includes("唾");
+  const form=spit?"唾（玉）":straight?"大きい直線":name.includes("拡散")?"大きい拡散":"吐息";
+  const standardFamily=breathSheets[element]?.split("／")[0]??breathBursts[element]?.split("／")[0];
+  const family=name.includes("石礫集合弾")?"地・石礫集合弾"
+    :name.includes("石礫")?"地・石礫"
+    :name.includes("毒霧")?"毒・毒霧"
+    :element==="雷"&&!straight?"雷・電撃球・連続放電"
+    :standardFamily;
+  for(const candidate of new Set([family,standardFamily].filter(Boolean))){
+    const exact=findName(candidate+"／"+form);
+    if(exact)return exact;
+    if(form==="大きい直線"||form==="大きい拡散"){
+      const small=findName(candidate+"／吐息");
+      if(small&&candidate!==standardFamily)return small;
+    }
+  }
+  return [spit?breathBursts[element]:"",breathSheets[element],breathBursts[element]]
+    .filter(Boolean).map(findName).find(Boolean);
+}
 const bodyEffects = {
   爪:"爪",牙:"牙",尾:"尾の回転薙ぎ払い",翼:"翼の横薙ぎ",素手:"殴打"
 };
@@ -51,28 +95,27 @@ function resolveAttackClips(attackCount,findVariant) {
   return result;
 }
 
-function matchingVariant(label,hits,available,allowBare=false){
+function matchingVariant(label,hits,findName,allowBare=false){
   if(!label)return "";
   const name=hits===1?label+"（1回）":`${label}・${hits}連撃`;
-  if(available(name))return name;
-  return hits===1&&allowBare&&available(label)?label:"";
+  return findName(name)||(hits===1&&allowBare?findName(label):"");
 }
 
 export function resolveV39BundledAttackEffect(row,attributeName,available,attackCount=1,
-  {categoryCustomized=false,categoryEffect=""}={}){
+  {categoryCustomized=false,categoryArtworkCustomized=categoryCustomized,categoryEffect="",
+    findName=name=>available(name)?name:""}={}){
   if(row.行動!=="A"&&!row.装備攻撃)return null;
   const name=String(row.名前??"").trim();
   const method=v39AttackEffectMethod(row.攻撃手段);
-  if(!method||method==="魔法")return null;
-
   const breath=method==="ブレス";
   const straight=/直進|直線/.test(name)||row.範囲==="直線";
   const decorate=effect=>breath?{...effect,breath:true,placementMode:straight?"beam-x":"target"}:effect;
   const sequence=(clips,extra={})=>clips&&decorate({effectName:clips[0].effectName,clips,...extra});
-  if(name&&name!==method&&name!==row.攻撃手段){
-    const dedicated=resolveAttackClips(attackCount,hits=>matchingVariant(name,hits,available,true));
+  if(name){
+    const dedicated=resolveAttackClips(attackCount,hits=>matchingVariant(name,hits,findName,true));
     if(dedicated)return sequence(dedicated,{dedicated:true});
   }
+  if(!method||method==="魔法")return null;
 
   let fallback=bodyEffects[method];
   if(method==="尾"&&tailThrustNames.has(name))fallback="尾の突き";
@@ -85,16 +128,19 @@ export function resolveV39BundledAttackEffect(row,attributeName,available,attack
   }
   if(configured.size){
     const clips=resolveAttackClips(attackCount,hits=>configured.get(hits)
-      ||(!categoryCustomized&&matchingVariant(fallback,hits,available))
+      ||(!categoryCustomized&&matchingVariant(fallback,hits,findName))
       ||(hits===1&&available(categoryEffect)?categoryEffect:""));
     if(clips)return sequence(clips);
   }
-  if(categoryCustomized)return null;
   if(breath){
-    if(name.includes("唾"))return null;
-    const system=String(row.系統??"").trim();
-    const effectName=breathSheets[system]||breathSheets[attributeName];
-    return effectName&&available(effectName)?decorate({effectName}):null;
+    const spit=name.includes("唾");
+    if(!spit&&categoryArtworkCustomized)return null;
+    const effectName=chooseBreathSheet(row,name,attributeName,straight,findName);
+    if(!effectName)return null;
+    const sheetKey=v39BreathSheetKey(effectName);
+    if(sheetKey&&!sheetKey.endsWith("／唾（玉）"))return {effectName,breath:true,breathStream:true};
+    return {...decorate({effectName}),placementMode:"target"};
   }
-  return sequence(resolveAttackClips(attackCount,hits=>matchingVariant(fallback,hits,available)));
+  if(categoryCustomized)return null;
+  return sequence(resolveAttackClips(attackCount,hits=>matchingVariant(fallback,hits,findName)));
 }

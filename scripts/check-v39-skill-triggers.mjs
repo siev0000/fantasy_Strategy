@@ -235,7 +235,7 @@ assert.equal(m.resolveV39StateInfliction(inflictor,defender,{出血:100},'出血
 assert.ok(m.resolveV39StateInfliction(inflictor,{...defender,status:{防御:200}},{出血:100},'出血')<66);
 assert.equal(m.resolveV39StateInfliction(inflictor,{...defender,resistances:{物理耐性:100}},{出血:100},'出血'),60);
 assert.equal(m.describeV39Bleeding({bleeding:{value:66,remainingTurns:10}}).damage,6.6);
-assert.match(m.renderV39UnitConditions({bleeding:{value:66,remainingTurns:10}}),/次回の内訳 6\.6/);
+assert.match(m.renderV39UnitConditions({bleeding:{value:66,remainingTurns:10}}),/次回 約7ダメージ/);
 assert.match(m.renderV39UnitConditions({}),/なし/);
 
 const reaction=bleed.logs.find(row=>row.kind==='trigger');
@@ -554,7 +554,7 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  assert.equal(after.shield.remaining,20);
  assert.equal(after.barrier.remaining,30);
  assert.deepEqual(tick.logs.find(log=>log.targetId===first.id).entries,[{kind:'出血',damage:2.4},{kind:'毒',damage:2.4}]);
- assert.match(m.formatV39SkillTriggerLog(tick.logs.find(log=>log.targetId===first.id)),/5ダメージ.*出血2\.4＋毒2\.4/);
+ assert.match(m.formatV39SkillTriggerLog(tick.logs.find(log=>log.targetId===first.id)),/5ダメージ.*内訳の目安 出血2＋毒2/);
  const reloaded=JSON.parse(JSON.stringify(tick.state));
  assert.equal(m.advanceV39SkillTriggerTurn(reloaded,2,{random}).changed,false,'a saved turn does not tick twice');
  assert.equal(m.advanceV39SkillTriggerTurn(reloaded,3,{random}).state.players[0].factionState.units[1].hp,100,'no fraction carryover between turns');

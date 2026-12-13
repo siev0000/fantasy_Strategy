@@ -147,7 +147,11 @@ export function getV39EffectCategories() {
   return defaults().map(category => {
     const standard = defaultSetting(category);
     const setting = normalizeSetting(category, overrides[category.id] || standard);
-    return migrateV39EffectTransformsToSteps({ ...category, ...setting, effectName:setting.baseEffect, customized:!sameSetting(setting, standard) },getV39EffectSettingsCatalog());
+    return migrateV39EffectTransformsToSteps({ ...category, ...setting, effectName:setting.baseEffect,
+      customized:!sameSetting(setting, standard),
+      artworkCustomized:setting.baseEffect!==standard.baseEffect
+        ||setting.sequenceSteps.some(step=>step.effectName!==setting.baseEffect)
+    },getV39EffectSettingsCatalog());
   });
 }
 

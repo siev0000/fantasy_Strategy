@@ -1,23 +1,29 @@
 import { normalizeV39EffectTransform } from './v39-effect-transform.js';
 import { resolveV39EffectSequence } from './v39-effect-sequence.js';
 import weaponTypes from "../../../config/v39-weapon-effect-types.json";
-import { isV39EffectSettingsTarget } from "./v39-effect-settings.js";
+import { isV39EffectSettingsTarget, resolveV39EffectCatalogName } from "./v39-effect-settings.js";
 import { resolveV39BundledAttackEffect } from "./v39-bundled-attack-effects.js";
 import { resolveV39DefenseKind } from "./v39-defense-rules.js";
 import { resolveV39BundledMagicEffect, resolveV39MagicEffectOverride } from "./v39-magic-effect-settings.js";
+import { v39AttackEffectMethod } from "./v39-attack-count-effect-settings.js";
+import { isV39InvalidDataToken } from "./v39-class-rules.js";
 
 const DAMAGE_CATEGORIES = { 切断:"slash", 貫通:"thrust", 打撃:"strike" };
 const text = value => String(value ?? "").trim();
 
 // 設定を変更せず、今回の攻撃だけに使う形状と色を決定する。
 export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false, attackCount = Math.max(1,Math.floor(Number(skillRow.攻撃回数)||1))} = {}) {
-  const automaticEffect = resolveAutomaticEffect(skillRow,attacker,categories,attributes);
-  const explicit = text(skillRow.アニメ);
+  const specified=resolveV39EffectCatalogName(skillRow.アニメ)||text(skillRow.アニメ);
+  const breath=v39AttackEffectMethod(skillRow.攻撃手段)==="ブレス";
+  const explicit=isV39InvalidDataToken(specified)
+    ||breath&&!isV39EffectSettingsTarget(specified)&&!categories.some(category=>category.id===specified)?"":specified;
+  const automaticEffect = resolveAutomaticEffect(skillRow,attacker,categories,attributes,explicit);
   const bundledMagic = !explicit && resolveV39BundledMagicEffect(skillRow);
   const category = categories.find(item=>item.id===automaticEffect.categoryId);
   const bundledAttack = !explicit&&!bundledMagic
     ? resolveV39BundledAttackEffect(skillRow,automaticEffect.attributeName,isV39EffectSettingsTarget,attackCount,
-      {categoryCustomized:category?.customized,categoryEffect:automaticEffect.effectName}) : null;
+      {categoryCustomized:category?.customized,categoryArtworkCustomized:category?.artworkCustomized,
+        categoryEffect:automaticEffect.effectName,findName:resolveV39EffectCatalogName}) : null;
   const bundledEffect = bundledMagic || bundledAttack?.effectName;
   const originalColor = !!bundledMagic||bundledAttack?.breath;
   const fallback = bundledEffect ? {
@@ -29,8 +35,10 @@ export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories 
     settings:{
       ...automaticEffect.settings,
       ...(originalColor?{tint:"",gradientEnabled:false,grayscaleBase:false,brightnessPercent:100}:{}),
-      ...(bundledAttack?{rotationDeg:0,offsetX:0,offsetY:0,orientToAttack:true,
-        ...(bundledAttack.breath?{placementMode:bundledAttack.placementMode}:{})}:{}),
+      ...(bundledAttack?.breathStream
+        ? {placementMode:category?.placementMode ?? "beam-x",powerScaleAxis:category?.powerScaleAxis ?? "x"}
+        : bundledAttack?{rotationDeg:0,offsetX:0,offsetY:0,orientToAttack:true,
+          ...(bundledAttack.breath?{placementMode:bundledAttack.placementMode}:{})}:{}),
       sequenceName:bundledEffect,sequenceSteps:resolveV39EffectSequence({baseEffect:bundledEffect})
     }
   } : automaticEffect;
@@ -49,8 +57,7 @@ export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories 
   };
 }
 
-function resolveAutomaticEffect(skillRow, attacker, categories, attributes) {
-  const explicit = text(skillRow.アニメ);
+function resolveAutomaticEffect(skillRow, attacker, categories, attributes, explicit) {
   const specifiedCategory=explicit?categories.find(item=>item.id===explicit):null;
   if (explicit&&!specifiedCategory) return { effectName:explicit, reason:"スキル指定" };
   if (!specifiedCategory&&resolveV39DefenseKind(skillRow)) return { effectName:"シールド", reason:"防御効果" };
@@ -64,7 +71,8 @@ function resolveAutomaticEffect(skillRow, attacker, categories, attributes) {
       || weaponTypes[text(source.装備名 || weapon?.name || weapon?.equipmentName)];
     category = categories.find(item => item.id === DAMAGE_CATEGORIES[type]);
   } else if(!category) {
-    category = categories.find(item => item.name === method || item.aliases?.includes(method));
+    category = categories.find(item => item.name === method || item.aliases?.includes(method)
+      || item.id==="breath"&&v39AttackEffectMethod(method)==="ブレス");
   }
   category ||= categories.find(item => item.id === (method === "武器" ? "weapon" : "slash"));
   let attribute = null;

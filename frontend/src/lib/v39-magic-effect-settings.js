@@ -1,5 +1,6 @@
 import {getV39EffectSettingsCatalog,normalizeV39EffectEditorSetting} from "./v39-effect-settings.js";
 import {resolveV39EffectSequence,V39_EFFECT_SEQUENCE_LIMIT} from "./v39-effect-sequence.js";
+import {v39AttackEffectMethod} from "./v39-attack-count-effect-settings.js";
 
 const STORAGE_KEY = "v39-magic-effect-settings-v1";
 const text = value => String(value ?? "").trim();
@@ -11,7 +12,8 @@ const bundledSpellNames = new Set();
 function magicKey(row) {
   const name = text(row?.名前);
   if (!name || text(row.行動).toUpperCase() !== "A" ||
-      (!text(row.攻撃手段).includes("魔法") && !text(row.判定).includes("魔") && !bundledSpellEffects.has(name))) return "";
+      (!text(row.攻撃手段).includes("魔法") && !text(row.判定).includes("魔") &&
+        !bundledSpellEffects.has(name) && v39AttackEffectMethod(row.攻撃手段)!=="ブレス")) return "";
   const id = text(row.ID);
   return id ? `id:${id}` : JSON.stringify([name,text(row.系統),text(row.攻撃手段),text(row.判定)]);
 }

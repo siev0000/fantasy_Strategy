@@ -24,6 +24,18 @@ export function normalizeV39EffectTransform(setting = {}) {
   };
 }
 
+// Start a breath at the edge facing the target and preserve a short segment for adjacent targets.
+export function resolveV39BreathOrigin(origin, target, tileWidth, frontTile = origin) {
+  const dx=target.x-origin.x,dy=target.y-origin.y;
+  const distance=Math.hypot(dx,dy);
+  if (!distance) return origin;
+  const directionX=dx/distance,directionY=dy/distance;
+  const frontOffset=(frontTile.x-origin.x)*directionX+(frontTile.y-origin.y)*directionY;
+  const halfTile=tileWidth/2;
+  const advance=Math.min(Math.max(0,frontOffset)+halfTile, Math.max(distance/2,distance-halfTile/2));
+  return {x:origin.x+directionX*advance,y:origin.y+directionY*advance};
+}
+
 // Fit length to the attack segment, then apply the same local transform as impacts.
 export function resolveV39EffectBeam(setting = {}, origin, target) {
   const {placementMode:mode}=normalizeV39EffectTransform(setting);

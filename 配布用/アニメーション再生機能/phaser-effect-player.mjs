@@ -432,19 +432,32 @@ export class PhaserEffectPlayer {
     const depth = numberOr(request.depth, this.options.depth);
     const renderStyle = ["soft", "rect", "none"].includes(request.renderStyle) ? request.renderStyle : "soft";
     const playbackStartedAt = nowMs();
+    const destinationX=numberOr(request.x??request.worldX,position.x);
+    const destinationY=numberOr(request.y??request.worldY,position.y);
+    const duration=Math.max(16,Math.floor(numberOr(request.totalDurationMs,this.options.totalDurationMs)));
+    const flight=request.staticFrame?null:request.flight;
+    const flightDuration=flight?clamp(numberOr(flight.durationMs,duration),1,Math.max(1,duration-16)):0;
+    const flightOffset=elapsedMs=>{
+      const remaining=flightDuration?1-clamp(elapsedMs/flightDuration,0,1):0;
+      return {
+        x:(numberOr(flight?.from?.x,destinationX)-destinationX)*remaining,
+        y:(numberOr(flight?.from?.y,destinationY)-destinationY)*remaining
+      };
+    };
 
-    const resolvePlacement = frameIndexRaw => {
+    const resolvePlacement = (frameIndexRaw,elapsedMs) => {
       const frameIndex = clamp(Math.floor(numberOr(frameIndexRaw, 0)), 0, layout.frameCount - 1);
       const cropX = layout.horizontal ? frameIndex * layout.frameWidth : 0;
       const cropY = layout.horizontal ? 0 : frameIndex * layout.frameHeight;
       const frameOffset = frameOffsets[frameIndex] || frameOffsets[String(frameIndex)] || {};
       const localX = ((layout.sourceWidth / 2) - cropX - (layout.frameWidth / 2)) * scaleX;
       const localY = ((layout.sourceHeight / 2) - cropY - (layout.frameHeight / 2)) * scaleY;
+      const travel=flightOffset(elapsedMs);
       return {
         cropX,
         cropY,
-        x: position.x + screenX*((localX * Math.cos(angleRadians)) - (localY * Math.sin(angleRadians))) + numberOr(frameOffset.x, 0),
-        y: position.y + screenY*((localX * Math.sin(angleRadians)) + (localY * Math.cos(angleRadians))) + numberOr(frameOffset.y, 0)
+        x: position.x + screenX*((localX * Math.cos(angleRadians)) - (localY * Math.sin(angleRadians))) + numberOr(frameOffset.x, 0)+travel.x,
+        y: position.y + screenY*((localX * Math.sin(angleRadians)) + (localY * Math.cos(angleRadians))) + numberOr(frameOffset.y, 0)+travel.y
       };
     };
 
@@ -506,7 +519,7 @@ export class PhaserEffectPlayer {
       }
       if (texture.width !== layout.frameWidth || texture.height !== layout.frameHeight) texture.setSize(layout.frameWidth, layout.frameHeight);
       const context = texture.context;
-      const placement = resolvePlacement(frameIndex);
+      const placement = resolvePlacement(frameIndex,elapsedMs);
       const horizontal = gradientDirection === "left" || gradientDirection === "right";
       const multiplySource=request.grayscaleBase===true || !gradientEnabled;
       const gradient = context.createLinearGradient(0, 0, horizontal ? layout.frameWidth : 0, horizontal ? 0 : layout.frameHeight);
@@ -531,19 +544,22 @@ export class PhaserEffectPlayer {
       texture.refresh();
       image.setTexture(key).setCrop(0, 0, layout.frameWidth, layout.frameHeight).clearTint();
       const frameOffset = frameOffsets[frameIndex] || frameOffsets[String(frameIndex)] || {};
-      placeImage(image,position.x + numberOr(frameOffset.x, 0), position.y + numberOr(frameOffset.y, 0));
+      const travel=flightOffset(elapsedMs);
+      placeImage(image,position.x+numberOr(frameOffset.x,0)+travel.x,position.y+numberOr(frameOffset.y,0)+travel.y);
     };
 
     const applyFrame = (image, frameIndex, elapsedMs = nowMs() - playbackStartedAt) => {
       if (!image?.scene || !image.frame?.data) return;
-      const placement = resolvePlacement(frameIndex);
+      const placement = resolvePlacement(frameIndex,elapsedMs);
       image.setCrop(placement.cropX, placement.cropY, layout.frameWidth, layout.frameHeight);
       placeImage(image,placement.x,placement.y);
       applyColor(image, frameIndex, elapsedMs);
       if (image === this.effectImage) {
         const offset = frameOffsets[frameIndex] || frameOffsets[String(frameIndex)] || {};
-        request.onFrame?.({ x:position.x + numberOr(offset.x, 0), y:position.y + numberOr(offset.y, 0),
-          width:layout.frameWidth * Math.abs(scaleX), height:layout.frameHeight * Math.abs(scaleY), flipX:step.flipX===true, flipY:step.flipY===true, angleDeg:angle, screenScaleX:screenX, screenScaleY:screenY, anchorX:impactBounds.anchorX + numberOr(offset.x,0), anchorY:impactBounds.anchorY + numberOr(offset.y,0), frameIndex });
+        const travel=flightOffset(elapsedMs);
+        if(flight)this.maskImage?.setPosition(position.x+travel.x,position.y+travel.y);
+        request.onFrame?.({ x:position.x+numberOr(offset.x,0)+travel.x, y:position.y+numberOr(offset.y,0)+travel.y,
+          width:layout.frameWidth * Math.abs(scaleX), height:layout.frameHeight * Math.abs(scaleY), flipX:step.flipX===true, flipY:step.flipY===true, angleDeg:angle, screenScaleX:screenX, screenScaleY:screenY, anchorX:impactBounds.anchorX+numberOr(offset.x,0)+travel.x, anchorY:impactBounds.anchorY+numberOr(offset.y,0)+travel.y, frameIndex });
       }
     };
 
@@ -599,7 +615,6 @@ export class PhaserEffectPlayer {
     applyFrame(this.effectImage, currentFrameIndex, 0);
     applyFrame(this.previousImage, range.start, 0);
     if (request.staticFrame) return true;
-    const duration = Math.max(16, Math.floor(numberOr(request.totalDurationMs, this.options.totalDurationMs)));
 
     if (gradientEnabled && gradientMotionMode !== "fixed" && gradientSpeed > 0) {
       const refreshMs = Math.max(16, Math.floor(numberOr(this.options.gradientRefreshMs, 50)));
@@ -620,7 +635,7 @@ export class PhaserEffectPlayer {
       };
       this.finishActivePlayback = finish;
 
-      if (range.count <= 1 && request.loop!==true) {
+      if (range.count <= 1 && request.loop!==true && !flight) {
         this.hideTimer = setTimeout(() => {
           if (requestId === this.requestId) this.clearActiveObjects();
           finish();
@@ -636,17 +651,20 @@ export class PhaserEffectPlayer {
           finish();
           return;
         }
-        currentFrameIndex += 1;
+        const elapsed=nowMs()-playbackStartedAt;
+        const elapsedMs=flight&&request.loop===true?elapsed%duration:elapsed;
+        if(flight)currentFrameIndex=elapsedMs>=duration?range.end+1:
+          Math.min(range.end,range.start+Math.floor(elapsedMs/frameInterval));
+        else currentFrameIndex += 1;
         if(currentFrameIndex>range.end&&request.loop===true)currentFrameIndex=range.start;
         if (currentFrameIndex > range.end) {
           this.clearActiveObjects();
           finish();
           return;
         }
-        const elapsedMs = nowMs() - playbackStartedAt;
         applyFrame(this.effectImage, currentFrameIndex, elapsedMs);
         applyFrame(this.previousImage, Math.max(range.start, currentFrameIndex - 1), elapsedMs);
-      }, frameInterval);
+      }, flight?16:frameInterval);
     });
     return true;
   }

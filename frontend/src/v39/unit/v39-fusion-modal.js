@@ -1,7 +1,7 @@
 import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 import {getV39FusionRecipes,getV39FusionSkills,inspectV39MonsterFusion,inspectV39FusionMaterial,executeV39MonsterFusion,isV39FusionTerritoryScope,resolveV39FusionMaterialRadius,getV39FusionMaterials} from '../../lib/v39-monster-fusion.js';
-import {getV39AvailableGachaFusionRecipes,getV39AvailableGachaMutationTargets,getV39FusionMainClassFailure,matchV39FusionMaterialRequirement,matchV39SharedFusionClasses,matchesV39FusionRecipeSlot,V39_GACHA_EXP_FUSION_ID,V39_GACHA_MUTATION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
+import {getV39AvailableGachaFusionRecipes,getV39AvailableGachaMutationTargets,getV39FusionMainClassFailure,getV39GachaFusionRecipeList,matchV39FusionMaterialRequirement,matchV39SharedFusionClasses,matchesV39FusionRecipeSlot,V39_GACHA_EXP_FUSION_ID,V39_GACHA_MUTATION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
 import {getV39EvolutionFusionOutcomes,hasV39DiscoveredFusion,v39FusionResultKey,V39_EVOLUTION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
 import {collectV39FusionClassLevels} from '../../lib/v39-monster-fusion-growth.js';
 import {getV39NewSkillNames} from '../../lib/v39-unit-experience.js';
@@ -195,9 +195,9 @@ function renderRecipePicker(host,state,recipes,check){
     const hidden=unknownResult(check,v39FusionResultKey(recipe.合成結果));
     return {
       id:recipe.id, label:hidden?'？？？':recipe.合成結果, preview:portrait(recipeOutline(recipe),hidden),
-      readOnly:!!recipe.levelFailure,
+      readOnly:!!(recipe.levelFailure||recipe.materialFailure),
       notes:[requirements||'素材未設定',session.source&&!testMaterials
-        ?recipe.levelFailure||'合成可能':recipeReadiness(state,recipe,materials)+(testOnly?' / テスト限定':'')]
+        ?recipe.materialFailure||recipe.levelFailure||'合成可能':recipeReadiness(state,recipe,materials)+(testOnly?' / テスト限定':'')]
     };
   });
   if(session.source){
@@ -327,7 +327,7 @@ function render(){
     else if(session.viewingAdditionalRecipes)renderAdditionalRecipes(host,state,check);
     else if(session.mutationMainId)renderMutationOutcomePicker(host,state);
     else renderRecipePicker(host,state,session.source&&!session.source.testMaterials
-      ?getV39AvailableGachaFusionRecipes(state,session.playerId,undefined,{includeLevelBlocked:true}):recipes,check);
+      ?getV39GachaFusionRecipeList(state,session.playerId,session.source.getKnownRecipes?.()):recipes,check);
     return;
   }
   const expFusion=usingExpFusion();

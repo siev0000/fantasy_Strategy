@@ -69,12 +69,13 @@ export function formatV39SkillTriggerLog(log){
   if(log.kind==='dispel')return '強化解除：−'+log.amount+'T';
   if(log.kind==='stagger')return '怯み：AP -'+log.amount;
   if(log.kind==='periodic-damage'||log.kind==='bleeding-damage'){
-    const entries=log.entries||[];
-    const breakdown=entries.length>1||entries.some(entry=>entry.damage!==log.damage)
-      ? `（${entries.map(entry=>entry.kind+Number(entry.damage.toFixed(4))).join('＋')}）`:'';
+    const entries=(log.entries||[]).map(entry=>({...entry,damage:Math.round(entry.damage)}));
+    const approximate=entries.reduce((sum,entry)=>sum+entry.damage,0)!==log.damage;
+    const breakdown=entries.length>1||entries.length===1&&approximate
+      ? `（${approximate?'内訳の目安 ':''}${entries.map(entry=>entry.kind+entry.damage).join('＋')}）`:'';
     return `${log.status||'出血'}：${log.damage}ダメージ${breakdown}`;
   }
-  if(log.kind==='periodic-state')return log.status+'：+'+log.amount;
+  if(log.kind==='periodic-state')return log.status+'：+'+Math.round(log.amount);
   if(log.kind==='ability-damage')return (log.poison?'毒':log.curse?'呪い':'能力ダメージ')+'：'+log.ability+' -'+log.amount;
   if(log.kind==='bleeding')return '出血：+'+log.amount;
   if(log.damage!==undefined)return log.skill+'：反撃威力'+log.power+' / '+log.damage+'ダメージ（'+log.event+'）';

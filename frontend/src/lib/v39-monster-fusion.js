@@ -19,7 +19,7 @@ import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
 import {applyV39GachaEquipment,resolveV39GachaEquipment} from './v39-gacha-equipment.js';
 import {getV39GachaDisallowedJobs} from './v39-gacha-job-rules.js';
 import {gachaAdaptiveSlimeRecipe,gachaClassReplacementRecipes,getV39GachaBaseClassOutcomes,getV39GachaDedicatedRecipes,getV39SlimeEvolutionOutcomes,hasV39GachaFusionReplacement} from './v39-gacha-fusion-recipes.js';
-import {findV39FusionMaterialAssignment,getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
+import {findV39FusionMaterialAssignment,findV39PartialFusionMaterialAssignment,getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
 
 export const V39_GACHA_EXP_FUSION_ID = 'gacha-exp-fusion';
 export const V39_GACHA_MUTATION_FUSION_ID = 'gacha-mutation-fusion';
@@ -72,6 +72,25 @@ function sharedClassRequirements(requirements){
 function recipeSlots(recipe){
   if(recipe.sharedClasses?.length)return [recipe.requirements[0].name,'派生クラス'];
   return recipe.requirements.filter(Boolean).flatMap(row=>Array(Math.min(13,row.count)).fill(row.name));
+}
+
+export function matchesV39EncounterFusionMaterials(recipe,roster,enemies){
+  if(recipe.requirements.some(row=>!row))return false;
+  const slots=recipeSlots(recipe);
+  if(slots.length<2||slots.length>roster.length+enemies.length)return false;
+  const matches=units=>slots.map((name,index)=>units.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,index,name)));
+  const owned=matches(roster),opponents=matches(enemies);
+  if(recipe.sharedClasses?.length){
+    const matchesPair=(mains,subs)=>mains.some(main=>subs.some(sub=>main.id!==sub.id
+      &&matchV39SharedFusionClasses(recipe,[main,sub]).every(Boolean)));
+    return matchesPair(owned[0],opponents[1])||matchesPair(opponents[0],owned[1]);
+  }
+  const combined=slots.map((_,index)=>[...owned[index],...opponents[index]]);
+  if(combined.some(candidates=>!candidates.length))return false;
+  // Reserve a slot for each side, then let the standard matcher fill distinct material IDs.
+  return owned.some((candidates,allySlot)=>candidates.length&&opponents.some((opponentCandidates,enemySlot)=>
+    enemySlot!==allySlot&&opponentCandidates.length&&findV39FusionMaterialAssignment(combined.map((all,index)=>
+      index===allySlot?candidates:index===enemySlot?opponentCandidates:all))));
 }
 
 const split=value=>String(value||'').split(/[,、\n]/).map(s=>s.trim()).filter(Boolean);
@@ -405,6 +424,42 @@ export function getV39AvailableGachaFusionRecipes(state,playerId,roster,{include
     if(canFill(0))return [recipe];
     return includeLevelBlocked&&levelFailure?[{...recipe,levelFailure}]:[];
   });
+}
+
+export function getV39GachaFusionRecipeList(state,playerId,knownRecipes=[]){
+  const available=getV39AvailableGachaFusionRecipes(state,playerId,undefined,{includeLevelBlocked:true});
+  if(!knownRecipes.length)return available;
+  const listed=new Set(available.map(recipe=>recipe.id));
+  const owned=new Set(knownRecipes);
+  const roster=state.players.find(player=>player.id===playerId)?.factionState?.units??[];
+  const materials=roster.filter(unit=>!inspectV39FusionMaterial(state,playerId,undefined,unit,defaults,'prebattle').length);
+  const known=getV39FusionRecipes(state).filter(recipe=>owned.has(recipe.合成結果)&&!listed.has(recipe.id));
+  return [...available,...known.map(recipe=>({...recipe,materialFailure:describeGachaMissingMaterials(recipe,materials)}))];
+}
+
+function describeGachaMissingMaterials(recipe,units){
+  if(recipe.requirements.some(row=>!row))return '素材条件を確認';
+  const slots=recipeSlots(recipe);
+  const candidates=slots.map((name,index)=>units.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,index,name)));
+  if(recipe.sharedClasses?.length){
+    const [mains,subs]=candidates;
+    if(!mains.length)return `不足：メイン ${slots[0]} ×1`;
+    let missing=null;
+    for(const main of mains)for(const sub of subs){
+      if(main.id===sub.id)continue;
+      const shared=matchV39SharedFusionClasses(recipe,[main,sub]);
+      const need=recipe.sharedClasses.filter((_,index)=>!shared[index]);
+      if(!missing||need.length<missing.length)missing=need;
+    }
+    if(!missing)return '不足：サブ ×1';
+    if(missing.length)return `不足：${missing.join('、')}`;
+  }else{
+    const assignment=findV39PartialFusionMaterialAssignment(candidates);
+    const missing=new Map();
+    slots.forEach((name,index)=>{if(!assignment[index])missing.set(name,(missing.get(name)??0)+1);});
+    if(missing.size)return '不足：'+[...missing].map(([name,count])=>`${name} ×${count}`).join('、');
+  }
+  return '素材は所持済み。合成条件を確認';
 }
 
 function matchesGachaClassReplacementMaterial(unit,requirement){

@@ -26,7 +26,7 @@ export function getV39FusionLevelFailure(requirement,materials=[]){
   return highestLevel?`${required}（選択済みの最高Lv${highestLevel}）`:required;
 }
 
-function assignDistinctMaterials(candidates){
+export function findV39PartialFusionMaterialAssignment(candidates){
   const assignments=new Map();
   function assign(index,seen){
     for(const unit of candidates[index]){
@@ -40,22 +40,23 @@ function assignDistinctMaterials(candidates){
     }
     return false;
   }
-  if(!candidates.every((_,index)=>assign(index,new Set())))return null;
-  const materials=[];
+  candidates.forEach((_,index)=>assign(index,new Set()));
+  const materials=Array(candidates.length).fill(null);
   for(const {index,unit} of assignments.values())materials[index]=unit;
   return materials;
 }
 
 export function findV39FusionMaterialAssignment(candidates,requirement={}){
   if(requirement.issue)return null;
-  const materials=assignDistinctMaterials(candidates);
-  if(!materials||!getV39FusionLevelFailure(requirement,materials))return materials;
+  const materials=findV39PartialFusionMaterialAssignment(candidates);
+  if(!materials.every(Boolean))return null;
+  if(!getV39FusionLevelFailure(requirement,materials))return materials;
   // Any one slot can supply the required level, provided all other slots can still be filled.
   for(const [index,units] of candidates.entries()){
     const qualified=units.filter(unit=>!getV39FusionLevelFailure(requirement,[unit]));
     if(!qualified.length)continue;
-    const match=assignDistinctMaterials(candidates.map((slot,i)=>i===index?qualified:slot));
-    if(match)return match;
+    const match=findV39PartialFusionMaterialAssignment(candidates.map((slot,i)=>i===index?qualified:slot));
+    if(match.every(Boolean))return match;
   }
   return null;
 }

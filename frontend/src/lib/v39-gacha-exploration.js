@@ -1,8 +1,9 @@
 import config from "../../../config/v39-gacha-exploration.json";
 import {settleV39BattleSplits} from "./v39-slime-split.js";
-import {getGameDataRows,equipmentData} from "./game-data-registry.js";
+import {getGameDataRows} from "./game-data-registry.js";
+import {getV39FusionRecipes,matchesV39EncounterFusionMaterials} from "./v39-monster-fusion.js";
 import {countV39GachaDefeats,drawV39GachaUnits} from "./v39-gacha-rules.js";
-import {createV39EquipmentEntry,normalizeV39EquipmentInventory} from "./v39-equipment-rules.js";
+import {normalizeV39EquipmentInventory} from "./v39-equipment-rules.js";
 import {parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {resolveV39UnitExpDisplay,resolveV39UnitTotalExpForLevel} from "./v39-unit-experience.js";
 import {getV39EnemySpawnDefinitions,createV39EventEnemy} from "../v39/ai/v39-enemy-spawn.js";
@@ -179,14 +180,20 @@ export function getV39GachaExplorationRecipes() {
   return getGameDataRows("モンスター合成").filter(row=>row.状態==="確定"&&row.合成結果&&row.素材);
 }
 
-export function rollV39GachaExplorationLoot(encounter,knownRecipes,random=Math.random) {
-  const {depth,threat}=encounter;
+export function rollV39GachaExplorationLoot(encounter,knownRecipes,random=Math.random,roster=[]) {
+  const {depth,threat,enemies=[]}=encounter;
   const recipes=getV39GachaExplorationRecipes().filter(row=>!knownRecipes.includes(row.合成結果));
-  const recipe=recipes.length&&random()<[.1,.3,1][threat]?pick(recipes,random).合成結果:null;
-  const equipment=random()<[.2,.5,1][threat]
-    ?equipmentData.map(row=>createV39EquipmentEntry(row)).filter(Boolean):[];
-  const item=pick(equipment,random);
-  return {tickets:1+Math.floor(depth/2)+threat,recipes:recipe?[recipe]:[],items:item?[item]:[]};
+  let recipe=null;
+  if(random()<[.1,.3,1][threat]){
+    const known=new Set(knownRecipes);
+    const preferred=roster.length&&enemies.length
+      ?getV39FusionRecipes({gachaPreparation:true}).filter(row=>!known.has(row.合成結果)
+        &&matchesV39EncounterFusionMaterials(row,roster,enemies)).map(row=>row.合成結果)
+      :[];
+    const candidates=[...new Set(preferred.length?preferred:recipes.map(row=>row.合成結果))];
+    if(candidates.length)recipe=pick(candidates,random);
+  }
+  return {tickets:1+Math.floor(depth/2)+threat,recipes:recipe?[recipe]:[],items:[]};
 }
 
 export function mergeV39GachaExplorationLoot(a,b) {
@@ -234,7 +241,7 @@ export function settleV39GachaExplorationBattle(progress,units,battleUnits,rando
     return {won,units:penalized,lostExp};
   }
   const known=[...progress.recipes,...(expedition.loot?.recipes??[])];
-  expedition.loot=mergeV39GachaExplorationLoot(expedition.loot,rollV39GachaExplorationLoot(encounter,known,random));
+  expedition.loot=mergeV39GachaExplorationLoot(expedition.loot,rollV39GachaExplorationLoot(encounter,known,random,next));
   if(encounter.shrineId)progress.shrines=[...new Set([...progress.shrines,encounter.shrineId])];
   else if(encounter.final)progress.cleared=true;
   else progress.clearedDepths[encounter.region]=Math.max(progress.clearedDepths[encounter.region]??0,encounter.depth);

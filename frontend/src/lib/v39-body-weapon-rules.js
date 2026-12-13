@@ -28,12 +28,15 @@ function bodyWeaponLevel(unit,method) {
   return Number((unit?.bodyWeaponLevels || unit?.derivedCharacter?.bodyWeaponLevels)?.[method]) || 0;
 }
 
-function attackBodyPart(row) {
-  const method = String(row?.攻撃手段 ?? "").trim();
+function offensiveMethod(row) {
   if (String(row?.行動 ?? "").trim().toUpperCase() !== "A"
-    || ["素手", "蹴り"].includes(method)
     || ["自身", "自分", "味方"].includes(String(row?.対象 ?? "").trim())) return "";
-  return bodyWeaponsByName.has(method) ? method : "";
+  return String(row?.攻撃手段 ?? "").trim();
+}
+
+function attackBodyPart(row) {
+  const method = offensiveMethod(row);
+  return !["素手", "蹴り"].includes(method) && bodyWeaponsByName.has(method) ? method : "";
 }
 
 export function resolveV39BodyAttackBaseAp(row) {
@@ -41,14 +44,18 @@ export function resolveV39BodyAttackBaseAp(row) {
   return Math.max(0, Math.floor(Number(equipment?.攻撃AP) || 0));
 }
 
+function bodyAttackCooldownPart(row) {
+  return offensiveMethod(row) === "素手" ? "爪" : attackBodyPart(row);
+}
+
 export function resolveV39AttackCooldownDeadline(cooldowns,row) {
-  const part = attackBodyPart(row);
+  const part = bodyAttackCooldownPart(row);
   return Math.max(Number(cooldowns?.[String(row?.名前 ?? "").trim()]) || 0,
     part ? Number(cooldowns?.[`肉体:${part}`]) || 0 : 0);
 }
 
 export function bodyAttackTurnCooldown(row, turn) {
-  const part = attackBodyPart(row);
+  const part = bodyAttackCooldownPart(row);
   return part ? {[`肉体:${part}`]:turn+1} : {};
 }
 
