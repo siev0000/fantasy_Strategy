@@ -51,19 +51,55 @@ try {
         $python = Get-Command python.exe -CommandType Application | Select-Object -First 1
         $pythonArgs = @()
     }
+    # CS is exported by its dedicated converter; do not pass it to the general converter.
+    $hasCS = $sheetNames -contains 'CS'
+    $normalSheets = @($sheetNames | Where-Object { $_ -ine 'CS' })
     $converterArgs = @('scripts/game_data_converter.py', '--input', $inputFile.FullName)
-    foreach ($name in $sheetNames) { $converterArgs += @('--sheet', $name) }
+    foreach ($name in $normalSheets) { $converterArgs += @('--sheet', $name) }
 
     Write-Host "入力 $($inputFile.FullName)"
     Write-Host "対象 $($sheetNames -join '、')"
     $previewReport = Join-Path ([IO.Path]::GetTempPath()) ("fantasy-strategy-data-check-" + [Guid]::NewGuid() + ".json")
-    & $python.Source @pythonArgs @converterArgs --dry-run --report $previewReport
-    $validationExit = $LASTEXITCODE
-    if ($validationExit -ne 0) { exit $validationExit }
+    if ($normalSheets.Count -gt 0) {
+        & $python.Source @pythonArgs @converterArgs --dry-run --report $previewReport
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+
+    if ($hasCS) {
+        $csStage = Join-Path ([IO.Path]::GetTempPath()) ("fantasy-strategy-cs-" + [Guid]::NewGuid())
+        $csPreview = Join-Path $csStage 'preview/スキル一覧.json'
+        $csPublish = Join-Path $csStage 'publish/スキル一覧.json'
+        & $python.Source @pythonArgs 'scripts/cs_skill_json_converter.py' $inputFile.FullName -o $csPreview --design-preview
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
     if ($ValidateOnly -or (Read-Host '検証結果を確認し、ゲーム用JSONを更新する場合は Y') -ine 'Y') { exit 0 }
 
-    & $python.Source @pythonArgs @converterArgs
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if ($hasCS) {
+        & $python.Source @pythonArgs 'scripts/cs_skill_json_converter.py' $inputFile.FullName -o $csPublish --publish-design
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $csFiles = @('スキル一覧.json', 'ゴーレム追加スキル.json')
+        foreach ($name in $csFiles) {
+            $preview = Join-Path (Split-Path -Parent $csPreview) $name
+            $published = Join-Path (Split-Path -Parent $csPublish) $name
+            # Missing golem output in a fresh staging directory means no golem rows.
+            if ($name -eq 'ゴーレム追加スキル.json') {
+                if (-not (Test-Path -LiteralPath $preview)) { [IO.File]::WriteAllText($preview, "[]`n", [Text.UTF8Encoding]::new($false)) }
+                if (-not (Test-Path -LiteralPath $published)) { [IO.File]::WriteAllText($published, "[]`n", [Text.UTF8Encoding]::new($false)) }
+            }
+            if ((Get-FileHash -LiteralPath $preview).Hash -ne (Get-FileHash -LiteralPath $published).Hash) {
+                throw "CS検証時と本番変換時の出力が一致しません: $name"
+            }
+        }
+    }
+    if ($normalSheets.Count -gt 0) {
+        & $python.Source @pythonArgs @converterArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+    if ($hasCS) {
+        foreach ($name in $csFiles) {
+            Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $csPublish) $name) -Destination 'data/source/export/json' -Force
+        }
+    }
     git --no-pager diff --stat -- data/source/export/json
     exit 0
 } catch {
