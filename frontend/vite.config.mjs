@@ -2,6 +2,28 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { visualizer } from "rollup-plugin-visualizer";
 import { resolve } from "node:path";
+import { generateV39UpdateHistory } from "../scripts/generate-v39-update-history.mjs";
+
+// Generate before import resolution, and keep the generated JSON current in watch/dev modes.
+function v39UpdateHistoryPlugin() {
+  const source = resolve("docs/ALL_TASKS_UNIFIED.md");
+  const output = resolve("config/v39-update-history.json");
+  const generate = () => generateV39UpdateHistory({source, output});
+  generate();
+  return {
+    name: "v39-update-history",
+    buildStart() {
+      this.addWatchFile(source);
+      generate();
+    },
+    configureServer(server) {
+      server.watcher.add(source);
+    },
+    handleHotUpdate({file}) {
+      if (resolve(file) === source) generate();
+    }
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const isTestOnMode = mode === "teston" || process.env.TEST_ON === "1";
@@ -13,7 +35,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __V39_TEST_ON__: JSON.stringify(isTestOnMode)
     },
-    plugins: [vue()],
+    plugins: [v39UpdateHistoryPlugin(), vue()],
     server: {
       host: true,
       port: 5173,

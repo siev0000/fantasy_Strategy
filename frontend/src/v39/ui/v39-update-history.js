@@ -17,7 +17,7 @@ export function openV39UpdateHistory(trigger) {
   dialog.innerHTML = renderV39CompactHeader({
     title:"更新情報", titleId:DIALOG_ID+"-title",
     trailing:'<button type="button" data-v39-history-close aria-label="閉じる" title="閉じる" autofocus>×</button>'
-  }) + '<div class="v39-update-history-scroll" tabindex="0" role="region" aria-label="更新履歴"><p class="v39-update-history-note">開発版の更新履歴（掲載は2026年12月11日以降の主な変更）</p></div>';
+  }) + '<div class="v39-update-history-scroll" tabindex="0" role="region" aria-label="更新履歴"><p class="v39-update-history-note">開発版の主な更新履歴（実装日）</p></div>';
   const body = dialog.querySelector(".v39-update-history-scroll");
   const groups = groupV39UpdateHistory(history);
   if (!groups.length) {
