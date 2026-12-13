@@ -12,6 +12,7 @@ import {isV39InvalidDataToken, V39_BASE_CLASS_NAMES} from "../../lib/v39-class-r
 import {resolveV39NamedUnitArtwork} from "../../lib/v39-named-unit-artwork.js";
 import {resolveV39SummonCatalogComposition} from "../../lib/v39-summon-rules.js";
 import {parseV39EnemyClassColumn} from "../../lib/v39-enemy-class-composition.js";
+import {createV39TitleDialog, showV39TitleDialog} from "./v39-title-dialog.js";
 import "./v39-monster-catalog.css";
 
 const sourceLabels = {fusion:"合成", summon:"召喚"};
@@ -156,10 +157,8 @@ function portrait(entry) {
 }
 
 export function openV39MonsterCatalog() {
-  if (document.getElementById("v39-monster-catalog")) return;
-  const dialog = document.createElement("dialog");
-  dialog.id = "v39-monster-catalog";
-  dialog.setAttribute("aria-labelledby", "v39-monster-catalog-title");
+  const dialog = createV39TitleDialog("v39-monster-catalog", "v39-monster-catalog-title");
+  if (!dialog) return;
   dialog.innerHTML = `
     <header><h2 id="v39-monster-catalog-title">モンスター図鑑</h2><button type="button" data-catalog-close autofocus>タイトルに戻る</button></header>
     <div class="v39-catalog-controls">
@@ -223,9 +222,6 @@ export function openV39MonsterCatalog() {
   search.addEventListener("input", resetPage);
   previous.addEventListener("click", () => { page--; render(); });
   next.addEventListener("click", () => { page++; render(); });
-  dialog.querySelector("[data-catalog-close]").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => dialog.remove(), {once:true});
   render();
-  document.body.append(dialog);
-  dialog.showModal();
+  showV39TitleDialog(dialog, dialog.querySelector("[data-catalog-close]"));
 }

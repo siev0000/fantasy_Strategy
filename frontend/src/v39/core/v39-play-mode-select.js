@@ -3,6 +3,8 @@ import "./v39-cave-test.js";
 import {openV39EnchantmentColorSettings} from "../unit/v39-enchantment-color-settings.js";
 import {openV39AudioSettings} from "../ui/v39-audio-settings.js";
 import {openV39GachaScreen} from "../ui/v39-gacha-screen.js";
+import {renderV39CompactHeader} from "../ui/v39-screen-layout.js";
+import {openV39UpdateHistory, closeV39UpdateHistory} from "../ui/v39-update-history.js";
 const PLAY_MODE_OPTIONS = Object.freeze({
   "single-normal":{ label:"通常プレイ", description:"テストデータを使わず、新規ゲームとして開始します。" },
   "single-test":{ label:"テストプレイ", description:"通常プレイと同じ流れ・ルールで開始し、テストデータとテスト操作を追加します。" },
@@ -24,7 +26,9 @@ function createStyles() {
 #v39-play-mode-select{position:fixed;inset:0;z-index:10140;display:none;place-items:center;padding:14px;background:rgba(1,5,8,.84);backdrop-filter:blur(3px)}
 #v39-play-mode-select.open{display:grid}
 .v39-play-mode-dialog{width:min(560px,100%);height:min(640px,calc(100dvh - 28px));overflow:auto;scrollbar-gutter:stable;padding:16px;border:1px solid #4b666d;border-radius:10px;background:linear-gradient(180deg,#142126,#0a1216);box-shadow:0 20px 56px rgba(0,0,0,.6);color:#e8efec}
-.v39-play-mode-dialog h2{margin:0 0 10px;font-size:var(--font-heading)}
+.v39-play-mode-dialog>.v39-compact-header{padding:0;gap:6px}
+.v39-play-mode-dialog [data-v39-update-history-open]{flex:0 0 auto;min-height:32px;padding:3px 8px;white-space:nowrap;font-size:var(--font-body);border-color:#4c6971;background:#13262c}
+.v39-play-mode-dialog [data-v39-update-history-open]:focus-visible{outline:2px solid #76cad7;outline-offset:1px}
 .v39-play-mode-group{margin-top:6px;border:1px solid #47616a;border-radius:7px;background:#102127}
 .v39-play-mode-group>summary{padding:8px 10px;cursor:pointer;font-weight:700;color:#d8f2f5}
 .v39-play-mode-group[open]>summary{border-bottom:1px solid #47616a}
@@ -64,7 +68,7 @@ function createModal() {
   modal.setAttribute("aria-hidden", "true");
   modal.innerHTML = `
     <section class="v39-play-mode-dialog" role="dialog" aria-modal="true" aria-labelledby="v39-play-mode-title">
-      <h2 id="v39-play-mode-title">プレイ形式を選択</h2>
+      ${renderV39CompactHeader({title:"プレイ形式を選択",titleId:"v39-play-mode-title",titleAttributes:'title="プレイ形式を選択"',trailing:'<button type="button" data-v39-update-history-open aria-haspopup="dialog">更新情報</button>'})}
       <details class="v39-play-mode-group" data-v39-title-group="play" open>
         <summary>ゲーム開始</summary>
         <div class="v39-play-mode-options">
@@ -107,6 +111,9 @@ function createModal() {
         <output class="v39-play-mode-reference-status" data-v39-equipment-icon-reference-status role="status"></output>
       </details>
     </section>`;
+  modal.querySelector("[data-v39-update-history-open]").addEventListener("click", event => {
+    if (!loadingSave && !loadingFixedMap && modal.classList.contains("open")) openV39UpdateHistory(event.currentTarget);
+  });
   restoreTitleGroups(modal);
   document.body.appendChild(modal);
   const saveInput = modal.querySelector("#v39-start-save-file");
@@ -293,6 +300,7 @@ function openPlayModeSelection() {
 }
 
 function closePlayModeSelection() {
+  closeV39UpdateHistory();
   const wasOpen = modal?.classList.contains("open");
   modal?.classList.remove("open");
   modal?.setAttribute("aria-hidden", "true");

@@ -74,6 +74,7 @@
     "check:test-tools-scroll": "node scripts/check-v39-test-tools-scroll.mjs",
     "check:room-lobby": "node scripts/check-v39-room-lobby.mjs",
     "check:play-mode-select": "node scripts/check-v39-play-mode-select.mjs",
+    "check:update-history": "node scripts/check-v39-update-history.mjs",
     "check:multiplayer-start-flow": "node scripts/check-v39-multiplayer-start-flow.mjs",
     "check:character-modal": "node scripts/check-v39-character-modal.mjs",
     "check:production-ui": "node scripts/check-v39-production-ui.mjs",

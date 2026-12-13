@@ -9,6 +9,8 @@ For UI work, read `docs/rules/ui/GAME_UI_LAYOUT_RULES.md` first. Reuse shared co
 
 **UI consistency is required for every UI task, including small fixes.** Before editing, identify the equivalent existing view and trace its renderer and styles. Use the user's reference view when provided. Reuse the same component, labels, order, formatting, icons, and states for the same or equivalent information. Pass screen-specific actions and permissions as options. Do not create a separate look-alike or override shared presentation locally. If a different presentation is necessary, explain why and obtain approval first. Before completion, check the affected call sites and CSS and report the shared component and any approved differences. See the common UI principles in `docs/rules/ui/GAME_UI_LAYOUT_RULES.md`.
 
+For player-facing changes (features, rules, UI, balance, bug fixes), append a concise Japanese entry to `config/v39-update-history.json` in the same implementation change. Use the implementation date (YYYY-MM-DD), one of 機能追加 / 仕様変更 / UI改善 / バランス調整 / 不具合修正, and a player-facing description; do not list unimplemented plans, internal-only refactors, or unverified deployment dates. Run `npm run check:update-history`. This file is independent of spreadsheet-managed game data.
+
 The user verifies screen appearance and on-screen interactions. Skip browser UI checks, screenshot capture or review, and device-width checks unless the user explicitly requests them. Use relevant builds, lint checks, and non-UI tests for implementation verification.
 
 For new combat-effect test skills, add the test actions to the existing スキル動作確認 units through `config/v39-skill-trigger-test.json` by default.

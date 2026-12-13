@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {groupV39UpdateHistory,V39_UPDATE_CATEGORIES} from "../frontend/src/v39/ui/v39-update-history-data.mjs";
+const history = JSON.parse(readFileSync(new URL("../config/v39-update-history.json",import.meta.url),"utf8"));
+const first = {date:"2026-12-11",category:"UI改善",description:"先"};
+const second = {...first,description:"後"};
+const newest = {...first,date:"2026-12-14"};
+const input = [first,newest,second,{...first,date:"2026-02-30"},{...first,category:"不明"},{...first,description:" "},null];
+assert.deepEqual(groupV39UpdateHistory(input),[{date:newest.date,entries:[newest]},{date:first.date,entries:[first,second]}]);
+assert.deepEqual(groupV39UpdateHistory([]),[]);
+assert.deepEqual(groupV39UpdateHistory(null),[]);
+assert.equal(input[0],first);
+assert.equal(groupV39UpdateHistory(history).flatMap(group=>group.entries).length,history.length);
+assert.equal(new Set(history.map(row=>JSON.stringify(row))).size,history.length);
+assert.equal(V39_UPDATE_CATEGORIES.length,5);
+console.log("update history: OK");
