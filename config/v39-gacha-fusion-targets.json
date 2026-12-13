@@ -699,6 +699,43 @@
       ]
     },
     {
+      "id": "undead-revenant",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "レヴナント"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ゾンビ"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "any": [
+              {
+                "type": "aptitude",
+                "name": "FLESH"
+              },
+              {
+                "type": "aptitude",
+                "name": "REGEN"
+              }
+            ]
+          }
+        }
+      ],
+      "pending": [
+        "メインのゾンビのクラスLv10を必須とし、既存Tier2条件・クラス継承・結果Lv配分・素材消費に接続して検証する。サブの追加Lv制限なし。"
+      ]
+    },
+    {
       "id": "undead-banshee",
       "status": "confirmed",
       "result": {
