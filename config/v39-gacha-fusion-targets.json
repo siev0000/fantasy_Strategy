@@ -3,8 +3,17 @@
   "status": "partially-integrated",
   "scope": "gacha-only",
   "normalSlimeEvolutionRecipeIds": [
-    "slime-poison", "slime-lava", "slime-crystal", "slime-ice", "slime-morph", "slime-grey",
-    "slime-thunder", "slime-metal", "slime-luminous", "slime-blood", "slime-emotion"
+    "slime-poison",
+    "slime-lava",
+    "slime-crystal",
+    "slime-ice",
+    "slime-morph",
+    "slime-grey",
+    "slime-thunder",
+    "slime-metal",
+    "slime-luminous",
+    "slime-blood",
+    "slime-emotion"
   ],
   "aptitudeMaster": "v39-gacha-fusion-aptitudes.json",
   "legacyRecipeMaster": "v39-gacha-fusion-recipes.json",
@@ -699,6 +708,370 @@
       ]
     },
     {
+      "id": "undead-wight",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "ワイト"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ゾンビ"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "CURSE"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "demon-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークデーモン"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デーモン"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デーモン"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-flame",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "フレイムデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "FIRE"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-frost",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "フロストデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "ICE"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-electro",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "エレクトロデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "THUNDER"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-blood",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "ブラッドデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "BLOOD"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "angel-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークエンジェル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "エンジェル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "エンジェル"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "golem-iron",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アイアンゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "METAL"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "worm-zombie",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "ゾンビワーム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ワーム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "DECAY"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "shark-megalodon",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "メガロドン"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "シャーク"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "any": [
+              {
+                "type": "class",
+                "name": "ジャイアントフォーム"
+              },
+              {
+                "type": "class",
+                "name": "タイタンフォーム"
+              }
+            ]
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "undead-revenant",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "レヴナント"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ゾンビ"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "any": [
+              {
+                "type": "aptitude",
+                "name": "DECAY"
+              },
+              {
+                "type": "aptitude",
+                "name": "REGEN"
+              }
+            ]
+          }
+        }
+      ],
+      "pending": [
+        "メインのゾンビのクラスLv10を必須とし、既存Tier2条件・クラス継承・結果Lv配分・素材消費に接続して検証する。サブの追加Lv制限なし。"
+      ]
+    },
+    {
       "id": "undead-banshee",
       "status": "confirmed",
       "result": {
@@ -747,13 +1120,13 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "FIRE"
+            "type": "class",
+            "name": "フレイムエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -782,7 +1155,7 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -805,13 +1178,13 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "ICE"
+            "type": "class",
+            "name": "フロストエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -840,7 +1213,7 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -863,13 +1236,13 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "WATER"
+            "type": "class",
+            "name": "ウォーターエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -898,7 +1271,7 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -921,13 +1294,13 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "WIND"
+            "type": "class",
+            "name": "エアエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -956,7 +1329,7 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -979,13 +1352,13 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "EARTH"
+            "type": "class",
+            "name": "アースエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -1014,7 +1387,7 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     },
     {
@@ -1037,13 +1410,14 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "THUNDER"
+            "type": "class",
+            "name": "サンダーエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1072,7 +1446,8 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1095,13 +1470,14 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "LIGHT"
+            "type": "class",
+            "name": "ライトエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1130,7 +1506,8 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1153,13 +1530,14 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "DARK"
+            "type": "class",
+            "name": "ダークエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1188,7 +1566,8 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1211,13 +1590,14 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "PLANT"
+            "type": "class",
+            "name": "プラントエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1246,7 +1626,8 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1269,13 +1650,14 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "CRYSTAL"
+            "type": "class",
+            "name": "クリスタルエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1304,7 +1686,8 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1327,13 +1710,14 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "POISON"
+            "type": "class",
+            "name": "ポイズンエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1362,7 +1746,8 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1385,22 +1770,14 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "all": [
-              {
-                "type": "aptitude",
-                "name": "FIRE"
-              },
-              {
-                "type": "aptitude",
-                "name": "EARTH"
-              }
-            ]
+            "type": "class",
+            "name": "マグマエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。",
-        "複合素養の素材条件（炎と土の両方を持つ1体）は暫定案。個別確定待ち。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1437,8 +1814,9 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。",
-        "複合素養の素材条件（炎と土の両方を持つ1体）は暫定案。個別確定待ち。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。",
+        "炎・土の両方を同一素材に要求する複合素養条件は個別確定待ち。"
       ]
     },
     {
@@ -1461,13 +1839,14 @@
           "role": "sub",
           "count": 1,
           "conditions": {
-            "type": "aptitude",
-            "name": "EARTH"
+            "type": "class",
+            "name": "サンドエレメンタル"
           }
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "別個体の同種基礎精霊2体とも対応クラスLv10以上を必須とする。クラスLv判定、下位クラス継承、結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
       ]
     },
     {
@@ -1496,7 +1875,153 @@
         }
       ],
       "pending": [
-        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+        "メインのアーククラスLv10、サブは指定素養を持つ同一個体の総合Lv20以上を必須とする。Lv判定・下位クラス継承・結果Lv配分・素材消費・実行検証まで実行不可。",
+        "上位結果クラスの原本登録・生成データを確認する。"
+      ]
+    },
+    {
+      "id": "elemental-flame-elder",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "エルダーフレイムエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "グレーターフレイムエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "FIRE"
+          }
+        }
+      ],
+      "pending": [
+        "メインのグレータークラスLv10、サブは同属性素養持ち総合Lv30以上。既存前提クラスLvを継承し、召喚カタログ登録・Lv判定・結果Lv配分・素材消費・実行検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-frost-elder",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "エルダーフロストエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "グレーターフロストエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "ICE"
+          }
+        }
+      ],
+      "pending": [
+        "メインのグレータークラスLv10、サブは同属性素養持ち総合Lv30以上。既存前提クラスLvを継承し、召喚カタログ登録・Lv判定・結果Lv配分・素材消費・実行検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-water-elder",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "エルダーウォーターエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "グレーターウォーターエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "WATER"
+          }
+        }
+      ],
+      "pending": [
+        "メインのグレータークラスLv10、サブは同属性素養持ち総合Lv30以上。既存前提クラスLvを継承し、召喚カタログ登録・Lv判定・結果Lv配分・素材消費・実行検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-air-elder",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "エルダーエアエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "グレーターエアエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "WIND"
+          }
+        }
+      ],
+      "pending": [
+        "メインのグレータークラスLv10、サブは同属性素養持ち総合Lv30以上。既存前提クラスLvを継承し、召喚カタログ登録・Lv判定・結果Lv配分・素材消費・実行検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-earth-elder",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "エルダーアースエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "グレーターアースエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "EARTH"
+          }
+        }
+      ],
+      "pending": [
+        "メインのグレータークラスLv10、サブは同属性素養持ち総合Lv30以上。既存前提クラスLvを継承し、召喚カタログ登録・Lv判定・結果Lv配分・素材消費・実行検証まで実行不可。"
       ]
     }
   ]
