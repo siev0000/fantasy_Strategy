@@ -699,6 +699,333 @@
       ]
     },
     {
+      "id": "undead-wight",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "ワイト"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ゾンビ"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "CURSE"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "demon-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークデーモン"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デーモン"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デーモン"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-flame",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "フレイムデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "FIRE"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-frost",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "フロストデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "ICE"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-electro",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "エレクトロデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "THUNDER"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "devil-blood",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "ブラッドデヴィル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "デヴィル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "BLOOD"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "angel-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークエンジェル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "エンジェル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "エンジェル"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "golem-iron",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アイアンゴーレム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ストーンゴーレム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "METAL"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "worm-zombie",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "ゾンビワーム"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ワーム"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "DECAY"
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
+      "id": "shark-megalodon",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "メガロドン"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "シャーク"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "any": [
+              {
+                "type": "class",
+                "name": "ジャイアントフォーム"
+              },
+              {
+                "type": "class",
+                "name": "タイタンフォーム"
+              }
+            ]
+          }
+        }
+      ],
+      "pending": [
+        "既存Tier2条件、結果クラス構成・Lv配分・素材消費・外見と実行経路を確認し、前提クラスLvがある場合は適用する。接続検証まで実行不可。"
+      ]
+    },
+    {
       "id": "undead-revenant",
       "status": "confirmed",
       "result": {
