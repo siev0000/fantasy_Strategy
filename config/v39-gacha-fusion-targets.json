@@ -726,6 +726,778 @@
       "pending": [
         "召喚系の結果クラス構成・Lv配分・素材消費を既存合体処理に接続し、実行検証する"
       ]
+    },
+    {
+      "id": "elemental-flame-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークフレイムエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "フレイムエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "FIRE"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-flame-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターフレイムエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークフレイムエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "FIRE"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-frost-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークフロストエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "フロストエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "ICE"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-frost-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターフロストエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークフロストエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "ICE"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-water-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークウォーターエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ウォーターエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "WATER"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-water-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターウォーターエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークウォーターエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "WATER"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-air-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークエアエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "エアエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "WIND"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-air-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターエアエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークエアエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "WIND"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-earth-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークアースエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アースエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "EARTH"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-earth-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターアースエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークアースエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "EARTH"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-thunder-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークサンダーエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "サンダーエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "THUNDER"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-thunder-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターサンダーエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークサンダーエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "THUNDER"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-light-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークライトエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ライトエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "LIGHT"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-light-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターライトエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークライトエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "LIGHT"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-dark-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークダークエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ダークエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "DARK"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-dark-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターダークエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークダークエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "DARK"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-plant-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークプラントエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "プラントエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "PLANT"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-plant-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレータープラントエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークプラントエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "PLANT"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-crystal-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アーククリスタルエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "クリスタルエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "CRYSTAL"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-crystal-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレータークリスタルエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アーククリスタルエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "CRYSTAL"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-poison-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークポイズンエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "ポイズンエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "POISON"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-poison-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターポイズンエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークポイズンエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "POISON"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-magma-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークマグマエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "マグマエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "all": [
+              {
+                "type": "aptitude",
+                "name": "FIRE"
+              },
+              {
+                "type": "aptitude",
+                "name": "EARTH"
+              }
+            ]
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。",
+        "複合素養の素材条件（炎と土の両方を持つ1体）は暫定案。個別確定待ち。"
+      ]
+    },
+    {
+      "id": "elemental-magma-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターマグマエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークマグマエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "all": [
+              {
+                "type": "aptitude",
+                "name": "FIRE"
+              },
+              {
+                "type": "aptitude",
+                "name": "EARTH"
+              }
+            ]
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。",
+        "複合素養の素材条件（炎と土の両方を持つ1体）は暫定案。個別確定待ち。"
+      ]
+    },
+    {
+      "id": "elemental-sand-arc",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "アークサンドエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "サンドエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "EARTH"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
+    },
+    {
+      "id": "elemental-sand-greater",
+      "status": "confirmed",
+      "result": {
+        "type": "class",
+        "name": "グレーターサンドエレメンタル"
+      },
+      "materials": [
+        {
+          "role": "main",
+          "count": 1,
+          "conditions": {
+            "type": "class",
+            "name": "アークサンドエレメンタル"
+          }
+        },
+        {
+          "role": "sub",
+          "count": 1,
+          "conditions": {
+            "type": "aptitude",
+            "name": "EARTH"
+          }
+        }
+      ],
+      "pending": [
+        "既存の種族進化時のクラスLv継承・Lv配分とTier別合体条件に接続し、必要前提クラスLvを確認する。専用スキル・生成データ・実行検証完了まで実行不可。"
+      ]
     }
   ]
 }
