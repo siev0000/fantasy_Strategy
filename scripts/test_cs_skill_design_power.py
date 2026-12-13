@@ -17,7 +17,7 @@ class DesignPowerTests(unittest.TestCase):
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:森 使用制約:TRUE', '打撃', 97),
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:HP50%以下/HP25%以下', '打撃', 105),
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:炎の武器', '打撃', 70),
-            ('攻撃タイプ:魔法 Rank:5 炎+100 射程:30 炸裂:1', '炎', 72),
+            ('攻撃タイプ:魔法 Rank:5 炎+100 射程:30 炸裂:10', '炎', 72),
             ('攻撃タイプ:独立 Tier:3 打撃100', '打撃', 70),
             ('攻撃タイプ:加算 Tier:2 威力+100 射程+10 命中-20% 追加威力:変装', '威力', 15),
             ('攻撃タイプ:加算 Tier:3 威力+100 射程+10 待機時間1t 追加威力:変装', '威力', 29),
@@ -46,6 +46,9 @@ class DesignPowerTests(unittest.TestCase):
         self.assertEqual(result['打撃'], 70)
         self.assertTrue(audit['warnings'])
         result, _, audit = self.calculate('攻撃タイプ:独立 Tier:3 打撃+100 炸裂:10 範囲:周囲')
+        self.assertEqual(result['打撃'], 63)
+        self.assertEqual(audit['warnings'], [])
+        result, _, audit = self.calculate('攻撃タイプ:独立 Tier:3 打撃+100 炸裂:100 範囲:周囲')
         self.assertEqual(result['打撃'], 70)
         self.assertTrue(audit['warnings'])
 
@@ -70,10 +73,13 @@ class DesignPowerTests(unittest.TestCase):
         self.assertTrue(audit['warnings'])
 
     def test_blast_geometry(self):
-        self.assertEqual(design_blast_multiplier('三角形', 1), Decimal('0.95'))
-        self.assertEqual(design_blast_multiplier('周囲', 1), Decimal('0.90'))
-        with self.assertRaises(ValueError):
-            design_blast_multiplier('周囲', 10)
+        for value, around, triangle in [(0, '1', '1'), (5, '0.95', '0.975'), (10, '0.90', '0.95'), (15, '0.85', '0.925'), (20, '0.80', '0.90'), (30, '0.70', '0.85')]:
+            with self.subTest(value=value):
+                self.assertEqual(design_blast_multiplier('周囲', value), Decimal(around))
+                self.assertEqual(design_blast_multiplier('三角形', value), Decimal(triangle))
+        for value in (-1, True, float('inf'), 100):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                design_blast_multiplier('周囲', value)
 
 
 class DesignPowerTableTests(unittest.TestCase):

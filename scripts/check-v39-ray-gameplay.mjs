@@ -40,11 +40,11 @@ try {
       results.guaranteed=window.computeV39AttackDamage({attacker:actor,target:enemy("accuracy",9),
         skillRow:row({効果:"必中"}),random:()=>1}).hitResults.every(hit=>hit.hit);
       reset();results.single={cast:shoot(row()),loss:losses()};
-      reset();results.splash={cast:shoot(row({炸裂:1})),loss:losses()};
+      reset();results.splash={cast:shoot(row({炸裂:10})),loss:losses()};
       reset();results.pierce={cast:shoot(row({効果:"貫通"})),loss:losses()};
       reset();results.damageTypeOnly={cast:shoot(row({貫通:100})),loss:losses()};
       // 味方は通常射線を通し、範囲内でもHP・防御残量を消費しない。
-      for (const [name,extra,x] of [["friendlySingle",{},7],["friendlySplash",{炸裂:1},8],["friendlyPierce",{効果:"貫通"},7]]) {
+      for (const [name,extra,x] of [["friendlySingle",{},7],["friendlySplash",{炸裂:10},8],["friendlyPierce",{効果:"貫通"},7]]) {
         const ally={...actor,id:"friendly",x,guard:80,
           shield:{maximum:60,remaining:60,expiresAtTurn:10,refreshedAtTurn:1},
           barrier:{maximum:90,remaining:90,expiresAtTurn:10}};
@@ -57,11 +57,11 @@ try {
       reset({enemies:[enemy("front",7,{rayBlockExpiresAtTurn:3}),enemy("rear",9)]});
       results.blockPierce={cast:shoot(row({効果:"貫通"})),loss:losses()};
       reset({enemies:[enemy("front",7,{rayBlockExpiresAtTurn:3}),enemy("rear",9)]});
-      results.blockSplash={cast:shoot(row({炸裂:1})),loss:losses()};
+      results.blockSplash={cast:shoot(row({炸裂:10})),loss:losses()};
       reset({enemies:[enemy("front",7,{worldId:"another-world"}),enemy("rear",9)]});
       results.otherWorld={cast:shoot(row()),loss:losses()};
       const wall={id:"wall",kind:"壁",name:"試験壁",x:7,y:10,hp:10,maxHp:10,tiles:[{x:7,y:10}]};
-      reset({structures:[wall]});results.wall={cast:shoot(row({効果:"貫通",炸裂:1})),loss:losses(),hp:map.defenseStructures[0].hp};
+      reset({structures:[wall]});results.wall={cast:shoot(row({効果:"貫通",炸裂:10})),loss:losses(),hp:map.defenseStructures[0].hp};
       reset({structures:[{...wall,id:"edge",edge:{from:{x:6,y:10},to:{x:7,y:10}},tiles:[{x:6,y:10}]}]});
       results.edge={cast:shoot(row({効果:"貫通"})),loss:losses(),hp:map.defenseStructures[0].hp};
       reset({structures:[{...wall,id:"field",kind:"結界",ownerId:player.id,tiles:[{x:7,y:10},{x:8,y:10},{x:9,y:10}]}]});
@@ -90,7 +90,7 @@ try {
       reset({units:[actor,{...actor,id:"middle",x:7},{...actor,id:"target",x:9}],enemies:[enemy("shooter",3)]});
       results.enemyPierce=window.executeV39EnemyCombatAction({enemyId:"shooter",targetUnitId:"target",skillRow:row({名前:"敵貫通確認",効果:"貫通"}),apPaid:true});
       results.enemyPierceLoss=Object.fromEntries(window.getV39ActiveFactionState().units.map(u=>[u.id,5000-u.hp]));
-      for (const [name,extra,x] of [["enemyFriendlySingle",{},7],["enemyFriendlySplash",{炸裂:1},8]]) {
+      for (const [name,extra,x] of [["enemyFriendlySingle",{},7],["enemyFriendlySplash",{炸裂:10},8]]) {
         reset({units:[{...actor,id:"target",x:9}],enemies:[enemy("shooter",3,{nestId:"same-nest"}),enemy("nest-ally",x,{nestId:"same-nest"})]});
         const cast=window.executeV39EnemyCombatAction({enemyId:"shooter",targetUnitId:"target",
           skillRow:row({名前:name,...extra}),apPaid:true});

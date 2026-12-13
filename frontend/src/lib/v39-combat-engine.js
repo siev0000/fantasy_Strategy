@@ -502,7 +502,8 @@ export function resolveAttackRangeScale(skillRow, unit, distance, mapData = null
 
 export function resolveSplashSpec(skillRow) {
   const raw = toSafeNumber(skillRow?.炸裂, 0);
-  const value = Math.max(0, raw ?? 0);
+  // 炸裂値10 = 1マス。返却値は既存の範囲処理・演出が参照するマス単位。
+  const value = Math.max(0, raw ?? 0) / V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile;
   const fullRadius = Math.floor(value);
   const fractionalRatio = Math.max(0, value - fullRadius);
   return {

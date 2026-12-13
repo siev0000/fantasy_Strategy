@@ -150,7 +150,10 @@ try {
   assert.equal(scaled.guard,36);
 
   const {getGameDataRows}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
-  const {resolveV39StateInfliction,resolveSkillHealing}=await vite.ssrLoadModule('/src/lib/v39-combat-engine.js');
+  const {resolveV39StateInfliction,resolveSkillHealing,resolveSplashSpec}=await vite.ssrLoadModule('/src/lib/v39-combat-engine.js');
+  for(const [raw,value,fullRadius,fractionalRadius,fractionalRatio] of [[0,0,0,0,0],[5,0.5,0,1,0.5],[10,1,1,0,0],[15,1.5,1,2,0.5],[20,2,2,0,0],[-5,0,0,0,0],[undefined,0,0,0,0]]) {
+    assert.deepEqual(resolveSplashSpec({炸裂:raw}),{value,fullRadius,fractionalRadius,fractionalRatio});
+  }
   const gaze=getGameDataRows('スキル一覧').find(row=>row.名前==='恐怖の視線');
   assert.equal(gaze.追加威力,'-APP');
   const target={level:10,status:{精神:0},resistances:{}};

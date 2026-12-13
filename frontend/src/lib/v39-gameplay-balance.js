@@ -55,11 +55,13 @@ export const V39_RESEARCH_BALANCE = Object.freeze({
   levelEfficiencyExponent:1 // 暫定: (担当Lv / 推奨Lv)の指数。1は比例、0はLv補正なし。
 });
 
+const V39_DISTANCE_STAT_PER_TILE = 10; // 射程・炸裂・移動の共通距離単位。
+
 export const V39_DEFENSE_BALANCE = Object.freeze({
   personalDefaultTurns:1, // 効果時間未記入の盾・障壁の仮持続ターン。
   rayBlockDefaultTurns:1, // 効果時間未記入の「遮断」の仮持続ターン。
   wallHeight:1, // 魔法壁の仮高度。地形高度差と合わせて移動を判定する。
-  blastPerRing:10, // 結界だけに使う炸裂値1層分。端数は切り捨て。
+  blastPerRing:V39_DISTANCE_STAT_PER_TILE, // 結界の炸裂値1層分。端数切り捨ては維持。
   // 施設シートに耐久・高さが追加されるまでの仮値。費用・工期・研究条件は施設JSONのまま。
   facilityWalls:{ 防壁:{ hp:200, height:1 }, 城壁:{ hp:400, height:2 } }
 });
@@ -248,7 +250,7 @@ export const V39_SQUAD_MOVEMENT_BALANCE = Object.freeze({
   // 移動コスト計算の基準値。APプールは戦闘と共通で、別の移動APは持たない。
   moveApMax:100,
   // 移動値10を、AP100で平地を1マス移動できる基準とする。
-  moveStatPerTile:10,
+  moveStatPerTile:V39_DISTANCE_STAT_PER_TILE,
   // 脚0でも基礎1マス相当。脚1本ごとに移動値+5。
   baseMovementStat:10,
   movementPerLeg:5,
@@ -431,7 +433,7 @@ export const V39_FOG_BALANCE = Object.freeze({
   naturalEdgeChance:0.75,
   naturalTerrainNames:Object.freeze(["湖","川","森林","森","湿地","沼地"]),
   // 風系統の攻撃で霧を吹き飛ばせる炸裂の下限。
-  windClearSplash:0.5,
+  windClearSplash:V39_DISTANCE_STAT_PER_TILE / 2, // 半径0.5マス（炸裂値5）。
   // 死体起点の死の霧。死体資源100を1体とし、5ターンごとに判定する。
   corpseResourcePerBody:100,
   deathFogIntervalTurns:5,

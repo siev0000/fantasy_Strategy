@@ -65,7 +65,7 @@ try {
         units:player.factionState.units.map(unit=>({...unit,ap:100,currentAp:100}))}})});
       const unit=window.getV39ActiveFactionState().units[0];
       const ok=window.executeV39FactionCombatAction({playerId:pid,attackerId:unit.id,target:{x:11,y:10},
-        skillRow:{名前:"風で霧を払う試験",行動:"A",攻撃手段:"魔法",判定:"魔力",系統:"風",射程:20,炸裂:0.5,AP消費:0}});
+        skillRow:{名前:"風で霧を払う試験",行動:"A",攻撃手段:"魔法",判定:"魔力",系統:"風",射程:20,炸裂:5,AP消費:0}});
       const map=window.__v39FieldRuntime.mapData;
       return {ok,special:map.specialMap[10][11],fog:map.fogMap[10][11]};
     });

@@ -494,13 +494,13 @@ def design_condition_factors(condition, restriction, warn):
 
 
 def design_blast_multiplier(shape, radius):
-    """Radius is in map tiles, not the range-stat unit (10 per tile)."""
+    """Blast stat uses 10 per tile, like range. Convert once for design math."""
     from decimal import Decimal
     if shape not in ("三角形", "周囲"):
         raise ValueError(f"unknown blast shape: {shape}")
     if type(radius) not in (int, float) or not math.isfinite(radius) or radius < 0:
         raise ValueError(f"invalid blast radius: {radius}")
-    rate = Decimal(1) - Decimal(str(radius)) * (Decimal("0.05") if shape == "三角形" else Decimal("0.10"))
+    rate = Decimal(1) - (Decimal(str(radius)) / Decimal(10)) * (Decimal("0.05") if shape == "三角形" else Decimal("0.10"))
     if rate <= 0:
         raise ValueError("extreme blast radius requires individual design; no minimum multiplier is confirmed")
     return rate
@@ -624,8 +624,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
                 factor("多段", Decimal(per_hit) / 100)
     else:
         warn(f"unsupported hit count: {hit!r}")
-    # The ordinary attack runtime uses 炸裂 as a radius in tiles. Barrier
-    # skills use different units; attack area type is not a blast shape.
+    # 炸裂 uses the same stat unit as 射程 (10 per tile).
+    # Attack area type is not a blast shape.
     if "着弾範囲" in out:
         warn("blast shape/radius correction needs review: explicit landing area notation")
     elif "炸裂" in out:
