@@ -17,7 +17,7 @@ class DesignPowerTests(unittest.TestCase):
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:森 使用制約:TRUE', '打撃', 97),
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:HP50%以下/HP25%以下', '打撃', 105),
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:炎の武器', '打撃', 70),
-            ('攻撃タイプ:魔法 Rank:5 炎+100 射程:30 炸裂:1', '炎', 72),
+            ('攻撃タイプ:魔法 Rank:5 炎+100 射程:30 炸裂:10', '炎', 72),
             ('攻撃タイプ:独立 Tier:3 打撃100', '打撃', 70),
             ('攻撃タイプ:加算 Tier:2 威力+100 射程+10 命中-20% 追加威力:変装', '威力', 15),
             ('攻撃タイプ:加算 Tier:3 威力+100 射程+10 待機時間1t 追加威力:変装', '威力', 29),
@@ -46,6 +46,9 @@ class DesignPowerTests(unittest.TestCase):
         self.assertEqual(result['打撃'], 70)
         self.assertTrue(audit['warnings'])
         result, _, audit = self.calculate('攻撃タイプ:独立 Tier:3 打撃+100 炸裂:10 範囲:周囲')
+        self.assertEqual(result['打撃'], 63)
+        self.assertEqual(audit['warnings'], [])
+        result, _, audit = self.calculate('攻撃タイプ:独立 Tier:3 打撃+100 炸裂:100 範囲:周囲')
         self.assertEqual(result['打撃'], 70)
         self.assertTrue(audit['warnings'])
 
@@ -70,10 +73,13 @@ class DesignPowerTests(unittest.TestCase):
         self.assertTrue(audit['warnings'])
 
     def test_blast_geometry(self):
-        self.assertEqual(design_blast_multiplier('三角形', 1), Decimal('0.95'))
-        self.assertEqual(design_blast_multiplier('周囲', 1), Decimal('0.90'))
-        with self.assertRaises(ValueError):
-            design_blast_multiplier('周囲', 10)
+        for value, around, triangle in [(0, '1', '1'), (5, '0.95', '0.975'), (10, '0.90', '0.95'), (15, '0.85', '0.925'), (20, '0.80', '0.90'), (30, '0.70', '0.85')]:
+            with self.subTest(value=value):
+                self.assertEqual(design_blast_multiplier('周囲', value), Decimal(around))
+                self.assertEqual(design_blast_multiplier('三角形', value), Decimal(triangle))
+        for value in (-1, True, float('inf'), 100):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                design_blast_multiplier('周囲', value)
 
 
 class DesignPowerTableTests(unittest.TestCase):
@@ -132,6 +138,33 @@ class DesignPowerTableTests(unittest.TestCase):
         xlsx.sheet_targets = {}
         with self.assertRaises(ValueError):
             load_design_power_table(xlsx)
+
+
+class CSPublishTests(unittest.TestCase):
+    def test_optional_cost_columns(self):
+        from cs_skill_json_converter import CS_LEGACY_COLUMNS, project_cs_row, row_to_skill
+        headers = dict(CS_LEGACY_COLUMNS)
+        headers[15] = 'MP消費'
+        headers[16] = 'ST消費'
+        row = {2: 'cost test', 5: 'A', 7: 40, 8: 'Tier:1 打撃+4', 15: 0, 16: 5}
+        record, _ = row_to_skill(4, project_cs_row(row, headers), {})
+        self.assertEqual((record['AP消費'], record['MP消費'], record['ST消費']), (40, 0, 5))
+        legacy, _ = row_to_skill(4, project_cs_row(row, CS_LEGACY_COLUMNS), {})
+        self.assertNotIn('MP消費', legacy)
+        self.assertNotIn('ST消費', legacy)
+
+    def test_publish_mode_guards(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from cs_skill_json_converter import convert
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / 'data/source/export/json/スキル一覧.json'
+            with self.assertRaises(ValueError):
+                convert(root / 'missing.xlsx', dest, design_preview=True)
+            with self.assertRaises(ValueError):
+                convert(root / 'missing.xlsx', dest, design_preview=True, publish_design=True)
+            self.assertFalse(dest.exists())
 
 
 if __name__ == '__main__':
