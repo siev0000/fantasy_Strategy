@@ -404,10 +404,15 @@ def project_cs_row(row, headers):
     missing = [name for name in CS_LEGACY_COLUMNS.values() if name not in columns]
     if missing:
         raise ValueError("CSの必須列がありません: " + ", ".join(missing))
-    return {legacy:row.get(columns[name]) for legacy,name in CS_LEGACY_COLUMNS.items()}
+    projected = {legacy:row.get(columns[name]) for legacy,name in CS_LEGACY_COLUMNS.items()}
+    # Optional cost columns are carried through without changing legacy indexes.
+    for index, name in ((15, "MP消費"), (16, "ST消費")):
+        if name in columns:
+            projected[index] = row.get(columns[name])
+    return projected
 
 
-# Design migration is a staging-only path until the runtime and batch are verified.
+# Explicit allocation mode uses the same validated table for staging and publishing.
 DESIGN_FIELDS = frozenset(ATTACK_POWER_FIELDS) | frozenset(
     "威力 音 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
 )
@@ -418,10 +423,10 @@ HIT_PERCENT = (100, 60, 45, 35, 30, 25, 22, 20)
 
 
 def load_design_power_table(xlsx):
-    """Read the editing-source table once; never fall back for XLSX previews."""
+    """Read the editing-source table once; never fall back for allocation conversion."""
     name = "ティア威力表"
     if name not in xlsx.sheet_targets:
-        raise ValueError(f"シート '{name}' がありません（--design-preview に必須）")
+        raise ValueError(f"シート '{name}' がありません（威力配分の変換に必須）")
     rows = dict(xlsx.sheet_rows(name))
     header = rows.get(1, {})
     expected = {1: "Tier", 2: "独立", 3: "加算", 4: "牽制",
@@ -494,13 +499,13 @@ def design_condition_factors(condition, restriction, warn):
 
 
 def design_blast_multiplier(shape, radius):
-    """Radius is in map tiles, not the range-stat unit (10 per tile)."""
+    """Blast stat uses 10 per tile, like range. Convert once for design math."""
     from decimal import Decimal
     if shape not in ("三角形", "周囲"):
         raise ValueError(f"unknown blast shape: {shape}")
     if type(radius) not in (int, float) or not math.isfinite(radius) or radius < 0:
         raise ValueError(f"invalid blast radius: {radius}")
-    rate = Decimal(1) - Decimal(str(radius)) * (Decimal("0.05") if shape == "三角形" else Decimal("0.10"))
+    rate = Decimal(1) - (Decimal(str(radius)) / Decimal(10)) * (Decimal("0.05") if shape == "三角形" else Decimal("0.10"))
     if rate <= 0:
         raise ValueError("extreme blast radius requires individual design; no minimum multiplier is confirmed")
     return rate
@@ -624,8 +629,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
                 factor("多段", Decimal(per_hit) / 100)
     else:
         warn(f"unsupported hit count: {hit!r}")
-    # The ordinary attack runtime uses 炸裂 as a radius in tiles. Barrier
-    # skills use different units; attack area type is not a blast shape.
+    # 炸裂 uses the same stat unit as 射程 (10 per tile).
+    # Attack area type is not a blast shape.
     if "着弾範囲" in out:
         warn("blast shape/radius correction needs review: explicit landing area notation")
     elif "炸裂" in out:
@@ -710,7 +715,7 @@ def row_to_skill(
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
     if "攻撃タイプ" in parsed:
         if design_effects is None:
-            raise ValueError(f"CS row {row_no}: design allocation requires --design-preview")
+            raise ValueError(f"CS row {row_no}: design allocation requires --design-preview or --publish-design")
         try:
             parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects, ap=_json_scalar(row.get(7)), power_table=power_table)
         except ValueError as exc:
@@ -728,6 +733,8 @@ def row_to_skill(
         "行動": action,
         "Lv": _json_scalar(row.get(1)),
         "HP消費": _json_scalar(row.get(6)),
+        "MP消費": _json_scalar(row.get(15)),
+        "ST消費": _json_scalar(row.get(16)),
         "AP消費": _json_scalar(row.get(7)),
         "アニメ": _clean_text(row.get(14)),
         "詳細": detail,
@@ -777,7 +784,13 @@ def convert(
     effect_sheet: str = "効果",
     duplicate_mode: str = "first",
     design_preview: bool = False,
+    publish_design: bool = False,
 ) -> Dict[str, Any]:
+    if design_preview and publish_design:
+        raise ValueError("choose either design_preview or publish_design")
+    if design_preview and (output_path == DEFAULT_OUTPUT or "data/source/export/json" in output_path.resolve().as_posix()):
+        raise ValueError("design preview requires staging output outside runtime data")
+    design_enabled = design_preview or publish_design
     records: List[Dict[str, Any]] = []
     golem_additions: List[Dict[str, Any]] = []
     infos: List[Dict[str, Any]] = []
@@ -785,8 +798,8 @@ def convert(
 
     with XlsxReader(input_path) as xlsx:
         effects = load_effect_descriptions(xlsx, effect_sheet)
-        design_effects = load_design_effects(xlsx) if design_preview else None
-        power_table = load_design_power_table(xlsx) if design_preview else None
+        design_effects = load_design_effects(xlsx) if design_enabled else None
+        power_table = load_design_power_table(xlsx) if design_enabled else None
         output_check_header_row, output_check_col = _find_header_column(
             xlsx, cs_sheet, "出力確認"
         )
@@ -890,8 +903,9 @@ def convert(
         },
         "rows": infos,
     }
-    if design_preview:
+    if design_enabled:
         report["design_power_table"] = power_table
+        report["design_mode"] = "publish" if publish_design else "preview"
     report_path = output_path.with_suffix(".report.json")
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
@@ -910,7 +924,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--duplicates", choices=("first", "error", "all"), default="first",
         help="同名重複: first=先頭採用, error=内容差があれば停止, all=全部出力",
     )
-    p.add_argument("--design-preview", action="store_true", help="検証用: 明示攻撃タイプの配分を計算する（本番出力に使用しない）")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--design-preview", action="store_true", help="検証用: 明示攻撃タイプの配分を計算する（本番出力に使用しない）")
+    mode.add_argument("--publish-design", action="store_true", help="確認済みの威力配分を正式出力する（ティア威力表が必須）")
     return p
 
 
@@ -932,6 +948,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             effect_sheet=args.effect_sheet,
             duplicate_mode=args.duplicates,
             design_preview=args.design_preview,
+            publish_design=args.publish_design,
         )
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
