@@ -4,9 +4,12 @@ import {getV39NewSkillNames,grantV39UnitExperience,resolveV39TargetFullExpReward
 
 import {getV39UnitFootprint,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
-import {hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,resolveAttackRows} from '../../lib/v39-combat-engine.js';
+import {applyV39GuardToDamage,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,
+  resolveAttackApCost,resolveAttackRows,resolveSkillGuard,resolveSkillHealing,resolveSkillTimedModifiers,
+  resolveV39StateInfliction} from '../../lib/v39-combat-engine.js';
 import {describeV39Cast,isV39CastAttackLocked,isV39CastingMagic} from '../../lib/v39-casting-rules.js';
-import {planNextEnemyAction} from '../../lib/v39-enemy-ai-planner.js';
+import {SKILL_STATE_KEYS} from '../../constants/unitCommon.js';
+import {findGameDataRow} from '../../lib/game-data-registry.js';
 import {getV39ActionBlock,standUpV39Unit} from '../../lib/v39-control-status.js';
 import {isV39UnitWaiting} from '../../lib/v39-unit-action-rules.js';
 import {advanceV39FactionPersonalDefenses} from '../../lib/v39-defense-rules.js';
@@ -30,9 +33,24 @@ const reserveWorldId='gacha-reserve';
 const playerKeys=['gacha-player','gacha-opponent'];
 const terrainByField={山:'山岳',雪山:'雪原',海辺:'平地'};
 const swapAp=40;
+const opponentActionLimit=12;
+const opponentBuffStats=['攻撃','魔力','防御','精神','命中','速度','物理軽減','魔法軽減'];
 const bodyAttackMethods=new Set(['肉体','素手','角','牙','爪','尾','翼','針']);
 const alive=unit=>Number(unit?.hp??unit?.currentHp)>0&&unit.state!=='死亡';
 const setAp=(unit,ap)=>({...unit,ap,currentAp:ap,actionPoint:ap});
+
+function opponentLevelFromTier(unit){
+  const derived=unit?.derivedCharacter;
+  const tierOf=name=>Number(name?findGameDataRow('クラス','名前',name)?.Tire:0)||0;
+  const tier=Math.max(1,
+    Number(derived?.raceRow?.Tire)||tierOf(unit?.race),
+    Number(derived?.classRow?.Tire)||tierOf(unit?.className),
+    Number(derived?.secondClassRow?.Tire)||0,
+    derived?.strongAnimalClassLevel>0?tierOf(derived.strongAnimalClassName):0,
+    ...Object.entries(derived?.prerequisiteClassLevels??unit?.prerequisiteClassLevels??{})
+      .filter(([,level])=>level>0).map(([name])=>tierOf(name)));
+  return Math.min(5,Math.floor(tier));
+}
 
 function makePlayer(id,units,selectedId,start){
   return {id,isPlayer:true,factionState:{selectedUnitId:selectedId,combatRuntime:{},squads:[],units:units.map(unit=>{
@@ -206,13 +224,13 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
 
   const fusionTargets=(side,row)=>combat.fusionTargets(state,map,active(side),row);
-  function canAim(side,row){
-    const owner=faction(side),unit=active(side);
+  function canAim(side,row,snapshot=state){
+    const owner=faction(side,snapshot),unit=active(side,snapshot);
     if(isV39SlimeSplit(row)&&!splitCountLimit(unit,row))return false;
     if(isV39SlimeFusion(row)&&!fusionTargets(side,row).length)return false;
     const pending=owner.combatRuntime.pendingActionsByUnitId?.[unit.id];
     const releaseCast=pending?.aimAfterCast&&pending.skillName===row.名前&&describeV39Cast(pending,turn()).ready;
-    return combat.canPreviewAttack(owner,unit,row,state,{releaseCast});
+    return combat.canPreviewAttack(owner,unit,row,snapshot,{releaseCast});
   }
 
   function chargeActions(side,snapshot=state){
@@ -371,9 +389,14 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   function* opponentActions(){
     if(lastOpponentTurn===turn()||!alive(active(0))||!alive(active(1)))return;
     lastOpponentTurn=turn();
-    const freeActions=new Set();
+    const freeActions=new Set(),supportActions=new Set(),visited=new Set();
     try{
-      while(alive(active(0))&&alive(active(1))&&executeOpponentPlan(freeActions))yield true;
+      select(1);
+      for(let step=0;step<opponentActionLimit&&alive(active(0))&&alive(active(1));step++){
+        visited.add(active(1).x);
+        if(!executeOpponentPlan({freeActions,supportActions,visited}))break;
+        yield true;
+      }
     }finally{
       select(0);
     }
@@ -389,37 +412,104 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return acted;
   }
 
-  function executeOpponentPlan(freeActions){
-    const enemy=active(1),target=active(0);
-    const planningState={...state,players:[state.players[0]],enemies:[{
-      ...enemy,ap:unitCurrentAp(enemy),neverFlee:true,aggroTargetUnitId:target.id
-    }]};
-    const plan=planNextEnemyAction(planningState,map,turn());
-    if(plan?.type==='stand-up'){
-      writeFaction(1,{...faction(1),units:faction(1).units.map(unit=>unit.id===enemy.id?standUpV39Unit(unit,turn()):unit)});
-      return true;
-    }
-    const skills=actions(1).filter(row=>!freeActions.has(row.名前)&&!isV39SupportSkill(row,enemy)&&canAim(1,row));
-    const preferred=skills.find(row=>row.名前===plan?.skillName);
-    const ordered=preferred?[preferred,...skills.filter(row=>row!==preferred)]:skills;
-    const targetTiles=[target.x,...footprint(target).map(tile=>tile.x).filter(x=>x!==target.x)];
-    for(const row of ordered){
-      const reachable=range(1,row);
-      const tile=targetTiles.find(x=>reachable.has(`${x},0`));
-      if(tile!==undefined&&attack(1,row,tile)){
-        if(unitCurrentAp(active(1))>=unitCurrentAp(enemy))freeActions.add(row.名前);
-        return true;
+  function opponentAttackValue(attacker,target,row,scale,position){
+    // Evaluate landed hits with a fixed roll. Planning never consumes combat RNG.
+    const landed=computeAttackDamage({attacker,target,skillRow:row,scale,state:position,mapData:map,random:()=>0,deferRounding:true});
+    const {hitRate,criticalRate,criticalMultiplier}=landed.detail;
+    const criticalFactor=1+criticalRate*(criticalMultiplier-1);
+    const hits=landed.hitResults.map(hit=>hit.damage*criticalFactor/(hit.critical?criticalMultiplier:1));
+    const damage=applyV39GuardToDamage(target,{...landed,hits});
+    const hp=target.hp??target.currentHp;
+    const expected=damage.total*hitRate;
+    const absorbed=damage.guardAbsorbed+damage.shieldAbsorbed+damage.barrierAbsorbed;
+    const status=SKILL_STATE_KEYS.reduce((sum,key)=>sum+(Number(row[key])>0
+      ?resolveV39StateInfliction(attacker,target,row,key,{state:position,mapData:map}):0),0);
+    const value=Math.min(hp,expected)+(damage.total>=hp?hp*.5*hitRate:0)
+      +Math.min(hp,absorbed)*.2*hitRate+Math.min(hp*.35,status*.2)*hitRate;
+    return isV39CastingMagic(row)?value*.65:value;
+  }
+
+  function opponentSkillChoices(position,{freeActions,supportActions},offenseOnly=false){
+    const enemy=active(1,position),target=active(0,position);
+    const owner=faction(1,position);
+    const pending=owner.combatRuntime.pendingActionsByUnitId?.[enemy.id];
+    const effects=owner.combatRuntime.activeEffectsByUnitId?.[enemy.id]??[];
+    const adjusted=unit=>resolveV39CurrentUnitAbilities(unit,{state:position,mapData:map});
+    const attacker=adjusted(enemy),defender=adjusted(target);
+    const choices=[];
+    for(const row of actions(1,position)){
+      if(freeActions.has(row.名前)||isV39SlimeSplit(row)||isV39SlimeFusion(row)||!canAim(1,row,position))continue;
+      const reachable=combat.targetableTiles(map,enemy,row,position);
+      const support=isV39SupportSkill(row,attacker)||isV39ExplicitSelfTarget(row);
+      const cost=pending?.aimAfterCast?0:resolveAttackApCost(row,enemy);
+      if(support){
+        if(offenseOnly||supportActions.has(row.名前)||!reachable.has(`${enemy.x},0`))continue;
+        const missing=Math.max(0,(enemy.maxHp??enemy.status?.HP??enemy.hp)-enemy.hp);
+        const heal=Math.min(missing,resolveSkillHealing(row,attacker));
+        const guard=Math.max(0,resolveSkillGuard(row,attacker)-(enemy.guard??0));
+        const modifiers=effects.some(effect=>effect.skillName===row.名前||effect.name===row.名前)
+          ?{}:resolveSkillTimedModifiers(row,attacker);
+        const buff=opponentBuffStats.reduce((sum,key)=>sum+Math.max(0,modifiers[key]??0),0);
+        choices.push({row,tile:enemy.x,cost,support,value:heal*(missing>enemy.hp?1.1:.65)+guard*.3+Math.min(buff*.2,(enemy.maxHp??enemy.hp)*.2)});
+        continue;
+      }
+      for(const tile of combat.attackTargetFootprint(map,enemy,target,row,position)){
+        if(!reachable.has(`${tile.x},${tile.y}`))continue;
+        const area=combat.buildAreaScaleMap(map,enemy,tile,row,0,position);
+        const scale=area.footprintScale?.(target);
+        if(!(scale>0))continue;
+        choices.push({row,tile:tile.x,cost,value:opponentAttackValue(attacker,defender,row,scale,position)});
       }
     }
-    if(faction(1).combatRuntime.pendingActionsByUnitId?.[enemy.id])return false;
-    const moves=movement(1);
-    if(!moves)return false;
-    const distance=Math.abs(enemy.x-target.x);
-    const choices=[...moves.plan.clickable.values()].map(key=>({x:Number(key.split(',')[0]),cost:moves.plan.costs.get(key)}))
-      .filter(({x})=>Math.abs(x-target.x)<distance)
-      .sort((left,right)=>Math.abs(left.x-target.x)-Math.abs(right.x-target.x)||left.cost-right.cost);
-    const destination=choices.find(({x})=>plan?.type==='move'&&plan.to.x===x)??choices[0];
-    return !!destination&&move(1,destination.x);
+    return choices;
+  }
+
+  function executeOpponentPlan(memory){
+    const enemy=active(1),target=active(0);
+    if(enemy.knockedDown){
+      const standing=standUpV39Unit(enemy,turn());
+      if(standing===enemy)return false;
+      writeFaction(1,{...faction(1),units:faction(1).units.map(unit=>unit.id===enemy.id?standing:unit)});
+      return true;
+    }
+    const ap=unitCurrentAp(enemy);
+    const score=(choice,moveCost=0)=>choice.value*(1+Math.max(0,ap-choice.cost-moveCost)/Math.max(1,enemy.maxAp??100))-.025*(choice.cost+moveCost);
+    const direct=opponentSkillChoices(state,memory);
+    const plans=direct.filter(choice=>choice.value>0).map(choice=>({...choice,score:score(choice)}));
+    const pending=faction(1).combatRuntime.pendingActionsByUnitId?.[enemy.id];
+    const moves=pending?null:movement(1);
+    const approach=[];
+    for(const key of new Set(moves?.plan.clickable.values()??[])){
+      const x=Number(key.split(',')[0]);
+      if(memory.visited.has(x))continue;
+      const step=prepareMove(1,moves,key,state);
+      if(!step)continue;
+      const position=withFaction(state,1,step.next);
+      for(const choice of opponentSkillChoices(position,memory,true)){
+        if(choice.value>0)plans.push({...choice,moveTo:x,score:score(choice,step.cost)*.95});
+      }
+      if(Math.abs(x-target.x)<Math.abs(enemy.x-target.x))approach.push(step);
+    }
+    plans.sort((left,right)=>right.score-left.score);
+    for(const choice of plans){
+      if(choice.moveTo!==undefined){
+        if(move(1,choice.moveTo))return true;
+        continue;
+      }
+      if(!attack(1,choice.row,choice.tile))continue;
+      if(choice.support)memory.supportActions.add(choice.row.名前);
+      if(unitCurrentAp(active(1))>=ap)memory.freeActions.add(choice.row.名前);
+      return true;
+    }
+    if(direct.some(choice=>!choice.support)||!approach.length)return false;
+    const alreadyInRange=actions(1).some(row=>{
+      if(isV39SupportSkill(row,enemy)||isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row))return false;
+      const tiles=combat.targetableTiles(map,enemy,row,state);
+      return combat.attackTargetFootprint(map,enemy,target,row,state).some(tile=>tiles.has(`${tile.x},${tile.y}`));
+    });
+    if(alreadyInRange)return false;
+    approach.sort((left,right)=>Math.abs(left.x-target.x)-Math.abs(right.x-target.x)||left.cost-right.cost);
+    return move(1,approach[0].x);
   }
 
   const settledTurns=new Map(savedMatch?.settledTurns);
@@ -454,5 +544,6 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return structuredClone({state,map:mapData,firstSide,lastOpponentTurn,settledTurns:[...settledTurns],
       rewardedDefeats:[...rewardedDefeats]});
   }
-  return {get state(){return state;},map,active,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,fighterImageSize,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,opponentTurn,endFactionTurn,nextTurn,snapshot};
+  return {get state(){return state;},get opponentAiLevel(){return opponentLevelFromTier(active(1));},
+    map,active,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,fighterImageSize,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,opponentTurn,endFactionTurn,nextTurn,snapshot};
 }

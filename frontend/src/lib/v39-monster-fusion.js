@@ -6,7 +6,7 @@ import {resolveActionSkillRows} from './v39-combat-engine.js';
 import {resolveV39SkillCooldownTurns} from './v39-turn-timing.js';
 import defaults from '../../../config/v39-fusion-defaults.json';
 import {isV39TestSkillModeEnabled} from './v39-test-skill-rules.js';
-import {resolveV39UnitTotalExpForLevel,resolveV39UnitRaceCategory,resolveV39UnitLevelCap} from './v39-unit-experience.js';
+import {resolveV39UnitTotalExpForLevel,resolveV39UnitRaceCategory,resolveV39UnitLevelCap,V39_UNIT_LEVEL_CAP} from './v39-unit-experience.js';
 import testFixture from '../../../config/v39-fusion-test.json';
 import {canUseV39StoredSouls} from './v39-soul-storage.js';
 import {canUnitEnterV39Tile} from './v39-terrain-traversal.js';
@@ -303,7 +303,8 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
     growth=calculateV39MonsterFusionGrowth({materials,requiredClasses,acquiredClasses,
       retainMainClassLevels:recipe.retainMainClassLevels,
       evolutionSpecies:speciesEvolution?recipe.合成結果:null,
-      ...(gacha?{gachaLevelGain:V39_GACHA_FUSION_LEVEL_GAIN,levelCap:resolveV39UnitLevelCap(recipe.composition||materials[0])}:{}),
+      ...(gacha?{gachaLevelGain:V39_GACHA_FUSION_LEVEL_GAIN,levelCap:recipe.composition||speciesEvolution||recipe.retainMainClassLevels
+        ?resolveV39UnitLevelCap(recipe.composition||materials[0]):V39_UNIT_LEVEL_CAP}:{}),
       catalogLevels:recipe.composition?.levels});
     if(!growth.ok)reasons.push(growth.reason);
     else {

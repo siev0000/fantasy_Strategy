@@ -1967,6 +1967,20 @@ try {
   assert.equal(match.opponentTurn(),false,'AI does not replay the same turn');
  }
 
+
+ {
+  const devil=unit.buildV39UnitEntity({id:'spear-refresh',name:'デヴィル',race:'デヴィル',className:'デヴィル',level:10,raceOnly:true,isNamed:false,unitType:'通常ユニット'});
+  const spear=devil.techniques.find(row=>row.name==='悪魔の槍');
+  assert.equal(spear?.source?.AP消費,60);
+  const outdated={...spear,apCost:40,source:{...spear.source,AP消費:40,攻撃タイプ:'魔法',攻撃手段:'魔法',貫通:17,闇:17}};
+  const custom={name:'検証用追加技',source:{名前:'検証用追加技',行動:'A',AP消費:20}};
+  const saved={...devil,hp:devil.hp-1,currentHp:devil.hp-1,
+    techniques:devil.techniques.map(row=>row===spear?outdated:row).concat(custom)};
+  const [restored]=save.parseV39GachaSave(save.serializeV39GachaSave({...progress,units:[saved],selectedId:saved.id})).units;
+  assert.deepEqual(restored.techniques.find(row=>row.name==='悪魔の槍'),spear);
+  assert.deepEqual(restored.techniques.find(row=>row.name===custom.name),custom);
+  assert.equal(restored.hp,saved.hp);
+ }
  const rounds=rules.buildV39GachaBattleRounds();
  const testRoster=[ally,...units.slice(1)];
  let members=testRoster, selected=ally.id;

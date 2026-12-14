@@ -377,23 +377,24 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
   if(materials.some(unit=>!Number.isSafeInteger(unit.level)||unit.level<1))return fail('素材Lvが不正です');
   const required=new Set(requiredClasses.map(text).filter(Boolean));
   const acquired=[...new Set(acquiredClasses.map(text).filter(Boolean))];
-  const weights={};
+  const materialLevels={};
   const canInheritGiantForm=materials.slice(1).some(canSupplyGiantForm);
   for(const [index,unit] of materials.entries()){
     const levels=collectV39FusionClassLevels(unit);
     if(!levels)return fail(`種族・クラスLvを取得できません: ${unit.name||unit.id}`);
     for(const [name,value] of Object.entries(levels)){
       if(name===giantForm&&index>0&&!canInheritGiantForm)continue;
-      weights[name]=(weights[name]||0)+value;
+      if(value>0)materialLevels[name]=(materialLevels[name]??0)+value;
     }
   }
   const sourceLevel=materials.reduce((sum,unit)=>sum+unit.level,0);
   if(!Number.isSafeInteger(sourceLevel))return fail('素材Lvの合計が大きすぎます');
-  for(const name of required)if(!(weights[name]>0))return fail(`素材に必要クラスがありません: ${name}`);
-  for(const name of acquired)if(!(name in weights))weights[name]=0;
+  for(const name of required)if(!(materialLevels[name]>0))return fail(`素材に必要クラスがありません: ${name}`);
   const highestLevel=Math.max(...materials.map(unit=>unit.level));
-  const targetValue=gachaLevelGain===null?highestLevel+(sourceLevel-highestLevel)/5
-    :Math.min(levelCap,highestLevel+gachaLevelGain*(materials.length-1));
+  const addedValue=gachaLevelGain===null?(sourceLevel-highestLevel)/5:gachaLevelGain*(materials.length-1);
+  const catalogEntries=Object.entries(catalogLevels||{});
+  const catalogTotal=catalogEntries.reduce((sum,[,lv])=>sum+lv,0);
+  const targetValue=gachaLevelGain===null?highestLevel+addedValue:Math.min(levelCap,highestLevel+addedValue);
   if(targetValue>levelCap)return fail(`合体後のLvが上限${levelCap}を超えます`);
   if(evolutionSpecies){
     const main=materials[0],level=Math.floor(targetValue);
@@ -403,10 +404,28 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
     return {ok:true,sourceLevel,highestLevel,targetValue,baseValue:targetValue,baseProgress,
       baseLevels:{...evolution.levelsByClass},acquiredProgress:{},acquiredPool:0,...evolution,level,requiredClasses:[...required]};
   }
-  const catalogEntries=Object.entries(catalogLevels||{});
-  const catalogTotal=catalogEntries.reduce((sum,[,lv])=>sum+lv,0);
   let preserved=null;
-  if(retainMainClassLevels){
+  if(!catalogTotal&&!retainMainClassLevels){
+    const budget=Math.floor(targetValue);
+    const newClasses=new Set(acquired.filter(name=>!(materialLevels[name]>0)));
+    const requiredMaterials=new Set([...required,...acquired.filter(name=>materialLevels[name]>0)]);
+    const mainSpecies=speciesClass(materials[0]);
+    if(materialLevels[mainSpecies]>0)requiredMaterials.add(mainSpecies);
+    if(budget<requiredMaterials.size+newClasses.size)return fail('完成Lvでは、条件・獲得クラスをすべてLv1以上で保持できません');
+    const bonusBudget=acquired.length
+      ? Math.min(budget-requiredMaterials.size,Math.max(budget-highestLevel,newClasses.size)):0;
+    const bonuses=inheritedLevels(Object.fromEntries(acquired.map(name=>[name,1])),newClasses,bonusBudget);
+    if(!bonuses.ok)return bonuses;
+    const materialBudget=budget-bonusBudget;
+    const materialTotal=Object.values(materialLevels).reduce((sum,level)=>sum+level,0);
+    const weights=Object.fromEntries(Object.entries(materialLevels).map(([name,level])=>
+      [name,Math.max(0,materialBudget*level/materialTotal-(requiredMaterials.has(name)?1:0))]));
+    const allocation=inheritedLevels(weights,requiredMaterials,materialBudget);
+    if(!allocation.ok)return allocation;
+    const levels=allocation.levels;
+    for(const [name,level] of Object.entries(bonuses.levels))levels[name]=(levels[name]??0)+level;
+    preserved={ok:true,levels};
+  }else if(retainMainClassLevels){
     const [addedClass]=acquired;
     const levels=collectV39FusionClassLevels(materials[0]);
     const held=Object.values(levels).reduce((sum,value)=>sum+value,0);
@@ -415,10 +434,10 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
     if(!addedClass||acquired.length!==1||increase<1)return fail('新しいクラスに配分できるLvがありません');
     preserved={ok:true,levels:{...levels,[addedClass]:current+increase}};
   }
-  const base=preserved??(catalogTotal?inheritedLevels(
+  const base=preserved??inheritedLevels(
     Object.fromEntries(catalogEntries.map(([name,lv])=>[name,Math.max(0,lv*targetValue/catalogTotal-1)])),
     new Set(Object.keys(catalogLevels)),targetValue
-  ):inheritedLevels(weights,new Set([...required,...acquired]),Math.floor(targetValue)));
+  );
   if(!base.ok)return base;
   const levelsByClass={...base.levels};
   const acquiredPool=acquired.reduce((sum,name)=>sum+levelsByClass[name],0);

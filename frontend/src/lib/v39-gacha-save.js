@@ -123,8 +123,11 @@ function refreshSavedAbilities(progress){
       return scaleV39TransformationHp({...updated,maxHp:unit.maxHp,hp:unit.hp,currentHp:unit.currentHp},maxHp);
     }
     if(passiveSizeChanged)return updated;
-    return {...unit,resistances:updated.resistances,
-      derivedCharacter:{...unit.derivedCharacter,resistances:updated.derivedCharacter.resistances}};
+    const currentTechniques=new Map(updated.techniques.filter(row=>row.source).map(row=>[row.name,row]));
+    const refreshTechniques=rows=>rows?.map(row=>currentTechniques.get(row.name??row.source?.名前??row.名前)??row);
+    return {...unit,resistances:updated.resistances,techniques:refreshTechniques(unit.techniques),
+      derivedCharacter:{...unit.derivedCharacter,resistances:updated.derivedCharacter.resistances,
+        techniques:refreshTechniques(unit.derivedCharacter.techniques)}};
   });
   progress.units=refresh(progress.units);
   const expedition=progress.exploration.expedition;
