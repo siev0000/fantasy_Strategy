@@ -49,6 +49,14 @@ const audioAssetMap = Object.fromEntries(Object.entries(defaultSounds).map(([kin
 
 const AUDIO_STORAGE_KEY = "fantasy_strategy.audio_settings.v1";
 
+// Pausing alone does not stop an HTML media element from buffering.
+function releaseAudio(audio) {
+  if (!audio) return;
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+}
+
 class GameAudioController {
   constructor() {
     this.bgmAudio = null;
@@ -128,6 +136,7 @@ class GameAudioController {
   }
 
   ensureBgm() {
+    if (this.muted) return null;
     if (this.bgmAudio) return this.bgmAudio;
     const src = soundUrls.bgm.get(this.sounds.bgm[this.activeBgmScene]);
     if (!src) return null;
@@ -141,7 +150,7 @@ class GameAudioController {
 
   async startDefaultBgm() {
     this.bgmRequested = true;
-    if (this.preview?.kind === "bgm") return false;
+    if (this.muted || this.preview?.kind === "bgm") return false;
     const audio = this.ensureBgm();
     if (!audio) return false;
     if (!audio.paused) return true;
@@ -176,9 +185,9 @@ class GameAudioController {
   }
 
   refreshBgm() {
-    this.stopBgm();
+    releaseAudio(this.bgmAudio);
     this.bgmAudio = null;
-    if (this.bgmRequested) void this.startDefaultBgm();
+    if (this.bgmRequested && !this.muted) void this.startDefaultBgm();
   }
 
   stopBgm() {
@@ -188,6 +197,7 @@ class GameAudioController {
   }
 
   getSeAudio(key) {
+    if (this.muted) return null;
     const src = soundUrls.se.get(this.sounds.se[key]);
     if (!src) return null;
     let base = this.seCache.get(src);
@@ -287,7 +297,7 @@ class GameAudioController {
     const preview = this.preview;
     if (!preview) return;
     this.preview = null;
-    preview.audio.pause();
+    releaseAudio(preview.audio);
     if (resumeBgm && preview.kind === "bgm" && this.bgmRequested) void this.startDefaultBgm();
   }
 
@@ -310,9 +320,20 @@ class GameAudioController {
   }
 
   setMuted(value) {
-    this.muted = value === true;
-    this.applyAudioVolumes();
-    for (const se of this.activeSe) se.muted = this.muted;
+    const muted = value === true;
+    if (this.muted === muted) return;
+    this.muted = muted;
+    if (muted) {
+      this.stopPreview({resumeBgm:false});
+      releaseAudio(this.bgmAudio);
+      this.bgmAudio = null;
+      for (const se of this.activeSe) releaseAudio(se);
+      this.activeSe.clear();
+      for (const se of this.seCache.values()) releaseAudio(se);
+      this.seCache.clear();
+    } else if (this.bgmRequested) {
+      void this.startDefaultBgm();
+    }
     this.saveVolumeSettings();
   }
 
