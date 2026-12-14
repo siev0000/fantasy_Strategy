@@ -1,3 +1,12 @@
+【2026-12-14 JST：統合タスク監査 第1回完了／次回再開対象】
+対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。調査基準HEAD 5de30cce5566bd1d3804a70a3bfc23b8d9284684。
+- 統合タスクの旧UI・ガチャ・編成・合成関連19行を再照合。docs/ALL_TASKS_UNIFIED.md 更新コミット e2ee676808b87dcc6c26b0b504df37c54c6c10b6、blob a354108934f027cb07ee81828fe958f33d7e6a39。読み戻し済み。箇条書き未チェック271→269、チェック済み778→780。別枠の表形式未チェック202行は未調査。19件のうち実装分完了2、検証待ち10、部分実装・仕様確認等7。未調査の元271行は252行。
+- 完了変更はL114合体UI、L116探索地域/神域UI。実装経路を確認し、ビルド・実データ・旧UI検査・実機の残条件はL192へ統合。L115,117–119,131–132,138,192,200,252,262,267–268,285–286,435,480は未チェック維持。根拠パス/行番号・残条件は正本各行に追記済み。
+- 現行ガチャは9箱、旧6分類案にある独立魔族箱はない。生成合成JSON113件。巨大化クラス2種の移行実装あり、旧名併存/上位基礎配分等の確認残。旧仕様に勝手に戻さない。
+- 既存開発管理Page https://chatgpt.com/space/page_64774b967054819183f19f64871dac11 の19行・集計・確認コミットを同期し読み戻し済み。完了2件は当日の確認用として表示する。Issue #22/#23を含む全Issue未変更。ゲームコード・config・シート・生成JSON未変更。main未マージ。新規テスト未実施、Codexローカル未push・配信・実機状態未確認。
+- 次回：最新HEADとAGENTS.md、docs/README.md、文書運用ルールを確認し、今回の19行以外の旧UI/ガチャ/編成/合成の未チェック（例 L277,279,479 等、最新行番号で再取得）を優先してから戦闘・CSへ。10〜20行単位で根拠を記録し、統合タスク/既存Pageを同期。202行の表形式は別枠で調査。従来の残条件・Issue #22/#23を維持。下記の過去引き継ぎは保全。
+- 使用スキル：development-support/code-workflow、handoff-management、ui-design、game-production/strategy-project-workflow、strategy-monster-design、pages/write-page。
+
 【2026-12-14 JST：統合タスク一覧の未チェック項目整理へ引き継ぎ（今回の再開対象）】
 対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912
 引き継ぎ更新直前HEAD：56c42315e814cd8dcd3d7a14d71225983f15b089。Codexローカル未コミット・未push、実際の配信状態は未確認。mainへのマージなし。
