@@ -107,12 +107,18 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       &&aliveBefore.has(enemy.id)&&!alive(enemy)&&!rewardedDefeats.has(enemy.id));
     if(!defeated.length)return;
     const party=faction(0);
-    const baseRewards=defeated.map(enemy=>resolveV39TargetFullExpReward(originalOpponents.get(enemy.id)).exp);
+    const baseRewards=defeated.map(enemy=>resolveV39TargetFullExpReward(originalOpponents.get(enemy.id)));
+    const reserveCount=party.units.filter(unit=>initialIds.has(unit.id)&&alive(unit)&&unit.id!==party.selectedUnitId).length;
     const awards=[];
     const replacement=party.units.map(unit=>{
       if(!initialIds.has(unit.id)||!alive(unit))return unit;
-      const share=unit.id===party.selectedUnitId?1:0.5;
-      const amount=baseRewards.reduce((sum,base)=>sum+Math.floor(base*2*share),0);
+      const share=unit.id===party.selectedUnitId?1:0.5/Math.max(1,reserveCount);
+      const level=Math.max(1,Math.floor(Number(unit.level??unit.Lv)||1));
+      const amount=baseRewards.reduce((sum,reward)=>{
+        const levelDiff=Math.max(0,level-reward.level-2);
+        const correction=Math.max(0.01,Math.pow(0.8,levelDiff));
+        return sum+Math.floor(reward.exp*2*share*correction);
+      },0);
       const result=grantV39UnitExperience(unit,amount);
       if(result.amount>0)awards.push({unitName:unit.name,amount:result.amount,leveledUp:result.leveledUp,
         newSkillNames:result.leveledUp?getV39NewSkillNames(unit,result.unit):[]});
