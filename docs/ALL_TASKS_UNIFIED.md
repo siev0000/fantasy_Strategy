@@ -460,7 +460,7 @@ Codexは実装・調査・検証のタスクをここに追記する。対応す
 - **出現敵・モンスター素材** — 複数クラス構成の原本・変換・敵生成への反映と、32pxモンスタードット絵の候補・制作状況を確認する。 [#25](https://github.com/siev0000/fantasy_Strategy/issues/25) · [#24](https://github.com/siev0000/fantasy_Strategy/issues/24)
 - **人口増加倍率** — ゲーム開始時に設定。倍率の範囲・適用先・保存などは仕様決めが残る。 [#35](https://github.com/siev0000/fantasy_Strategy/issues/35)
 
-v39復旧の旧Issue（#3〜#23）は再照合中。#4〜#13・#17〜#19は旧復旧範囲を完了としてClosed（2026-12-14）。後続の仕様・不具合・総合実機検証は既存タスクで継続。再着手前に現行実装と照合する。 [#3](https://github.com/siev0000/fantasy_Strategy/issues/3) · [v39復旧の子Issue一覧](https://github.com/siev0000/fantasy_Strategy/issues?q=is%3Aissue+is%3Aopen+v39%E5%BE%A9%E6%97%A7+in%3Atitle)
+v39復旧の旧Issue（#3〜#23）は再照合中。#4〜#21は旧復旧範囲を完了としてClosed（2026-12-14）。後続の仕様・不具合・総合実機検証は既存タスクで継続。再着手前に現行実装と照合する。 [#3](https://github.com/siev0000/fantasy_Strategy/issues/3) · [v39復旧の子Issue一覧](https://github.com/siev0000/fantasy_Strategy/issues?q=is%3Aissue+is%3Aopen+v39%E5%BE%A9%E6%97%A7+in%3Atitle)
 
 ## モンスター画像・獲得画面・合成レシピ（2026-11-17）
 
@@ -2248,14 +2248,14 @@ GitHub Issueで管理するタスクの索引。**Issue本文は設計・課題�
 - [#11 v39復旧: 移動範囲・経路・移動処理](https://github.com/siev0000/fantasy_Strategy/issues/11) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
 - [#12 v39復旧: 攻撃範囲・対象選択・攻撃処理](https://github.com/siev0000/fantasy_Strategy/issues/12) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
 - [#13 v39復旧: 戦闘システム接続](https://github.com/siev0000/fantasy_Strategy/issues/13) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
-- [#14 v39復旧: ターン進行・自動ターン・時間処理](https://github.com/siev0000/fantasy_Strategy/issues/14)
-- [#15 v39復旧: 部隊編成・ユニット詳細UI接続](https://github.com/siev0000/fantasy_Strategy/issues/15)
-- [#16 v39復旧: 土地・土地データ・村/開発UI接続](https://github.com/siev0000/fantasy_Strategy/issues/16)
+- [#14 v39復旧: ターン進行・自動ターン・時間処理](https://github.com/siev0000/fantasy_Strategy/issues/14) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
+- [#15 v39復旧: 部隊編成・ユニット詳細UI接続](https://github.com/siev0000/fantasy_Strategy/issues/15) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
+- [#16 v39復旧: 土地・土地データ・村/開発UI接続](https://github.com/siev0000/fantasy_Strategy/issues/16) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
 - [#17 v39復旧: 資源・人口・経済表示接続](https://github.com/siev0000/fantasy_Strategy/issues/17) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
 - [#18 v39復旧: 研究ツリー・研究進行UI接続](https://github.com/siev0000/fantasy_Strategy/issues/18) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
 - [#19 v39復旧: ユニット作成・装備・所持品UI接続](https://github.com/siev0000/fantasy_Strategy/issues/19) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
-- [#20 v39復旧: 敵生成・敵行動・勢力処理](https://github.com/siev0000/fantasy_Strategy/issues/20)
-- [#21 v39復旧: 管理・ログ・各種モーダル接続](https://github.com/siev0000/fantasy_Strategy/issues/21)
+- [#20 v39復旧: 敵生成・敵行動・勢力処理](https://github.com/siev0000/fantasy_Strategy/issues/20) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
+- [#21 v39復旧: 管理・ログ・各種モーダル接続](https://github.com/siev0000/fantasy_Strategy/issues/21) — **Closed（2026-12-14 再照合・旧復旧範囲完了）**
 - [#22 v39復旧: セーブ・復元・ゲーム状態同期](https://github.com/siev0000/fantasy_Strategy/issues/22)
 - [#23 v39復旧: PC/スマホ最終レスポンシブ・入力検証](https://github.com/siev0000/fantasy_Strategy/issues/23)
 - [#24 32pxモンスタードット絵：初回対応候補の整理・制作](https://github.com/siev0000/fantasy_Strategy/issues/24)
