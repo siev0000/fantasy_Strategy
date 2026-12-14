@@ -430,44 +430,6 @@
       ]
     },
     {
-      "id": "shoggoth",
-      "status": "confirmed",
-      "execution": "replaceBaseClass",
-      "result": {
-        "type": "class",
-        "name": "ショゴス"
-      },
-      "materials": [
-        {
-          "role": "main",
-          "count": 1,
-          "conditions": {
-            "all": [
-              {
-                "type": "class",
-                "name": "ショゴスタイプ"
-              }
-            ]
-          }
-        },
-        {
-          "role": "sub",
-          "count": 1,
-          "conditions": {
-            "any": [
-              {
-                "type": "aptitude",
-                "name": "CHAOS"
-              }
-            ]
-          }
-        }
-      ],
-      "supersedesLegacyRecipeIds": [
-        "shoggoth"
-      ]
-    },
-    {
       "id": "golem-clay",
       "status": "confirmed",
       "execution": "replaceBaseClass",

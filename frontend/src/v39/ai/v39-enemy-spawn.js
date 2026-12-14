@@ -175,6 +175,10 @@ export function getV39EnemySpawnDefinitions(terrain) {
   return (definitionsByTerrain.get(text(terrain)) || []).filter(row=>!row.explicitOnly);
 }
 
+export function getV39RegisteredEnemyDefinitions({includeExplicit=false}={}) {
+  return [...definitionsById.values()].filter(row=>!row.guardianOnly&&(includeExplicit||!row.explicitOnly));
+}
+
 export function findV39EnemySpawnDefinition(name) {
   return [...definitionsById.values()].find(row=>row.name===name&&row.composition.entries);
 }

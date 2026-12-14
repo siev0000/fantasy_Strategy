@@ -258,7 +258,12 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     skillLevelFields: SKILL_LEVEL_FIELDS,
     statusGrowthDivisor: STATUS_GROWTH_DIVISOR
   });
-  const resistances = buildUnitResistances(raceRow, raceOnly ? null : classRow, { resistanceFields:RESISTANCE_FIELDS });
+  const resistanceClassRows = [
+    raceOnly ? null : classRow,
+    ...prerequisiteClasses.map(prior => prior.row),
+    strongAnimalClassLevel > 0 ? strongAnimalClassRow : null
+  ];
+  const resistances = buildUnitResistances(raceRow, resistanceClassRows, { resistanceFields:RESISTANCE_FIELDS });
 
   for (const prior of prerequisiteClasses) {
     const growth = rowStatusVector(prior.row,{statusGrowthFields:STATUS_GROWTH_FIELDS,statusGrowthDivisor:STATUS_GROWTH_DIVISOR});
@@ -266,7 +271,6 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     const skills = buildUnitSkillLevelsFromRules({classRow:prior.row,classLevels:prior.levels,
       skillLevelFields:SKILL_LEVEL_FIELDS,statusGrowthDivisor:STATUS_GROWTH_DIVISOR});
     for (const key of SKILL_LEVEL_FIELDS) skillLevels[key] += skills[key];
-    for (const key of RESISTANCE_FIELDS) resistances[key]=combineV39Resistance(key,resistances[key],prior.row[key]);
   }
 
   if (strongAnimalClassRow && strongAnimalClassLevel > 0) {
@@ -275,7 +279,6 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
     const skills = buildUnitSkillLevelsFromRules({classRow:strongAnimalClassRow,classLevels:strongAnimalClassLevel,
       skillLevelFields:SKILL_LEVEL_FIELDS,statusGrowthDivisor:STATUS_GROWTH_DIVISOR});
     for (const key of SKILL_LEVEL_FIELDS) skillLevels[key] += skills[key];
-    for (const key of RESISTANCE_FIELDS) resistances[key]=combineV39Resistance(key,resistances[key],strongAnimalClassRow[key]);
   }
 
   const classUnlockLevels = classSkillUnlockLevels(unit);

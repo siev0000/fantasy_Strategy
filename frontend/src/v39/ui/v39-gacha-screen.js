@@ -388,7 +388,7 @@ function chooseClearReward(host,claim) {
     button.type="button";
     button.disabled=!choice.available;
     button.setAttribute("aria-pressed","false");
-    button.innerHTML=`${renderUnitPortrait({name:choice.species,race:choice.species,className:choice.species})}<span>${choice.rarity?`★${choice.rarity} `:""}${escapeHtml(choice.species)} Lv${choice.level} ×${choice.count}</span>`;
+    button.innerHTML=`${renderUnitPortrait(choice)}<span>${choice.rarity?`★${choice.rarity} `:""}${escapeHtml(choice.name)} Lv${choice.level} ×${choice.count}</span>`;
     if(!choice.available){
       const condition=document.createElement("small");
       condition.textContent=`異種族合体に使った種族 ${mixedFusionSpecies.size}/${choice.mixedSpeciesRequired}`;
@@ -398,7 +398,7 @@ function chooseClearReward(host,claim) {
       selected=choice.id;
       for(const row of dialog.querySelectorAll("[aria-pressed]"))row.setAttribute("aria-pressed",String(row===button));
       confirm.disabled=false;
-      confirm.setAttribute("aria-label",choice.species+"を受け取る");
+      confirm.setAttribute("aria-label",choice.name+"を受け取る");
     };
     dialog.append(button);
   }
@@ -447,6 +447,7 @@ export function openV39GachaScreen({testMode=false}={}) {
       <div data-v39-gacha-page="base" hidden>
         <label class="v39-gacha-menu-toggle"><input type="checkbox" data-v39-gacha-revival>帰還時自動復活</label>
         <small data-v39-gacha-revival-lock hidden>探索や戦闘が進行中は変更できません。</small>
+        <label class="v39-gacha-menu-toggle"><input type="checkbox" data-v39-gacha-streak-catalog>勝ち抜きで召喚表を使う</label>
       </div>
       ${renderV39IconButton({icon:"保存",label:"JSON保存",showLabel:true,attributes:"data-v39-gacha-save"})}
       <small data-v39-gacha-save-reason>ユニットを取得するとセーブできます。</small>
@@ -807,20 +808,26 @@ export function openV39GachaScreen({testMode=false}={}) {
   const settings=setup.querySelector("[data-v39-gacha-settings]");
   const revivalSetting=settings.querySelector("[data-v39-gacha-revival]");
   const revivalLock=settings.querySelector("[data-v39-gacha-revival-lock]");
-  function updateRevivalSetting(){
+  const streakCatalogSetting=settings.querySelector("[data-v39-gacha-streak-catalog]");
+  function updateGachaSettings(){
     const locked=!!(exploration.expedition||battle||pendingReward);
     revivalSetting.checked=exploration.automaticRevival;
     revivalSetting.disabled=locked||readingFile;
     revivalLock.hidden=!locked;
+    streakCatalogSetting.checked=exploration.streakUseSummonCatalog;
+    streakCatalogSetting.disabled=readingFile;
   }
   setup.querySelector("[data-v39-gacha-settings-open]").addEventListener("click",()=>{
     if(reveal)return;
-    updateRevivalSetting();
+    updateGachaSettings();
     settings.showModal();
   });
   revivalSetting.addEventListener("change",()=>{
     if(revivalSetting.disabled)return;
     exploration.automaticRevival=revivalSetting.checked;
+  });
+  streakCatalogSetting.addEventListener("change",()=>{
+    if(!streakCatalogSetting.disabled)exploration.streakUseSummonCatalog=streakCatalogSetting.checked;
   });
   const fileInput=settings.querySelector("[data-v39-gacha-file]");
   const fileStatus=settings.querySelector("[data-v39-gacha-file-status]");
@@ -843,7 +850,7 @@ export function openV39GachaScreen({testMode=false}={}) {
     const host=screen;
     readingFile=true;
     loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=true;
-    updateRevivalSetting();
+    updateGachaSettings();
     fileStatus.textContent="読み込み中…";
     try{
       const progress=parseV39GachaSave(await file.text(),{throwOnError:true});
@@ -866,7 +873,7 @@ export function openV39GachaScreen({testMode=false}={}) {
       readingFile=false;
       if(screen===host){
         loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=false;
-        updateRevivalSetting();
+        updateGachaSettings();
       }
     }
   });
@@ -935,11 +942,12 @@ export function openV39GachaScreen({testMode=false}={}) {
           ??getV39GachaParty(exploration,roster)[0]??roster.find(unit=>unit.hp>0);
         if(!leader)return;
         selectedId=leader.id;
-        const rounds=buildV39GachaBattleRounds(difficultyId);
+        const useSummonCatalog=exploration.streakUseSummonCatalog;
+        const rounds=buildV39GachaBattleRounds(difficultyId,Math.random,{useSummonCatalog});
         const members=testMode?[leader,...getV39GachaParty(exploration,roster)
           .filter(unit=>unit.id!==leader.id)].slice(0,V39_GACHA_EXPLORATION.partyLimit):roster;
         battle={roundIndex:0,members,selectedId,rounds:testMode?rounds.slice(0,1):rounds,checkpoint:null,
-          ...(difficultyId?{difficultyId}:{})};
+          ...(difficultyId?{difficultyId}:{}),useSummonCatalog};
         save();
       }
       function openContinuedEncounter(encounter,previousPreview){
@@ -1087,7 +1095,8 @@ export function openV39GachaScreen({testMode=false}={}) {
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{
             if(!pendingReward){
-              if(battle.difficultyId)pendingReward=rollV39GachaStreakReward(battle.difficultyId);
+              if(battle.difficultyId)pendingReward=rollV39GachaStreakReward(battle.difficultyId,Math.random,
+                {useSummonCatalog:battle.useSummonCatalog===true});
               else {
                 const earned=buildV39GachaClearReward(units);
                 units=[...units,earned];

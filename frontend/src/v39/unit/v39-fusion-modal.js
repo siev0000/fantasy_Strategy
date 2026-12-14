@@ -1,7 +1,8 @@
 import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 import {getV39FusionRecipes,getV39FusionSkills,inspectV39MonsterFusion,inspectV39FusionMaterial,executeV39MonsterFusion,isV39FusionTerritoryScope,resolveV39FusionMaterialRadius,getV39FusionMaterials} from '../../lib/v39-monster-fusion.js';
-import {getV39AvailableGachaFusionRecipes,getV39AvailableGachaMutationTargets,getV39FusionMainClassFailure,getV39GachaFusionRecipeList,matchV39FusionMaterialRequirement,matchV39SharedFusionClasses,matchesV39FusionRecipeSlot,V39_GACHA_EXP_FUSION_ID,V39_GACHA_MUTATION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
+import {getV39AvailableGachaFusionRecipes,getV39AvailableGachaMutationTargets,getV39FusionMainClassFailure,getV39GachaFusionRecipeList,matchV39SharedFusionClasses,matchesV39FusionRecipeSlot,V39_GACHA_EXP_FUSION_ID,V39_GACHA_MUTATION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
+import {describeV39FusionMaterial} from '../../lib/v39-fusion-material-types.js';
 import {getV39EvolutionFusionOutcomes,hasV39DiscoveredFusion,v39FusionResultKey,V39_EVOLUTION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
 import {collectV39FusionClassLevels} from '../../lib/v39-monster-fusion-growth.js';
 import {getV39NewSkillNames} from '../../lib/v39-unit-experience.js';
@@ -175,21 +176,16 @@ function renderRecipePicker(host,state,recipes,check){
   const testMaterials=session.source?.testMaterials;
   const materials=getV39FusionMaterials(check.faction).filter(unit=>
     !inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode).length);
-  const ownedCounts=new Map();
   const rows=recipes.map(recipe=>{
     const requirements=recipe.sharedClasses?.length
       ? 'メイン '+recipe.requirements[0].name+' · 2体で '+recipe.sharedClasses.join('、')
-      : recipe.requirements.filter(Boolean).map(({name,count,aptitude,species},index)=>{
-      if(!session.source)return `${name} ×${count}`;
-      if(aptitude||species){
-        const slot=recipe.requirements.slice(0,index).reduce((sum,row)=>sum+(row?.count??0),0);
-        const owned=materials.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,slot,name)).length;
-        return `${name} ×${count}（所持${owned}体）`;
-      }
-      if(!ownedCounts.has(name)){
-        ownedCounts.set(name,materials.filter(unit=>matchV39FusionMaterialRequirement(unit,name)).length);
-      }
-      return `${name} ×${count}（所持${ownedCounts.get(name)}体）`;
+      : recipe.requirements.filter(Boolean).map((requirement,index)=>{
+      const {name,count}=requirement;
+      const label=describeV39FusionMaterial(requirement);
+      if(!session.source)return `${label} ×${count}`;
+      const slot=recipe.requirements.slice(0,index).reduce((sum,row)=>sum+(row?.count??0),0);
+      const owned=materials.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,slot,name)).length;
+      return `${label} ×${count}（所持${owned}体）`;
     }).join('、');
     const testOnly=['テスト専用','候補','未定'].includes(recipe.状態);
     const hidden=unknownResult(check,v39FusionResultKey(recipe.合成結果));

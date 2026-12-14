@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const code=readFileSync('frontend/src/lib/v39-boss-fusion-rules.js','utf8');
+import {build} from 'esbuild';
+const bundle=await build({entryPoints:['frontend/src/lib/v39-boss-fusion-rules.js'],bundle:true,write:false,format:'esm'});
+const code=bundle.outputFiles[0].text;
 const {getV39BossFusionCandidates:choose}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 const read=path=>JSON.parse(readFileSync(path,'utf8').replace(/^\uFEFF/,''));
 const recipes=read('data/source/export/json/モンスター合成.json');

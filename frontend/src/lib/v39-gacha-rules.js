@@ -11,6 +11,7 @@ import {getV39PlayableRaceDefinitions,normalizeV39RaceName} from "./v39-race-def
 import {resolveV39SummonCatalogComposition} from "./v39-summon-rules.js";
 import {resolveV39GachaEquipment} from "./v39-gacha-equipment.js";
 import {buildV39UnitEntity,getV39InitialJobClasses} from "./v39-unit-creation-rules.js";
+import {getV39RegisteredEnemyDefinitions} from "../v39/ai/v39-enemy-spawn.js";
 
 export const V39_GACHA_DRAW_COUNT = 20;
 export const V39_GACHA_UNIT_LEVEL = 10;
@@ -199,48 +200,83 @@ export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT
 
 export const V39_GACHA_BATTLE_DIFFICULTIES=battleConfig.difficulties;
 
-function streakPool(rarity){
-  return [...new Set(classData.filter(row=>Number(row.Tire)===rarity&&Number(row.HP)>0
-    &&battleConfig.creatureTypes.includes(row.種類)&&row.名前!=="ショゴスタイプ").map(row=>row.名前))];
+const streakClassTiers=new Map(classData.map(row=>[row.名前,Number(row.Tier??row.Tire)||1]));
+
+function streakDefinitionRarity(row){
+  const names=row.catalog?Object.keys(row.composition.levels):row.composition.entries?.map(entry=>entry.name)??[row.race,row.className];
+  return Math.min(4,Math.max(1,...names.map(name=>streakClassTiers.get(name)??1)));
 }
 
-function buildStreakUnit(id,species,level,rarity){
-  const candidate=classDrawCandidate(species,rarity,level);
-  const {fusionGrowth}=candidate;
-  const unit=buildV39UnitEntity({id,name:species,race:species,className:species,level,raceOnly:true,
-    unitType:"通常ユニット",isMob:true,isNamed:false,
-    equipment:resolveV39GachaEquipment(candidate),
-    ...(fusionGrowth?{fusionGrowth,prerequisiteClassLevels:Object.fromEntries(
-      Object.entries(fusionGrowth.levelsByClass).filter(([name])=>name!==species))}:{})});
-  if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid streak unit: ${species}`);
-  return {...unit,gachaRarity:rarity};
+function streakDefinitions({useSummonCatalog=false,includeExplicit=false}={}){
+  if(!useSummonCatalog)return getV39RegisteredEnemyDefinitions({includeExplicit});
+  return getGameDataRows('召喚モンスターリスト').flatMap(catalog=>{
+    const composition=resolveV39SummonCatalogComposition(catalog);
+    if(!composition||!catalog.名称)return [];
+    const level=Number(catalog.総Lv);
+    return [{catalog,composition,name:catalog.名称,race:composition.race,className:composition.className,
+      minLevel:level,maxLevel:level,definitionId:`summon:${catalog.名称}`}];
+  });
 }
 
-export function buildV39GachaBattleRounds(difficultyId,random=Math.random) {
+function streakPool(options){
+  return streakDefinitions(options).filter(row=>row.name!=="ショゴスタイプ");
+}
+
+function streakRewardPool(rarity,useSummonCatalog){
+  return streakPool({includeExplicit:true,useSummonCatalog}).filter(row=>streakDefinitionRarity(row)===rarity);
+}
+
+function streakLevel(row,level){
+  return Math.min(row.maxLevel,Math.max(row.minLevel,level));
+}
+
+function closestStreakDefinitions(rows,level,rarity){
+  const score=row=>Math.abs(streakLevel(row,level)-level)*4+Math.abs(streakDefinitionRarity(row)-rarity);
+  const best=Math.min(...rows.map(score));
+  return rows.filter(row=>score(row)===best);
+}
+
+function findStreakDefinition(species,level,useSummonCatalog){
+  const rows=streakDefinitions({includeExplicit:true,useSummonCatalog}).filter(row=>row.name===species);
+  return closestStreakDefinitions(rows,level,streakClassTiers.get(species)??1)[0];
+}
+
+function buildStreakUnit(id,row,level,rarity,random){
+  if(!row)throw new Error("勝ち抜きに使用できるユニットが登録されていません");
+  const {name,race,className,definitionId,catalog,composition}=row;
+  level=streakLevel(row,level);
+  const candidate=catalog?buildCatalogCandidate(catalog,composition):null;
+  const growth=candidate?{
+    fusionGrowth:candidate.fusionGrowth,fusionAppearanceClass:candidate.fusionAppearanceClass,
+    prerequisiteClassLevels:Object.fromEntries(Object.entries(composition.levels).filter(([key])=>key!==race&&key!==className))
+  }:resolveV39EnemyClassGrowth(composition,level,random);
+  const unit=buildV39UnitEntity({id,name,race,className,level,raceOnly:race===className,
+    ...growth,unitType:"通常ユニット",isMob:true,isNamed:false,
+    equipment:resolveV39GachaEquipment({name,race,className},catalog)});
+  if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid streak unit: ${name}`);
+  return {...unit,sourceDefinitionId:definitionId,...(rarity?{gachaRarity:rarity}:{})};
+}
+
+export function buildV39GachaBattleRounds(difficultyId,random=Math.random,{useSummonCatalog=false}={}) {
   if(!battleConfig.rounds?.length||battleConfig.rounds.some(round=>!round.enemies?.length)){
     throw new Error("Each gacha battle round needs at least one opponent.");
   }
   const difficulty=V39_GACHA_BATTLE_DIFFICULTIES.find(row=>row.id===difficultyId);
+  const definitions=streakPool({useSummonCatalog});
   if(difficulty){
     let defeated=0;
     return battleConfig.rounds.map(({enemies},round)=>enemies.map((_,index)=>{
       const increase=defeated++*battleConfig.levelIncreasePerDefeat;
       const level=difficulty.minLevel+increase+Math.floor(random()*(difficulty.maxLevel-difficulty.minLevel+1));
       const rarity=battleConfig.enemyRarityThresholds.filter(minimum=>level>=minimum).length;
-      const pool=streakPool(rarity);
-      const species=pickWeighted(pool,()=>1,random);
-      return buildStreakUnit(`gacha-enemy-${round+1}-${index+1}`,species,level,rarity);
+      const pool=closestStreakDefinitions(definitions,level,rarity);
+      const row=pickWeighted(pool,()=>1,random);
+      return buildStreakUnit(`gacha-enemy-${round+1}-${index+1}`,row,level,rarity,random);
     }));
   }
   return battleConfig.rounds.map(({enemies},round)=>enemies.map(({species,level},index)=>{
-    const unit=buildV39UnitEntity({
-      id:`gacha-enemy-${round+1}-${index+1}`,
-      name:species,race:species,className:species,level,raceOnly:true,
-      unitType:"通常ユニット",isMob:true,isNamed:false,
-      equipment:resolveV39GachaEquipment({name:species,race:species,className:species})
-    });
-    if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid gacha battle opponent: ${species}`);
-    return unit;
+    const row=findStreakDefinition(species,level,useSummonCatalog)??closestStreakDefinitions(definitions,level,1)[0];
+    return buildStreakUnit(`gacha-enemy-${round+1}-${index+1}`,row,level,undefined,random);
   }));
 }
 
@@ -249,55 +285,74 @@ export function collectV39GachaMixedFusionSpecies(previous,materials) {
   return species.size>=2?new Set([...previous,...species]):previous;
 }
 
-export function rollV39GachaStreakReward(difficultyId,random=Math.random){
+export function rollV39GachaStreakReward(difficultyId,random=Math.random,{useSummonCatalog=false}={}){
   const difficulty=V39_GACHA_BATTLE_DIFFICULTIES.find(row=>row.id===difficultyId);
   if(!difficulty)return null;
-  const pool=streakPool(difficulty.rewardRarity);
+  const rarity=difficulty.rewardRarity;
+  let pool=streakPool({includeExplicit:true,useSummonCatalog});
   const choices=[];
   for(let index=0;index<battleConfig.clearRewardCandidateCount&&pool.length;index++){
-    const [species]=pool.splice(Math.floor(random()*pool.length),1);
-    const rarity=difficulty.rewardRarity;
-    const level=classDrawCandidate(species,rarity).fusionGrowth?.baseLevel??V39_GACHA_UNIT_LEVEL;
-    choices.push({id:`streak-${index+1}`,species,level,rarity});
+    const distance=row=>Math.abs(streakDefinitionRarity(row)-rarity);
+    const closest=Math.min(...pool.map(distance));
+    const row=pickWeighted(pool.filter(candidate=>distance(candidate)===closest),()=>1,random);
+    pool=pool.filter(candidate=>candidate.name!==row.name);
+    choices.push({id:`streak-${index+1}`,species:row.race,sourceDefinitionId:row.definitionId,
+      level:streakLevel(row,V39_GACHA_UNIT_LEVEL),rarity});
   }
-  return {difficultyId,choices};
+  return {difficultyId,choices,...(useSummonCatalog?{useSummonCatalog:true}:{})};
+}
+
+function resolveStreakRewardDefinition(choice,useSummonCatalog=choice.sourceDefinitionId?.startsWith('summon:')){
+  const {species,sourceDefinitionId,level,rarity}=choice;
+  const registered=streakDefinitions({includeExplicit:true,useSummonCatalog});
+  if(sourceDefinitionId){
+    const row=registered.find(row=>row.definitionId===sourceDefinitionId);
+    if(row)return row;
+  }
+  const named=findStreakDefinition(species,level,useSummonCatalog);
+  if(!rarity)return named;
+  if(named&&streakDefinitionRarity(named)===rarity)return named;
+  const pool=streakRewardPool(rarity,useSummonCatalog);
+  const alternatives=closestStreakDefinitions(pool.length?pool:streakPool({includeExplicit:true,useSummonCatalog}),level,rarity);
+  const slot=Math.max(0,Number(choice.id?.split('-').at(-1))-1)||0;
+  return alternatives[slot%alternatives.length];
 }
 
 export function getV39GachaClearRewardChoices(mixedSpeciesCount,pendingReward) {
   const candidates=pendingReward?.choices
     ?[...pendingReward.choices,...battleConfig.clearRewardChoices.filter(row=>row.mixedSpeciesRequired)]
     :battleConfig.clearRewardChoices;
-  return candidates.map(({count=1,mixedSpeciesRequired=0,...choice})=>({
-    ...choice,count,mixedSpeciesRequired,available:mixedSpeciesCount>=mixedSpeciesRequired
-  }));
+  return candidates.flatMap(({count=1,mixedSpeciesRequired=0,...choice})=>{
+    const row=resolveStreakRewardDefinition(choice,pendingReward?.useSummonCatalog);
+    return row?[{...choice,count,mixedSpeciesRequired,available:mixedSpeciesCount>=mixedSpeciesRequired,
+      name:row.name,race:row.race,className:row.className,sourceDefinitionId:row.definitionId,level:streakLevel(row,choice.level),
+      ...(row.catalog?{fusionGrowth:{gachaCatalogName:row.name}}:{})}]:[];
+  });
 }
 
 export function buildV39GachaClearReward(roster) {
-  return buildGachaRewardUnit(roster,battleConfig.clearReward);
+  const reward=battleConfig.clearReward;
+  const row=resolveStreakRewardDefinition(reward)
+    ??closestStreakDefinitions(streakPool(),reward.level,streakClassTiers.get(reward.species)??2)[0];
+  return buildGachaRewardUnit(roster,reward,row);
 }
 
 export function buildV39GachaClearRewardChoice(roster,choiceId,mixedSpeciesCount,pendingReward) {
   const choice=getV39GachaClearRewardChoices(mixedSpeciesCount,pendingReward).find(row=>row.id===choiceId&&row.available);
   if(!choice)return [];
   const rewards=[];
+  const row=resolveStreakRewardDefinition(choice);
   for(let index=0;index<choice.count;index++){
-    rewards.push(buildGachaRewardUnit([...roster,...rewards],choice));
+    rewards.push(buildGachaRewardUnit([...roster,...rewards],choice,row));
   }
   return rewards;
 }
 
-function buildGachaRewardUnit(roster,{species,level,rarity}) {
+function buildGachaRewardUnit(roster,{level,rarity},row) {
   const ids=new Set(roster.map(unit=>unit.id));
   let serial=1;
   while(ids.has(`gacha-clear-reward-${serial}`))serial++;
-  if(rarity)return {...buildStreakUnit(`gacha-clear-reward-${serial}`,species,level,rarity),gachaClearReward:true};
-  const unit=buildV39UnitEntity({
-    id:`gacha-clear-reward-${serial}`,name:species,race:species,className:species,level,
-    raceOnly:true,unitType:"通常ユニット",isMob:true,isNamed:false,
-    equipment:resolveV39GachaEquipment({name:species,race:species,className:species})
-  });
-  if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid gacha clear reward: ${species}`);
-  return {...unit,gachaClearReward:true};
+  return {...buildStreakUnit(`gacha-clear-reward-${serial}`,row,level,rarity,()=>0),gachaClearReward:true};
 }
 
 export function countV39GachaDefeats(originalEnemies,battleEnemies) {

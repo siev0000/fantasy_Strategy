@@ -315,6 +315,9 @@ try {
   assert(Math.abs(result.detail.basePower-power(attacker))<1);
   const markup=skills.renderV39UnitSkills(attacker);
   assert(markup.includes('威'+power(attacker)));
+  assert.equal(engine.resolveAttackApCost(row,attacker),100);
+  assert.equal(engine.resolveAttackApCost(row,{...attacker,equipment:[spear]}),60);
+  assert(markup.includes('class="technique-ap">AP 100'));
 
   const stomp=registry.getGameDataRows('スキル一覧').find(skill=>skill.名前==='踏みつけ');
   const dinosaur=unit.buildV39UnitEntity({id:'stomp-test',race:'ブラキオサウルス',className:'ブラキオサウルス',level:12,raceOnly:true});
@@ -325,9 +328,25 @@ try {
   assert(stompPower>engine.resolveAttackPower(unarmed,dinosaur));
   const stompResult=engine.computeAttackDamage({attacker:dinosaur,target,skillRow:stomp,random:()=>0});
   assert(Math.abs(stompResult.detail.basePower-stompPower)<1);
-  assert(skills.renderV39UnitSkills(dinosaur).includes('威'+stompPower));
+  const dinosaurMarkup=skills.renderV39UnitSkills(dinosaur);
+  assert(dinosaurMarkup.includes('威'+stompPower));
+  assert.equal(engine.resolveAttackApCost(stomp,dinosaur),90);
+  assert(dinosaurMarkup.includes('class="technique-ap">AP 90'));
+  assert.equal(engine.resolveAttackApCost(unarmed,dinosaur),30);
+
+  const mantis=unit.buildV39UnitEntity({id:'claw-ap-test',race:'マンティス',className:'マンティス',level:10,raceOnly:true});
+  const clawSkill=registry.getGameDataRows('スキル一覧').find(skill=>skill.名前==='鎌爪');
+  assert.equal(engine.resolveAttackApCost(clawSkill,mantis),90);
+  const wolf=unit.buildV39UnitEntity({id:'claw-ap-target',race:'ウルフ',className:'ウルフ',level:10,raceOnly:true});
+  const clawMatch=createV39GachaMatch([mantis],mantis.id,wolf,()=>{});
+  clawMatch.active(1).x=clawMatch.active(0).x+1;
+  assert.equal(clawMatch.active(0).ap,100);
+  assert(clawMatch.attack(0,clawSkill,clawMatch.active(1).x));
+  assert.equal(clawMatch.active(0).ap,10);
   for(const method of ['素手','肉体','蹴り']){
-    const addedSkill={名前:'新規加算技',行動:'A',対象:'相手',攻撃タイプ:'加算',攻撃手段:method,判定:'攻撃',打撃:4};
+    const addedSkill={名前:'新規加算技',行動:'A',対象:'相手',攻撃タイプ:'加算',攻撃手段:method,判定:'攻撃',打撃:4,AP消費:40};
+    const baseEquipment=registry.getGameDataRows('装備').find(row=>row.装備名===(method==='肉体'?'素手':method));
+    assert.equal(engine.resolveAttackApCost(addedSkill,dinosaur),40+baseEquipment.攻撃AP,method);
     const skillOnly=engine.resolveAttackPower({...addedSkill,攻撃タイプ:'独立'},dinosaur);
     const power=engine.resolveAttackPower(addedSkill,dinosaur);
     assert(power>skillOnly,method);
@@ -1943,13 +1962,14 @@ try {
   assert.deepEqual(restored.battle.rounds.flat().map(({race,level,gachaRarity})=>[race,level,gachaRarity]),
     generated.flat().map(({race,level,gachaRarity})=>[race,level,gachaRarity]));
   assert.deepEqual(restored.pendingReward,pendingReward);
-  assert.equal(new Set(pendingReward.choices.map(choice=>choice.species)).size,3);
+  assert.equal(new Set(pendingReward.choices.map(choice=>choice.sourceDefinitionId)).size,3);
   assert(pendingReward.choices.every(choice=>choice.rarity===difficulty.rewardRarity));
   assert.equal(rules.getV39GachaClearRewardChoices(3,pendingReward).find(row=>row.id==='chaos').available,false);
   assert.equal(rules.getV39GachaClearRewardChoices(4,pendingReward).find(row=>row.id==='chaos').available,true);
   const [choice]=pendingReward.choices;
   const [reward]=rules.buildV39GachaClearRewardChoice([ally],choice.id,0,restored.pendingReward);
   assert.equal(reward.race,choice.species);
+  assert.equal(reward.sourceDefinitionId,choice.sourceDefinitionId);
   assert.equal(reward.gachaRarity,difficulty.rewardRarity);
  }
  {
@@ -2047,7 +2067,8 @@ try {
  progress={...progress,battle:null,units:[...testRoster,earned],pendingReward:earned.name};
  assert(save.writeV39GachaSave(progress));
  const pending=save.readV39GachaSave();
- assert.equal(pending.pendingReward,'ストーンゴーレム');
+ assert.equal(pending.pendingReward,earned.name);
+ assert(earned.sourceDefinitionId);
  assert(rules.getV39GachaClearRewardChoices(pending.mixedFusionSpecies.length).find(row=>row.id==='chaos').available);
  const rewards=rules.buildV39GachaClearRewardChoice(pending.units,'chaos',pending.mixedFusionSpecies.length);
  assert.equal(rewards.length,2);

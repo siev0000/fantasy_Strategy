@@ -25,8 +25,8 @@ export function hasV39GachaFusionReplacement(resultName){
       || resultName==='ワイバーン'&&result.type==='class'));
 }
 
-export const gachaClassReplacementRecipes=config.recipes.filter(({id,group,status,pending,materials,result})=>
-  (group==='dragon'||group==='shoggoth'&&id!=='shoggoth')&&status==='confirmed'&&!pending?.length&&result.type==='class'
+export const gachaClassReplacementRecipes=config.recipes.filter(({group,status,pending,materials,result})=>
+  group==='dragon'&&status==='confirmed'&&!pending?.length&&result.type==='class'
   &&[2,3].includes(materials.length)&&materials.every(row=>row.count===1)
   &&materials[0].type==='class'
   &&materials.slice(1).every(row=>row.type==='class'||row.type==='baseStat'&&row.operator==='>'));

@@ -174,6 +174,7 @@ export function buildV39UnitEntity({
   equipment = [],
   prerequisiteClassLevels = {},
   classGrowthStart = null,
+  enemyClassGrowthStart = null,
   fusionGrowth = null,
   fusionAppearanceClass = "",
   raceOnly = false
@@ -198,6 +199,7 @@ export function buildV39UnitEntity({
     settlementId:text(settlementId),
     prerequisiteClassLevels:{...prerequisiteClassLevels},
     ...(classGrowthStart ? {classGrowthStart:{...classGrowthStart}} : {}),
+    ...(enemyClassGrowthStart ? {enemyClassGrowthStart:{...enemyClassGrowthStart}} : {}),
     ...(fusionGrowth ? {fusionGrowth} : {}),
     ...(fusionAppearanceClass ? {fusionAppearanceClass} : {}),
     ...(raceOnly ? {raceOnly:true} : {}),

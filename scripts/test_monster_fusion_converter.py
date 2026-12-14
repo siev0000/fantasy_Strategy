@@ -27,6 +27,12 @@ class FusionConverterTests(unittest.TestCase):
         self.assertEqual(result.records, [{"素材": "ホース_1,デヴィル_1", "合成結果": "バイコーン",
                                            "ボーナスクラス": "幻獣", "状態": "確定", "備考": "合成側"}])
 
+    def test_material_category_and_level_notation_survives_export(self):
+        materials = "ショゴス_1,デヴィル_1[総合Lv>=15],分類:魔獣_1[総合Lv>=15]"
+        result = self.convert([[materials, "ニョグタ", None, None, "確定"]])
+        self.assertFalse(result.errors)
+        self.assertEqual(result.records[0]["素材"], materials)
+
     def test_side_only_rows_are_not_recipes(self):
         result = self.convert([[None] * 8 + ["ウルフ", "ムーンアニマル", "月ウルフ", "確定", "派生のみ"]])
         self.assertFalse(result.records)

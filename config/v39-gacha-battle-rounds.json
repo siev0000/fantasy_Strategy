@@ -7,7 +7,6 @@
   "levelIncreasePerDefeat": 1,
   "enemyRarityThresholds": [0, 15, 20, 25],
   "clearRewardCandidateCount": 3,
-  "creatureTypes": ["動物", "蟲", "粘体", "魔族", "傀儡", "機械"],
   "clearReward": { "species": "ストーンゴーレム", "level": 10 },
   "clearRewardChoices": [
     { "id": "acid", "species": "ブラックプディング", "level": 10 },

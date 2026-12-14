@@ -14,7 +14,7 @@ import {getV39SustainApByUnit} from "../../lib/v39-sustained-effects.js";
 import {getV39UnitCardVitals,renderV39CardVital,renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {renderV39UnitHeading} from "../unit/v39-unit-heading.js";
 import {renderV39DetailTabs,renderV39UnitAbility,renderV39UnitEquipment} from "../unit/v39-unit-detail.js";
-import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
+import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {isV39SlimeSplit,isV39SlimeFusion,settleV39BattleSplits} from '../../lib/v39-slime-split.js';
 import {openV39SplitDialog,openV39ReabsorbDialog} from './v39-split-dialog.js';
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
@@ -219,9 +219,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const nextBattle=panel.querySelector("[data-v39-battle-next]");
   const back=panel.querySelector("[data-v39-gacha-back]");
   const chargeEnabled=()=>chargeUnits.has(match.active(selected).id);
+  const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row);
   const canControl=side=>duel?side===own&&myTurn():!enemyAi||side===0;
   const attackActions=()=>canControl(selected)
-    ? (chargeEnabled()?[...match.chargeActions(selected),...match.actions(selected).filter(row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row))]:match.actions(selected)).filter(row=>match.canAim(selected,row))
+    ? (chargeEnabled()?[...match.chargeActions(selected),...match.actions(selected).filter(usesDirectSelection)]:match.actions(selected)).filter(row=>match.canAim(selected,row))
     : [];
   const fieldSelect=panel.querySelector("[data-v39-battle-field]");
   const periodSelect=panel.querySelector("[data-v39-battle-period]");
@@ -532,7 +533,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       return {unit,imageSize,...fighterFootprint(unit)};
     });
     const movement=moveMode?match.movement(selected):null;
-    const range=attackRow?(chargeEnabled()?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
+    const range=attackRow?(chargeEnabled()&&!usesDirectSelection(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
     const cameraSubjects=[...fighters];
     if(movingPath){
       const fighter=fighters[movingPath.side];
@@ -740,7 +741,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }}))cancel();
       return;
     }
-    const charge=chargeEnabled()&&!isV39ExplicitSelfTarget(attackRow)&&!isV39SlimeFusion(attackRow);
+    const charge=chargeEnabled()&&!usesDirectSelection(attackRow);
     if(duel){
       sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId});
       return;

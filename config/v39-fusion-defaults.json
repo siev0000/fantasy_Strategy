@@ -2,6 +2,11 @@
   "facilityNames": ["魔術工房", "魔獣研究所", "魂の保管庫"],
   "materialRadius": 2,
   "materialGroups": {"鳥系": ["ホーク", "オウル"]},
+  "sheetMaterialRules": {
+    "ショゴス": {},
+    "ニョグタ": {},
+    "ウボ・サスラ": {"elementalFamilies": true}
+  },
   "territoryWideMaterials": true,
   "animationGatherMs": 1100,
   "animationMs": 1950,

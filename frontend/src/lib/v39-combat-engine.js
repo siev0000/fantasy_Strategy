@@ -309,6 +309,12 @@ export function resolveAttackApCost(skillRow, attacker = null) {
   const skillAp = Math.max(0, Math.floor(number(skillRow?.AP消費, 0)));
   if (skillRow?.装備攻撃 === true || isV39WeaponGeneration(skillRow)) return skillAp;
   const method = text(skillRow?.攻撃手段);
+  if (text(skillRow?.攻撃タイプ) === "加算") {
+    const base = resolveAttackBase(skillRow, attacker);
+    const baseAp = base.row?.AP消費 ?? base.bodyAp ?? 0;
+    const magicAp = method === "魔法" ? resolveEquipmentMagicApCost(attacker) : 0;
+    return Math.max(0, skillAp + Math.max(0, Math.floor(number(baseAp))) + magicAp);
+  }
   if (method === "武器") {
     const weaponAp = Math.max(0, Math.floor(number(primaryWeaponRow(attacker)?.AP消費, 0)));
     return skillAp + weaponAp;
@@ -557,7 +563,7 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
     && resolveSkillBasePower(effectiveSkill) <= 0
     && resolveSkillBaseState(effectiveSkill) <= 0
     && number(effectiveSkill?.回復) <= 0;
-  const base = !pureGuardSkill && !poisonOnly ? resolveAttackPowerBase(effectiveSkill,effectiveAttacker) : {};
+  const base = !pureGuardSkill && !poisonOnly ? resolveAttackBase(effectiveSkill,effectiveAttacker) : {};
   const bodyPower = base.bodyPower??0;
   const explicitPower = toSafeNumber(effectiveSkill.全威力);
   let power = scaledPower(bodyPower > 0 ? {
@@ -573,14 +579,14 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
 
 const innateBaseMethods=new Map([["素手","素手"],["蹴り","蹴り"],["肉体","素手"]]);
 
-function resolveAttackPowerBase(row,attacker) {
+function resolveAttackBase(row,attacker) {
   if(row.装備攻撃||row.身体武器)return {};
   const weapon=skillWeaponRow(row,attacker);
   if(weapon)return {row:weapon};
   if(text(row.行動).toUpperCase()!=="A"||["自身","自分","味方"].includes(text(row.対象)))return {};
   const method=text(row.攻撃手段);
   const bodyPower=resolveV39BodyWeaponBasePower(attacker,method);
-  if(bodyPower>0)return {bodyPower};
+  if(bodyPower>0)return {bodyPower,bodyAp:resolveV39BodyAttackBaseAp(row)};
   if(text(row.攻撃タイプ)!=="加算")return {};
   const innateMethod=innateBaseMethods.get(method);
   const innate=innateMethod&&innateAttackRow(innateMethod);

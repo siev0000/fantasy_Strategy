@@ -17,7 +17,7 @@ import {pruneV39DefenseStructures} from '../../lib/v39-wall-edges.js';
 import {advanceV39Fog} from '../../lib/v39-fog-rules.js';
 import {canUnitEnterV39Tile,resolveV39UnitMovementValue} from '../../lib/v39-terrain-traversal.js';
 import {formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
-import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
+import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {cancelV39SustainedEffect} from '../../lib/v39-sustained-effects.js';
 import {resolveV39SquadMovementGroup,applyV39SquadMovement,unitCurrentAp} from '../../lib/v39-squad-movement-rules.js';
 import {buildReachablePlan,pathTo} from '../unit/v39-unit-movement.js';
@@ -228,6 +228,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const owner=faction(side,snapshot),unit=active(side,snapshot);
     if(isV39SlimeSplit(row)&&!splitCountLimit(unit,row))return false;
     if(isV39SlimeFusion(row)&&!fusionTargets(side,row).length)return false;
+    if(isV39CorpseTargetSkill(row)&&!combat.targetableTiles(map,unit,row,snapshot).size)return false;
     const pending=owner.combatRuntime.pendingActionsByUnitId?.[unit.id];
     const releaseCast=pending?.aimAfterCast&&pending.skillName===row.名前&&describeV39Cast(pending,turn()).ready;
     return combat.canPreviewAttack(owner,unit,row,snapshot,{releaseCast});
@@ -235,7 +236,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
 
   function chargeActions(side,snapshot=state){
     const unit=active(side,snapshot);
-    return actions(side,snapshot).filter(row=>!isV39SlimeFusion(row)&&!isV39ExplicitSelfTarget(row)&&!isV39CastingMagic(row)&&!isV39SupportSkill(row,unit)
+    return actions(side,snapshot).filter(row=>!isV39SlimeFusion(row)&&!isV39CorpseTargetSkill(row)&&!isV39ExplicitSelfTarget(row)&&!isV39CastingMagic(row)&&!isV39SupportSkill(row,unit)
       &&(row.装備攻撃===true||row.身体武器===true||isV39WeaponAttackMethod(row.攻撃手段)||bodyAttackMethods.has(row.攻撃手段)));
   }
 
