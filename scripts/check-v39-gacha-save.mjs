@@ -19,7 +19,7 @@ try {
    const {renderV39UnitConditions}=await vite.ssrLoadModule('/src/v39/unit/v39-unit-detail.js');
    const poisonValue=33.0732;
    const poisoned=addV39PeriodicStatus({},'毒',poisonValue,2,1);
-   assert.match(renderV39UnitConditions(poisoned),/次回 約33ダメージ \/ 残り2T/);
+   assert.match(renderV39UnitConditions(poisoned),/次回 約11ダメージ \/ 残り2T/);
    assert.equal(poisoned.periodicDamage[0].value,poisonValue);
    assert.equal(formatV39SkillTriggerLog({kind:'periodic-damage',status:'毒',damage:33,entries:[{kind:'毒',damage:poisonValue}]}),'毒：33ダメージ');
    assert.equal(formatV39SkillTriggerLog({kind:'periodic-state',status:'毒',amount:poisonValue}),'毒：+33');

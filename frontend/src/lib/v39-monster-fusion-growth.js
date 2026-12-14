@@ -179,7 +179,9 @@ export function getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes=false}=
     for(const outcome of attributeOutcomes(race,levels,attribute))variants.set(outcome.id,outcome);
   }
   outcomes.push(...variants.values());
-  if(undeadMutations.includes(subRace)&&registered.has(subRace)){
+  const specialFusion=[main.fusionGrowth?.recipeName,main.strongFusionResultName]
+    .map(text).some(name=>name&&name!==race&&name!==text(main.race));
+  if(!specialFusion&&undeadMutations.includes(subRace)&&registered.has(subRace)){
     const id='undead:'+subRace;
     if(levels[subRace]>0){
       if(canShowFusionVariant(race,subRace))outcomes.push({id,label:subRace+'を強化',className:subRace});

@@ -525,8 +525,8 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  assert.equal(poisoned.players[0].factionState.units[1].periodicDamage[0].value,20);
  for(let t=2;t<=4;t++){
    const result=m.advanceV39SkillTriggerTurn(poisoned,t,{random});poisoned=result.state;
-   assert.equal(result.logs.find(log=>log.kind==='periodic-damage').damage,20);
-   assert.equal(poisoned.players[0].factionState.units[1].hp,fixture.hp-20*(t-1));
+   assert.equal(result.logs.find(log=>log.kind==='periodic-damage').damage,7);
+   assert.equal(poisoned.players[0].factionState.units[1].hp,fixture.hp-7*(t-1));
    assert.equal(m.advanceV39SkillTriggerTurn(poisoned,t,{random}).changed,false,'same turn is idempotent');
  }
  assert.equal(poisoned.players[0].factionState.units[1].periodicDamage.length,0);
@@ -534,10 +534,29 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  assert.equal(burning.players[0].factionState.units[1].periodicDamage[0].kind,'燃焼');
  assert.equal(m.advanceV39SkillTriggerTurn(burning,2,{random}).logs.find(log=>log.kind==='periodic-damage').damage,20);
  let stacked=m.addV39PeriodicStatus({hp:100},'毒',10,1,1);stacked=m.addV39PeriodicStatus(stacked,'毒',20,3,1);
- let step=m.tickV39PeriodicStatus(stacked,2);assert.equal(step.entries.reduce((sum,e)=>sum+e.damage,0),30);
- step=m.tickV39PeriodicStatus(step.unit,3);assert.equal(step.entries.reduce((sum,e)=>sum+e.damage,0),20,'each dose expires independently');
+ let step=m.tickV39PeriodicStatus(stacked,2);assert.equal(step.entries.reduce((sum,e)=>sum+e.damage,0),10);
+ step=m.tickV39PeriodicStatus(step.unit,3);assert.equal(step.entries.reduce((sum,e)=>sum+e.damage,0),20/3,'each dose expires independently');
  assert.equal(m.recoverV39PeriodicPoison(step.unit,20).periodicDamage.length,0);
- console.log('PASS: blood-value absorption, poison/burn full-value ticks, duration, idempotence, independent doses and detox.');
+ const immune=createState();
+ const victim=immune.players[0].factionState.units[1];
+ victim.resistances={毒耐性:100};
+ const failed=act(immune,0,{名前:'耐性試験',行動:'A',毒:300,効果時間:3},{random}).state.players[0].factionState.units[1];
+ assert(!failed.periodicDamage?.length);
+ immune.players[0].factionState.units[1]=m.addV39PeriodicStatus(victim,'毒',300,2,1);
+ const immuneTick=m.advanceV39SkillTriggerTurn(immune,2,{random});
+ assert.equal(immuneTick.state.players[0].factionState.units[1].hp,victim.hp);
+ assert(!immuneTick.logs.some(log=>log.kind==='periodic-damage'));
+ console.log('PASS: poison one-third ticks, immunity, unchanged burn, independent doses and detox.');
+ const regeneration=createState();
+ const regenerating=regeneration.players[0].factionState.units[0];
+ Object.assign(regenerating,{hp:100,currentHp:100,status:{...regenerating.status,再生:50}});
+ const healed=m.advanceV39SkillTriggerTurn(regeneration,2,{random});
+ assert.equal(healed.state.players[0].factionState.units[0].hp,116);
+ assert.equal(healed.logs.find(log=>log.skill==='再生')?.healing,16);
+ assert.equal(m.advanceV39SkillTriggerTurn(healed.state,2,{random}).changed,false);
+ regeneration.players[0].factionState.units[0]=m.addV39PeriodicStatus({...regenerating,hp:1,currentHp:1},'毒',30,2,1);
+ const dead=m.advanceV39SkillTriggerTurn(regeneration,2,{random}).state.players[0].factionState.units[0];
+ assert.equal(dead.hp,0,'regeneration does not revive a unit killed by poison');
 }
 
 {
@@ -549,12 +568,12 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  source.players[0].factionState.units=[combined,burn];
  const tick=m.advanceV39SkillTriggerTurn(source,2,{random});
  const [after,other]=tick.state.players[0].factionState.units;
- assert.equal(after.hp,95,'round the sum of 2.4 + 2.4 only once');
+ assert.equal(after.hp,97,'round the sum of 2.4 + 0.8 only once');
  assert.equal(other.hp,100,'never combine damage across units');
  assert.equal(after.shield.remaining,20);
  assert.equal(after.barrier.remaining,30);
- assert.deepEqual(tick.logs.find(log=>log.targetId===first.id).entries,[{kind:'出血',damage:2.4},{kind:'毒',damage:2.4}]);
- assert.match(m.formatV39SkillTriggerLog(tick.logs.find(log=>log.targetId===first.id)),/5ダメージ.*内訳の目安 出血2＋毒2/);
+ assert.deepEqual(tick.logs.find(log=>log.targetId===first.id).entries,[{kind:'出血',damage:2.4},{kind:'毒',damage:2.4/3}]);
+ assert.match(m.formatV39SkillTriggerLog(tick.logs.find(log=>log.targetId===first.id)),/3ダメージ.*内訳の目安 出血2＋毒1/);
  const reloaded=JSON.parse(JSON.stringify(tick.state));
  assert.equal(m.advanceV39SkillTriggerTurn(reloaded,2,{random}).changed,false,'a saved turn does not tick twice');
  assert.equal(m.advanceV39SkillTriggerTurn(reloaded,3,{random}).state.players[0].factionState.units[1].hp,100,'no fraction carryover between turns');
@@ -692,13 +711,14 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  assert.equal(m.resolveV39StateInfliction(source,target,{幻覚:100,攻撃手段:'魔法'},'幻覚'),10);
  assert.equal(m.resolveV39StateInfliction(source,target,{精神攻撃:100},'精神攻撃'),20);
  assert.equal(m.resolveV39StateInfliction(source,target,{精神攻撃:100},'精神'),20,'existing mental field alias');
- assert.equal(m.resolveV39HarmfulEffectPower(source,target,{},100,'毒'),40,'individual poison resistance is not stacked');
+ assert.equal(m.resolveV39HarmfulEffectPower(source,target,{},100,'毒'),0,'100 poison resistance prevents poison accumulation');
+ assert.equal(m.resolveV39HarmfulEffectPower(source,{...target,resistances:{...target.resistances,毒耐性:50}}, {},100,'毒'),20);
  assert.equal(m.resolveV39HarmfulEffectPower(source,target,{},100,'燃焼'),40,'individual flame resistance is not stacked for state infliction');
  assert.equal(m.resolveV39StateInfliction({...source,status:{魔力:0,攻撃:0}},target,{拘束:100,判定:'魔力'},'拘束',{judgement:'最大_攻撃_防御'}),20,'restraint scaling override preserves original magic classification');
  const penetrator={status:{耐性貫通:20}};
  assert.equal(m.resolveV39StateInfliction(penetrator,target,{出血:100},'出血'),50,'resistance penetration uses selected physical resistance');
  assert.equal(m.resolveV39StateInfliction(source,{...target,level:20},{出血:100},'出血'),30,'selected resistance keeps level-fixed reduction');
- console.log('PASS: effect-based defense, mental/spirit exceptions, magic judgment OR magic method, individual resistance exclusion, restraint classification, level reduction and penetration.');
+ console.log('PASS: effect-based defense, poison immunity, restraint classification, level reduction and penetration.');
 }
 
 {

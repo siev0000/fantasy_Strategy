@@ -88,4 +88,29 @@ assert.equal(bicorne.created.level,23);
 assert.deepEqual(rules.collectV39FusionClassLevels(bicorne.created),
   {ホース:11,デヴィル:9,ミシカルビースト:2,'エヴォリューション・ホーン':1});
 assert.deepEqual(rules.collectV39FusionClassLevels(bicornePreview.preview),rules.collectV39FusionClassLevels(bicorne.created));
-console.log('fusion growth: total level, priority bonus, proportional materials, fractions and caps verified');
+const bear=creation.buildV39UnitEntity({id:'normal-bear',race:'ベア',className:'ベア',raceOnly:true,level:10,isNamed:false,
+  x:0,y:0,worldId:'surface'});
+const [zombie,skeleton]=['ゾンビ','スケルトン'].map((race,index)=>
+  creation.buildV39UnitEntity({id:'undead-'+index,race,className:race,raceOnly:true,level:10,isNamed:false,x:1,y:0,worldId:'surface'}));
+const deer=chimeraParts[2];
+const specialUnits=[chimera.created,bicorne.created,
+  {...deer,fusionGrowth:{recipeName:'白沢',levelsByClass:{ディア:deer.level}}},
+  {...deer,strongFusionResultName:'白澤'}];
+for(const material of [zombie,skeleton]){
+  const outcomeId='undead:'+material.race;
+  assert(rules.getV39GachaFusionOutcomes(bear,material).some(row=>row.id===outcomeId));
+  for(const special of specialUnits){
+    const main={...special,x:0,y:0};
+    assert(!rules.getV39GachaFusionOutcomes(main,material).some(row=>row.id===outcomeId));
+    assert(!fusion.getV39EvolutionFusionOutcomes(normalState,main,material).some(row=>row.id===outcomeId));
+    for(const mode of ['facility','prebattle']){
+      const gachaPreparation=mode==='prebattle';
+      const state={...normalState,gachaPreparation,players:[{id:'p',factionState:{units:[main,material,normalUnits[2]]}}]};
+      const result=fusion.executeV39MonsterFusion(state,{playerId:'p',mode,actorId:normalUnits[2].id,
+        recipeId:gachaPreparation?fusion.V39_GACHA_MUTATION_FUSION_ID:fusion.V39_EVOLUTION_FUSION_ID,
+        materialIds:[main.id,material.id],outcomeId});
+      assert(!result.ok);
+    }
+  }
+}
+console.log('fusion growth: total level, bonus, proportional materials and special-form restrictions verified');

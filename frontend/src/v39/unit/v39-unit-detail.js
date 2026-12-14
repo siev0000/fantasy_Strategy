@@ -6,7 +6,8 @@ import {V39_NUMERIC_STATUSES,readV39NumericStatus,resolveV39FatigueApLoss} from 
 import {getV39UnitFootprintDistance} from '../../lib/v39-unit-footprint.js';
 import {resolveAttackRange,applyV39ActiveCombatEffects} from '../../lib/v39-combat-engine.js';
 import {describeV39Bleeding} from '../../lib/v39-bleeding.js';
-import {resolveV39UnitAbilityDisplay} from '../../lib/v39-current-unit-abilities.js';
+import {resolveV39CurrentUnitAbilities,resolveV39UnitAbilityDisplay} from '../../lib/v39-current-unit-abilities.js';
+import {resolveV39PeriodicDamage} from '../../lib/v39-periodic-status.js';
 import {V39_BODY_WEAPON_BALANCE} from '../../lib/v39-gameplay-balance.js';
 import {bodyEnhancementEntries} from '../../lib/v39-body-enhancements.js';
 import {v39SustainCost} from '../../lib/v39-sustained-effects.js';
@@ -162,7 +163,8 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   for(const kind of ['毒','燃焼']){
     const doses=(unit?.periodicDamage||[]).filter(effect=>effect.kind===kind&&effect.remainingTurns>0);
     if(!doses.length)continue;
-    const nextDamage=Math.round(doses.reduce((sum,e)=>sum+Number(e.value||0),0));
+    const receiver=kind==='毒'?resolveV39CurrentUnitAbilities(unit,{state}):unit;
+    const nextDamage=Math.round(doses.reduce((sum,e)=>sum+resolveV39PeriodicDamage(e,receiver),0));
     const turns=Math.max(...doses.map(e=>e.remainingTurns));
     const stacks=doses.length>1?` / ${doses.length}件重複`:'';
     debuffs.push([kind,`次回 約${nextDamage}ダメージ / 残り${turns}T${stacks}`]);

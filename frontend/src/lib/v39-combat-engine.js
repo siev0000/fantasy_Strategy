@@ -1,5 +1,6 @@
 import {getV39EffectiveEquipment,isV39WeaponGeneration,normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
 import {resolveV39WeaponPhysicalPower} from "./v39-weapon-physical-power.js";
+import {resolveV39PoisonDamageRate} from './v39-periodic-status.js';
 import {combineV39Resistance,isV39FlatReduction,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields,readV39UnitResistance} from './v39-reduction-keys.js';
 import {resolveV39PerceptionDamage,V39_ELEMENTAL_CONTROL_RESISTANCES} from './v39-control-status.js';
 import {applyV39RestraintPenalties} from './v39-restraint.js';
@@ -621,7 +622,8 @@ export function resolveV39HarmfulEffectPower(attacker,target,row,basePower,effec
   const resistance=number(readV39UnitResistance(target,resistanceKey));
   const reduced=resolveV39ResistanceReduction(power,number(target?.level,1),resistance,number(attacker?.status?.耐性貫通),resistanceKey);
   const defense=options.defense??number(target?.status?.[defenseKey]);
-  const damage=Math.max(0,resolveV39DefenseReducedPower(reduced.reducedPower,defense)*(1-reduced.resistanceRate));
+  const poisonRate=effectKey==='毒'?resolveV39PoisonDamageRate(target):1;
+  const damage=Math.max(0,resolveV39DefenseReducedPower(reduced.reducedPower,defense)*(1-reduced.resistanceRate)*poisonRate);
   return options.unrounded?damage:Math.floor(damage);
 }
 
