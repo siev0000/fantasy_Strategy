@@ -59,6 +59,19 @@ class PassiveDesignTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calculate_passive_design(parsed, action="A")
 
+    def test_critical_and_penetration_bases(self):
+        expected = {"Cr率": (4, 6, 8, 10), "Cr威力": (10, 15, 20, 25),
+                    "耐性貫通": (2, 4, 6, 8)}
+        for field, values in expected.items():
+            for tier, base in enumerate(values, 1):
+                with self.subTest(field=field, tier=tier):
+                    result, _ = self.calculate(f"Tier:{tier} {field}+100")
+                    self.assertEqual(result[field], base)
+        result, _ = self.calculate("Tier:2 条件系統:切断 Cr率+60 早業+40")
+        self.assertEqual((result["Cr率"], result["早業"]), (9, 30))
+        result, _ = self.calculate("Tier:3 条件系統:切断 Cr率+32 耐性貫通+32 早業+36")
+        self.assertEqual((result["Cr率"], result["耐性貫通"], result["早業"]), (7, 5, 40))
+
     def test_signed_allocation(self):
         out, audit = self.calculate("Tier:1 攻撃+150 速度-50")
         self.assertEqual((out["攻撃"], out["速度"]), (15, -5))
