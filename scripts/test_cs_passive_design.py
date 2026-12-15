@@ -1,6 +1,6 @@
 import unittest
 from decimal import Decimal
-from cs_passive_design import calculate_passive_design
+from cs_passive_design import BASE, CONDITION_INCLUDED, calculate_passive_design
 from cs_skill_json_converter import parse_data_field, row_to_skill, convert
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,6 +19,18 @@ class PassiveDesignTests(unittest.TestCase):
         self.assertEqual((out["攻撃"], out["精神"]), (25, 25))
         self.assertEqual(Decimal(audit["unrounded"]["攻撃"]), Decimal(24))
         self.assertEqual(audit["multi_effect_multiplier"], "1.20")
+
+    def test_unmodified_specialization_preserves_base(self):
+        for field, values in BASE.items():
+            for tier, base in enumerate(values, 1):
+                with self.subTest(field=field, tier=tier):
+                    parsed = {"Tier": tier, field: 100}
+                    if field in CONDITION_INCLUDED:
+                        parsed["攻撃手段"] = "剣"
+                    result, _ = calculate_passive_design(parsed)
+                    self.assertEqual(result[field], base)
+        result, _ = self.calculate("Tier:3 攻撃手段:弓 射程+100")
+        self.assertEqual(result["射程補正"], 16)
 
     def test_count_threshold_and_cap(self):
         for allocations, expected in [
@@ -89,7 +101,7 @@ class PassiveDesignTests(unittest.TestCase):
         self.assertEqual(out["攻撃"], 14)
         self.assertEqual(Decimal(audit["caps"]["攻撃"]), 15)
         out, _ = self.calculate("Tier:2 攻撃+62 精神+38")
-        self.assertLessEqual(out["攻撃"], 0.75 * 16)
+        self.assertLessEqual(out["攻撃"], 0.75 * 15)
 
     def test_active_buff(self):
         row = {2: "buff", 5: "A", 8: "Tier:3 攻撃+50 炎耐性+50 効果時間:3t"}
