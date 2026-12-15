@@ -738,7 +738,7 @@ def row_to_skill(
                         raise ValueError(f"P配分項目の重複: {key}")
                     seen.add(key)
                     label = "射程" if key == "射程補正" else key
-                    tokens.append(f"{label}+{calculated[key]}")
+                    tokens.append(f"{label}{calculated[key]:+d}")
                 else:
                     tokens.append(token)
             parsed, detail = calculated, " ".join(tokens)
