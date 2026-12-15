@@ -12,7 +12,8 @@ for fields, values in (
     ("物理軽減 魔法軽減 遠隔軽減 切断耐性 貫通耐性 打撃耐性 炎耐性 氷耐性 雷耐性 毒耐性 光耐性 闇耐性 精神耐性 盲目耐性 怯み耐性 出血耐性 拘束耐性 幻覚耐性", (10, 15, 20, 25)),
     ("装甲", (20, 30, 40, 50)),
     ("威力 ガード 回復", (2, 3, 4, 5)),
-    ("Cr率 耐性貫通", (5, 10, 15, 20)),
+    ("Cr率", (4, 6, 8, 10)),
+    ("耐性貫通", (None, 4, 5, 8)),
     ("Cr威力", (10, 15, 20, 25)),
     ("射程補正", (5, 5, 10, 10)),
 ):
@@ -105,6 +106,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             grant_scope = "body" if method == "肉体" else "part"
         elif field not in BASE or (action == "A" and field in CONDITION_INCLUDED):
             raise ValueError(f"P配分未対応の項目: {raw}（固定値Pとして個別設計）")
+        if field in BASE and BASE[field][tier - 1] is None:
+            raise ValueError(f"Tier{tier}では{field}の配分不可")
         if field in canonical:
             raise ValueError(f"P配分項目の重複: {field}")
         if type(value) is not int or value == 0:
