@@ -1,7 +1,7 @@
-"""P allocation design calculation (CLASS_SKILL_RULES.md, section 11).
-Only called in the explicit passive migration preview. No runtime recalculation.
+"""A/P numeric buff allocation (CLASS_SKILL_RULES.md, sections 11–12).
+Only called in explicit migration previews. No runtime recalculation.
 """
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP, ROUND_FLOOR
 import re
 
 # Confirmed section 11.1 field categories; unknown/special effects require a fixed P.
@@ -49,8 +49,24 @@ def round_passive(value, field):
     return int((value / unit).quantize(Decimal(1), rounding=ROUND_HALF_UP)) * unit
 
 
-def calculate_passive_design(parsed, known_conditions=()):
-    """Convert Tier P allocation; return a new dict and a serializable audit."""
+def duration_multiplier(duration):
+    if duration == "持続":
+        return Decimal(3)
+    match = re.fullmatch(r"([1-9]\d*)[tT]", str(duration))
+    if not match:
+        raise ValueError("A配分: 効果時間は1t以上または持続")
+    return Decimal(str({1: 5, 2: 4, 3: 3, 4: 2.5}.get(int(match[1]), 2)))
+
+
+def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawback=1):
+    """Convert Tier numeric buff allocation; A uses the same budget plus duration."""
+    if action not in ("A", "P"):
+        raise ValueError("数値強化配分はA/Pのみ")
+    duration = duration_multiplier(parsed.get("効果時間")) if action == "A" else Decimal(1)
+    drawback = Decimal(str(drawback))
+    if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action == "P" and drawback != 1):
+        raise ValueError("未分類のデメリット倍率")
+    meta = META | {"効果時間"} if action == "A" else META
     tier = parsed.get("Tier")
     if type(tier) is not int or not 1 <= tier <= 4:
         raise ValueError(f"P Tier must be an integer 1..4: {tier!r}")
@@ -59,10 +75,10 @@ def calculate_passive_design(parsed, known_conditions=()):
     parts = {}
     canonical = set()
     for raw, value in parsed.items():
-        if raw in META:
+        if raw in meta:
             continue
         field = ALIASES.get(raw, raw)
-        if field not in BASE:
+        if field not in BASE or (action == "A" and field in CONDITION_INCLUDED):
             raise ValueError(f"P配分未対応の項目: {raw}（固定値Pとして個別設計）")
         if field in canonical:
             raise ValueError(f"P配分項目の重複: {field}")
@@ -73,20 +89,33 @@ def calculate_passive_design(parsed, known_conditions=()):
     if sum(parts.values()) != 100:
         raise ValueError(f"P配分合計は100: {parts!r}")
     condition = condition_multiplier(parsed, known_conditions)
-    count = min(MAX_COUNTED_FIELDS, sum(value >= MIN_COUNTED_ALLOCATION for value in parts.values()))
+    count = len(parts)
+    if count > MAX_COUNTED_FIELDS or any(value < MIN_COUNTED_ALLOCATION for value in parts.values()):
+        raise ValueError("A/P複数配分: 1〜5項目、各20以上")
     bonus = 1 + BONUS_PER_EXTRA * max(0, count - 1)
+    if count > 1 and any(Decimal(value) * bonus > 75 for value in parts.values()):
+        raise ValueError("A/P複数配分: 特化型の75%を超える配分")
     out = dict(parsed)
     unrounded = {}
+    caps = {}
     for raw, allocation in parts.items():
         field = ALIASES.get(raw, raw)
         if field in CONDITION_INCLUDED and condition == 1:
             raise ValueError(f"Pの{raw}には適用条件が必要")
         multiplier = 1 if field in CONDITION_INCLUDED else condition
-        value = Decimal(BASE[field][tier - 1]) * multiplier * Decimal(allocation) / 100 * bonus
+        single = Decimal(BASE[field][tier - 1]) * multiplier * duration * drawback
+        value = single * Decimal(allocation) / 100 * bonus
         unrounded[raw] = str(value)
-        out[raw] = round_passive(value, field)
+        rounded = round_passive(value, field)
+        if count > 1:
+            cap = min(single, Decimal(round_passive(single, field))) * Decimal("0.75")
+            unit = 1 if field in UNIT_ONE or value <= 10 else 2 if value <= 20 else 5
+            rounded = min(rounded, int((cap / unit).to_integral_value(rounding=ROUND_FLOOR)) * unit)
+            caps[raw] = str(cap)
+        out[raw] = rounded
     return out, {
-        "tier": tier, "allocation": parts, "counted_fields": count,
+        "tier": tier, "action": action, "allocation": parts, "counted_fields": count,
+        "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,
         "condition_multiplier": str(condition), "multi_effect_multiplier": str(bonus),
         "unrounded": unrounded, "values": {raw: out[raw] for raw in parts},
     }
