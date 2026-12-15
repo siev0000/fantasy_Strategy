@@ -126,6 +126,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
             unit = 1 if field in UNIT_ONE or value <= 10 else 2 if value <= 20 else 5
             rounded = min(rounded, int((cap / unit).to_integral_value(rounding=ROUND_FLOOR)) * unit)
             caps[raw] = str(cap)
+        if allocation < 0 and rounded >= 0:
+            raise ValueError(f"A/Pペナルティが丸めで消失: {raw}")
         out[raw] = rounded
     return out, {
         "tier": tier, "action": action, "allocation": parts, "counted_fields": count,
