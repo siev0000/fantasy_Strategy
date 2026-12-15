@@ -702,6 +702,7 @@ def row_to_skill(
     *, passive_design_preview: bool = False,
     active_buff_design_preview: bool = False,
     known_passive_conditions=(),
+    known_passive_terrains=(),
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     # CS: A Lv / B スキル名 / C ルビ / D 系統 / E 行動 / F HP / G AP /
     #     H データ / I 効果 / J 効果説明 / K 取得条件 / N アニメ
@@ -726,7 +727,7 @@ def row_to_skill(
         try:
             if duplicate_fields or unparsed or _clean_text(row.get(9)):
                 raise ValueError("P配分: 重複・未解析トークン・追加効果は個別確認")
-            calculated, audit = calculate_passive_design(parsed, known_passive_conditions, action=action)
+            calculated, audit = calculate_passive_design(parsed, known_passive_conditions, known_terrains=known_passive_terrains, action=action)
             audit["source"] = detail
             tokens = []
             seen = set()
@@ -852,6 +853,7 @@ def convert(
 
         headers = next(row for number,row in xlsx.sheet_rows(cs_sheet) if number == output_check_header_row)
         known_passive_conditions = set()
+        known_passive_terrains = set()
         if passive_design_preview or active_buff_design_preview:
             name_col = next(col for col, value in headers.items() if value == "スキル名")
             action_col = next(col for col, value in headers.items() if value == "行動")
@@ -861,7 +863,7 @@ def convert(
             )
             if "地形" in xlsx.sheet_targets:
                 terrain_header, terrain_col = _find_header_column(xlsx, "地形", "地形")
-                known_passive_conditions.update(
+                known_passive_terrains.update(
                     _clean_text(row.get(terrain_col)) for number, row in xlsx.sheet_rows("地形")
                     if number > terrain_header and _clean_text(row.get(terrain_col))
                 )
@@ -890,7 +892,8 @@ def convert(
             rec, info = row_to_skill(row_no, projected, effects, design_effects, power_table,
                                      passive_design_preview=passive_design_preview,
                                      active_buff_design_preview=active_buff_design_preview,
-                                     known_passive_conditions=known_passive_conditions)
+                                     known_passive_conditions=known_passive_conditions,
+                                     known_passive_terrains=known_passive_terrains)
             if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
                 rec["発動"] = _clean_text(row.get(trigger_col))
             infos.append(info)
