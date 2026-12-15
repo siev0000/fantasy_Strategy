@@ -18,6 +18,12 @@ for fields, values in (
 ):
     BASE.update({field: values for field in fields.split()})
 
+# Fixed attribute/status grants: condition-inclusive design bases, P only.
+# The non-established tiers remain provisional for migration previews.
+GRANT_FIELDS = frozenset("切断 貫通 打撃 炎 氷 雷 毒 光 闇 力場 精神攻撃 盲目 怯み 出血 拘束 幻覚 燃焼 呪い".split())
+GRANT_PARTS = frozenset("牙 爪 角 尾 翼 糸".split())
+GRANT_BASE = {"part": (20, 25, 30, 40), "body": (10, 15, 20, 25)}
+
 ALIASES = {"魔防": "精神", "魔法技術": "魔術"}
 CONDITION_INCLUDED = frozenset(("威力", "ガード", "回復"))
 UNIT_ONE = CONDITION_INCLUDED | {"Cr率", "耐性貫通"}
@@ -76,16 +82,24 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
         raise ValueError("P配分: 自身以外の対象は個別設計")
     parts = {}
     canonical = set()
+    grant_scope = None
     for raw, value in parsed.items():
         if raw in meta:
             continue
         field = ALIASES.get(raw, raw)
-        if field not in BASE or (action == "A" and field in CONDITION_INCLUDED):
+        if field in GRANT_FIELDS:
+            method = parsed.get("攻撃手段")
+            if action != "P" or (method != "肉体" and method not in GRANT_PARTS):
+                raise ValueError(f"属性・状態付与Pは単一の対応部位または肉体限定: {raw}")
+            grant_scope = "body" if method == "肉体" else "part"
+        elif field not in BASE or (action == "A" and field in CONDITION_INCLUDED):
             raise ValueError(f"P配分未対応の項目: {raw}（固定値Pとして個別設計）")
         if field in canonical:
             raise ValueError(f"P配分項目の重複: {field}")
         if type(value) is not int or value == 0:
             raise ValueError(f"P配分はゼロ以外の整数: {raw}={value!r}")
+        if field in GRANT_FIELDS and value < 0:
+            raise ValueError(f"属性・状態付与の負配分は個別設計: {raw}")
         canonical.add(field)
         parts[raw] = value
     if sum(parts.values()) != 100:
@@ -112,8 +126,10 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
         field = ALIASES.get(raw, raw)
         if field in CONDITION_INCLUDED and condition == 1:
             raise ValueError(f"Pの{raw}には適用条件が必要")
-        multiplier = 1 if field in CONDITION_INCLUDED else condition
-        single = Decimal(BASE[field][tier - 1]) * multiplier * duration * drawback
+        is_grant = field in GRANT_FIELDS
+        multiplier = 1 if field in CONDITION_INCLUDED or is_grant else condition
+        base = GRANT_BASE[grant_scope] if is_grant else BASE[field]
+        single = Decimal(base[tier - 1]) * multiplier * duration * drawback
         value = single * Decimal(allocation) / 100 * (bonus if allocation > 0 else 1)
         unrounded[raw] = str(value)
         # Preserve exact unmodified single-stat specialization (e.g. Tier1 150 -> 15).
@@ -133,6 +149,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
         "tier": tier, "action": action, "allocation": parts, "counted_fields": count,
         "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,
         "positive_budget": positive_budget, "penalty_allocation": penalties, "penalty_total": penalty_total,
+        "grant_scope": grant_scope,
         "condition_multiplier": str(condition), "multi_effect_multiplier": str(bonus),
         "unrounded": unrounded, "values": {raw: out[raw] for raw in parts},
     }
