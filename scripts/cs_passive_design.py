@@ -42,7 +42,7 @@ MAX_COUNTED_FIELDS = 5
 MAX_PENALTY_ALLOCATION = 50
 
 
-def condition_multiplier(parsed, known_conditions=(), *, known_terrains=()):
+def condition_multiplier(parsed, known_conditions=(), *, known_terrains=(), action="P"):
     factor = Decimal(1)
     if parsed.get("攻撃手段"):
         factor = attack_method_multiplier(parsed["攻撃手段"])
@@ -61,6 +61,11 @@ def condition_multiplier(parsed, known_conditions=(), *, known_terrains=()):
             else:
                 raise ValueError(f"未分類のP条件: {name}（個別固定値または条件分類を確認）")
             factor = max(factor, scoped)
+    if action == "A":
+        # Reduce only the conditional bonus; preserve the P classification.
+        return Decimal(1) + (factor - Decimal(1)) / Decimal(2)
+    if action != "P":
+        raise ValueError("数値強化配分はA/Pのみ")
     return factor
 
 def round_passive(value, field):
@@ -71,7 +76,7 @@ def round_passive(value, field):
 
 def duration_multiplier(duration):
     if duration == "持続":
-        return Decimal(3)
+        return Decimal("2.5")
     match = re.fullmatch(r"([1-9]\d*)[tT]", str(duration))
     if not match:
         raise ValueError("A配分: 効果時間は1t以上または持続")
@@ -79,7 +84,7 @@ def duration_multiplier(duration):
 
 
 def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1):
-    """Convert Tier numeric buff allocation; A uses the same budget plus duration."""
+    """Convert Tier numeric buff allocation; A uses the same budget with reduced condition bonus and duration."""
     if action not in ("A", "P"):
         raise ValueError("数値強化配分はA/Pのみ")
     duration = duration_multiplier(parsed.get("効果時間")) if action == "A" else Decimal(1)
@@ -116,7 +121,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         parts[raw] = value
     if sum(parts.values()) != 100:
         raise ValueError(f"P配分合計は100: {parts!r}")
-    condition = condition_multiplier(parsed, known_conditions, known_terrains=known_terrains)
+    condition = condition_multiplier(parsed, known_conditions, known_terrains=known_terrains, action=action)
     positive = {key: value for key, value in parts.items() if value > 0}
     penalties = {key: value for key, value in parts.items() if value < 0}
     penalty_total = -sum(penalties.values())

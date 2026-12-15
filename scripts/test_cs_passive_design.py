@@ -176,6 +176,7 @@ class PassiveDesignTests(unittest.TestCase):
         for metadata, factor in cases:
             with self.subTest(metadata=metadata):
                 self.assertEqual(condition_multiplier(metadata, {"骨武装生成", "爪"}, known_terrains={"森"}), Decimal(factor))
+                self.assertEqual(condition_multiplier(metadata, {"骨武装生成", "爪"}, known_terrains={"森"}, action="A"), Decimal(1) + (Decimal(factor) - 1) / 2)
         with self.assertRaises(ValueError):
             condition_multiplier({"条件": "未確認の地形"}, known_terrains={"森"})
 
@@ -186,8 +187,8 @@ class PassiveDesignTests(unittest.TestCase):
         self.assertEqual(Decimal(audit["passive_design"]["condition_multiplier"]), Decimal("2.5"))
         row = {2: "森林の力", 5: "A", 8: "Tier:1 条件:森 攻撃+100 効果時間:3t"}
         record, audit = row_to_skill(4, row, {}, active_buff_design_preview=True, known_passive_terrains={"森"})
-        self.assertEqual(record["攻撃"], 75)
-        self.assertEqual(Decimal(audit["active_buff_design"]["condition_multiplier"]), Decimal("2.5"))
+        self.assertEqual(record["攻撃"], 55)
+        self.assertEqual(Decimal(audit["active_buff_design"]["condition_multiplier"]), Decimal("1.75"))
 
     def test_invalid(self):
         for detail in (
@@ -243,13 +244,32 @@ class PassiveDesignTests(unittest.TestCase):
         self.assertEqual(row_to_skill(4, row, {})[0]["攻撃"], 50)
         parsed, _, _ = parse_data_field("Tier:2 防御+100 効果時間:3t")
         self.assertEqual(calculate_passive_design(parsed, action="A", drawback=1.5)[0]["防御"], 70)
-        for detail, expected in [("1t", 100), ("2t", 80), ("4t", 50), ("5t", 40), ("持続", 60)]:
+        for detail, expected in [("1t", 100), ("2t", 80), ("4t", 50), ("5t", 40), ("持続", 50)]:
             parsed, _, _ = parse_data_field("Tier:3 攻撃+100 効果時間:" + detail)
             self.assertEqual(calculate_passive_design(parsed, action="A")[0]["攻撃"], expected)
         for detail in ("Tier:3 威力+100 効果時間:3t", "Tier:3 攻撃+100 効果時間:0t", "Tier:3 攻撃+100 効果:盾 効果時間:3t"):
             parsed, _, _ = parse_data_field(detail)
             with self.assertRaises(ValueError):
                 calculate_passive_design(parsed, action="A")
+
+    def test_sustained_elemental_buff(self):
+        cases = [
+            ("Tier:2 条件系統:炎 命中+100 効果時間:持続", "命中", 55, "56.25"),
+            ("Tier:3 条件系統:炎 耐性貫通+100 効果時間:持続", "耐性貫通", 23, "22.5"),
+        ]
+        for detail, field, expected, raw in cases:
+            with self.subTest(detail=detail):
+                parsed, _, _ = parse_data_field(detail)
+                result, audit = calculate_passive_design(parsed, action="A")
+                self.assertEqual(result[field], expected)
+                self.assertEqual(Decimal(audit["unrounded"][field]), Decimal(raw))
+                self.assertEqual(Decimal(audit["condition_multiplier"]), Decimal("1.5"))
+                self.assertEqual(Decimal(audit["duration_multiplier"]), Decimal("2.5"))
+        fixed = {2: "炎の念動力", 5: "A", 8: "対象:自身 条件系統:炎 命中+30 効果時間:持続"}
+        old, _ = row_to_skill(4, fixed, {})
+        new, audit = row_to_skill(4, fixed, {}, active_buff_design_preview=True)
+        self.assertEqual(old, new)
+        self.assertNotIn("active_buff_design", audit)
 
     def test_publish_guard(self):
         with TemporaryDirectory() as tmp:
