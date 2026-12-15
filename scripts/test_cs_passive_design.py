@@ -32,6 +32,33 @@ class PassiveDesignTests(unittest.TestCase):
         result, _ = self.calculate("Tier:3 攻撃手段:弓 射程+100")
         self.assertEqual(result["射程補正"], 16)
 
+    def test_attribute_grant(self):
+        for method, values in (("牙", (20, 25, 30, 40)), ("肉体", (10, 15, 20, 25))):
+            for tier, expected in enumerate(values, 1):
+                with self.subTest(method=method, tier=tier):
+                    result, audit = self.calculate(f"Tier:{tier} 攻撃手段:{method} 毒+100")
+                    self.assertEqual(result["毒"], expected)
+                    self.assertEqual(audit["grant_scope"], "body" if method == "肉体" else "part")
+        for method in ("牙", "尾", "爪", "糸", "角"):
+            result, _ = self.calculate(f"Tier:1 攻撃手段:{method} 毒+100")
+            self.assertEqual(result["毒"], 20)
+        result, _ = self.calculate("Tier:1 攻撃手段:牙 炎+50 毒+50")
+        self.assertEqual((result["炎"], result["毒"]), (12, 12))
+        result, _ = self.calculate("Tier:1 攻撃手段:牙 条件系統:炎 毒+100")
+        self.assertEqual(result["毒"], 20)
+        row = {2: "毒牙", 5: "P", 8: "Tier:1 攻撃手段:牙 毒+100"}
+        record, _ = row_to_skill(4, row, {}, passive_design_preview=True)
+        self.assertEqual(record["毒"], 20)
+        self.assertEqual(parse_data_field(record["詳細"])[0]["毒"], 20)
+        for detail in ("Tier:1 毒+100", "Tier:1 攻撃手段:魔法 毒+100",
+                       "Tier:1 攻撃手段:牙 毒+100%",
+                       "Tier:1 攻撃手段:牙 攻撃+150 毒-50"):
+            with self.subTest(detail=detail), self.assertRaises(ValueError):
+                self.calculate(detail)
+        parsed, _, _ = parse_data_field("Tier:1 攻撃手段:牙 毒+100 効果時間:3t")
+        with self.assertRaises(ValueError):
+            calculate_passive_design(parsed, action="A")
+
     def test_signed_allocation(self):
         out, audit = self.calculate("Tier:1 攻撃+150 速度-50")
         self.assertEqual((out["攻撃"], out["速度"]), (15, -5))
