@@ -26,6 +26,7 @@ STATES = frozenset(("変身中", "変形中", "ガード時", "搭乗", "空中"
 BONUS_PER_EXTRA = Decimal("0.20")
 MIN_COUNTED_ALLOCATION = 20
 MAX_COUNTED_FIELDS = 5
+MAX_PENALTY_ALLOCATION = 50
 
 
 def condition_multiplier(parsed, known_conditions=()):
@@ -45,7 +46,8 @@ def condition_multiplier(parsed, known_conditions=()):
 
 
 def round_passive(value, field):
-    unit = 1 if field in UNIT_ONE or value <= 10 else 2 if value <= 20 else 5
+    magnitude = abs(value)
+    unit = 1 if field in UNIT_ONE or magnitude <= 10 else 2 if magnitude <= 20 else 5
     return int((value / unit).quantize(Decimal(1), rounding=ROUND_HALF_UP)) * unit
 
 
@@ -82,18 +84,26 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
             raise ValueError(f"P配分未対応の項目: {raw}（固定値Pとして個別設計）")
         if field in canonical:
             raise ValueError(f"P配分項目の重複: {field}")
-        if type(value) is not int or value <= 0:
-            raise ValueError(f"P配分は正整数: {raw}={value!r}")
+        if type(value) is not int or value == 0:
+            raise ValueError(f"P配分はゼロ以外の整数: {raw}={value!r}")
         canonical.add(field)
         parts[raw] = value
     if sum(parts.values()) != 100:
         raise ValueError(f"P配分合計は100: {parts!r}")
     condition = condition_multiplier(parsed, known_conditions)
-    count = len(parts)
-    if count > MAX_COUNTED_FIELDS or any(value < MIN_COUNTED_ALLOCATION for value in parts.values()):
-        raise ValueError("A/P複数配分: 1〜5項目、各20以上")
+    positive = {key: value for key, value in parts.items() if value > 0}
+    penalties = {key: value for key, value in parts.items() if value < 0}
+    penalty_total = -sum(penalties.values())
+    positive_budget = sum(positive.values())
+    count = len(positive)
+    if not 1 <= count <= MAX_COUNTED_FIELDS or any(abs(value) < MIN_COUNTED_ALLOCATION for value in parts.values()):
+        raise ValueError("A/P配分: 強化1〜5項目、各配分の絶対値20以上")
+    if penalty_total > MAX_PENALTY_ALLOCATION:
+        raise ValueError("A/Pペナルティ配分の合計は最大50")
+    if penalties and drawback != 1:
+        raise ValueError("負の配分とデメリット倍率の併用は個別確認（二重計上防止）")
     bonus = 1 + BONUS_PER_EXTRA * max(0, count - 1)
-    if count > 1 and any(Decimal(value) * bonus > 75 for value in parts.values()):
+    if count > 1 and any(Decimal(value) * bonus > Decimal(positive_budget) * Decimal("0.75") for value in positive.values()):
         raise ValueError("A/P複数配分: 特化型の75%を超える配分")
     out = dict(parsed)
     unrounded = {}
@@ -104,12 +114,15 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
             raise ValueError(f"Pの{raw}には適用条件が必要")
         multiplier = 1 if field in CONDITION_INCLUDED else condition
         single = Decimal(BASE[field][tier - 1]) * multiplier * duration * drawback
-        value = single * Decimal(allocation) / 100 * bonus
+        value = single * Decimal(allocation) / 100 * (bonus if allocation > 0 else 1)
         unrounded[raw] = str(value)
-        # A single unmodified specialization must reproduce its Tier table value.
-        rounded = BASE[field][tier - 1] if count == 1 and multiplier == duration == drawback == 1 else round_passive(value, field)
-        if count > 1:
-            cap = min(single, Decimal(round_passive(single, field))) * Decimal("0.75")
+        # Preserve exact unmodified single-stat specialization (e.g. Tier1 150 -> 15).
+        unmodified = multiplier == duration == drawback == 1
+        rounded = int(value) if allocation > 0 and count == 1 and unmodified and value == value.to_integral_value() else round_passive(value, field)
+        if count > 1 and allocation > 0:
+            specialized = single * Decimal(positive_budget) / 100
+            specialized_rounded = int(specialized) if unmodified and specialized == specialized.to_integral_value() else round_passive(specialized, field)
+            cap = min(specialized, Decimal(specialized_rounded)) * Decimal("0.75")
             unit = 1 if field in UNIT_ONE or value <= 10 else 2 if value <= 20 else 5
             rounded = min(rounded, int((cap / unit).to_integral_value(rounding=ROUND_FLOOR)) * unit)
             caps[raw] = str(cap)
@@ -117,6 +130,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
     return out, {
         "tier": tier, "action": action, "allocation": parts, "counted_fields": count,
         "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,
+        "positive_budget": positive_budget, "penalty_allocation": penalties, "penalty_total": penalty_total,
         "condition_multiplier": str(condition), "multi_effect_multiplier": str(bonus),
         "unrounded": unrounded, "values": {raw: out[raw] for raw in parts},
     }
