@@ -46,7 +46,9 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-VERSION = "1.3"
+from cs_passive_design import calculate_passive_design
+
+VERSION = "1.4"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -697,6 +699,8 @@ def row_to_skill(
     effect_descriptions: Dict[str, str],
     design_effects: Optional[Dict[str, Any]] = None,
     power_table: Optional[Dict[str, Tuple[int, ...]]] = None,
+    *, passive_design_preview: bool = False,
+    known_passive_conditions=(),
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     # CS: A Lv / B スキル名 / C ルビ / D 系統 / E 行動 / F HP / G AP /
     #     H データ / I 効果 / J 効果説明 / K 取得条件 / N アニメ
@@ -713,7 +717,32 @@ def row_to_skill(
 
     detail = _clean_text(row.get(8))
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
-    if "攻撃タイプ" in parsed:
+    if passive_design_preview and action == "P" and "Tier" in parsed:
+        try:
+            if duplicate_fields or unparsed or _clean_text(row.get(9)):
+                raise ValueError("P配分: 重複・未解析トークン・追加効果は個別確認")
+            calculated, audit = calculate_passive_design(parsed, known_passive_conditions)
+            audit["source"] = detail
+            tokens = []
+            seen = set()
+            for token in _split_tokens(detail):
+                token_values, _, _ = parse_data_field(token)
+                key = next(iter(token_values), None)
+                if key in audit["allocation"]:
+                    if key in seen:
+                        raise ValueError(f"P配分項目の重複: {key}")
+                    seen.add(key)
+                    label = "射程" if key == "射程補正" else key
+                    tokens.append(f"{label}+{calculated[key]}")
+                else:
+                    tokens.append(token)
+            parsed, detail = calculated, " ".join(tokens)
+            info["passive_design"] = audit
+            if "/" in str(parsed.get("条件", "")) or "／" in str(parsed.get("条件", "")):
+                info["warnings"].append({"passive_design_review": "複数条件のOR実行対応は要検証"})
+        except ValueError as exc:
+            raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
+    elif "攻撃タイプ" in parsed:
         if design_effects is None:
             raise ValueError(f"CS row {row_no}: design allocation requires --design-preview or --publish-design")
         try:
@@ -785,7 +814,13 @@ def convert(
     duplicate_mode: str = "first",
     design_preview: bool = False,
     publish_design: bool = False,
+    passive_design_preview: bool = False,
 ) -> Dict[str, Any]:
+    # Tier付きPは現行原本では固定実数値。移行完了まで通常/本番の意味を変更しない。
+    if passive_design_preview:
+        if publish_design:
+            raise ValueError("passive allocation migration is preview-only")
+        design_preview = True
     if design_preview and publish_design:
         raise ValueError("choose either design_preview or publish_design")
     if design_preview and (output_path == DEFAULT_OUTPUT or "data/source/export/json" in output_path.resolve().as_posix()):
@@ -810,6 +845,20 @@ def convert(
             trigger_col = None
 
         headers = next(row for number,row in xlsx.sheet_rows(cs_sheet) if number == output_check_header_row)
+        known_passive_conditions = set()
+        if passive_design_preview:
+            name_col = next(col for col, value in headers.items() if value == "スキル名")
+            action_col = next(col for col, value in headers.items() if value == "行動")
+            known_passive_conditions.update(
+                _clean_text(row.get(name_col)) for _, row in xlsx.sheet_rows(cs_sheet)
+                if normalize_action(row.get(action_col)) in VALID_ACTIONS and _clean_text(row.get(name_col))
+            )
+            if "地形" in xlsx.sheet_targets:
+                terrain_header, terrain_col = _find_header_column(xlsx, "地形", "地形")
+                known_passive_conditions.update(
+                    _clean_text(row.get(terrain_col)) for number, row in xlsx.sheet_rows("地形")
+                    if number > terrain_header and _clean_text(row.get(terrain_col))
+                )
         for row_no, row in xlsx.sheet_rows(cs_sheet):
             if row_no <= max(3, output_check_header_row):
                 continue
@@ -825,7 +874,13 @@ def convert(
                 })
                 continue
 
-            rec, info = row_to_skill(row_no, project_cs_row(row, headers), effects, design_effects, power_table)
+            projected = project_cs_row(row, headers)
+            if passive_design_preview and normalize_action(projected.get(5)) == "P" and trigger_col is not None and _clean_text(row.get(trigger_col)):
+                if "Tier" in parse_data_field(_clean_text(projected.get(8)))[0]:
+                    raise ValueError(f"CS row {row_no}: 発動付きPは個別固定値として設計")
+            rec, info = row_to_skill(row_no, projected, effects, design_effects, power_table,
+                                     passive_design_preview=passive_design_preview,
+                                     known_passive_conditions=known_passive_conditions)
             if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
                 rec["発動"] = _clean_text(row.get(trigger_col))
             infos.append(info)
@@ -906,6 +961,8 @@ def convert(
     if design_enabled:
         report["design_power_table"] = power_table
         report["design_mode"] = "publish" if publish_design else "preview"
+    if passive_design_preview:
+        report["passive_design_mode"] = "preview"
     report_path = output_path.with_suffix(".report.json")
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
@@ -927,6 +984,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--design-preview", action="store_true", help="検証用: 明示攻撃タイプの配分を計算する（本番出力に使用しない）")
     mode.add_argument("--publish-design", action="store_true", help="確認済みの威力配分を正式出力する（ティア威力表が必須）")
+    p.add_argument("--passive-design-preview", action="store_true", help="移行検証専用: Tier付きPを配分100として計算。本番出力不可")
     return p
 
 
@@ -934,7 +992,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     input_path = Path(args.input)
     output_path = Path(args.output)
-    if args.design_preview and (output_path == DEFAULT_OUTPUT or "data/source/export/json" in output_path.resolve().as_posix()):
+    if (args.design_preview or args.passive_design_preview) and (output_path == DEFAULT_OUTPUT or "data/source/export/json" in output_path.resolve().as_posix()):
         print("ERROR: --design-preview requires an explicit staging output outside runtime data", file=sys.stderr)
         return 2
     if not input_path.exists():
@@ -949,6 +1007,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             duplicate_mode=args.duplicates,
             design_preview=args.design_preview,
             publish_design=args.publish_design,
+            passive_design_preview=args.passive_design_preview,
         )
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
