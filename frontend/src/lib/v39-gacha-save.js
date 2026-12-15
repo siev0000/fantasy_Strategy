@@ -1,3 +1,4 @@
+import {normalizeV39AccessoryReward} from "./v39-equipment-rules.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {migrateV39LegacyGiantFormSave} from "./v39-legacy-giant-form-save.js";
 import {normalizeV39LegacyCombatSave} from "./v39-legacy-combat-save.js";
@@ -36,8 +37,9 @@ export function normalizeV39GachaSave(value){
   if(reward&&typeof reward!=='string'&&
     !(typeof reward.difficultyId==='string'&&Array.isArray(choices)&&choices.length>=1&&choices.length<=3&&
       new Set(choices.map(choice=>choice?.id)).size===choices.length&&choices.every(choice=>
-        /^streak-[1-3]$/.test(choice?.id)&&typeof choice.species==='string'&&choice.species&&
-        Number.isInteger(choice.level)&&choice.level>0&&[2,3,4].includes(choice.rarity))))return null;
+        /^streak-[1-3]$/.test(choice?.id)&&(choice.kind==="accessory"?Boolean(normalizeV39AccessoryReward(choice.item)):
+        (!choice.kind||choice.kind==="unit")&&typeof choice.species==='string'&&choice.species&&
+        Number.isInteger(choice.level)&&choice.level>0&&[2,3,4].includes(choice.rarity)))))return null;
   return {version,units,selectedId:includesUnit(units,value.selectedId)?value.selectedId:'',
     mixedFusionSpecies:[...new Set(value.mixedFusionSpecies.filter(name=>typeof name==='string'&&name))],
     battle:battle||null,pendingReward:reward||'',

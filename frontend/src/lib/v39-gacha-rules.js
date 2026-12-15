@@ -1,5 +1,6 @@
 import {resolveV39UnitExpNeed,resolveV39UnitRaceCategory} from './v39-unit-experience.js';
 import {settleV39BattleSplits} from './v39-slime-split.js';
+import {rollV39AccessoryReward,normalizeV39AccessoryReward} from "./v39-equipment-rules.js";
 import battleConfig from "../../../config/v39-gacha-battle-rounds.json";
 import drawConfig from "../../../config/v39-gacha-draw.json";
 import {parseV39ClassCondition} from './v39-class-rules.js';
@@ -291,7 +292,13 @@ export function rollV39GachaStreakReward(difficultyId,random=Math.random,{useSum
   const rarity=difficulty.rewardRarity;
   let pool=streakPool({includeExplicit:true,useSummonCatalog});
   const choices=[];
-  for(let index=0;index<battleConfig.clearRewardCandidateCount&&pool.length;index++){
+  for(let index=0;index<battleConfig.clearRewardCandidateCount;index++){
+    const id=`streak-${index+1}`;
+    if(random()<battleConfig.accessoryRewardChance||!pool.length){
+      const item=rollV39AccessoryReward(difficulty.accessoryQuality,random);
+      if(item){choices.push({id,kind:"accessory",item:{name:item.name,quality:item.quality,enchantments:item.enchantments}});continue;}
+    }
+    if(!pool.length)break;
     const distance=row=>Math.abs(streakDefinitionRarity(row)-rarity);
     const closest=Math.min(...pool.map(distance));
     const row=pickWeighted(pool.filter(candidate=>distance(candidate)===closest),()=>1,random);
@@ -323,6 +330,10 @@ export function getV39GachaClearRewardChoices(mixedSpeciesCount,pendingReward) {
     ?[...pendingReward.choices,...battleConfig.clearRewardChoices.filter(row=>row.mixedSpeciesRequired)]
     :battleConfig.clearRewardChoices;
   return candidates.flatMap(({count=1,mixedSpeciesRequired=0,...choice})=>{
+    if(choice.kind==="accessory"){
+      const item=normalizeV39AccessoryReward(choice.item);
+      return item?[{...choice,item,name:item.name,count:1,mixedSpeciesRequired:0,available:true}]:[];
+    }
     const row=resolveStreakRewardDefinition(choice,pendingReward?.useSummonCatalog);
     return row?[{...choice,count,mixedSpeciesRequired,available:mixedSpeciesCount>=mixedSpeciesRequired,
       name:row.name,race:row.race,className:row.className,sourceDefinitionId:row.definitionId,level:streakLevel(row,choice.level),
@@ -339,7 +350,7 @@ export function buildV39GachaClearReward(roster) {
 
 export function buildV39GachaClearRewardChoice(roster,choiceId,mixedSpeciesCount,pendingReward) {
   const choice=getV39GachaClearRewardChoices(mixedSpeciesCount,pendingReward).find(row=>row.id===choiceId&&row.available);
-  if(!choice)return [];
+  if(!choice||choice.kind==="accessory")return [];
   const rewards=[];
   const row=resolveStreakRewardDefinition(choice);
   for(let index=0;index<choice.count;index++){

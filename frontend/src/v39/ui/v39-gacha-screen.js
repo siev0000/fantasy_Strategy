@@ -1,5 +1,6 @@
 import {bannerExamples} from "../../lib/v39-gacha-presentation.js";
-import {renderV39EquipmentIcon} from "./v39-equipment-display.js";
+import {normalizeV39EquipmentInventory,getV39EquipmentEnhancementDisplay} from "../../lib/v39-equipment-rules.js";
+import {renderV39EquipmentIcon,renderV39EquipmentRarityBadge} from "./v39-equipment-display.js";
 import { escapeHtml } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
@@ -388,7 +389,10 @@ function chooseClearReward(host,claim) {
     button.type="button";
     button.disabled=!choice.available;
     button.setAttribute("aria-pressed","false");
-    button.innerHTML=`${renderUnitPortrait(choice)}<span>${choice.rarity?`★${choice.rarity} `:""}${escapeHtml(choice.name)} Lv${choice.level} ×${choice.count}</span>`;
+    if(choice.kind==="accessory"){
+      const item=choice.item;
+      button.innerHTML=`${renderV39EquipmentIcon(item)}<span>${renderV39EquipmentRarityBadge(item.quality)} ${escapeHtml(getV39EquipmentEnhancementDisplay(item).name)}</span><small>${escapeHtml(item.enchantments.join(" / "))}</small>`;
+    }else button.innerHTML=`${renderUnitPortrait(choice)}<span>${choice.rarity?`★${choice.rarity} `:""}${escapeHtml(choice.name)} Lv${choice.level} ×${choice.count}</span>`;
     if(!choice.available){
       const condition=document.createElement("small");
       condition.textContent=`異種族合体に使った種族 ${mixedFusionSpecies.size}/${choice.mixedSpeciesRequired}`;
@@ -406,11 +410,13 @@ function chooseClearReward(host,claim) {
     if(claimed||pendingReward!==reward||battle||!dialog.open||
       !getV39GachaClearRewardChoices(mixedFusionSpecies.size,reward).some(c=>c.id===selected&&c.available))return;
     claimed=true;
-    const rewards=buildV39GachaClearRewardChoice(units,selected,mixedFusionSpecies.size,reward);
-    if(!rewards.length){claimed=false;return;}
+    const choice=getV39GachaClearRewardChoices(mixedFusionSpecies.size,reward).find(c=>c.id===selected&&c.available);
+    const accessory=choice?.kind==="accessory"?choice.item:null;
+    const rewards=accessory?[]:buildV39GachaClearRewardChoice(units,selected,mixedFusionSpecies.size,reward);
+    if(!accessory&&!rewards.length){claimed=false;return;}
     dialog.close();
     dialog.remove();
-    claim(rewards);
+    claim(rewards,accessory);
   };
   dialog.append(confirm);
   dialog.addEventListener("cancel",event=>event.preventDefault());
@@ -898,11 +904,12 @@ export function openV39GachaScreen({testMode=false}={}) {
   function claimPendingReward(){
     if(!pendingReward||battle||screen.querySelector("#v39-gacha-reward-choice-title"))return;
     const name=typeof pendingReward==="string"?pendingReward:"";
-    chooseClearReward(screen,rewards=>{
-      units=[...units,...rewards];
+    chooseClearReward(screen,(rewards,accessory)=>{
+      if(accessory)exploration.inventory=normalizeV39EquipmentInventory([...exploration.inventory,{item:accessory,count:1}]);
+      else units=[...units,...rewards];
       pendingReward="";
-      const extra=rewards[0].name+(rewards.length>1?` ×${rewards.length}`:"");
-      status.textContent=`${name?`${name}、`:""}${extra}が加入しました。`;
+      const extra=accessory?getV39EquipmentEnhancementDisplay(accessory).name:rewards[0].name+(rewards.length>1?` ×${rewards.length}`:"");
+      status.textContent=`${name?`${name}、`:""}${extra}${accessory?"を獲得しました。":"が加入しました。"}`;
       save();
       render();
       battleButton.focus({preventScroll:true});

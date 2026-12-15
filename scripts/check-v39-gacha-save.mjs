@@ -1955,7 +1955,20 @@ try {
    });
   }
   const generated=rules.buildV39GachaBattleRounds(difficulty.id,()=>0);
-  const pendingReward=rules.rollV39GachaStreakReward(difficulty.id,()=>0);
+  const pendingReward=rules.rollV39GachaStreakReward(difficulty.id,()=>0.35);
+  const accessoryReward=rules.rollV39GachaStreakReward(difficulty.id,()=>0);
+  assert.equal(accessoryReward.choices.length,3);
+  const equipment=await vite.ssrLoadModule("/src/lib/v39-equipment-rules.js");
+  for(const choice of accessoryReward.choices){
+    assert.equal(choice.kind,"accessory");
+    const item=equipment.normalizeV39AccessoryReward(choice.item);
+    assert(item);assert.equal(item.quality,difficulty.accessoryQuality);
+    const cap=equipment.getV39EquipmentEnchantCapacity(item);
+    assert(cap.used>0&&cap.used<=cap.total&&cap.count<=3);
+  }
+  const accessoryRestored=save.parseV39GachaSave(save.serializeV39GachaSave({...progress,units:[ally],selectedId:ally.id,pendingReward:accessoryReward}));
+  assert.deepEqual(accessoryRestored.pendingReward,accessoryReward);
+  assert.equal(rules.buildV39GachaClearRewardChoice([ally],accessoryReward.choices[0].id,0,accessoryReward).length,0);
   const restored=save.parseV39GachaSave(save.serializeV39GachaSave({...progress,units:[ally],selectedId:ally.id,pendingReward,
     battle:{difficultyId:difficulty.id,roundIndex:0,rounds:generated,members:[ally],selectedId:ally.id}}));
   assert.equal(restored.battle.difficultyId,difficulty.id);

@@ -616,13 +616,44 @@ export function getV39EquipmentEnchantCapacity(item, enchantCapBonus = 0) {
   const armor=slots.some(slot=>["頭","体","足"].includes(slot));
   const quality=getV39EquipmentRarity(item?.quality);
   const {used,applied}=getV39EquipmentEnhancementDisplay(item);
-  const limit=weapon?{total:quality.level+enchantCapBonus}:armor?armorEnchantLimits[quality.key]:null;
+  const accessory=slots.some(slot=>slot.startsWith("装飾"));
+  const limit=weapon?{total:quality.level+enchantCapBonus}:accessory?{total:quality.level}:armor?armorEnchantLimits[quality.key]:null;
   return {used,total:limit?.total,single:limit?.single,count:applied.length,weapon,applied};
 }
 
 function weaponCraftEnchantBonus(player,village,item){
   if(!getV39EquipmentSlotCandidates(item?.source||item?.name).some(slot=>slot.startsWith("武器")))return 0;
   return Math.max(0,...getV39WeaponCraftSpecialists(player?.factionState,village).map(worker=>worker.enchantCapBonus));
+}
+
+// Reward generation uses the same target, capacity and effect rules as crafting, without crafting costs.
+export function rollV39AccessoryReward(quality,random=Math.random){
+  if(!["common","uncommon","rare"].includes(quality))return null;
+  const eligible=item=>enchantmentRows.filter(row=>number(row.Lv)>0&&
+    !text(row.効果)&&!enchantmentSkillNames(row).length&&enchantTargetMatches(row,item)&&!enchantCapacity(item,row,0));
+  const bases=equipmentRows.filter(row=>getV39EquipmentCategory(row)==="装飾")
+    .map(row=>normalizeV39EquipmentItem(createV39EquipmentEntry(row,quality))).filter(item=>item&&eligible(item).length);
+  const pick=rows=>rows[Math.min(rows.length-1,Math.floor(random()*rows.length))];
+  if(!bases.length)return null;
+  let item=pick(bases);
+  while(true){
+    const candidates=eligible(item);
+    if(!candidates.length)break;
+    item=applyNormalizedEnchantment(item,pick(candidates));
+  }
+  return item;
+}
+
+export function normalizeV39AccessoryReward(item){
+  if(!item||!["common","uncommon","rare"].includes(item.quality)||!Array.isArray(item.enchantments)||!item.enchantments.length)return null;
+  let next=normalizeV39EquipmentItem({name:item.name,quality:item.quality});
+  if(!next||getV39EquipmentCategory(next.source)!=="装飾")return null;
+  for(const name of item.enchantments){
+    const row=enchantmentByName.get(name);
+    if(!row||number(row.Lv)<=0||text(row.効果)||enchantmentSkillNames(row).length||!enchantTargetMatches(row,next)||enchantCapacity(next,row,0))return null;
+    next=applyNormalizedEnchantment(next,row);
+  }
+  return next;
 }
 
 export function getV39EquipmentEnchantCapacityForPlayer(player,item,settlementId){
@@ -635,7 +666,7 @@ function enchantCapacity(item, row, enchantCapBonus) {
     return "同じ付与は重複できません";
   const {used,total,single,count,weapon}=getV39EquipmentEnchantCapacity(item,enchantCapBonus);
   const level=Math.max(0,number(row?.Lv));
-  if (weapon&&count>=3) return "武器付与は最大3つです";
+  if ((weapon||getV39EquipmentSlotCandidates(item?.source||item?.name).some(slot=>slot.startsWith("装飾")))&&count>=3) return "付与は最大3つです";
   if (single!=null&&level>single) return `1つあたりの付与Lvは${single}までです`;
   if (total!=null&&used+level>total)
     return `付与Lv合計は${total}までです`;
