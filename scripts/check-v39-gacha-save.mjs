@@ -468,7 +468,19 @@ try {
   assert(!matchesV39EncounterFusionMaterials(pairRecipe,[stone,earth,material('reward-earth-owned','アースエレメンタル')],[air]));
   assert.deepEqual(exploration.rollV39GachaExplorationLoot({...encounter,threat:0},[],()=>.9,roster).recipes,[]);
 
-  const {createV39EquipmentEntry}=await vite.ssrLoadModule('/src/lib/v39-equipment-rules.js');
+  const {createV39EquipmentEntry,rollV39AccessoryReward}=await vite.ssrLoadModule('/src/lib/v39-equipment-rules.js');
+   const {changeV39GachaAccessory,applyV39GachaEquipment}=await vite.ssrLoadModule('/src/lib/v39-gacha-equipment.js');
+   const accessory=rollV39AccessoryReward('common',()=>0);
+   const gearProgress=exploration.normalizeV39GachaExploration({inventory:[{item:accessory,count:1}]},[ally],ally.id);
+   const key=gearProgress.inventory[0].key;
+   assert(!changeV39GachaAccessory(gearProgress,[ally],{unitId:ally.id,slot:'武器1',inventoryKey:key}).ok);
+   assert(!changeV39GachaAccessory({...gearProgress,expedition:{}},[ally],{unitId:ally.id,slot:'装飾1',inventoryKey:key}).ok);
+   const equipped=changeV39GachaAccessory(gearProgress,[ally],{unitId:ally.id,slot:'装飾1',inventoryKey:key});
+   assert(equipped.ok);assert(equipped.inventory.every(row=>row.key!==key));
+   assert(applyV39GachaEquipment(equipped.unit).equipment.some(item=>item.slot==='装飾1'&&item.name===accessory.name));
+   const removed=changeV39GachaAccessory({...gearProgress,inventory:equipped.inventory},[equipped.unit],{unitId:ally.id,slot:'装飾1'});
+   assert(removed.ok);assert.equal(removed.inventory.find(row=>row.key===key).count,1);
+   assert(!applyV39GachaEquipment(removed.unit).equipment.some(item=>item.slot==='装飾1'));
   const previousEquipment=createV39EquipmentEntry('長剣');
   assert(previousEquipment);
   const merged=exploration.mergeV39GachaExplorationLoot({tickets:0,recipes:[],items:[previousEquipment]},

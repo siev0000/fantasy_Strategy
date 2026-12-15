@@ -1,3 +1,4 @@
+import {normalizeV39EquipmentItem,normalizeV39EquipmentInventory,takeV39EquipmentInventoryItem,getV39EquipmentSlotCandidates} from './v39-equipment-rules.js';
 import {getGameDataRows} from './game-data-registry.js';
 import {normalizeV39RaceName,resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
@@ -22,11 +23,50 @@ export function resolveV39GachaEquipment(unit,catalog){
   return [...slots.values()];
 }
 
+export const V39_GACHA_ACCESSORY_SLOTS=Object.freeze(['装飾1','装飾2']);
+export function getV39GachaAccessories(unit){
+  const slots=new Map();
+  for(const raw of unit?.equipment??[]){
+    if(!V39_GACHA_ACCESSORY_SLOTS.includes(raw.slot)||slots.has(raw.slot))continue;
+    const item=normalizeV39EquipmentItem(raw);
+    if(item&&getV39EquipmentSlotCandidates(item.source).includes(raw.slot))slots.set(raw.slot,item);
+  }
+  return [...slots.values()];
+}
+export function retainV39GachaAccessories(unit,main){
+  return {...unit,gachaAccessoryCustomized:true,equipment:[...(unit.equipment??[]).filter(item=>!V39_GACHA_ACCESSORY_SLOTS.includes(item.slot)),...getV39GachaAccessories(main)]};
+}
+export function changeV39GachaAccessory(progress,units,{unitId,slot,inventoryKey='',battle=false}={}){
+  const fail=reason=>({ok:false,reason});
+  if(battle||progress?.expedition)return fail('探索・戦闘中は変更できません');
+  if(!V39_GACHA_ACCESSORY_SLOTS.includes(slot))return fail('装飾品のみ変更できます');
+  const unit=units.find(row=>row.id===unitId);
+  if(!unit||unit.splitBody?.generated||unit.summon)return fail('装備変更できないユニットです');
+  let inventory=normalizeV39EquipmentInventory(progress.inventory);
+  let nextItem=null;
+  if(inventoryKey){
+    const row=inventory.find(item=>item.key===inventoryKey);
+    if(!row||!getV39EquipmentSlotCandidates(row.item.source).includes(slot))return fail('この装飾品は装備できません');
+    const taken=takeV39EquipmentInventoryItem(inventory,row.name,row.quality,row.key);
+    if(!taken.ok)return fail('在庫がありません');
+    inventory=taken.inventory;nextItem={...taken.item,slot,slotLabel:slot};
+  }
+  const old=getV39GachaAccessories(unit).find(item=>item.slot===slot);
+  if(!old&&!nextItem)return fail('取り外す装飾品がありません');
+  if(old)inventory=normalizeV39EquipmentInventory([...inventory,{item:old,count:1}]);
+  const equipment=(unit.equipment??[]).filter(item=>item.slot!==slot);
+  if(nextItem)equipment.push(nextItem);
+  const updated=applyV39DerivedCharacterData({...unit,equipment,gachaAccessoryCustomized:true});
+  if(!updated.derivedCharacter?.ok)return fail('能力値を再計算できません');
+  return {ok:true,unit:updated,inventory};
+}
 export function applyV39GachaEquipment(unit){
-  const equipment=resolveV39GachaEquipment(unit);
+  const fixed=resolveV39GachaEquipment(unit);
+  const equipment=unit.gachaAccessoryCustomized&&!unit.splitBody?.generated
+    ?retainV39GachaAccessories({...unit,equipment:fixed},unit).equipment:fixed;
   const current=unit.equipment??[];
   if(current.length===equipment.length&&current.every(item=>equipment.some(fixed=>
-    fixed.slot===item.slot&&fixed.name===item.name&&fixed.quality===item.quality)&&!item.enchantments?.length&&!item.namedWeapon)){
+    fixed.slot===item.slot&&fixed.name===item.name&&fixed.quality===item.quality&&JSON.stringify(fixed.enchantments??[])===JSON.stringify(item.enchantments??[])&&!item.namedWeapon))){
     return unit;
   }
   return applyV39DerivedCharacterData({...unit,equipment});

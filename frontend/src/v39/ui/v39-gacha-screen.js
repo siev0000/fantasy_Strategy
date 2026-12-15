@@ -1157,6 +1157,7 @@ export function openV39GachaScreen({testMode=false}={}) {
           }
         }}:{}),
         commit:(state,materials,acquired)=>{
+          exploration.inventory=normalizeV39EquipmentInventory([...exploration.inventory,...(state.players[0].factionState.gachaReturnedAccessories??[]).map(item=>({item,count:1}))]);
           mixedFusionSpecies=collectV39GachaMixedFusionSpecies(mixedFusionSpecies,materials);
           units=state.players[0].factionState.units.map(unit=>unit.id===state.players[0].factionState.selectedUnitId
             ? {...unit,gachaRarity:unit.gachaRarity??null,ap:unit.maxAp,currentAp:unit.maxAp}:unit);
