@@ -32,6 +32,46 @@ class PassiveDesignTests(unittest.TestCase):
         result, _ = self.calculate("Tier:3 攻撃手段:弓 射程+100")
         self.assertEqual(result["射程補正"], 16)
 
+    def test_signed_allocation(self):
+        out, audit = self.calculate("Tier:1 攻撃+150 速度-50")
+        self.assertEqual((out["攻撃"], out["速度"]), (15, -5))
+        self.assertEqual((audit["positive_budget"], audit["penalty_total"], audit["counted_fields"]), (150, 50, 1))
+        self.assertEqual(Decimal(audit["multi_effect_multiplier"]), 1)
+        out, audit = self.calculate("Tier:1 攻撃+75 命中+75 防御-50")
+        self.assertEqual((out["攻撃"], out["命中"], out["防御"]), (9, 9, -5))
+        self.assertEqual(Decimal(audit["caps"]["攻撃"]), Decimal("11.25"))
+        out, _ = self.calculate("Tier:4 攻撃+150 速度-50")
+        self.assertEqual((out["攻撃"], out["速度"]), (40, -12))
+        out, _ = self.calculate("Tier:1 攻撃+140 速度-20 防御-20")
+        self.assertEqual((out["攻撃"], out["速度"], out["防御"]), (14, -2, -2))
+
+    def test_signed_invalid(self):
+        for detail in (
+            "Tier:1 攻撃+151 速度-51",
+            "Tier:1 攻撃+119 速度-19",
+            "Tier:1 攻撃+100 速度-20",
+            "Tier:1 攻撃+100 命中+50 速度-50",
+            "Tier:1 攻撃+130 命中+10 速度-40",
+            "Tier:1 攻撃+150 速度-10 防御-40",
+            "Tier:1 攻撃+120 攻撃手段:剣 威力-20",
+        ):
+            with self.subTest(detail=detail), self.assertRaises(ValueError):
+                self.calculate(detail)
+
+    def test_signed_converter(self):
+        row = {2: "test", 5: "P", 8: "Tier:1 攻撃+150 速度-50"}
+        record, _ = row_to_skill(4, row, {}, passive_design_preview=True)
+        self.assertEqual((record["攻撃"], record["速度"]), (15, -5))
+        self.assertEqual(parse_data_field(record["詳細"])[0]["速度"], -5)
+        self.assertIn("速度-5", record["詳細"])
+        row = {2: "test", 5: "A", 8: "Tier:1 攻撃+150 速度-50 効果時間:3t"}
+        record, _ = row_to_skill(4, row, {}, active_buff_design_preview=True)
+        self.assertEqual((record["攻撃"], record["速度"]), (45, -16))
+        self.assertEqual(parse_data_field(record["詳細"])[0]["速度"], -16)
+        parsed, _, _ = parse_data_field(row[8])
+        with self.assertRaises(ValueError):
+            calculate_passive_design(parsed, action="A", drawback=1.5)
+
     def test_count_threshold_and_cap(self):
         for allocations, expected in [
             ("攻撃+62 精神+38", 2),
