@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
 import {readFileSync,writeFileSync,mkdtempSync,rmSync,statSync,utimesSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {parseV39UpdateHistory,generateV39UpdateHistory,V39_HISTORY_SOURCE} from "./generate-v39-update-history.mjs";
+import {parseV39UpdateHistory,generateV39UpdateHistory,V39_HISTORY_SOURCE,checkNewV39CompletedTasks} from "./generate-v39-update-history.mjs";
 import {groupV39UpdateHistory,V39_UPDATE_CATEGORIES} from "../frontend/src/v39/ui/v39-update-history-data.mjs";
 const history = parseV39UpdateHistory(readFileSync(V39_HISTORY_SOURCE,"utf8"));
 const marked = "- [x] **編成画面を改善（2026-12-14）**。内部詳細 <!-- update-history: UI改善 -->";
@@ -13,6 +14,20 @@ assert.deepEqual(parseV39UpdateHistory(fixture),[
   {date:"2026-12-11",category:"不具合修正",description:"戦闘を改善"}
 ]);
 assert.deepEqual(parseV39UpdateHistory(""),[]);
+assert.deepEqual(parseV39UpdateHistory("  "+marked),parseV39UpdateHistory(marked));
+assert.deepEqual(parseV39UpdateHistory("\t* "+marked.slice(2)),parseV39UpdateHistory(marked));
+assert.throws(()=>parseV39UpdateHistory("  "+marked+"\n"+marked),/重複/);
+assert.throws(()=>checkNewV39CompletedTasks("", "- [x] 掲載漏れ"),/分類タグ/);
+assert.doesNotThrow(()=>checkNewV39CompletedTasks("- [x] 旧内部作業", "- [x] 旧内部作業\n  "+marked));
+assert.doesNotThrow(()=>checkNewV39CompletedTasks("", "- [x] 内部作業 <!-- update-history-skip: 内部リファクタリング -->"));
+assert.doesNotThrow(()=>checkNewV39CompletedTasks("", "~~~md\n- [x] 例\n~~~\n- [ ] 未完了"));
+assert.throws(()=>checkNewV39CompletedTasks("", "- [x] 内部作業 <!-- update-history-skip:  -->"),/分類タグ/);
+const base=process.env.V39_UPDATE_HISTORY_BASE;
+if(base && !/^0+$/.test(base)) {
+  if(!/^[0-9a-f]{40}$/i.test(base)) throw new Error("Invalid history base SHA");
+  const before=execFileSync("git",["show",base+":docs/ALL_TASKS_UNIFIED.md"],{encoding:"utf8",maxBuffer:16*1024*1024});
+  checkNewV39CompletedTasks(before,readFileSync(V39_HISTORY_SOURCE,"utf8"));
+}
 assert.throws(()=>parseV39UpdateHistory(marked.replace("2026-12-14","2026-02-30")),/無効な実装日/);
 assert.throws(()=>parseV39UpdateHistory(marked.replace("UI改善","不明")),/無効な分類/);
 assert.throws(()=>parseV39UpdateHistory(marked.replace("（2026-12-14）","")),/日付付き/);

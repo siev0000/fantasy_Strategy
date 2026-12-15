@@ -6,8 +6,7 @@ import {V39_UPDATE_CATEGORIES} from "../frontend/src/v39/ui/v39-update-history-d
 export const V39_HISTORY_SOURCE = fileURLToPath(new URL("../docs/ALL_TASKS_UNIFIED.md", import.meta.url));
 export const V39_HISTORY_OUTPUT = fileURLToPath(new URL("../config/v39-update-history.json", import.meta.url));
 
-export function parseV39UpdateHistory(markdown) {
-  const rows = [], seen = new Set();
+function* completedTaskLines(markdown) {
   let fence = null;
   for (const [index,line] of String(markdown).split(/\r?\n/).entries()) {
     const delimiter = line.match(/^\s{0,3}(`{3,}|~{3,})/);
@@ -17,7 +16,24 @@ export function parseV39UpdateHistory(markdown) {
       else if (token[0] === fence[0] && token.length >= fence.length && line.trim() === token) fence = null;
       continue;
     }
-    if (fence || !/^[-*] \[[xX]\] /.test(line) || !line.includes("<!-- update-history:")) continue;
+    if (!fence && /^[ \t]*[-*] \[[xX]\] /.test(line)) yield {line:line.trimStart(),index};
+  }
+}
+
+export function checkNewV39CompletedTasks(before,after) {
+  const existing=new Set([...completedTaskLines(before)].map(({line})=>line));
+  for(const {line,index} of completedTaskLines(after)) {
+    if(existing.has(line)) continue;
+    const tagged=line.includes("<!-- update-history:");
+    const skipped=/<!-- update-history-skip: [^<>\r\n]+ -->\s*$/.test(line);
+    if(tagged && skipped || !tagged && !skipped) throw new Error(`ALL_TASKS_UNIFIED.md:${index+1}: 新規・変更完了行には分類タグまたは掲載対象外の理由が必要です`);
+  }
+}
+
+export function parseV39UpdateHistory(markdown) {
+  const rows = [], seen = new Set();
+  for(const {line,index} of completedTaskLines(markdown)) {
+    if (!line.includes("<!-- update-history:")) continue;
     const title = line.match(/^[-*] \[[xX]\] \*\*(.+?)（(\d{4}-\d{2}-\d{2})）\*\*/);
     const marker = line.match(/<!-- update-history: ([^<>]+?) -->\s*$/);
     const fail = message => { throw new Error(`ALL_TASKS_UNIFIED.md:${index+1}: ${message}`); };
