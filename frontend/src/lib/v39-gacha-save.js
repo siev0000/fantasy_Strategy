@@ -1,3 +1,4 @@
+import {getV39UnitMonsterSkills} from './v39-monster-skills.js';
 import {normalizeV39AccessoryReward} from "./v39-equipment-rules.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {migrateV39LegacyGiantFormSave} from "./v39-legacy-giant-form-save.js";
@@ -111,9 +112,20 @@ function refreshSavedAbilities(progress){
   // Older saves can contain additive resistances and abilities calculated before passive SIZ was applied.
   const refresh=(units,runtime,turn)=>units.map(unit=>{
     if(!unit.derivedCharacter?.ok)return unit;
+    const savedUnit=unit;
     unit=applyV39GachaEquipment(unit);
     const updated=applyV39DerivedCharacterData(unit);
     if(!updated.derivedCharacter?.ok)return unit;
+    const missingSkills=getV39UnitMonsterSkills(savedUnit).some(name=>!savedUnit.acquiredSkillNames?.includes(name)
+      ||!savedUnit.techniques?.some(row=>row.name===name));
+    if(missingSkills){
+      // Recalculate passive effects as well as actions, retaining manually added techniques.
+      const merge=(current,saved)=>[
+        ...current,...(saved??[]).filter(row=>!current.some(skill=>skill.name===row.name))
+      ];
+      updated.techniques=merge(updated.techniques,savedUnit.techniques);
+      updated.derivedCharacter.techniques=merge(updated.derivedCharacter.techniques,savedUnit.derivedCharacter.techniques);
+    }
     const effects=runtime?.activeEffectsByUnitId?.[unit.id]??[];
     const transformation=effects.find(effect=>effect.stackGroup==='transformation'&&effect.expiresAtTurn>turn);
     const passiveSizeChanged=Boolean(unit.derivedCharacter.passiveBonuses?.status?.SIZ||unit.golemBuild?.bonuses?.status?.SIZ);
@@ -124,7 +136,8 @@ function refreshSavedAbilities(progress){
         updated.status.SIZ,transformation.sizeSpec,transformBonus);
       return scaleV39TransformationHp({...updated,maxHp:unit.maxHp,hp:unit.hp,currentHp:unit.currentHp},maxHp);
     }
-    if(passiveSizeChanged||unit.gachaAccessoryCustomized&&!transformation)return updated;
+    if(missingSkills&&transformation)return {...updated,maxHp:savedUnit.maxHp,hp:savedUnit.hp,currentHp:savedUnit.currentHp};
+    if(missingSkills||passiveSizeChanged||unit.gachaAccessoryCustomized&&!transformation)return updated;
     const currentTechniques=new Map(updated.techniques.filter(row=>row.source).map(row=>[row.name,row]));
     const refreshTechniques=rows=>rows?.map(row=>currentTechniques.get(row.name??row.source?.名前??row.名前)??row);
     return {...unit,resistances:updated.resistances,techniques:refreshTechniques(unit.techniques),

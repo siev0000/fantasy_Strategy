@@ -1,3 +1,4 @@
+import {describeV39FusionMaterial} from "../../lib/v39-fusion-material-types.js";
 import {changeV39GachaAccessory,V39_GACHA_ACCESSORY_SLOTS} from "../../lib/v39-gacha-equipment.js";
 import {canEditPartySlot} from "../../lib/v39-gacha-presentation.js";
 import {abilityGauges,teamComparison,selectComparison} from "./v39-gacha-comparison.js";
@@ -67,7 +68,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",editEn
     });
   }
   function renderRewardPreview(reward){
-    const {minEnemies,maxEnemies,defeatTicketsPerEnemy,byThreat,regionalRecipes,fallbackRecipes,accessoryQualityRates}=reward;
+    const {minEnemies,maxEnemies,defeatTicketsPerEnemy,byThreat,regionalRecipes,fallbackRecipes,tier2Recipes,accessoryQualityRates}=reward;
     const minDefeatTickets=minEnemies*defeatTicketsPerEnemy,maxDefeatTickets=maxEnemies*defeatTicketsPerEnemy;
     const defeated=minDefeatTickets===maxDefeatTickets?String(minDefeatTickets):`${minDefeatTickets}〜${maxDefeatTickets}`;
     const hasRecipes=regionalRecipes.length>0||fallbackRecipes.length>0;
@@ -77,11 +78,12 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",editEn
     return `<section class="v39-expedition-reward-preview" aria-label="探索報酬">
       <h3>探索報酬</h3>
       <p><strong>確定</strong> 撃破1体につきチケット${defeatTicketsPerEnemy}枚（全撃破で${defeated}枚）</p>
-      <table><thead><tr><th scope="col">戦闘</th><th scope="col">勝利チケット</th><th scope="col">レシピ抽選率</th><th scope="col">装飾品</th></tr></thead>
-        <tbody>${byThreat.map(({label,tickets,recipeChance,accessoryChance})=>`<tr><th scope="row">${esc(label)}</th><td>${tickets}枚</td><td>${hasRecipes?`${Math.round(recipeChance*100)}%`:"―"}</td><td>${Math.round(accessoryChance*100)}%</td></tr>`).join("")}</tbody></table>
+      <table><thead><tr><th scope="col">戦闘</th><th scope="col">勝利チケット</th><th scope="col">レシピ</th><th scope="col">Tier 2追加</th><th scope="col">装飾品</th></tr></thead>
+        <tbody>${byThreat.map(({label,tickets,recipeChance,tier2Chance,accessoryChance})=>`<tr><th scope="row">${esc(label)}</th><td>${tickets}枚</td><td>${hasRecipes?`${Math.round(recipeChance*100)}%`:"―"}</td><td>${tier2Recipes.length?Math.round(tier2Chance*100)+"%":"―"}</td><td>${Math.round(accessoryChance*100)}%</td></tr>`).join("")}</tbody></table>
       <p>装飾品の品質（入手時）：C ${Math.round(accessoryQualityRates.common*100)}% / U ${Math.round(accessoryQualityRates.uncommon*100)}% / R ${Math.round(accessoryQualityRates.rare*100)}%</p>
-      ${hasRecipes?`<p>未入手のレシピを最大1件。実際に遭遇した敵と手持ちを素材にできるレシピを優先し、該当がなければ共通候補から抽選します。</p>
+      ${hasRecipes?`<p>通常枠とTier 2追加枠で未入手のレシピを最大2件。実際に遭遇した敵と手持ちを素材にできるレシピを優先し、該当がなければ共通候補から抽選します。</p>
         ${recipeList("この地域・深度の敵が素材になる候補",regionalRecipes)}
+        ${recipeList("Tier 2追加枠の候補",tier2Recipes)}
         ${recipeList("共通の抽選候補",fallbackRecipes)}`:"<p>未入手のレシピ候補はありません。</p>"}
     </section>`;
   }
@@ -272,7 +274,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",editEn
       const equipped=equippedRows();
       const tabs=[["inventory","装備 "+stockCount],["equipped","装備中 "+equipped.filter(r=>r.item).length],["recipes","レシピ "+recipes.length]];
       let contents;
-      if(lootTab==="recipes")contents=`<ul class="v39-loot-recipes">${recipes.map(row=>`<li><strong>${esc(row.合成結果)}</strong><small>${esc(row.素材)}</small></li>`).join("")||"<li>発見したレシピはありません。</li>"}</ul>`;
+      if(lootTab==="recipes")contents=`<ul class="v39-loot-recipes">${recipes.map(row=>`<li><strong>${esc(row.合成結果)}</strong><small>${esc(row.素材||row.requirements.map(r=>describeV39FusionMaterial(r)+" ×"+r.count).join("、"))}</small></li>`).join("")||"<li>発見したレシピはありません。</li>"}</ul>`;
       else if(lootTab==="equipped")contents=`<ul class="v39-loot-equipped">${equipped.map(({unitId,slot,item})=>`<li><small>${esc(units.find(u=>u.id===unitId)?.name)} · ${esc(slot)}</small>${renderV39EquipmentDisplayRow(item,{inline:true,slot:" "})}${V39_GACHA_ACCESSORY_SLOTS.includes(slot)&&!progress.expedition?`<button type="button" data-accessory-remove="${esc(unitId)}" data-accessory-remove-slot="${esc(slot)}">取り外す</button>`:""}</li>`).join("")||"<li>装備中の品はありません。</li>"}</ul>${removingAccessory?accessoryControls(null):""}`;
       else {
         const filtered=sortV39EquipmentList(filterV39EquipmentList(progress.inventory,{category:lootCategory,type:lootType}),lootSort);

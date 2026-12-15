@@ -175,6 +175,7 @@ export function buildV39UnitEntity({
   prerequisiteClassLevels = {},
   classGrowthStart = null,
   enemyClassGrowthStart = null,
+  gachaRarity = null,
   fusionGrowth = null,
   fusionAppearanceClass = "",
   raceOnly = false
@@ -200,6 +201,7 @@ export function buildV39UnitEntity({
     prerequisiteClassLevels:{...prerequisiteClassLevels},
     ...(classGrowthStart ? {classGrowthStart:{...classGrowthStart}} : {}),
     ...(enemyClassGrowthStart ? {enemyClassGrowthStart:{...enemyClassGrowthStart}} : {}),
+    ...(gachaRarity ? {gachaRarity} : {}),
     ...(fusionGrowth ? {fusionGrowth} : {}),
     ...(fusionAppearanceClass ? {fusionAppearanceClass} : {}),
     ...(raceOnly ? {raceOnly:true} : {}),

@@ -213,6 +213,10 @@ export function setV39EffectSettingsCatalog(names = [], aliases = []) {
   return getV39EffectSettingsCatalog();
 }
 
+export function hasV39EffectCatalog() {
+  return effectCatalogSet.size>0;
+}
+
 export function getV39EffectSettingsCatalog() {
   return [...effectCatalog];
 }

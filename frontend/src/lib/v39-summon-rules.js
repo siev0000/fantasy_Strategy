@@ -120,7 +120,7 @@ export function buildV39SummonPreview(entry,bonusLevel=0) {
       prerequisiteClassLevels:Object.fromEntries(Object.entries(composition.levels).filter(([name])=>name!==composition.race&&name!==composition.className)),
       equipment,unitType:members?'軍隊ユニット':'召喚ユニット',isMob:members>0,isNamed:false,
       combatProfile:members?{mode:'army',memberCount:members,populationCost:members,hpMultiplier:1+(members-1)*V39_SUMMON_BALANCE.hpPerExtraMember,attackCount:members,simpleActionsOnly:true}:null});
-    const derived=applyV39DerivedCharacterData({...unit,summonGrowth:{levelsByClass:composition.levels}});
+    const derived=applyV39DerivedCharacterData({...unit,summonGrowth:{catalogName:entry.catalog.名称,levelsByClass:composition.levels}});
     return derived.derivedCharacter?.ok?{...derived,hp:derived.maxHp,currentHp:derived.maxHp}:null;
   }
   const row=getGameDataRows('クラス').find(row=>row.名前===target);

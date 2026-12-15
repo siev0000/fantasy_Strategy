@@ -144,7 +144,10 @@ function effectPlayer() {
 }
 
 function resolveSequence(rawName, steps = []) {
-  if(steps.length) return steps.map(step => ({name:step.effectName,source:sources.has(step.effectName) ? {...sources.get(step.effectName),stepTransform:step} : null})).filter(entry=>entry.source);
+  if(steps.length){
+    const valid=steps.map(step => ({name:step.effectName,source:sources.has(step.effectName) ? {...sources.get(step.effectName),stepTransform:step} : null})).filter(entry=>entry.source);
+    if(valid.length)return valid;
+  }
   const names = text(rawName, "斬撃").split(":").map((name) => text(name)).filter(Boolean);
   const resolved = names.map((name) => ({ name, source:sources.get(name) })).filter((entry) => entry.source);
   if (resolved.length) return resolved;

@@ -12,6 +12,40 @@ let randomSeed=20261205;
 Math.random=()=>{randomSeed=(Math.imul(1664525,randomSeed)+1013904223)>>>0;return randomSeed/4294967296;};
 try {
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
+ {
+   const summon=await vite.ssrLoadModule('/src/lib/v39-summon-rules.js');
+   const {getGameDataRows}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
+   const {getV39FusionRecipes}=await vite.ssrLoadModule('/src/lib/v39-monster-fusion.js');
+   const checkSkill=(unit,name)=>{
+     assert.equal(unit.acquiredSkillNames.filter(skill=>skill===name).length,1);
+     assert.equal(unit.techniques.filter(row=>row.name===name&&row.source).length,1);
+   };
+   const catalog=getGameDataRows('召喚モンスターリスト').find(row=>row.名称==='ヘルハウンド');
+   const entry={catalog,spec:{target:catalog.名称,level:Number(catalog.総Lv)}};
+   const preview=summon.buildV39SummonPreview(entry);
+   checkSkill(preview,'獄炎牙');
+   checkSkill(summon.createV39SummonedUnit(entry,preview),'獄炎牙');
+   const box=exploration.V39_GACHA_EXPLORATION.drawBoxes.find(box=>box.id==='celestials-demons');
+   const pool=rules.getV39GachaPoolEntries(box).filter(row=>row.rarity===2);
+   const roll=(pool.findIndex(row=>row.name==='バイコーン')+.5)/pool.length;
+   const [drawn]=rules.drawV39GachaUnits({...box,forcedRarity:2,count:1,random:()=>roll});
+   assert.equal(drawn.name,'バイコーン');
+   checkSkill(drawn,'呪角');
+   assert(getV39FusionRecipes({}).find(row=>row.合成結果===drawn.name).acquiredSkills.includes('呪角'));
+   const old=structuredClone(drawn);
+   for(const data of [old,old.derivedCharacter]){
+     data.acquiredSkillNames=data.acquiredSkillNames.filter(name=>name!=='呪角');
+     data.techniques=data.techniques.filter(row=>row.name!=='呪角');
+   }
+   old.techniques.push({name:'検証用追加技'});
+   old.currentHp=--old.hp;
+   const progress={units:[old],selectedId:old.id,mixedFusionSpecies:[]};
+   const [restored]=save.parseV39GachaSave(save.serializeV39GachaSave(progress)).units;
+   checkSkill(restored,'呪角');
+   checkSkill(restored.derivedCharacter,'呪角');
+   assert.equal(restored.hp,old.hp);
+   assert(restored.techniques.some(row=>row.name==='検証用追加技'));
+ }
  const {createV39GachaMatch}=matchModule;
  {
    const {addV39PeriodicStatus}=await vite.ssrLoadModule('/src/lib/v39-periodic-status.js');
@@ -163,13 +197,18 @@ try {
      光:'光・光弾・光線',闇:'闇・暗黒弾・暗黒霧',音:'音・音波・振動',太陽:'炎',月:'氷・氷片・冷気'
    };
    const spits=getGameDataRows('スキル一覧').filter(row=>row.名前.endsWith('の唾'));
-   assert.equal(spits.length,Object.keys(spitSheets).length);
+   for(const system of Object.keys(spitSheets))assert(spits.some(row=>row.系統===system),system);
+   const defaultBreath=getV39EffectCategories().find(category=>category.id==='breath').baseEffect;
+   const unmatched=resolveV39AttackPreview({名前:'検証の唾',系統:'未登録',行動:'A',攻撃手段:'吐息',アニメ:'未登録画像'});
+   assert.equal(unmatched.effect.effectName,defaultBreath);
+   assert(unmatched.descriptor.sequenceSources.length);
    for(const row of spits){
-     const expected=spitSheets[row.系統]+'／唾（玉）';
+     const expected=spitSheets[row.系統]?spitSheets[row.系統]+'／唾（玉）':defaultBreath;
      const preview=resolveV39AttackPreview(row);
      assert(preview?.effect.effectName.startsWith(expected),row.名前);
      assert.equal(preview.descriptor.placementMode,'target',row.名前);
      assert(decodeURIComponent(preview.descriptor.sequenceSources[0].src).includes(expected),row.名前);
+     if(!spitSheets[row.系統])continue;
      const withCustomBreath=resolveV39CombatEffect(row,{},[
        {id:'breath',name:'吐息',baseEffect:'青熱戦',customized:true,artworkCustomized:true}
      ]);
@@ -177,8 +216,16 @@ try {
    }
 
    const breathRows=getGameDataRows('スキル一覧').filter(row=>/の(?:直進|拡散)する吐息$/.test(row.名前));
-   assert.equal(breathRows.length,20);
+   for(const system of ['闇','炎','音','光','水','地','毒','氷','風','雷']){
+     for(const form of ['直進','拡散'])assert(breathRows.some(row=>row.系統===system&&row.名前.includes(form)),system+form);
+   }
    for(const row of breathRows){
+     if(!spitSheets[row.系統]){
+       const preview=resolveV39AttackPreview(row);
+       assert.equal(preview.effect.effectName,defaultBreath,row.名前);
+       assert(preview.descriptor.sequenceSources.length);
+       continue;
+     }
      const form=row.名前.includes("直進")?"大きい直線":row.系統==="闇"?"炸裂":"大きい拡散";
      assert(decodeURIComponent(resolveV39AttackPreview(row).descriptor.sequenceSources[0].src).includes('／'+form),row.名前);
    }
@@ -408,7 +455,8 @@ try {
   for(const threat of [0,1,2]){
     const loot=exploration.rollV39GachaExplorationLoot({depth:2,threat},[],()=>0);
     assert.equal(loot.tickets,2+threat);
-    assert.equal(loot.recipes.length,1);
+    assert.equal(loot.recipes.length,2);
+    assert.notEqual(...loot.recipes);
     assert.equal(loot.items.length,1);
     assert.equal(loot.items[0].quality,"common");
     assert.equal(exploration.rollV39GachaExplorationLoot({depth:2,threat},[],()=>.99).items.length,0);
@@ -420,13 +468,13 @@ try {
   assert.deepEqual(shallow.byThreat.map(row=>row.recipeChance),[.1,.3,1]);
    assert.deepEqual(shallow.byThreat.map(row=>row.accessoryChance),[.05,.15,.35]);
    for(const [depth,qualityRoll,expected] of [[0,.99,"common"],[3,.69,"common"],[3,.70,"uncommon"],[3,.95,"rare"],[6,.39,"common"],[6,.40,"uncommon"],[8,.80,"rare"]]){
-     const values=[.9,0,qualityRoll];
+     const values=[.9,.99,0,qualityRoll];
      const loot=exploration.rollV39GachaExplorationLoot({depth,threat:0},[],()=>values.shift()??0);
      assert.equal(loot.items.length,1);
      assert.equal(loot.items[0].quality,expected);
    }
    for(const [threat,chance] of [[0,.05],[1,.15],[2,.35]]){
-     const rolls=threat===2?[.99,0,chance]:[.99,chance];
+     const rolls=threat===2?[.99,0,.99,0,chance]:[.99,.99,chance];
      assert.equal(exploration.rollV39GachaExplorationLoot({depth:2,threat},[],()=>rolls.shift()??.99).items.length,0);
    }
   for(const [depth,preview] of [[0,shallow],[8,deep]]){
@@ -434,15 +482,29 @@ try {
       const loot=exploration.rollV39GachaExplorationLoot({depth,threat},[],()=>0);
       assert.equal(tickets,loot.tickets);
       assert(preview.fallbackRecipes.includes(loot.recipes[0]));
-      assert.deepEqual(exploration.rollV39GachaExplorationLoot({depth,threat},[],()=>recipeChance).recipes,[]);
+      assert(preview.tier2Recipes.includes(loot.recipes[1]));
     });
   }
   assert(shallow.regionalRecipes.length&&deep.regionalRecipes.length);
   assert.notDeepEqual(shallow.regionalRecipes,deep.regionalRecipes);
-  const learned=[...shallow.regionalRecipes,...shallow.fallbackRecipes];
+  assert.deepEqual(shallow.byThreat.map(row=>row.tier2Chance),[.5,.75,1]);
+  assert(shallow.tier2Recipes.includes('ユニコーン'));
+  shallow.byThreat.forEach(({recipeChance,tier2Chance},threat)=>{
+    const roll=(normal,extra,known=[])=>{
+      const rolls=[normal,extra];
+      return exploration.rollV39GachaExplorationLoot({depth:0,threat},known,()=>rolls.shift()??0).recipes;
+    };
+    assert.deepEqual(roll(recipeChance,tier2Chance),[]);
+    const [only,...rest]=roll(recipeChance,tier2Chance-.001);
+    assert(shallow.tier2Recipes.includes(only)&&!rest.length);
+    assert.deepEqual(roll(recipeChance,0,shallow.tier2Recipes),[]);
+    assert(!roll(0,0,[only]).includes(only));
+  });
+  const learned=[...shallow.regionalRecipes,...shallow.fallbackRecipes,...shallow.tier2Recipes];
   const filtered=exploration.getV39GachaRegionRewardPreview('平地',0,learned);
   assert.deepEqual(filtered.regionalRecipes,[]);
   assert.deepEqual(filtered.fallbackRecipes,[]);
+  assert.deepEqual(filtered.tier2Recipes,[]);
   assert.equal(exploration.getV39GachaRegionRewardPreview('平地',5),null);
   const material=(id,race)=>unit.buildV39UnitEntity({id,race,className:race,level:10,raceOnly:true,isNamed:false});
   const stone=material('reward-stone','ストーンゴーレム');
@@ -451,11 +513,13 @@ try {
   const encounter={depth:0,threat:2,enemies:[earth]};
   const targetedRecipe='ロックフォートゴーレム';
   const roster=[stone,air];
-  assert.deepEqual(exploration.rollV39GachaExplorationLoot(encounter,[],()=>.9,roster).recipes,[targetedRecipe]);
+  assert.equal(exploration.rollV39GachaExplorationLoot(encounter,[],()=>.9,roster).recipes[0],targetedRecipe);
   assert(!exploration.rollV39GachaExplorationLoot(encounter,[targetedRecipe],()=>.9,roster).recipes.includes(targetedRecipe));
   const {getV39GachaFusionRecipeList,matchesV39EncounterFusionMaterials}=await vite.ssrLoadModule('/src/lib/v39-monster-fusion.js');
   const recipeState=units=>({gachaPreparation:true,activePlayerId:'p',players:[{id:'p',factionState:{units}}]});
   assert(!getV39GachaFusionRecipeList(recipeState(roster),'p').some(recipe=>recipe.合成結果===targetedRecipe));
+  const discovered=getV39GachaFusionRecipeList({...recipeState([stone]),gachaExploration:true},'p',['ユニコーン']);
+  assert(discovered.some(row=>row.合成結果==='ユニコーン'&&row.materialFailure));
   const missingRecipe=getV39GachaFusionRecipeList(recipeState(roster),'p',[targetedRecipe])
     .find(recipe=>recipe.合成結果===targetedRecipe);
   assert.equal(missingRecipe?.materialFailure,'不足：アースエレメンタル ×1');

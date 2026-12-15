@@ -1251,6 +1251,10 @@ io.on("connection", socket => {
 });
 
 app.use("/assets", express.static(path.join(__dirname, "assets")));
+const {audioCatalog} = require("./scripts/v39-audio-catalog.cjs");
+app.get("/config/v39-audio-catalog.json", (_,res) => {
+  res.set("Cache-Control","no-store").json(audioCatalog());
+});
 app.use("/config", express.static(path.join(__dirname, "config")));
 app.use("/data", express.static(path.join(__dirname, "data")));
 app.use(express.static(FRONTEND_DIST_DIR));

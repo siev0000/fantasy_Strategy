@@ -183,7 +183,7 @@ export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT
     const drawnClass=jobChoices?pick(jobChoices).名前:className;
     const startsAsGiantInsect=raceOnly&&hasGiantFormClass&&tierOneSpecies.get(race)?.種類==="蟲";
     const unit=buildV39UnitEntity({
-      id:`gacha-unit-${index+1}`,name,race,className:drawnClass,level:fusionGrowth?.baseLevel??V39_GACHA_UNIT_LEVEL,
+      id:`gacha-unit-${index+1}`,name,race,gachaRarity:group.rarity,className:drawnClass,level:fusionGrowth?.baseLevel??V39_GACHA_UNIT_LEVEL,
       unitType:raceOnly?"通常ユニット":"ヒーロー",isMob:raceOnly,isNamed:false,raceOnly,
       ...(fusionGrowth?{
         fusionGrowth:structuredClone(fusionGrowth),fusionAppearanceClass,
@@ -195,7 +195,7 @@ export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT
         classGrowthStart:{level:V39_GACHA_UNIT_LEVEL,raceLevels:V39_GACHA_UNIT_LEVEL-1,classLevels:0}
       }:{})
     });
-    return {...unit,gachaRarity:group.rarity,...(catalog?.sourceDefinitionId?{sourceDefinitionId:catalog.sourceDefinitionId}:{})};
+    return {...unit,...(catalog?.sourceDefinitionId?{sourceDefinitionId:catalog.sourceDefinitionId}:{})};
   });
 }
 
@@ -252,10 +252,10 @@ function buildStreakUnit(id,row,level,rarity,random){
     prerequisiteClassLevels:Object.fromEntries(Object.entries(composition.levels).filter(([key])=>key!==race&&key!==className))
   }:resolveV39EnemyClassGrowth(composition,level,random);
   const unit=buildV39UnitEntity({id,name,race,className,level,raceOnly:race===className,
-    ...growth,unitType:"通常ユニット",isMob:true,isNamed:false,
+    ...growth,gachaRarity:rarity,unitType:"通常ユニット",isMob:true,isNamed:false,
     equipment:resolveV39GachaEquipment({name,race,className},catalog)});
   if(!unit.derivedCharacter?.ok||!(unit.hp>0))throw new Error(`Invalid streak unit: ${name}`);
-  return {...unit,sourceDefinitionId:definitionId,...(rarity?{gachaRarity:rarity}:{})};
+  return {...unit,sourceDefinitionId:definitionId};
 }
 
 export function buildV39GachaBattleRounds(difficultyId,random=Math.random,{useSummonCatalog=false}={}) {

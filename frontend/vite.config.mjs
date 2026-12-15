@@ -1,3 +1,4 @@
+import {createRequire} from "node:module";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { visualizer } from "rollup-plugin-visualizer";
@@ -26,6 +27,7 @@ function v39UpdateHistoryPlugin() {
 }
 
 export default defineConfig(({ mode }) => {
+  createRequire(import.meta.url)("../scripts/v39-audio-catalog.cjs").syncAudioCatalog();
   const isTestOnMode = mode === "teston" || process.env.TEST_ON === "1";
   const isWatchMode = mode === "watch";
   const base = String(process.env.VITE_BASE_PATH || "/").trim() || "/";

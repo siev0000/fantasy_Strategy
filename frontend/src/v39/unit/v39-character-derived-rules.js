@@ -1,3 +1,4 @@
+import {getV39UnitMonsterSkills} from '../../lib/v39-monster-skills.js';
 import {combineV39Resistance,isV39FlatReduction,mergeV39Resistances,normalizeV39ReductionFields} from '../../lib/v39-reduction-keys.js';
 import {applyAbilityDamage} from '../../lib/v39-ability-damage.js';
 import { getGameDataRows, classData as classDb, skillData as skillDb, testClassData as testClassDb, testSkillData as testSkillDb } from "../../lib/game-data-registry.js";
@@ -292,6 +293,7 @@ export function deriveV39CharacterFromRaceClass(unit = {}) {
   // Direct fusion rewards are permanent, independent of class skill unlock levels.
   const fusionSkillNames = Array.isArray(unit.fusionGrowth?.acquiredSkillNames)
     ? unit.fusionGrowth.acquiredSkillNames.filter(name => typeof name === 'string' && !isPlaceholder(name)).map(text) : [];
+  fusionSkillNames.push(...getV39UnitMonsterSkills(unit));
   acquiredNames.push(...fusionSkillNames);
   const golemAdditions=new Set(unit.golemBuild?.additionalSkillNames||[]);
   acquiredNames.push(...golemAdditions);

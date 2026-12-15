@@ -30,12 +30,13 @@ const defaultSounds = {
 };
 
 const seLabels = {"se-confirm.mp3":"決定音","se-cancel.mp3":"戻る音","se-open.mp3":"開く音","se-change.mp3":"切り替え音","se-damage.wav":"ダメージ音","se-gacha-reveal.wav":"召喚通常音","se-gacha-rare.wav":"召喚大当たり音"};
-const audioCatalog = Object.fromEntries(Object.entries(audioFiles).map(([kind, files]) => [
-  kind, files.map(id => ({
+function catalogEntries(kind,files) {
+  return files.map(id => ({
     id, src:buildAudioPath(kind,id),
-    label:seLabels[id] ?? id.match(/【(.+?)】/)?.[1] ?? id.split("/").at(-1).replace(/\.(mp3|wav|ogg|flac|m4a)$/i,"")
-  }))
-]));
+    label:seLabels[id] ?? id.match(/【(.+?)】/)?.[1] ?? id.split("/").at(-1).replace(/\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i,"")
+  }));
+}
+const audioCatalog = Object.fromEntries(Object.entries(audioFiles).map(([kind,files])=>[kind,catalogEntries(kind,files)]));
 const soundUrls = Object.fromEntries(Object.entries(audioCatalog).map(([kind, files]) => [
   kind, new Map(files.map(file => [file.id,file.src]))
 ]));
@@ -106,6 +107,7 @@ class GameAudioController {
       for (const [kind, entries] of Object.entries(this.sounds)) {
         for (const key of Object.keys(entries)) {
           const id = parsed?.sounds?.[kind]?.[key];
+          if (kind==="bgm"&&typeof id==="string") this.soundOverrides.bgm[key]=id;
           if (id === "" || soundUrls[kind].has(id)) {
             entries[key] = id;
             this.soundOverrides[kind][key] = id;
@@ -132,6 +134,31 @@ class GameAudioController {
       }));
     } catch {
       // no-op
+    }
+  }
+
+  async refreshBgmCatalog() {
+    if (this.catalogRequest) return this.catalogRequest;
+    this.catalogRequest = this.fetchBgmCatalog().finally(()=>{ this.catalogRequest=null; });
+    return this.catalogRequest;
+  }
+
+  async fetchBgmCatalog() {
+    try {
+      const response=await fetch((import.meta.env?.BASE_URL || "/")+"config/v39-audio-catalog.json",{cache:"no-store"});
+      if (!response.ok) return;
+      const {bgm}=await response.json();
+      if (!Array.isArray(bgm)||!bgm.every(id=>typeof id==="string"&&!id.split("/").includes(".."))) return;
+      audioCatalog.bgm=catalogEntries("bgm",bgm);
+      soundUrls.bgm=new Map(audioCatalog.bgm.map(file=>[file.id,file.src]));
+      const previous=this.sounds.bgm[this.activeBgmScene];
+      for (const [key,base] of Object.entries(defaultSounds.bgm)) {
+        const id=this.soundOverrides.bgm[key];
+        this.sounds.bgm[key]=id===""||soundUrls.bgm.has(id)?id:base;
+      }
+      if (previous!==this.sounds.bgm[this.activeBgmScene]) this.refreshBgm();
+    } catch {
+      // Offline clients retain the catalog embedded at build time.
     }
   }
 
@@ -373,6 +400,7 @@ function getButtonSound(button) {
 
 function bindGameAudioInteractions() {
   const audio = getGameAudioController();
+  void audio.refreshBgmCatalog();
   const timers = new Set();
   const playTitle = () => audio.setBgmScene("title");
   const playField = () => audio.setBgmScene("field");

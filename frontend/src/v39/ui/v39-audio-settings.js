@@ -100,13 +100,18 @@ export function openV39AudioSettings() {
     });
   }
 
+  const updateBgmOptions=[];
   const settingsSelections = {bgm:new Map(),se:new Map()};
   for (const [,kind,entries] of soundFields) {
     for (const [key] of entries) {
       const select = dialog.querySelector(`#v39-audio-${kind}-${key}`);
       const preview = select.nextElementSibling;
-      select.add(new Option("無音",""));
-      for (const choice of audioCatalog[kind]) select.add(new Option(choice.label,choice.id));
+      const fillOptions=()=>{
+        select.replaceChildren(new Option("無音",""));
+        for (const choice of audioCatalog[kind]) select.add(new Option(choice.label,choice.id));
+      };
+      fillOptions();
+      if(kind==="bgm")updateBgmOptions.push(fillOptions);
       select.value = audio.getSoundSelection(kind,key);
       const syncPreview = () => { preview.disabled = mute.checked || !select.value; };
       syncPreview();
@@ -125,7 +130,13 @@ export function openV39AudioSettings() {
       preview.addEventListener("click",()=>previewSound(kind,select.value));
     }
   }
-  bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound);
+  const refreshLibrary=bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound);
+  void audio.refreshBgmCatalog().then(()=>{
+    if(!dialog.open)return;
+    for(const fill of updateBgmOptions)fill();
+    for(const sync of settingsSelections.bgm.values())sync();
+    refreshLibrary();
+  });
   dialog.querySelector("[data-audio-reset-se]").addEventListener("click",()=>{
     audio.stopPreview();
     audio.resetSeAssignments();
@@ -205,7 +216,7 @@ function bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound) {
     const choices = audioCatalog[kindSelect.value].filter(({id,label})=>
       id.toLowerCase().includes(query) || label.toLowerCase().includes(query)
     );
-    if (!choices.includes(selected)) selected = choices[0] ?? null;
+    if (!choices.includes(selected)) selected = choices.find(choice=>choice.id===selected?.id) ?? choices[0] ?? null;
     list.replaceChildren();
     if (!choices.length) list.textContent = "該当する音源がありません。";
     for (const choice of choices) {
@@ -257,4 +268,5 @@ function bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound) {
     if (selected) void previewSound(kindSelect.value,selected.id);
   });
   renderList();
+  return ()=>{if(kindSelect.value==="bgm")renderList();};
 }

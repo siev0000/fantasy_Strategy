@@ -136,7 +136,7 @@ export function resolveV39BundledAttackEffect(row,attributeName,available,attack
     const spit=name.includes("唾");
     if(!spit&&categoryArtworkCustomized)return null;
     const effectName=chooseBreathSheet(row,name,attributeName,straight,findName);
-    if(!effectName)return null;
+    if(!effectName)return spit&&available(categoryEffect)?{...decorate({effectName:categoryEffect}),placementMode:"target"}:null;
     const sheetKey=v39BreathSheetKey(effectName);
     if(sheetKey&&!sheetKey.endsWith("／唾（玉）"))return {effectName,breath:true,breathStream:true};
     return {...decorate({effectName}),placementMode:"target"};

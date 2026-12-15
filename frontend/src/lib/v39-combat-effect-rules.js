@@ -1,7 +1,7 @@
 import { normalizeV39EffectTransform } from './v39-effect-transform.js';
 import { resolveV39EffectSequence } from './v39-effect-sequence.js';
 import weaponTypes from "../../../config/v39-weapon-effect-types.json";
-import { isV39EffectSettingsTarget, resolveV39EffectCatalogName } from "./v39-effect-settings.js";
+import { hasV39EffectCatalog, isV39EffectSettingsTarget, resolveV39EffectCatalogName } from "./v39-effect-settings.js";
 import { resolveV39BundledAttackEffect } from "./v39-bundled-attack-effects.js";
 import { resolveV39DefenseKind } from "./v39-defense-rules.js";
 import { resolveV39BundledMagicEffect, resolveV39MagicEffectOverride } from "./v39-magic-effect-settings.js";
@@ -15,8 +15,9 @@ const text = value => String(value ?? "").trim();
 export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false, attackCount = Math.max(1,Math.floor(Number(skillRow.攻撃回数)||1))} = {}) {
   const specified=resolveV39EffectCatalogName(skillRow.アニメ)||text(skillRow.アニメ);
   const breath=v39AttackEffectMethod(skillRow.攻撃手段)==="ブレス";
-  const explicit=isV39InvalidDataToken(specified)
-    ||breath&&!isV39EffectSettingsTarget(specified)&&!categories.some(category=>category.id===specified)?"":specified;
+  const missing=(breath||hasV39EffectCatalog())&&!categories.some(category=>category.id===specified)
+    &&!specified.split(":").some(name=>isV39EffectSettingsTarget(name.trim()));
+  const explicit=isV39InvalidDataToken(specified)||missing?"":specified;
   const automaticEffect = resolveAutomaticEffect(skillRow,attacker,categories,attributes,explicit);
   const bundledMagic = !explicit && resolveV39BundledMagicEffect(skillRow);
   const category = categories.find(item=>item.id===automaticEffect.categoryId);
