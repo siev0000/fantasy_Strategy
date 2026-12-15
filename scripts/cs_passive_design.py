@@ -106,7 +106,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
         single = Decimal(BASE[field][tier - 1]) * multiplier * duration * drawback
         value = single * Decimal(allocation) / 100 * bonus
         unrounded[raw] = str(value)
-        rounded = round_passive(value, field)
+        # A single unmodified specialization must reproduce its Tier table value.
+        rounded = BASE[field][tier - 1] if count == 1 and multiplier == duration == drawback == 1 else round_passive(value, field)
         if count > 1:
             cap = min(single, Decimal(round_passive(single, field))) * Decimal("0.75")
             unit = 1 if field in UNIT_ONE or value <= 10 else 2 if value <= 20 else 5
