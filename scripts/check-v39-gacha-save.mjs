@@ -409,13 +409,26 @@ try {
     const loot=exploration.rollV39GachaExplorationLoot({depth:2,threat},[],()=>0);
     assert.equal(loot.tickets,2+threat);
     assert.equal(loot.recipes.length,1);
-    assert.deepEqual(loot.items,[]);
+    assert.equal(loot.items.length,1);
+    assert.equal(loot.items[0].quality,"common");
+    assert.equal(exploration.rollV39GachaExplorationLoot({depth:2,threat},[],()=>.99).items.length,0);
   }
   const shallow=exploration.getV39GachaRegionRewardPreview('平地',0);
   const deep=exploration.getV39GachaRegionRewardPreview('海域',8);
   assert.deepEqual([shallow.minEnemies,shallow.maxEnemies,shallow.defeatTicketsPerEnemy],[1,2,1]);
   assert.deepEqual([deep.minEnemies,deep.maxEnemies,deep.defeatTicketsPerEnemy],[3,5,1]);
   assert.deepEqual(shallow.byThreat.map(row=>row.recipeChance),[.1,.3,1]);
+   assert.deepEqual(shallow.byThreat.map(row=>row.accessoryChance),[.05,.15,.35]);
+   for(const [depth,qualityRoll,expected] of [[0,.99,"common"],[3,.69,"common"],[3,.70,"uncommon"],[3,.95,"rare"],[6,.39,"common"],[6,.40,"uncommon"],[8,.80,"rare"]]){
+     const values=[.9,0,qualityRoll];
+     const loot=exploration.rollV39GachaExplorationLoot({depth,threat:0},[],()=>values.shift()??0);
+     assert.equal(loot.items.length,1);
+     assert.equal(loot.items[0].quality,expected);
+   }
+   for(const [threat,chance] of [[0,.05],[1,.15],[2,.35]]){
+     const rolls=threat===2?[.99,0,chance]:[.99,chance];
+     assert.equal(exploration.rollV39GachaExplorationLoot({depth:2,threat},[],()=>rolls.shift()??.99).items.length,0);
+   }
   for(const [depth,preview] of [[0,shallow],[8,deep]]){
     preview.byThreat.forEach(({tickets,recipeChance},threat)=>{
       const loot=exploration.rollV39GachaExplorationLoot({depth,threat},[],()=>0);

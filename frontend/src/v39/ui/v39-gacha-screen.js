@@ -339,7 +339,7 @@ async function revealRareUnit(host, unit, signal, skip) {
 }
 
 function lootSummary(loot,title){
-  const items=(loot?.items??[]).map(row=>`<li>${renderV39EquipmentIcon(row.item??row)}${escapeHtml(`${row.name} ${row.qualityLabel??""} ×${row.count??1}`)}</li>`);
+  const items=(loot?.items??[]).map(row=>`<li>${renderV39EquipmentIcon(row.item??row)}${escapeHtml(`${getV39EquipmentEnhancementDisplay(row.item??row).name} ${row.qualityLabel??""} ×${row.count??1}`)}</li>`);
   const recipes=(loot?.recipes??[]).map(name=>`<li>${escapeHtml("合成情報 · "+name)}</li>`);
   return `<h3>${escapeHtml(title)}</h3><ul><li>チケット ${escapeHtml(loot?.tickets??0)}枚</li>
     ${loot?.defeatTickets?`<li>撃破チケット ${escapeHtml(loot.defeatTickets)}枚</li>`:""}${items.join("")}${recipes.join("")}</ul>`;

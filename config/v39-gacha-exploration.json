@@ -21,6 +21,14 @@
     ]}},
     {"id":"demihumans","label":"亜人","representative":"ゴブリン","classDraw":{"type":"亜人","withJobs":true}}
   ],
+  "accessoryRewards": {
+    "chanceByThreat": [0.05, 0.15, 0.35],
+    "qualityByDepth": [
+      {"maxDepth":2,"common":1,"uncommon":0,"rare":0},
+      {"maxDepth":5,"common":0.70,"uncommon":0.25,"rare":0.05},
+      {"maxDepth":8,"common":0.40,"uncommon":0.40,"rare":0.20}
+    ]
+  },
   "defeatExpLossRate": 0.5,
   "shrineMinionLevel": 35,
   "shrineMinionCount": 2,

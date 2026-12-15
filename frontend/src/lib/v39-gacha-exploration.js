@@ -3,7 +3,7 @@ import {settleV39BattleSplits} from "./v39-slime-split.js";
 import {getGameDataRows} from "./game-data-registry.js";
 import {getV39FusionRecipes,matchesV39EncounterFusionMaterials,matchesV39FusionRecipeEnemyMaterial} from "./v39-monster-fusion.js";
 import {countV39GachaDefeats,drawV39GachaUnits} from "./v39-gacha-rules.js";
-import {normalizeV39EquipmentInventory} from "./v39-equipment-rules.js";
+import {normalizeV39EquipmentInventory,rollV39AccessoryReward} from "./v39-equipment-rules.js";
 import {parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {resolveV39UnitExpDisplay,resolveV39UnitTotalExpForLevel} from "./v39-unit-experience.js";
 import {getV39EnemySpawnDefinitions,createV39EventEnemy} from "../v39/ai/v39-enemy-spawn.js";
@@ -19,6 +19,8 @@ const encounterRewards=[
   {label:"強敵戦",recipeChance:.3},
   {label:"希少戦",recipeChance:1}
 ];
+const accessoryChance=threat=>config.accessoryRewards.chanceByThreat[threat]??0;
+const accessoryQualityRates=depth=>config.accessoryRewards.qualityByDepth.find(row=>depth<=row.maxDepth)??config.accessoryRewards.qualityByDepth.at(-1);
 const defeatTicketsPerEnemy=1;
 const winTickets=(depth,threat)=>1+Math.floor(depth/2)+threat;
 const uniqueRecipeNames=rows=>[...new Set(rows.map(row=>row.合成結果))];
@@ -235,7 +237,8 @@ export function getV39GachaRegionRewardPreview(region,depth,knownRecipes=[]){
   }
   const known=new Set(knownRecipes);
   return {minEnemies,maxEnemies,defeatTicketsPerEnemy,
-    byThreat:encounterRewards.map((reward,threat)=>({...reward,tickets:winTickets(depth,threat)})),
+    byThreat:encounterRewards.map((reward,threat)=>({...reward,tickets:winTickets(depth,threat),accessoryChance:accessoryChance(threat)})),
+    accessoryQualityRates:accessoryQualityRates(depth),
     regionalRecipes:regionRecipeCache.get(key).filter(name=>!known.has(name)),
     fallbackRecipes:uniqueRecipeNames(getV39GachaExplorationRecipes().filter(row=>!known.has(row.合成結果)))};
 }
@@ -251,7 +254,15 @@ export function rollV39GachaExplorationLoot(encounter,knownRecipes,random=Math.r
     const candidates=uniqueRecipeNames(preferred.length?preferred:pools.fallback);
     if(candidates.length)recipe=pick(candidates,random);
   }
-  return {tickets:winTickets(depth,threat),recipes:recipe?[recipe]:[],items:[]};
+  const items=[];
+  if(random()<accessoryChance(threat)){
+    const rates=accessoryQualityRates(depth);
+    const roll=random();
+    const quality=roll<rates.common?"common":roll<1-rates.rare?"uncommon":"rare";
+    const item=rollV39AccessoryReward(quality,random);
+    if(item)items.push({name:item.name,quality:item.quality,qualityLabel:item.qualityLabel,count:1,item});
+  }
+  return {tickets:winTickets(depth,threat),recipes:recipe?[recipe]:[],items};
 }
 
 export function mergeV39GachaExplorationLoot(a,b) {

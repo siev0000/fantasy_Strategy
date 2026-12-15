@@ -4,7 +4,7 @@ import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
 import {escapeHtml as esc} from "../../lib/escape-html.js";
 import {scoutV39GachaEncounter,getV39GachaExplorationRecipes,getV39GachaParty,getV39GachaRegionRewardPreview,updateV39GachaParty,
   V39_GACHA_EXPLORATION as config} from "../../lib/v39-gacha-exploration.js";
-import {getV39EquipmentSlotCandidates} from "../../lib/v39-equipment-rules.js";
+import {getV39EquipmentSlotCandidates,getV39EquipmentEnhancementDisplay} from "../../lib/v39-equipment-rules.js";
 import {getV39EquipmentDisplayStats,renderV39EquipmentTile,renderV39EquipmentDisplayRow} from "./v39-equipment-display.js";
 import {V39_EQUIPMENT_CATEGORIES,V39_EQUIPMENT_SORT_OPTIONS,filterV39EquipmentList,getV39EquipmentListTypes,sortV39EquipmentList} from "./v39-equipment-list-options.js";
 import "./v39-gacha-exploration-dialog.css";
@@ -66,7 +66,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",editEn
     });
   }
   function renderRewardPreview(reward){
-    const {minEnemies,maxEnemies,defeatTicketsPerEnemy,byThreat,regionalRecipes,fallbackRecipes}=reward;
+    const {minEnemies,maxEnemies,defeatTicketsPerEnemy,byThreat,regionalRecipes,fallbackRecipes,accessoryQualityRates}=reward;
     const minDefeatTickets=minEnemies*defeatTicketsPerEnemy,maxDefeatTickets=maxEnemies*defeatTicketsPerEnemy;
     const defeated=minDefeatTickets===maxDefeatTickets?String(minDefeatTickets):`${minDefeatTickets}〜${maxDefeatTickets}`;
     const hasRecipes=regionalRecipes.length>0||fallbackRecipes.length>0;
@@ -76,8 +76,9 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",editEn
     return `<section class="v39-expedition-reward-preview" aria-label="探索報酬">
       <h3>探索報酬</h3>
       <p><strong>確定</strong> 撃破1体につきチケット${defeatTicketsPerEnemy}枚（全撃破で${defeated}枚）</p>
-      <table><thead><tr><th scope="col">戦闘</th><th scope="col">勝利チケット</th><th scope="col">レシピ抽選率</th></tr></thead>
-        <tbody>${byThreat.map(({label,tickets,recipeChance})=>`<tr><th scope="row">${esc(label)}</th><td>${tickets}枚</td><td>${hasRecipes?`${Math.round(recipeChance*100)}%`:"―"}</td></tr>`).join("")}</tbody></table>
+      <table><thead><tr><th scope="col">戦闘</th><th scope="col">勝利チケット</th><th scope="col">レシピ抽選率</th><th scope="col">装飾品</th></tr></thead>
+        <tbody>${byThreat.map(({label,tickets,recipeChance,accessoryChance})=>`<tr><th scope="row">${esc(label)}</th><td>${tickets}枚</td><td>${hasRecipes?`${Math.round(recipeChance*100)}%`:"―"}</td><td>${Math.round(accessoryChance*100)}%</td></tr>`).join("")}</tbody></table>
+      <p>装飾品の品質（入手時）：C ${Math.round(accessoryQualityRates.common*100)}% / U ${Math.round(accessoryQualityRates.uncommon*100)}% / R ${Math.round(accessoryQualityRates.rare*100)}%</p>
       ${hasRecipes?`<p>未入手のレシピを最大1件。実際に遭遇した敵と手持ちを素材にできるレシピを優先し、該当がなければ共通候補から抽選します。</p>
         ${recipeList("この地域・深度の敵が素材になる候補",regionalRecipes)}
         ${recipeList("共通の抽選候補",fallbackRecipes)}`:"<p>未入手のレシピ候補はありません。</p>"}
@@ -101,7 +102,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",editEn
         }).join("")}</section>`,
         `<section class="v39-expedition-pane">${lastResult?.html??""}<h3>持ち帰り予定</h3><ul class="v39-expedition-rewards"><li>チケット <strong>${loot?.tickets??0}枚</strong></li>
         ${loot?.defeatTickets?`<li>撃破チケット <strong>${esc(loot.defeatTickets)}枚</strong></li>`:""}
-        ${(loot?.items??[]).map(item=>`<li><span>${esc(item.name)} ${esc(item.qualityLabel||"")}</span><strong>×${esc(item.count??1)}</strong></li>`).join("")}
+        ${(loot?.items??[]).map(item=>`<li><span>${esc(getV39EquipmentEnhancementDisplay(item.item??item).name)} ${esc(item.qualityLabel||"")}</span><strong>×${esc(item.count??1)}</strong></li>`).join("")}
         ${(loot?.recipes??[]).map(name=>`<li>合成情報 · ${esc(name)}</li>`).join("")}</ul></section>`);
     }
     const members=party();
