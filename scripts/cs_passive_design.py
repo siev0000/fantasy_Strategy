@@ -29,27 +29,38 @@ CONDITION_INCLUDED = frozenset(("威力", "ガード", "回復"))
 UNIT_ONE = CONDITION_INCLUDED | {"Cr率", "耐性貫通"}
 META = frozenset(("Tier", "条件", "条件系統", "攻撃手段", "対象"))
 STATES = frozenset(("変身中", "変形中", "ガード時", "搭乗", "空中"))
+# Existing CS attack-method names: only explicit single narrow methods get 2x.
+BROAD_ATTACK_METHODS = frozenset("武器 肉体 遠距離攻撃 近接武器 射撃攻撃 射撃 魔法".split())
+SPECIFIC_ATTACK_METHODS = frozenset("剣 弓 槍 銃 銃器 素手 牙 爪 角 尾 翼 糸 眼 毛皮 装甲".split())
+
+def attack_method_multiplier(method):
+    return Decimal(2) if method in SPECIFIC_ATTACK_METHODS else Decimal("1.5")
 BONUS_PER_EXTRA = Decimal("0.20")
 MIN_COUNTED_ALLOCATION = 20
 MAX_COUNTED_FIELDS = 5
 MAX_PENALTY_ALLOCATION = 50
 
 
-def condition_multiplier(parsed, known_conditions=()):
+def condition_multiplier(parsed, known_conditions=(), *, known_terrains=()):
     factor = Decimal(1)
     if parsed.get("攻撃手段"):
-        factor = Decimal("1.5")
+        factor = attack_method_multiplier(parsed["攻撃手段"])
     if parsed.get("条件系統"):
-        factor = Decimal(2)
+        factor = max(factor, Decimal(2))
     condition = parsed.get("条件")
     if condition:
         for name in re.split(r"[/／]", str(condition)):
-            if name in known_conditions or name in STATES or re.fullmatch(r"HP(?:100|[1-9]?\d)(?:\.\d+)?%以下", name):
-                factor = Decimal(2)
+            if name in STATES or re.fullmatch(r"HP(?:100|[1-9]?\d)(?:\.\d+)?%以下", name):
+                scoped = Decimal(2)
+            elif name in known_terrains:
+                scoped = Decimal("2.5")
+            elif name in known_conditions:
+                # A name matching an attack method may also match that entire method at runtime.
+                scoped = attack_method_multiplier(name) if name in BROAD_ATTACK_METHODS | SPECIFIC_ATTACK_METHODS else Decimal("2.5")
             else:
                 raise ValueError(f"未分類のP条件: {name}（個別固定値または条件分類を確認）")
+            factor = max(factor, scoped)
     return factor
-
 
 def round_passive(value, field):
     magnitude = abs(value)
@@ -66,7 +77,7 @@ def duration_multiplier(duration):
     return Decimal(str({1: 5, 2: 4, 3: 3, 4: 2.5}.get(int(match[1]), 2)))
 
 
-def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawback=1):
+def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1):
     """Convert Tier numeric buff allocation; A uses the same budget plus duration."""
     if action not in ("A", "P"):
         raise ValueError("数値強化配分はA/Pのみ")
@@ -104,7 +115,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, action="P", drawbac
         parts[raw] = value
     if sum(parts.values()) != 100:
         raise ValueError(f"P配分合計は100: {parts!r}")
-    condition = condition_multiplier(parsed, known_conditions)
+    condition = condition_multiplier(parsed, known_conditions, known_terrains=known_terrains)
     positive = {key: value for key, value in parts.items() if value > 0}
     penalties = {key: value for key, value in parts.items() if value < 0}
     penalty_total = -sum(penalties.values())
