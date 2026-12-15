@@ -48,7 +48,7 @@ from zipfile import ZipFile
 
 from cs_passive_design import calculate_passive_design
 
-VERSION = "1.4"
+VERSION = "1.5"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -700,6 +700,7 @@ def row_to_skill(
     design_effects: Optional[Dict[str, Any]] = None,
     power_table: Optional[Dict[str, Tuple[int, ...]]] = None,
     *, passive_design_preview: bool = False,
+    active_buff_design_preview: bool = False,
     known_passive_conditions=(),
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     # CS: A Lv / B スキル名 / C ルビ / D 系統 / E 行動 / F HP / G AP /
@@ -717,11 +718,15 @@ def row_to_skill(
 
     detail = _clean_text(row.get(8))
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
-    if passive_design_preview and action == "P" and "Tier" in parsed:
+    numeric_buff = "Tier" in parsed and (
+        (passive_design_preview and action == "P") or
+        (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
+    )
+    if numeric_buff:
         try:
             if duplicate_fields or unparsed or _clean_text(row.get(9)):
                 raise ValueError("P配分: 重複・未解析トークン・追加効果は個別確認")
-            calculated, audit = calculate_passive_design(parsed, known_passive_conditions)
+            calculated, audit = calculate_passive_design(parsed, known_passive_conditions, action=action)
             audit["source"] = detail
             tokens = []
             seen = set()
@@ -737,7 +742,7 @@ def row_to_skill(
                 else:
                     tokens.append(token)
             parsed, detail = calculated, " ".join(tokens)
-            info["passive_design"] = audit
+            info["passive_design" if action == "P" else "active_buff_design"] = audit
             if "/" in str(parsed.get("条件", "")) or "／" in str(parsed.get("条件", "")):
                 info["warnings"].append({"passive_design_review": "複数条件のOR実行対応は要検証"})
         except ValueError as exc:
@@ -815,9 +820,10 @@ def convert(
     design_preview: bool = False,
     publish_design: bool = False,
     passive_design_preview: bool = False,
+    active_buff_design_preview: bool = False,
 ) -> Dict[str, Any]:
     # Tier付きPは現行原本では固定実数値。移行完了まで通常/本番の意味を変更しない。
-    if passive_design_preview:
+    if passive_design_preview or active_buff_design_preview:
         if publish_design:
             raise ValueError("passive allocation migration is preview-only")
         design_preview = True
@@ -846,7 +852,7 @@ def convert(
 
         headers = next(row for number,row in xlsx.sheet_rows(cs_sheet) if number == output_check_header_row)
         known_passive_conditions = set()
-        if passive_design_preview:
+        if passive_design_preview or active_buff_design_preview:
             name_col = next(col for col, value in headers.items() if value == "スキル名")
             action_col = next(col for col, value in headers.items() if value == "行動")
             known_passive_conditions.update(
@@ -875,11 +881,15 @@ def convert(
                 continue
 
             projected = project_cs_row(row, headers)
-            if passive_design_preview and normalize_action(projected.get(5)) == "P" and trigger_col is not None and _clean_text(row.get(trigger_col)):
+            projected_action = normalize_action(projected.get(5))
+            projected_data = parse_data_field(_clean_text(projected.get(8)))[0]
+            is_buff = (passive_design_preview and projected_action == "P") or (active_buff_design_preview and projected_action == "A" and "攻撃タイプ" not in projected_data and "効果時間" in projected_data)
+            if is_buff and trigger_col is not None and _clean_text(row.get(trigger_col)):
                 if "Tier" in parse_data_field(_clean_text(projected.get(8)))[0]:
                     raise ValueError(f"CS row {row_no}: 発動付きPは個別固定値として設計")
             rec, info = row_to_skill(row_no, projected, effects, design_effects, power_table,
                                      passive_design_preview=passive_design_preview,
+                                     active_buff_design_preview=active_buff_design_preview,
                                      known_passive_conditions=known_passive_conditions)
             if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
                 rec["発動"] = _clean_text(row.get(trigger_col))
@@ -963,6 +973,8 @@ def convert(
         report["design_mode"] = "publish" if publish_design else "preview"
     if passive_design_preview:
         report["passive_design_mode"] = "preview"
+    if active_buff_design_preview:
+        report["active_buff_design_mode"] = "preview"
     report_path = output_path.with_suffix(".report.json")
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
@@ -985,6 +997,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--design-preview", action="store_true", help="検証用: 明示攻撃タイプの配分を計算する（本番出力に使用しない）")
     mode.add_argument("--publish-design", action="store_true", help="確認済みの威力配分を正式出力する（ティア威力表が必須）")
     p.add_argument("--passive-design-preview", action="store_true", help="移行検証専用: Tier付きPを配分100として計算。本番出力不可")
+    p.add_argument("--active-buff-design-preview", action="store_true", help="移行検証専用: Tier付き持続数値強化Aを配分100として計算。本番出力不可")
     return p
 
 
@@ -992,7 +1005,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     input_path = Path(args.input)
     output_path = Path(args.output)
-    if (args.design_preview or args.passive_design_preview) and (output_path == DEFAULT_OUTPUT or "data/source/export/json" in output_path.resolve().as_posix()):
+    if (args.design_preview or args.passive_design_preview or args.active_buff_design_preview) and (output_path == DEFAULT_OUTPUT or "data/source/export/json" in output_path.resolve().as_posix()):
         print("ERROR: --design-preview requires an explicit staging output outside runtime data", file=sys.stderr)
         return 2
     if not input_path.exists():
@@ -1008,6 +1021,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             design_preview=args.design_preview,
             publish_design=args.publish_design,
             passive_design_preview=args.passive_design_preview,
+            active_buff_design_preview=args.active_buff_design_preview,
         )
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
