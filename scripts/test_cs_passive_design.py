@@ -1,15 +1,15 @@
 import unittest
 from decimal import Decimal
-from cs_passive_design import BASE, CONDITION_INCLUDED, calculate_passive_design
+from cs_passive_design import BASE, CONDITION_INCLUDED, calculate_passive_design, condition_multiplier
 from cs_skill_json_converter import parse_data_field, row_to_skill, convert
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
 class PassiveDesignTests(unittest.TestCase):
-    def calculate(self, detail, conditions=()):
+    def calculate(self, detail, conditions=(), terrains=()):
         parsed, _, _ = parse_data_field(detail)
-        return calculate_passive_design(parsed, conditions)
+        return calculate_passive_design(parsed, conditions, known_terrains=terrains)
 
     def test_single_and_mixed(self):
         out, audit = self.calculate("Tier:3 攻撃+100")
@@ -30,7 +30,7 @@ class PassiveDesignTests(unittest.TestCase):
                     result, _ = calculate_passive_design(parsed)
                     self.assertEqual(result[field], base)
         result, _ = self.calculate("Tier:3 攻撃手段:弓 射程+100")
-        self.assertEqual(result["射程補正"], 16)
+        self.assertEqual(result["射程補正"], 20)
 
     def test_attribute_grant(self):
         for method, values in (("牙", (20, 25, 30, 40)), ("肉体", (10, 15, 20, 25))):
@@ -119,10 +119,43 @@ class PassiveDesignTests(unittest.TestCase):
         out, _ = self.calculate("Tier:3 攻撃手段:剣 威力+100")
         self.assertEqual(out["威力"], 4)
         out, _ = self.calculate("Tier:3 攻撃手段:剣 攻撃+100")
-        self.assertEqual(out["攻撃"], 30)
+        self.assertEqual(out["攻撃"], 40)
         out, _ = self.calculate("Tier:3 条件:骨武装生成/浮遊骨武装 攻撃+50 精神+50",
                                 {"骨武装生成", "浮遊骨武装"})
-        self.assertEqual((out["攻撃"], out["精神"]), (25, 25))
+        self.assertEqual((out["攻撃"], out["精神"]), (30, 30))
+
+    def test_condition_scope_multipliers(self):
+        cases = [
+            ({}, "1"),
+            ({"攻撃手段": "武器"}, "1.5"),
+            ({"攻撃手段": "肉体"}, "1.5"),
+            ({"攻撃手段": "遠距離攻撃"}, "1.5"),
+            ({"攻撃手段": "剣"}, "2"),
+            ({"攻撃手段": "牙"}, "2"),
+            ({"条件系統": "炎"}, "2"),
+            ({"条件": "骨武装生成"}, "2.5"),
+            ({"条件": "森"}, "2.5"),
+            ({"条件": "HP50%以下"}, "2"),
+            ({"条件": "ガード時"}, "2"),
+            ({"条件": "爪"}, "2"),
+            ({"攻撃手段": "武器|肉体"}, "1.5"),
+            ({"攻撃手段": "剣", "条件系統": "炎", "条件": "森"}, "2.5"),
+        ]
+        for metadata, factor in cases:
+            with self.subTest(metadata=metadata):
+                self.assertEqual(condition_multiplier(metadata, {"骨武装生成", "爪"}, known_terrains={"森"}), Decimal(factor))
+        with self.assertRaises(ValueError):
+            condition_multiplier({"条件": "未確認の地形"}, known_terrains={"森"})
+
+    def test_terrain_and_active_scope(self):
+        row = {2: "森林の力", 5: "P", 8: "Tier:1 条件:森 攻撃+100"}
+        record, audit = row_to_skill(4, row, {}, passive_design_preview=True, known_passive_terrains={"森"})
+        self.assertEqual(record["攻撃"], 25)
+        self.assertEqual(Decimal(audit["passive_design"]["condition_multiplier"]), Decimal("2.5"))
+        row = {2: "森林の力", 5: "A", 8: "Tier:1 条件:森 攻撃+100 効果時間:3t"}
+        record, audit = row_to_skill(4, row, {}, active_buff_design_preview=True, known_passive_terrains={"森"})
+        self.assertEqual(record["攻撃"], 75)
+        self.assertEqual(Decimal(audit["active_buff_design"]["condition_multiplier"]), Decimal("2.5"))
 
     def test_invalid(self):
         for detail in (
@@ -152,8 +185,8 @@ class PassiveDesignTests(unittest.TestCase):
         self.assertNotIn("passive_design", info)
         ranged = {2: "test", 5: "P", 8: "Tier:3 攻撃手段:弓 射程+100"}
         result, _ = row_to_skill(4, ranged, {}, passive_design_preview=True)
-        self.assertEqual(result["射程補正"], 16)
-        self.assertEqual(parse_data_field(result["詳細"])[0]["射程補正"], 16)
+        self.assertEqual(result["射程補正"], 20)
+        self.assertEqual(parse_data_field(result["詳細"])[0]["射程補正"], 20)
         invalid = {2: "test", 5: "P", 8: "Tier:3 攻撃+100 攻撃+100"}
         with self.assertRaises(ValueError):
             row_to_skill(4, invalid, {}, passive_design_preview=True)
