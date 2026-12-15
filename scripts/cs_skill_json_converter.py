@@ -861,6 +861,9 @@ def convert(
                 _clean_text(row.get(name_col)) for _, row in xlsx.sheet_rows(cs_sheet)
                 if normalize_action(row.get(action_col)) in VALID_ACTIONS and _clean_text(row.get(name_col))
             )
+            terrain_group_path = Path(__file__).resolve().parents[1] / "config" / "v39-terrain-groups.json"
+            terrain_groups = json.loads(terrain_group_path.read_text(encoding="utf-8"))
+            known_passive_terrains.update(group["グループ"] for group in terrain_groups)
             if "地形" in xlsx.sheet_targets:
                 terrain_header, terrain_col = _find_header_column(xlsx, "地形", "地形")
                 known_passive_terrains.update(

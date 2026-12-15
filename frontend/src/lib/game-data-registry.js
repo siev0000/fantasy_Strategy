@@ -1,6 +1,7 @@
 import {normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import {parseV39EnemyClassColumn,parseV39EnemyClassComposition} from './v39-enemy-class-composition.js';
 import expeditionDefaults from "../../../config/v39-expedition-defaults.json";
+import terrainGroups from "../../../config/v39-terrain-groups.json";
 const rawGameDataModules = import.meta.glob("../../../data/source/export/json/*.json", {
   eager: true,
   import: "default"
@@ -59,7 +60,7 @@ const TABLE_KEY_FIELDS = Object.freeze({
   出現敵:["出現地形", "種族名", "Lv_Min", "Lv_Max", "編成人数"], 消費量:["種別", "Lv"],
   勢力:["種族"], 説明:["技能名"], 技能:["技能参照キー"], 組織:["項目名"], 装備:["装備名"],
   ネームド武器:["name"], ネームドユニット:["name"],
-  体制:["項目カテゴリ", "項目名"], 地形:["地形"], 都市:["項目名", "レア度"],
+  体制:["項目カテゴリ", "項目名"], 地形:["地形"], 地形グループ:["グループ"], 都市:["項目名", "レア度"],
   都市基本データ:["データ分類", "分類", "詳細"], 範囲:["範囲タイプ"], 付与:["付与能力", "Lv"],
   勝利対象土地:["ID"]
 });
@@ -124,6 +125,7 @@ export const GAME_DATA_TABLE_METADATA = Object.freeze({
   ネームドユニット:{ purpose:"自動ネームド化の装備・種族・クラス・Lv条件", status:"connected" },
   体制:{ purpose:"国家体制の選択肢と補正", status:"connected" },
   地形:{ purpose:"地形性能、産出、危険度、能力補正、探索資源", status:"connected" },
+  地形グループ:{ purpose:"現在地の共通条件グループ（地形そのものではない）", status:"connected" },
   都市:{ purpose:"通常特化の条件/数値補正/切替待機とレア特性の数値補正。遺産は未接続", status:"connected" },
   都市基本データ:{ purpose:"都市項目の分類・説明・対応技能", status:"definition-only" },
   範囲:{ purpose:"スキル範囲名と対象抽出処理タイプ", status:"connected" },
@@ -166,6 +168,9 @@ for (const [path, data] of Object.entries(rawGameDataModules)) {
   tableMap.set(name, Array.isArray(data)?data.map(row=>normalizeV39ReductionFields(row)):data);
   sourcePathMap.set(name, path);
 }
+
+tableMap.set("地形グループ", terrainGroups);
+sourcePathMap.set("地形グループ", "../../../config/v39-terrain-groups.json");
 
 // 未定義の試作職だけ補充する。原本に同名が追加されたら自動的に正式行を使う。
 const prototypeClasses = tableMap.get("クラス") || [];

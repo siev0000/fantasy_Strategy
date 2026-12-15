@@ -15,6 +15,10 @@ const skillFields=new Set(SKILL_LEVEL_FIELDS),resistanceFields=new Set(RESISTANC
 const bodyFields=new Set(getGameDataRows("装備").filter(row=>["肉体","肉体防具"].includes(row.装備箇所)).map(row=>row.装備名));
 const skillNames=new Set(getGameDataRows("スキル一覧").map(row=>row.名前));
 const terrainNames=new Set(getGameDataRows("地形").map(row=>text(row.地形)));
+const terrainGroups=new Map((getGameDataRows("地形グループ")||[]).map(row=>[text(row.グループ),new Set(row.地形)]));
+const isTerrainCondition=condition=>terrainNames.has(condition)||terrainGroups.has(condition);
+const matchesTerrainCondition=(condition,currentTerrain)=>terrainNames.has(currentTerrain)
+  && (condition===currentTerrain||terrainGroups.get(condition)?.has(currentTerrain)===true);
 const actionFields=new Set([...DAMAGE_TYPE_FIELDS,...SKILL_STATE_KEYS.filter(key=>key!=="精神"),
   "ガード","回復","射程","射程補正","攻撃回数","AP消費","HP消費","炸裂","耐性貫通"]);
 
@@ -48,9 +52,9 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
   if(condition==='変身中')return {matches:!!text(unit?.activeTransformationSystem)&&(!system||system===text(unit.activeTransformationSystem))};
   if (system&&text(action?.系統)!==system&&!(Number(action?.[system])>0)) return {matches:false};
   if (!condition) return {matches:true};
-  if (terrainNames.has(condition)) {
+  if (isTerrainCondition(condition)) {
     const currentTerrain=terrainName ?? resolveV39TerrainNameAt(mapData ?? globalThis.window?.__v39FieldRuntime?.mapData,unit?.x,unit?.y);
-    return {matches:condition===currentTerrain};
+    return {matches:matchesTerrainCondition(condition,currentTerrain)};
   }
   if (condition==="ガード時") return {matches:isCounter};
   if (condition===text(action?.名前)||condition===actual) return {matches:true};
@@ -109,7 +113,7 @@ export function applyV39TransformationPassives(unit){
 }
 
 export function applyV39TerrainPassiveBonuses(unit, terrainName) {
-  const rows=getV39PassiveRows(unit).filter(row=>terrainNames.has(text(row.条件))
+  const rows=getV39PassiveRows(unit).filter(row=>isTerrainCondition(text(row.条件))
     && !text(row.攻撃手段) && !text(row.条件系統)
     && matchV39PassiveCondition(row,unit,null,{terrainName}).matches);
   const bonuses=collectV39PassiveBonuses(rows);
