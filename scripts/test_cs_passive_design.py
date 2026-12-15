@@ -22,12 +22,10 @@ class PassiveDesignTests(unittest.TestCase):
 
     def test_count_threshold_and_cap(self):
         for allocations, expected in [
-            ("攻撃+81 精神+19", 1),
-            ("攻撃+80 精神+20", 2),
+            ("攻撃+62 精神+38", 2),
+            ("攻撃+53 精神+27 防御+20", 3),
             ("攻撃+40 精神+20 命中+20 速度+20", 4),
             ("攻撃+20 精神+20 命中+20 速度+20 防御+20", 5),
-            ("攻撃+20 精神+20 命中+20 速度+20 防御+19 魔力+1", 4),
-            ("攻撃+19 精神+19 命中+19 速度+19 防御+19 魔力+5", 0),
         ]:
             with self.subTest(allocations=allocations):
                 _, audit = self.calculate("Tier:3 " + allocations)
@@ -54,6 +52,8 @@ class PassiveDesignTests(unittest.TestCase):
             "Tier:3 攻撃+100%", "Tier:3 未知+100", "Tier:3 威力+100",
             "Tier:3 条件:未確認 攻撃+100", "Tier:3 対象:味方 攻撃+100",
             "Tier:3 精神+50 魔防+50",
+            "Tier:3 攻撃+63 精神+37", "Tier:3 攻撃+81 精神+19",
+            "Tier:3 攻撃+54 精神+26 防御+20", "Tier:3 攻撃+19 精神+19 命中+19 速度+19 防御+19 魔力+5",
         ):
             with self.subTest(detail=detail), self.assertRaises(ValueError):
                 self.calculate(detail)
@@ -84,6 +84,29 @@ class PassiveDesignTests(unittest.TestCase):
         self.assertEqual(old, new)
         self.assertNotIn("passive_design", info)
 
+    def test_cap_after_rounding(self):
+        out, audit = self.calculate("Tier:3 攻撃+62 精神+38")
+        self.assertEqual(out["攻撃"], 14)
+        self.assertEqual(Decimal(audit["caps"]["攻撃"]), 15)
+        out, _ = self.calculate("Tier:2 攻撃+62 精神+38")
+        self.assertLessEqual(out["攻撃"], 0.75 * 16)
+
+    def test_active_buff(self):
+        row = {2: "buff", 5: "A", 8: "Tier:3 攻撃+50 炎耐性+50 効果時間:3t"}
+        record, audit = row_to_skill(4, row, {}, active_buff_design_preview=True)
+        self.assertEqual((record["攻撃"], record["炎耐性"]), (35, 35))
+        self.assertEqual(Decimal(audit["active_buff_design"]["duration_multiplier"]), 3)
+        self.assertEqual(row_to_skill(4, row, {})[0]["攻撃"], 50)
+        parsed, _, _ = parse_data_field("Tier:2 防御+100 効果時間:3t")
+        self.assertEqual(calculate_passive_design(parsed, action="A", drawback=1.5)[0]["防御"], 70)
+        for detail, expected in [("1t", 100), ("2t", 80), ("4t", 50), ("5t", 40), ("持続", 60)]:
+            parsed, _, _ = parse_data_field("Tier:3 攻撃+100 効果時間:" + detail)
+            self.assertEqual(calculate_passive_design(parsed, action="A")[0]["攻撃"], expected)
+        for detail in ("Tier:3 威力+100 効果時間:3t", "Tier:3 攻撃+100 効果時間:0t", "Tier:3 攻撃+100 効果:盾 効果時間:3t"):
+            parsed, _, _ = parse_data_field(detail)
+            with self.assertRaises(ValueError):
+                calculate_passive_design(parsed, action="A")
+
     def test_publish_guard(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -93,6 +116,8 @@ class PassiveDesignTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 convert(root / "missing.xlsx", root / "stage.json",
                         passive_design_preview=True, publish_design=True)
+            with self.assertRaises(ValueError):
+                convert(root / "missing.xlsx", dest, active_buff_design_preview=True)
             self.assertFalse(dest.exists())
 
 
