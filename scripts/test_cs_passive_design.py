@@ -72,6 +72,25 @@ class PassiveDesignTests(unittest.TestCase):
         result, _ = self.calculate("Tier:3 条件系統:切断 Cr率+32 耐性貫通+32 早業+36")
         self.assertEqual((result["Cr率"], result["耐性貫通"], result["早業"]), (7, 5, 40))
 
+    def test_additional_buff_bases(self):
+        for field, values in {
+            "移動": (4, 6, 8, 10), "Cr率耐性": (4, 6, 8, 10),
+            "Cr威力耐性": (10, 15, 20, 25), "支配耐性": (10, 15, 20, 25),
+            "疲労耐性": (10, 15, 20, 25),
+        }.items():
+            for tier, base in enumerate(values, 1):
+                with self.subTest(field=field, tier=tier):
+                    result, _ = self.calculate(f"Tier:{tier} {field}+100")
+                    self.assertEqual(result[field], base)
+        result, _ = self.calculate("Tier:1 速度+38 移動+62")
+        self.assertEqual((result["速度"], result["移動"]), (5, 3))
+        result, _ = self.calculate("Tier:1 条件:砂漠 移動+100", terrains={"砂漠"})
+        self.assertEqual(result["移動"], 10)
+        result, _ = self.calculate("Tier:2 防御+44 Cr率耐性+56")
+        self.assertEqual((result["防御"], result["Cr率耐性"]), (8, 4))
+        result, _ = self.calculate("Tier:3 Cr威力耐性+50 精神+50")
+        self.assertEqual((result["Cr威力耐性"], result["精神"]), (12, 12))
+
     def test_signed_allocation(self):
         out, audit = self.calculate("Tier:1 攻撃+150 速度-50")
         self.assertEqual((out["攻撃"], out["速度"]), (15, -5))
