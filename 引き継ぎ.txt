@@ -1,3 +1,7 @@
+【2026-12-16 JST：捕食系の牙限定P2件の共通記法登録】
+対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、変更前HEAD b13a07d6dc5144055dac0bf10db7a414784bd677。ユーザー承認済み、CS J10319/L10319 頑丈な口（Tier:3 攻撃手段:牙 ガード+100）、J10327/L10327 捕食者の牙（Tier:3 攻撃手段:牙 威力+100）登録。変換後は既存想定のガード+4/威力+4。読戻し4/4一致、対象2行B:Oの他セル・N/O式・取得書式/入力規則/注記等差分なし。専用効果名を除去し既存P計算を再利用する。牙限定ガード/攻撃への実行接続と変換は要検証、JSON・コード未変更。捕食の他の技は維持。骨系統はユーザー指示で設計終了、自律骨武装・骨武装分裂は再設計しない（記法/実行対応は残る）。既確定のスキルの再相談不要。魔法本体保留維持。適用：strategy-skill-design、strategy-data-management、strategy-project-workflow、Google Sheets。
+===============================================================
+
 【2026-12-16 JST：上位合体・素材制限の追加】
 対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、確認HEAD cf12c6aa6bb64b6fc2e2fe63da443b616bb77feb。ゲーム制作 v0.8.19（同一release確認、strategy-monster-design/strategy-data-management/strategy-project-workflowを継続適用）。
 原本 @game_data モンスター合成：A:I302行まで。先行の承認済み変更：クラスDB137/138=[血液,骨]、DB541/552=[土,水晶,再生]、D123バンシー=ゴースト_1[クラスLv>=10],素養:精神_1。D135メタルスライム=スライム_1,(分類:傀儡/素養:金属/素養:水晶/素養:土)_1（確定仕様・候補登録済み）。DB58/59メタルシェル/レアメタルシェルへの[金属]追加は後回し、未反映。既存のアイアンゴーレム条件維持。
