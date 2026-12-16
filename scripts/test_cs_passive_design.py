@@ -11,6 +11,30 @@ class PassiveDesignTests(unittest.TestCase):
         parsed, _, _ = parse_data_field(detail)
         return calculate_passive_design(parsed, conditions, known_terrains=terrains)
 
+    def test_healing_mastery_and_rooting_allocations(self):
+        cases = (
+            ("治癒強化", "Tier:1 条件系統:回復 魔力+100", {"魔力": 20}),
+            ("根張り", "Tier:1 防御+40 体幹耐性+60", {"防御": 5, "体幹耐性": 7}),
+        )
+        for name, detail, expected in cases:
+            with self.subTest(name=name):
+                result, audit = self.calculate(detail)
+                self.assertEqual(audit["values"], expected)
+                record, _ = row_to_skill(4, {2: name, 5: "P", 8: detail}, {}, passive_design_preview=True)
+                for field, value in expected.items():
+                    self.assertEqual(result[field], value)
+                    self.assertEqual(record[field], value)
+                    self.assertEqual(parse_data_field(record["詳細"])[0][field], value)
+        detail = "攻撃手段:素手 全威力-35% 攻撃回数:2 判定:攻撃"
+        record, audit = row_to_skill(4, {2: "連打", 5: "A", 7: 60, 8: detail}, {},
+                                     active_buff_design_preview=True)
+        self.assertEqual(record["全威力"], "-35%")
+        self.assertEqual(record["攻撃回数"], 2)
+        self.assertEqual(record["詳細"], detail)
+        self.assertNotIn("Tier", record)
+        self.assertNotIn("design_power", audit)
+        self.assertNotIn("active_buff_design", audit)
+
     def test_single_and_mixed(self):
         out, audit = self.calculate("Tier:3 攻撃+100")
         self.assertEqual(out["攻撃"], 20)
