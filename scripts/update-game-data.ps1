@@ -54,22 +54,23 @@ try {
     # CS is exported by its dedicated converter; do not pass it to the general converter.
     $hasCS = $sheetNames -contains 'CS'
     $normalSheets = @($sheetNames | Where-Object { $_ -ine 'CS' })
-    $converterArgs = @('scripts/game_data_converter.py', '--input', $inputFile.FullName)
+    $converterArgs = @('scripts/game_data_converter.py', '--input', $inputFile.FullName, '--partial')
     foreach ($name in $normalSheets) { $converterArgs += @('--sheet', $name) }
 
     Write-Host "入力 $($inputFile.FullName)"
     Write-Host "対象 $($sheetNames -join '、')"
     $previewReport = Join-Path ([IO.Path]::GetTempPath()) ("fantasy-strategy-data-check-" + [Guid]::NewGuid() + ".json")
-    if ($normalSheets.Count -gt 0) {
-        & $python.Source @pythonArgs @converterArgs --dry-run --report $previewReport
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
-
     if ($hasCS) {
         $csStage = Join-Path ([IO.Path]::GetTempPath()) ("fantasy-strategy-cs-" + [Guid]::NewGuid())
         $csPreview = Join-Path $csStage 'preview/スキル一覧.json'
         $csPublish = Join-Path $csStage 'publish/スキル一覧.json'
         & $python.Source @pythonArgs 'scripts/cs_skill_json_converter.py' $inputFile.FullName -o $csPreview --design-preview --partial
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+    if ($normalSheets.Count -gt 0) {
+        $normalPreviewArgs = @($converterArgs)
+        if ($hasCS) { $normalPreviewArgs += @('--skill-catalog', $csPreview) }
+        & $python.Source @pythonArgs @normalPreviewArgs --dry-run --report $previewReport
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     if ($ValidateOnly -or (Read-Host '検証結果を確認し、ゲーム用JSONを更新する場合は Y') -ine 'Y') { exit 0 }
@@ -92,7 +93,9 @@ try {
         }
     }
     if ($normalSheets.Count -gt 0) {
-        & $python.Source @pythonArgs @converterArgs
+        $normalPublishArgs = @($converterArgs)
+        if ($hasCS) { $normalPublishArgs += @('--skill-catalog', $csPublish) }
+        & $python.Source @pythonArgs @normalPublishArgs
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     if ($hasCS) {
