@@ -725,6 +725,11 @@ def row_to_skill(
     )
     if numeric_buff:
         try:
+            # Approved HP-cost buffs need the additive HP bonus, not a duration multiplier.
+            # Until the multiple-stat allocation is decided, reject these definitions
+            # rather than publish their incomplete strength as ordinary buffs.
+            if action == "A" and name in ("血活性", "紅の刻印") and _json_scalar(row.get(6)) in (10, 20, "10", "20"):
+                raise ValueError("HP消費の数値加算: 複数配分の仕様確定待ち")
             if duplicate_fields or unparsed or _clean_text(row.get(9)):
                 raise ValueError("P配分: 重複・未解析トークン・追加効果は個別確認")
             calculated, audit = calculate_passive_design(parsed, known_passive_conditions, known_terrains=known_passive_terrains, action=action)
