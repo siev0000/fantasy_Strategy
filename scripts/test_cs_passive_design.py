@@ -65,6 +65,36 @@ class PassiveDesignTests(unittest.TestCase):
                          {"命中": 30, "速度": 30, "索敵": 60, "看破": 60})
         self.assertEqual(record["索敵"], 60)
 
+    def test_spear_and_blow_mastery_allocations(self):
+        cases = [
+            ("槍使い", "Tier:2 攻撃手段:槍 威力+50 ガード+50", {"威力": 2, "ガード": 2}),
+            ("槍聖", "Tier:3 攻撃手段:槍 威力+40 ガード+40 命中+20", {"威力": 2, "ガード": 2, "命中": 12}),
+            ("槍神", "Tier:4 攻撃手段:槍 威力+40 ガード+40 Cr率+20", {"威力": 3, "ガード": 3, "Cr率": 6}),
+            ("極刺", "Tier:4 条件系統:貫通 貫通+50 耐性貫通+50", {"貫通": 3, "耐性貫通": 10}),
+            ("打撃武器の扱い", "Tier:2 攻撃手段:鈍器 威力+50 ガード+50", {"威力": 2, "ガード": 2}),
+            ("打撃の極み", "Tier:2 条件系統:打撃 打撃+50 耐性貫通+50", {"打撃": 2, "耐性貫通": 5}),
+            ("極打", "Tier:4 条件系統:打撃 打撃+50 耐性貫通+50", {"打撃": 3, "耐性貫通": 10}),
+        ]
+        for name, detail, expected in cases:
+            with self.subTest(name=name):
+                _, audit = self.calculate(detail)
+                self.assertEqual(audit["values"], expected)
+                self.assertIsNone(audit["grant_scope"])
+                record, _ = row_to_skill(4, {2: name, 5: "P", 8: detail}, {}, passive_design_preview=True)
+                for field, value in expected.items():
+                    self.assertEqual(record[field], value)
+                    self.assertEqual(parse_data_field(record["詳細"])[0][field], value)
+        for system in ("貫通", "打撃"):
+            for method, expected in (("牙", 25), ("肉体", 15)):
+                result, audit = self.calculate(f"Tier:2 攻撃手段:{method} 条件系統:{system} {system}+100")
+                self.assertEqual(result[system], expected)
+                self.assertIsNotNone(audit["grant_scope"])
+        for detail in ("Tier:2 貫通+100", "Tier:2 条件系統:打撃 貫通+100",
+                       "Tier:2 条件系統:貫通 炎+100", "Tier:2 攻撃手段:鈍器 打撃+100",
+                       "Tier:2 条件系統:貫通 貫通+100%", "Tier:2 条件系統:打撃 打撃-20 耐性貫通+120"):
+            with self.subTest(detail=detail), self.assertRaises(ValueError):
+                self.calculate(detail)
+
     def test_attribute_grant(self):
         for method, values in (("牙", (20, 25, 30, 40)), ("肉体", (10, 15, 20, 25))):
             for tier, expected in enumerate(values, 1):
