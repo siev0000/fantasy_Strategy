@@ -24,7 +24,13 @@ node scripts/codex-context.mjs --search "対象名" --scope tasks
 node scripts/codex-context.mjs --open --scope tasks --limit 20
 node scripts/codex-context.mjs --search "対象名" --scope chat
 node scripts/codex-context.mjs --search "対象名" --scope handoff --history
+node scripts/codex-context.mjs --sections --scope tasks
+node scripts/codex-context.mjs --sections --scope chat
+node scripts/codex-context.mjs --sections --file "docs/CLASS_SKILL_RULES.md"
+node scripts/codex-context.mjs --section 13 --file "docs/CLASS_SKILL_RULES.md" --limit 40
 ```
+
+`--sections` は現在の正本から見出し・開始/終了行・直下のチェック行数を生成する。固定の索引ファイルを増やさない。行番号は毎回取得し、例の13は固定値として扱わない。`--file` で任意の docs 内Markdownの検索・目次取得、`--section` で節の部分取得が可能。長い節は `--offset` で続け、長文の省略箇所と必須関連規則は必要に応じて別途確認する。
 
 結果の行番号から該当節を読み、仕様・依存・最新の承認状態を確認する。未チェック行は候補であり、完了・保留等は正本で照合する。再開は [引き継ぎ.txt](../%E5%BC%95%E3%81%8D%E7%B6%99%E3%81%8E.txt) から。整理前の履歴は [保存版](history/handoff-2026-12-16.txt) に保持する。ゲーム内更新情報の生成元である統合タスクの完了行は維持する。
 
