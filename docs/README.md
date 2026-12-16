@@ -13,6 +13,19 @@
 - [ユニット画像生成ルール](UNIT_PORTRAIT_GENERATION_RULES.md): 画像生成・編集前の必読資料。
 - [画像素材準備リスト](references/画像素材準備リスト.md): 画像の制作依頼・受領・ゲーム反映状況の共通一覧。
 
+## Codexの軽量な参照方法
+
+上の資料は参照先の目次であり、日常作業で全件を全文取得する必要はない。タスク台帳2件と引き継ぎは [検索スクリプト](../scripts/codex-context.mjs) で必要な見出し・行だけ特定する。
+
+```sh
+node scripts/codex-context.mjs --search "対象名" --scope tasks
+node scripts/codex-context.mjs --open --scope tasks --limit 20
+node scripts/codex-context.mjs --search "対象名" --scope chat
+node scripts/codex-context.mjs --search "対象名" --scope handoff --history
+```
+
+結果の行番号から該当節を読み、仕様・依存・最新の承認状態を確認する。未チェック行は候補であり、完了・保留等は正本で照合する。再開は [引き継ぎ.txt](../%E5%BC%95%E3%81%8D%E7%B6%99%E3%81%8E.txt) から。整理前の履歴は [保存版](history/handoff-2026-12-16.txt) に保持する。ゲーム内更新情報の生成元である統合タスクの完了行は維持する。
+
 ## 目的別の置き場所
 
 - `rules/units/`: 能力・成長・戦闘・部隊・召喚・合体・アンデッド。
