@@ -83,7 +83,7 @@ def duration_multiplier(duration):
     return Decimal(str({1: 5, 2: 4, 3: 3, 4: 2.5}.get(int(match[1]), 2)))
 
 
-def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1):
+def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1, hp_cost=0):
     """Convert Tier numeric buff allocation; A uses the same budget with reduced condition bonus and duration."""
     if action not in ("A", "P"):
         raise ValueError("数値強化配分はA/Pのみ")
@@ -91,7 +91,11 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     drawback = Decimal(str(drawback))
     if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action == "P" and drawback != 1):
         raise ValueError("未分類のデメリット倍率")
-    meta = META | {"効果時間"} if action == "A" else META
+    meta = META | {"効果時間", "CT"} if action == "A" else META
+    if "CT" in parsed and (action != "A" or not re.fullmatch(r"[1-9]\d*[tT]", str(parsed["CT"]))):
+        raise ValueError("数値強化AのCTは1t以上")
+    if type(hp_cost) is not int or hp_cost < 0 or (action != "A" and hp_cost):
+        raise ValueError("数値強化AのHP消費は非負整数")
     tier = parsed.get("Tier")
     if type(tier) is not int or not 1 <= tier <= 4:
         raise ValueError(f"P Tier must be an integer 1..4: {tier!r}")
@@ -176,7 +180,21 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         if allocation < 0 and rounded >= 0:
             raise ValueError(f"A/Pペナルティが丸めで消失: {raw}")
         out[raw] = rounded
+    hp_bonus = {}
+    if hp_cost:
+        if penalties or drawback != 1:
+            raise ValueError("HP加算と他のデメリットの併用は個別確認")
+        # Distribute the one HP budget, not the full cost to every field.
+        # Largest remainder preserves integer total; ties follow source order.
+        shares = {key: divmod(hp_cost * allocation, positive_budget) for key, allocation in positive.items()}
+        hp_bonus = {key: share[0] for key, share in shares.items()}
+        remainder = hp_cost - sum(hp_bonus.values())
+        for key in sorted(shares, key=lambda key: -shares[key][1])[:remainder]:
+            hp_bonus[key] += 1
+        for key, extra in hp_bonus.items():
+            out[key] += extra
     return out, {
+        "hp_cost": hp_cost, "hp_bonus": hp_bonus,
         "tier": tier, "action": action, "allocation": parts, "counted_fields": count,
         "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,
         "positive_budget": positive_budget, "penalty_allocation": penalties, "penalty_total": penalty_total,
