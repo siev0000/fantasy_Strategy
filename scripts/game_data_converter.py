@@ -739,6 +739,9 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
         for col, cell in header_cells.items()
         if (h := header_text(cell.value)) is not None
     }
+    # Class design status is authoring metadata, never a runtime availability flag.
+    if sheet_name == "クラス":
+        headers = {col: h for col, h in headers.items() if h != "設計完成"}
     if sheet_name == "ネームドユニット" and "Lv" not in headers.values():
         headers = {col: "Lv" if header == "最低ユニットLv" else header for col, header in headers.items()}
     partial = partial and sheet_name in PARTIAL_TABLES
