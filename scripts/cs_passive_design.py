@@ -32,7 +32,7 @@ META = frozenset(("Tier", "条件", "条件系統", "攻撃手段", "対象"))
 STATES = frozenset(("変身中", "変形中", "ガード時", "搭乗", "空中"))
 # Existing CS attack-method names: only explicit single narrow methods get 2x.
 BROAD_ATTACK_METHODS = frozenset("武器 肉体 遠距離攻撃 近接武器 射撃攻撃 射撃 魔法".split())
-SPECIFIC_ATTACK_METHODS = frozenset("剣 弓 槍 銃 銃器 素手 牙 爪 角 尾 翼 糸 眼 毛皮 装甲".split())
+SPECIFIC_ATTACK_METHODS = frozenset("剣 弓 槍 鈍器 銃 銃器 素手 牙 爪 角 尾 翼 糸 眼 毛皮 装甲".split())
 
 def attack_method_multiplier(method):
     return Decimal(2) if method in SPECIFIC_ATTACK_METHODS else Decimal("1.5")
@@ -100,15 +100,21 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     parts = {}
     canonical = set()
     grant_scope = None
-    # Sword-line fixed cutting power is distinct from body-part attribute grants.
-    # Only the approved P scopes use the condition-inclusive attack-power base.
+    # Fixed physical-component power is distinct from body-part attribute grants.
+    # Preserve the earlier sword-only scope and extend only matching physical systems.
     method = parsed.get("攻撃手段")
-    cutting_power = action == "P" and (method == "剣" or (not method and parsed.get("条件系統") == "切断"))
+    system = parsed.get("条件系統")
+    fixed_power_field = None
+    if action == "P":
+        if method == "剣":
+            fixed_power_field = "切断"
+        elif not method and system in ("切断", "貫通", "打撃"):
+            fixed_power_field = system
     for raw, value in parsed.items():
         if raw in meta:
             continue
         field = ALIASES.get(raw, raw)
-        if field == "切断" and cutting_power:
+        if field == fixed_power_field:
             pass  # Valid numeric attack-power allocation; retain the original attribute key.
         elif field in GRANT_FIELDS:
             method = parsed.get("攻撃手段")
@@ -147,11 +153,11 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     caps = {}
     for raw, allocation in parts.items():
         field = ALIASES.get(raw, raw)
-        is_cutting_power = field == "切断" and cutting_power
-        calculation_field = "威力" if is_cutting_power else field
+        is_fixed_power = field == fixed_power_field
+        calculation_field = "威力" if is_fixed_power else field
         if calculation_field in CONDITION_INCLUDED and condition == 1:
             raise ValueError(f"Pの{raw}には適用条件が必要")
-        is_grant = field in GRANT_FIELDS and not is_cutting_power
+        is_grant = field in GRANT_FIELDS and not is_fixed_power
         multiplier = 1 if calculation_field in CONDITION_INCLUDED or is_grant else condition
         base = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
         single = Decimal(base[tier - 1]) * multiplier * duration * drawback
