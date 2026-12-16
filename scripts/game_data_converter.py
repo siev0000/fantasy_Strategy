@@ -28,7 +28,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 import xml.etree.ElementTree as ET
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 DOC_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 DEFAULT_OUTPUT_DIR = Path("data/source/export/json")
@@ -710,7 +710,7 @@ def enemy_class_composition_error(record):
     return None
 
 
-PARTIAL_TABLES = {"クラス", "召喚モンスターリスト", "モンスター合成"}
+PARTIAL_TABLES = {"クラス", "召喚モンスターリスト", "モンスター合成", "出現敵"}
 CLASS_SKILL_FIELD = re.compile(r"(?:Skill|スキル)[1-9]\d*$")
 PARTIAL_ROW_ERRORS = {"formula_without_cached_value", "xlsx_formula_error", "invalid_class_aptitudes"}
 
@@ -742,6 +742,7 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
     if sheet_name == "ネームドユニット" and "Lv" not in headers.values():
         headers = {col: "Lv" if header == "最低ユニットLv" else header for col, header in headers.items()}
     partial = partial and sheet_name in PARTIAL_TABLES
+    enemy_partial = partial and sheet_name == "出現敵"
     if partial:
         required = set(UNIQUE_KEYS[sheet_name]) | ({"クラス構成", "総Lv", "分類"} if sheet_name == "召喚モンスターリスト" else {"状態", "Tier"} if sheet_name == "モンスター合成" else set())
         missing = sorted(required - set(headers.values()))
@@ -839,7 +840,7 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
             record[h] = unique[0]
             pairs.append((h, unique[0]))
 
-        if partial and len(result.errors) > row_error_start and all(e["type"] in PARTIAL_ROW_ERRORS for e in result.errors[row_error_start:]):
+        if partial and not enemy_partial and len(result.errors) > row_error_start and all(e["type"] in PARTIAL_ROW_ERRORS for e in result.errors[row_error_start:]):
             issues = result.errors[row_error_start:]
             del result.errors[row_error_start:]
             result.skipped_partial_rows += 1
@@ -930,7 +931,7 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 if type(value) in (int, float) and not 0 <= value <= 100:
                     result.errors.append({"type": "invalid_climate_humidity", "row": row_no, "header": header,
                                           "message": "湿潤度は0〜100にしてください"})
-        if partial and len(result.errors) > row_error_start and all(e["type"] in PARTIAL_ROW_ERRORS for e in result.errors[row_error_start:]):
+        if partial and not enemy_partial and len(result.errors) > row_error_start and all(e["type"] in PARTIAL_ROW_ERRORS for e in result.errors[row_error_start:]):
             issues = result.errors[row_error_start:]
             del result.errors[row_error_start:]
             result.skipped_partial_rows += 1
@@ -1037,7 +1038,7 @@ def class_has_base_stats(row):
 def partial_skip(result, record, reasons):
     result.skipped_partial_rows += 1
     result.warnings.append({"type": "partial_record_skipped", "row": result.source_rows.get(id(record)),
-                            "name": record.get("名称", record.get("合成結果", record.get("名前"))), "reasons": reasons})
+                            "name": record.get("名称", record.get("合成結果", record.get("名前", record.get("ID")))), "reasons": reasons})
 
 
 def load_reference_json(path):
@@ -1134,6 +1135,27 @@ def fusion_partial_reasons(record, classes, defaults):
     return reasons
 
 
+def enemy_referenced_classes(record):
+    return {re.sub(r"\s*_\d+(?:\s*[~〜～]\s*\d+)?$", "", token.strip()).strip()
+            for field in ("種族", "サブクラス")
+            for token in re.split(r"[,、，]", str(record.get(field, "") or "")) if token.strip()}
+
+
+def filter_partial_enemies(result, class_names):
+    # Do not guess replacement classes or redistribute the total level.
+    # Existing incomplete class definitions remain governed by the existing runtime.
+    kept = []
+    for record in result.records:
+        missing = sorted(enemy_referenced_classes(record) - class_names)
+        if missing:
+            partial_skip(result, record, ["未登録クラス: " + "、".join(missing)])
+        else:
+            kept.append(record)
+    result.records = kept
+    if not kept and result.skipped_partial_rows:
+        result.errors.append({"type": "partial_no_valid_records", "message": "全行保留。空のJSONへの上書きを中止"})
+
+
 def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion_config=None):
     by_sheet = {r.sheet: r for r in results}
     affected = PARTIAL_TABLES.intersection(by_sheet)
@@ -1151,6 +1173,8 @@ def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion
         filter_partial_classes(by_sheet["クラス"], previous_classes, known)
     class_rows = by_sheet["クラス"].records if "クラス" in by_sheet else previous_classes
     classes = {r["名前"] for r in class_rows if class_has_base_stats(r)}
+    if "出現敵" in affected:
+        filter_partial_enemies(by_sheet["出現敵"], {r["名前"] for r in class_rows})
     if "クラス" in by_sheet:
         # Never publish a newly broken hard reference from an existing enemy or race.
         # Check the staged companion table when selected, otherwise the published one.
@@ -1490,7 +1514,7 @@ def parse_args():
     p.add_argument("--report", type=Path, default=DEFAULT_REPORT)
     p.add_argument("--sheet", action="append", default=[], help="変換するシート。複数指定可")
     p.add_argument("--dry-run", action="store_true", help="検証だけ行い JSON を更新しない")
-    p.add_argument("--partial", action="store_true", help="クラス・召喚・合成の未完成行を個別保留（他のシート・構造エラーは厳格）")
+    p.add_argument("--partial", action="store_true", help="クラス・召喚・合成の未完成行と出現敵の未登録クラス参照を個別保留（構造エラーは厳格）")
     p.add_argument("--reference-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help="変更しない実行用参照JSONの場所")
     p.add_argument("--skill-catalog", type=Path, help="同時にCS更新する際の検証済みスキル一覧JSON")
     p.add_argument("--fusion-config", type=Path, help="合成設定の参照先（検証用）")

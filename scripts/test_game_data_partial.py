@@ -71,6 +71,32 @@ class PartialTests(unittest.TestCase):
             apply_partial_publication([result],root)
             self.assertIn("partial_class_reference_regression",[e["type"] for e in result.errors])
             self.assertEqual(result.errors[0]["name"],"A")
+    def test_removed_class_and_enemy_joint_update(self):
+        base={k:1 for k in ("HP","攻撃","防御","魔力","精神","速度","命中")}
+        with TemporaryDirectory() as d:
+            root=Path(d)
+            for name,rows in {"クラス":[{"名前":"A",**base},{"名前":"B",**base}], "スキル一覧":[],"説明":[],"テストスキル":[],"種族":[],"召喚モンスターリスト":[]}.items():
+                (root/(name+".json")).write_text(json.dumps(rows,ensure_ascii=False),encoding="utf-8")
+            classes=SheetResult("クラス","クラス.json",records=[{"名前":"B",**base}])
+            enemies=SheetResult("出現敵","出現敵.json",records=[{"ID":"base","種族":"A_1~5"},{"ID":"sub","種族":"B_2","サブクラス":"A_1〜3"},{"ID":"keep","種族":"B_2"}])
+            apply_partial_publication([classes,enemies],root)
+            self.assertFalse(classes.errors or enemies.errors)
+            self.assertEqual(enemies.records,[{"ID":"keep","種族":"B_2"}])
+            self.assertEqual(enemies.skipped_partial_rows,2)
+            self.assertEqual(enemies.warnings[0]["name"],"base")
+    def test_enemy_only_update_does_not_restore_missing_class(self):
+        with TemporaryDirectory() as d:
+            root=Path(d)
+            (root/"クラス.json").write_text(json.dumps([{"名前":"B"}],ensure_ascii=False),encoding="utf-8")
+            enemies=SheetResult("出現敵","出現敵.json",records=[{"ID":"bad","種族":"A_1"},{"ID":"good","種族":"B"}])
+            apply_partial_publication([enemies],root)
+            self.assertEqual([r["ID"] for r in enemies.records],["good"])
+            all_bad=SheetResult("出現敵","出現敵.json",records=[{"ID":"bad","種族":"A"}])
+            apply_partial_publication([all_bad],root)
+            self.assertEqual(all_bad.errors[0]["type"],"partial_no_valid_records")
+    def test_enemy_formula_errors_remain_fatal(self):
+        r=convert_sheet(Reader([["ID","種族","値"],["A","B",CellValue({"__xlsx_error__":"#REF!"})]]),"出現敵","test.json",partial=True)
+        self.assertTrue(r.errors)
     def test_other_table_still_strict(self):
         r=convert_sheet(Reader([["名前","値"],["A",CellValue({"__xlsx_error__":"#REF!"})]]),"道具","test.json",partial=True)
         self.assertTrue(r.errors)
