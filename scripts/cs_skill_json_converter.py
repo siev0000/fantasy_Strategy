@@ -46,9 +46,9 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from cs_passive_design import calculate_passive_design
+from cs_passive_design import BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, calculate_passive_design
 
-VERSION = "1.5"
+VERSION = "1.6"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -838,6 +838,35 @@ def partial_placeholder(row_no, row, reason):
         "未完成": True}), info
 
 
+def looks_like_allocation(action, parsed, detail):
+    """Detect an unclassified allocation, not a confirmed fixed-value exception.
+
+    A matching total is only a reason to hold an ambiguous definition; never
+    infer attack type, duration, or a numerical formula from it.
+    """
+    if action not in ("A", "P") or "Tier" not in parsed:
+        return False
+    if "攻撃タイプ" in parsed:
+        return True
+    if action == "A" and "効果時間" not in parsed:
+        # Immediate recovery and guard are separate designs, not buff allocations.
+        fields = (DESIGN_FIELDS - {"ガード"}) | (set(BUFF_BASE) - {"回復", "ガード", "射程補正"})
+        values = [v for k, v in parsed.items()
+                  if BUFF_ALIASES.get(k, k) in fields and type(v) is int]
+        attack_values = [v for k, v in parsed.items()
+                         if k in DESIGN_FIELDS - {"ガード"} and type(v) is int]
+        return bool(values) and (sum(values) == 100 or (bool(attack_values) and sum(attack_values) == 100))
+    # Only signed, integral modifier tokens count here. Tier, time, range, and
+    # real percentage modifiers (e.g. +10%) must not be mistaken for allocation.
+    values = []
+    for token in _split_tokens(detail):
+        if not re.fullmatch(r".+?[+-]\d+", token) or ":" in token:
+            continue
+        fields, _, _ = parse_data_field(token)
+        values.extend(v for v in fields.values() if type(v) is int)
+    return bool(values) and sum(values) == 100
+
+
 def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                          known_passive_conditions=(), known_passive_terrains=(), trigger=None,
                          legacy_details=None, known_effects=None):
@@ -868,9 +897,15 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         # a special effect that is itself the action's purpose.
         if action != "A" or "攻撃タイプ" not in parsed or trigger:
             return partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
+    allocation_like = looks_like_allocation(action, parsed, detail)
+    tiered_buff = "Tier" in parsed and (action == "P" or (action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed))
+    if "攻撃タイプ" in parsed and action != "A":
+        return partial_placeholder(row_no, row, "攻撃タイプは行動Aのみ")
+    if tiered_buff and trigger:
+        return partial_placeholder(row_no, row, "発動付きTier A/Pは固定値の個別設計が必要")
     try:
-        if "Tier" in parsed and action == "P" and trigger:
-            raise ValueError("発動付きTier Pは固定値の個別設計が必要")
+        if action == "A" and "Tier" in parsed and "攻撃タイプ" not in parsed and "効果時間" not in parsed and allocation_like:
+            raise ValueError("Tier付きAの攻撃タイプ・効果時間・固定値分類を確認")
         record, info = row_to_skill(row_no, row, effects, design_effects, power_table,
             passive_design_preview=True, active_buff_design_preview=True,
             known_passive_conditions=known_passive_conditions, known_passive_terrains=known_passive_terrains)
@@ -883,6 +918,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                 and legacy_details is not None and (name, action, detail) in legacy_details):
             record, info = row_to_skill(row_no, row, effects, design_effects, power_table)
             info["partial_legacy_fixed"] = str(exc)
+            if allocation_like:
+                info["allocation_review"] = "公開済み旧固定値との完全一致。配分との区別を個別確認"
         else:
             return partial_placeholder(row_no, row, str(exc))
     if record is not None and unsupported:
@@ -931,7 +968,7 @@ def convert(
     partial: bool = False,
     legacy_reference: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    # Tier付きPは現行原本では固定実数値。移行完了まで通常/本番の意味を変更しない。
+    # The explicit migration previews remain selective; full design modes share publication routing.
     if passive_design_preview or active_buff_design_preview:
         if publish_design:
             raise ValueError("passive allocation migration is preview-only")
@@ -944,7 +981,8 @@ def convert(
         raise ValueError("--partial requires --design-preview or --publish-design")
     legacy_details = None
     known_effects = None
-    if partial:
+    full_design = (design_preview or publish_design) and not (passive_design_preview or active_buff_design_preview)
+    if partial or full_design:
         reference = legacy_reference or Path(__file__).resolve().parents[1] / "data/source/export/json/スキル一覧.json"
         baseline = json.loads(reference.read_text(encoding="utf-8"))
         if not isinstance(baseline, list):
@@ -981,7 +1019,7 @@ def convert(
         headers = next(row for number,row in xlsx.sheet_rows(cs_sheet) if number == output_check_header_row)
         known_passive_conditions = set()
         known_passive_terrains = set()
-        if partial or passive_design_preview or active_buff_design_preview:
+        if partial or full_design or passive_design_preview or active_buff_design_preview:
             name_col = next(col for col, value in headers.items() if value == "スキル名")
             action_col = next(col for col, value in headers.items() if value == "行動")
             known_passive_conditions.update(
@@ -1013,11 +1051,13 @@ def convert(
                 continue
 
             projected = project_cs_row(row, headers)
-            if partial:
+            if partial or full_design:
                 rec, info = partial_row_to_skill(row_no, projected, effects, design_effects, power_table,
                     known_passive_conditions=known_passive_conditions, known_passive_terrains=known_passive_terrains,
                     trigger=_clean_text(row.get(trigger_col)) if trigger_col is not None else None,
                     legacy_details=legacy_details, known_effects=known_effects)
+                if not partial and ((info.get("partial_hold") and rec is not None) or info.get("partial_removed_effects")):
+                    raise ValueError(f"CS row {row_no} ({_clean_text(projected.get(2))}): {info.get('partial_hold') or info.get('partial_removed_effects')}")
                 # An unfinished golem addition must not enter the regular skill catalog.
                 if rec is not None and rec.get("未完成") and parse_data_field(_clean_text(projected.get(8)))[0].get("追加元"):
                     rec = None
@@ -1025,6 +1065,8 @@ def convert(
             else:
                 projected_action = normalize_action(projected.get(5))
                 projected_data = parse_data_field(_clean_text(projected.get(8)))[0]
+                if not design_enabled and looks_like_allocation(projected_action, projected_data, _clean_text(projected.get(8))):
+                    raise ValueError(f"CS row {row_no}: allocation requires --design-preview or --publish-design")
                 is_buff = (passive_design_preview and projected_action == "P") or (active_buff_design_preview and projected_action == "A" and "攻撃タイプ" not in projected_data and "効果時間" in projected_data)
                 if is_buff and trigger_col is not None and _clean_text(row.get(trigger_col)):
                     if "Tier" in parse_data_field(_clean_text(projected.get(8)))[0]:
@@ -1111,7 +1153,15 @@ def convert(
         },
         "rows": infos,
     }
-    if partial:
+    report["allocation_summary"] = {
+        "attack": sum("design_power" in i for i in infos),
+        "passive": sum("passive_design" in i for i in infos),
+        "active_buff": sum("active_buff_design" in i for i in infos),
+        "legacy_fixed": sum("partial_legacy_fixed" in i for i in infos),
+        "holds": sum("partial_hold" in i and not i.get("skipped") for i in infos),
+        "legacy_allocation_review": sum("allocation_review" in i for i in infos),
+    }
+    if partial or full_design:
         report["partial"] = {"holds": [i for i in infos if i.get("partial_hold")],
             "removed_effects": [i for i in infos if i.get("partial_removed_effects")],
             "legacy_fixed": [i for i in infos if i.get("partial_legacy_fixed")]}
@@ -1141,8 +1191,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="同名重複: first=先頭採用, error=内容差があれば停止, all=全部出力",
     )
     mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--design-preview", action="store_true", help="検証用: 明示攻撃タイプの配分を計算する（本番出力に使用しない）")
-    mode.add_argument("--publish-design", action="store_true", help="確認済みの威力配分を正式出力する（ティア威力表が必須）")
+    mode.add_argument("--design-preview", action="store_true", help="検証用: 攻撃A・数値強化A/Pの配分を計算する（本番出力不可）")
+    mode.add_argument("--publish-design", action="store_true", help="確認済みの攻撃A・数値強化A/P配分を正式出力する（ティア威力表が必須）")
     p.add_argument("--passive-design-preview", action="store_true", help="移行検証専用: Tier付きPを配分100として計算。本番出力不可")
     p.add_argument("--active-buff-design-preview", action="store_true", help="移行検証専用: Tier付き持続数値強化Aを配分100として計算。本番出力不可")
     p.add_argument("--partial", action="store_true", help="完成済みを随時出力し、未完成は効果なしの非実行定義として記録")

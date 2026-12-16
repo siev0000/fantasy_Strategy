@@ -1,3 +1,10 @@
+【2026-12-16：CS配分100変換経路修正】
+対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、確認元HEAD 4859c0355ebced0ee6a9e651c36abe7e1805289c。
+scripts/cs_skill_json_converter.py v1.6：攻撃A・数値強化A/Pのプレビュー/正式/部分変換を共通化。旧モードの配分候補誤出力を拒否、未分類Aは保留、既存公開値と完全一致する旧固定値は維持して要確認を記録。Tierなし固定値・%補正維持。allocation_summary追加。計算式本体は変更なし。
+scripts/test_cs_allocation_routing.py 新規6件合格。最新原本XLSXで攻撃468、P288、数値強化A2、旧固定値互換45（うち配分候補5）、通常2523件（未完成798）、ゴーレム追加33件。旧版/新版の部分プレビュー・正式試験生成は一致。互換参照は公開JSONから必要な語彙・候補定義を抽出した検証用であり、本番全量参照との差分検証ではない。
+原本・生成済み本番JSONは変更なし。旧定義と新配分の分類・移行、全量参照での再検証、Windowsバッチ・ゲーム内動作確認が残る。恐怖の囁きは旧実威力100と既存記録にあるため自動修正しない。
+既存引き継ぎは以下を保持。
+
 【2026-12-16 10:24 JST：合体レシピ続編・魔蟲・Tier3粘体・三獣連撃P化（次回再開対象）】
 ■ 対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。保存直前確認HEAD 67071a3478cabc690a7495fa76e197f1ab1e5210。原本 @game_data https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit 。以下のセルは確認時点。並行作業で行移動あり、名称・見出し・最新HEADから再特定。Codexローカル未push/未コミット未確認。既存の引継ぎ全量を下に保持。
 ■ 作業方針：game-production v0.8.18（plugins_6b18b923c5b8819187d8cf48deaed464 / splugrel_6b21de75e1a48191a72f8303f630d145）。strategy-monster-design、strategy-project-workflow、strategy-data-management、strategy-skill-design と references/skill-authoring を本文取得して適用。前版v0.8.17で strategy-class-status も適用。通常skills取得失敗時はPlugin Creator get_plugin_filesで取得成功。development-support handoff-managementも最新本文を代替取得。承認済み内容は再承認不要、確定・原本・生成・実行・検証を分離。天使・悪魔系はユーザー並行調整中のため除外（12/16）、菌類・魔法データ・完了済み捕食系も保留/除外。以前のモス、モササウルス、シャドウチェーン、ドレイク3経路など既存承認済み登録を繰り返さない。
