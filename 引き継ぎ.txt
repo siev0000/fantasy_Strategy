@@ -1,3 +1,8 @@
+【2026-12-16 JST：骨盾形成の承認・原本登録】
+対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、変更前HEAD 6f81cc614fe581e4f0d89741ecded5c6fbddd901。CS J10296/L10296の2セル登録・読戻し一致、B:Oの対象外セル・N/O式・取得書式/入力規則/注記等差分なし。軽盾/盾/大盾から選択、基準武器Lv10、追加威力:変装、武器2固定、発動AP30/維持15、持続。身体武器共通Lv倍率で威力・ガード補正、通常盾の攻撃AP補正・ガード処理継承。武器1の生成骨武装と併用可（維持計30/T）。枠別保持・個別解除・元装備復元が必要。浮遊骨盾は既存仕様維持。
+正本：docs/rules/units/スキル効果対応状況.md「武器生成と生成武器追撃」、残作業：docs/ALL_TASKS_UNIFIED.md の同件。用語辞書・変換器・生成JSON・ゲーム本体未変更、公開用JSON保留。次は骨格戦闘術、骨槍射出、骨武装強化、自律骨武装、骨武装分裂を整理。適用：strategy-skill-design、strategy-equipment-design、strategy-data-management、strategy-project-workflow、Google Sheets。ゲーム内動作・Codexローカル未確認。
+===============================================================
+
 【2026-12-16 JST：基本亜人10種の習得枠反映・HP消費の加算仕様】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。保存直前HEAD cce97e98497fc398a036886aaa9a58ea1a67e6a2。正式原本 @game_data CS https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit#gid=1829342689 。game-production v0.8.19（同版既読スキル）、development-support v0.3.5。Codexローカル未確認。
 ■確定・原本反映：先行7種（ビーストマン～トレント・ヴァーミン）の106セル習得再編、ビーストマンBS35:BY35のLv参照飛ばし7式修正。虫の体当たりB8806、竜人の咆哮J3739/大鬼の咆哮J3749は攻撃手段:声、飛びかかり3723/突進3748の先頭定義保護含む10セル追記・読戻し一致。根の拘束J3786、蟲の強靭さJ8809は承認済み定義。獣性・獣の本能・竜の肉体の部位固定値維持。
