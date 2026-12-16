@@ -100,11 +100,17 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     parts = {}
     canonical = set()
     grant_scope = None
+    # Sword-line fixed cutting power is distinct from body-part attribute grants.
+    # Only the approved P scopes use the condition-inclusive attack-power base.
+    method = parsed.get("攻撃手段")
+    cutting_power = action == "P" and (method == "剣" or (not method and parsed.get("条件系統") == "切断"))
     for raw, value in parsed.items():
         if raw in meta:
             continue
         field = ALIASES.get(raw, raw)
-        if field in GRANT_FIELDS:
+        if field == "切断" and cutting_power:
+            pass  # Valid numeric attack-power allocation; retain the original attribute key.
+        elif field in GRANT_FIELDS:
             method = parsed.get("攻撃手段")
             if action != "P" or (method != "肉体" and method not in GRANT_PARTS):
                 raise ValueError(f"属性・状態付与Pは単一の対応部位または肉体限定: {raw}")
@@ -141,22 +147,24 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     caps = {}
     for raw, allocation in parts.items():
         field = ALIASES.get(raw, raw)
-        if field in CONDITION_INCLUDED and condition == 1:
+        is_cutting_power = field == "切断" and cutting_power
+        calculation_field = "威力" if is_cutting_power else field
+        if calculation_field in CONDITION_INCLUDED and condition == 1:
             raise ValueError(f"Pの{raw}には適用条件が必要")
-        is_grant = field in GRANT_FIELDS
-        multiplier = 1 if field in CONDITION_INCLUDED or is_grant else condition
-        base = GRANT_BASE[grant_scope] if is_grant else BASE[field]
+        is_grant = field in GRANT_FIELDS and not is_cutting_power
+        multiplier = 1 if calculation_field in CONDITION_INCLUDED or is_grant else condition
+        base = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
         single = Decimal(base[tier - 1]) * multiplier * duration * drawback
         value = single * Decimal(allocation) / 100 * (bonus if allocation > 0 else 1)
         unrounded[raw] = str(value)
         # Preserve exact unmodified single-stat specialization (e.g. Tier1 150 -> 15).
         unmodified = multiplier == duration == drawback == 1
-        rounded = int(value) if allocation > 0 and count == 1 and unmodified and value == value.to_integral_value() else round_passive(value, field)
+        rounded = int(value) if allocation > 0 and count == 1 and unmodified and value == value.to_integral_value() else round_passive(value, calculation_field)
         if count > 1 and allocation > 0:
             specialized = single * Decimal(positive_budget) / 100
-            specialized_rounded = int(specialized) if unmodified and specialized == specialized.to_integral_value() else round_passive(specialized, field)
+            specialized_rounded = int(specialized) if unmodified and specialized == specialized.to_integral_value() else round_passive(specialized, calculation_field)
             cap = min(specialized, Decimal(specialized_rounded)) * Decimal("0.75")
-            unit = 1 if field in UNIT_ONE or value <= 10 else 2 if value <= 20 else 5
+            unit = 1 if calculation_field in UNIT_ONE or value <= 10 else 2 if value <= 20 else 5
             rounded = min(rounded, int((cap / unit).to_integral_value(rounding=ROUND_FLOOR)) * unit)
             caps[raw] = str(cap)
         if allocation < 0 and rounded >= 0:
