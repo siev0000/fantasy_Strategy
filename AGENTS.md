@@ -4,6 +4,16 @@
 
 Before changing game behavior, read `docs/README.md` and follow its documentation priority.
 
+## Context budget / targeted reading (2026-12-16)
+
+- Read the applicable AGENTS.md and docs/README.md first. Treat README's linked documents as a routing list, not a list to read in full on every task. Preserve all task-specific mandatory reading and verification below.
+- Do not dump `docs/tasks/CHATGPT_TASKS.md` or `docs/ALL_TASKS_UNIFIED.md` in full for routine startup, handoff, duplicate checks, implementation or task updates. Search both only when relevant; use exact task names, IDs, headings, keywords or linked issues, then read the matching section and necessary dependencies. A missed search is not proof of absence: refine the query before adding a task or concluding that a decision is missing.
+- Before reading an unfamiliar large file, inspect its size and structure. For local searches, start with `rg -n -m 20 --max-columns 240 --max-columns-preview -e 'keyword' -- path/to/file.ext` or heading-only searches, then use the bounded READ helper below (typically 40–100 lines per read). On Windows use equivalent PowerShell size/search commands if rg is unavailable. Expand ranges or repeat targeted searches as needed; avoid unbounded output and long minified or JSON lines.
+- Use the same approach for large source files, logs, JSON, CSV, spreadsheet exports and handoffs: locate relevant symbols/records/sections first, retrieve necessary fields or ranges, and summarize bulk processing locally instead of printing all input/output to the model. Local tools may process whole files when required (validation, conversion, generation, editing); the limit is on material returned into model context, not on correct processing.
+- Reuse previously inspected results within the same work when the file version and relevant state are unchanged. Check git status, relevant diffs and current file contents before editing; refresh only changed or newly relevant sections. Do not repeat full scans at each step or recursively load all linked documentation.
+- Full-context audits or otherwise necessary broader reading are exceptions: identify the reason and scope, process in bounded sections, and retain all required safety checks and tests. Never omit an applicable rule or dependency solely to save tokens.
+- Keep task files, existing links, completion history and update-history tags intact. In particular, do not archive or remove completed unified-task entries merely to reduce context consumption; they are input to the player-facing update-history generator.
+
 When changing game behavior or UI presentation, agree on the exact specification and examples with the user before editing. Start implementation after the user confirms the specification.
 For UI work, read `docs/rules/ui/GAME_UI_LAYOUT_RULES.md` first. Reuse shared components and icon assignments, compact headers, and independent responsive panes according to its common UI principles; avoid separate screen-specific copies of existing components.
 
