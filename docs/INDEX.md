@@ -91,6 +91,7 @@
 
 ## 開発手順
 
+- [Codexの詳細作業手順](development/CODEX_WORKFLOW.md) : `development/CODEX_WORKFLOW.md`
 - [JSONデータ駆動ルール](development/DATA_DRIVEN_RULES.md) : `development/DATA_DRIVEN_RULES.md`
 - [起動手順（マルチプレイ対応）](development/RUN_SERVER.md) : `development/RUN_SERVER.md`
 - [UI移植 保護ルール（2026-09-12）](development/ui_migration_guard_20260912.md) : `development/ui_migration_guard_20260912.md`
