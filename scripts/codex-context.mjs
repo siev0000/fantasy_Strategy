@@ -2,9 +2,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {listV39HistorySources} from './generate-v39-update-history.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const sources=[
-  {scope:'tasks',file:'docs/ALL_TASKS_UNIFIED.md'},
+  ...listV39HistorySources(path.join(root,'docs/ALL_TASKS_UNIFIED.md')).map(file=>({scope:'tasks',file:path.relative(root,file).split(path.sep).join('/')})),
   {scope:'chat',file:'docs/tasks/CHATGPT_TASKS.md'},
   ...fs.readdirSync(path.join(root,'docs/tasks')).filter(name=>/^CHATGPT_TASKS_[A-Z0-9_]+\.md$/.test(name)).sort().map(name=>({scope:'chat',file:'docs/tasks/'+name})),
   {scope:'handoff',file:'引き継ぎ.txt'}

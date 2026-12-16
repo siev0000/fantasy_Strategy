@@ -3,7 +3,7 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { visualizer } from "rollup-plugin-visualizer";
 import { resolve } from "node:path";
-import { generateV39UpdateHistory } from "../scripts/generate-v39-update-history.mjs";
+import { generateV39UpdateHistory, listV39HistorySources } from "../scripts/generate-v39-update-history.mjs";
 
 // Generate before import resolution, and keep the generated JSON current in watch/dev modes.
 function v39UpdateHistoryPlugin() {
@@ -14,14 +14,18 @@ function v39UpdateHistoryPlugin() {
   return {
     name: "v39-update-history",
     buildStart() {
-      this.addWatchFile(source);
+      for (const file of listV39HistorySources(source)) this.addWatchFile(file);
       generate();
     },
     configureServer(server) {
-      server.watcher.add(source);
+      server.watcher.add(listV39HistorySources(source));
     },
-    handleHotUpdate({file}) {
-      if (resolve(file) === source) generate();
+    handleHotUpdate({file,server}) {
+      const sources = listV39HistorySources(source);
+      if (sources.includes(resolve(file))) {
+        server.watcher.add(sources);
+        generate();
+      }
     }
   };
 }

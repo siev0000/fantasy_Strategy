@@ -3,9 +3,9 @@ import {execFileSync} from "node:child_process";
 import {readFileSync,writeFileSync,mkdtempSync,rmSync,statSync,utimesSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {parseV39UpdateHistory,generateV39UpdateHistory,V39_HISTORY_SOURCE,checkNewV39CompletedTasks} from "./generate-v39-update-history.mjs";
+import {parseV39UpdateHistory,generateV39UpdateHistory,V39_HISTORY_SOURCE,checkNewV39CompletedTasks,expandV39HistoryMarkdown,readV39HistoryMarkdown,listV39HistorySources} from "./generate-v39-update-history.mjs";
 import {groupV39UpdateHistory,V39_UPDATE_CATEGORIES} from "../frontend/src/v39/ui/v39-update-history-data.mjs";
-const history = parseV39UpdateHistory(readFileSync(V39_HISTORY_SOURCE,"utf8"));
+const history = parseV39UpdateHistory(readV39HistoryMarkdown());
 const marked = "- [x] **編成画面を改善（2026-12-14）**。内部詳細 <!-- update-history: UI改善 -->";
 const earlier = "- [x] **戦闘を改善（2026-12-11）** <!-- update-history: 不具合修正 -->";
 const fixture = [earlier, marked.replace("[x]","[ ]"), "- [x] 内部作業", "~~~md", marked, "~~~", marked].join("\n");
@@ -25,13 +25,22 @@ assert.throws(()=>checkNewV39CompletedTasks("", "- [x] 内部作業 <!-- update-
 const base=process.env.V39_UPDATE_HISTORY_BASE;
 if(base && !/^0+$/.test(base)) {
   if(!/^[0-9a-f]{40}$/i.test(base)) throw new Error("Invalid history base SHA");
-  const before=execFileSync("git",["show",base+":docs/ALL_TASKS_UNIFIED.md"],{encoding:"utf8",maxBuffer:16*1024*1024});
-  checkNewV39CompletedTasks(before,readFileSync(V39_HISTORY_SOURCE,"utf8"));
+  const readAtBase=name=>execFileSync("git",["show",base+":docs/"+name],{encoding:"utf8",maxBuffer:16*1024*1024});
+  const before=expandV39HistoryMarkdown(readAtBase("ALL_TASKS_UNIFIED.md"),readAtBase);
+  checkNewV39CompletedTasks(before,readV39HistoryMarkdown());
 }
 assert.throws(()=>parseV39UpdateHistory(marked.replace("2026-12-14","2026-02-30")),/無効な実装日/);
 assert.throws(()=>parseV39UpdateHistory(marked.replace("UI改善","不明")),/無効な分類/);
 assert.throws(()=>parseV39UpdateHistory(marked.replace("（2026-12-14）","")),/日付付き/);
 assert.throws(()=>parseV39UpdateHistory(marked+"\n"+marked),/重複/);
+const detailName="ALL_TASKS_UNIFIED_FIXTURE.md";
+const detailMarker="<!-- task-detail: "+detailName+" -->";
+const splitFixture=[earlier,detailMarker].join("\n");
+assert.deepEqual(parseV39UpdateHistory(expandV39HistoryMarkdown(splitFixture,()=>marked)),parseV39UpdateHistory([earlier,marked].join("\n")));
+assert.throws(()=>expandV39HistoryMarkdown(detailMarker+"\n"+detailMarker,()=>marked),/Duplicate/);
+assert.throws(()=>expandV39HistoryMarkdown(detailMarker,()=>undefined),/Missing/);
+assert.throws(()=>expandV39HistoryMarkdown(detailMarker,()=>detailMarker),/Nested/);
+assert.throws(()=>checkNewV39CompletedTasks("",expandV39HistoryMarkdown(detailMarker,()=>"- [x] 掲載漏れ")),/分類タグ/);
 const temp = mkdtempSync(join(tmpdir(),"v39-update-history-"));
 try {
   const source=join(temp,"tasks.md"),output=join(temp,"history.json");
@@ -45,6 +54,10 @@ try {
   writeFileSync(source,"","utf8");
   assert.deepEqual(generateV39UpdateHistory({source,output}),[]);
   assert.deepEqual(JSON.parse(readFileSync(output,"utf8")),[]);
+  writeFileSync(source,splitFixture,"utf8");
+  writeFileSync(join(temp,detailName),marked,"utf8");
+  assert.deepEqual(listV39HistorySources(source),[source,join(temp,detailName)]);
+  assert.deepEqual(generateV39UpdateHistory({source,output}),parseV39UpdateHistory([earlier,marked].join("\n")));
 } finally {
   rmSync(temp,{recursive:true,force:true});
 }

@@ -1,10 +1,34 @@
 import {readFileSync, writeFileSync, existsSync} from "node:fs";
-import {resolve} from "node:path";
+import {resolve, dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {V39_UPDATE_CATEGORIES} from "../frontend/src/v39/ui/v39-update-history-data.mjs";
 
 export const V39_HISTORY_SOURCE = fileURLToPath(new URL("../docs/ALL_TASKS_UNIFIED.md", import.meta.url));
 export const V39_HISTORY_OUTPUT = fileURLToPath(new URL("../config/v39-update-history.json", import.meta.url));
+
+// The root retains legacy heading links. Detail markers preserve original task
+// order; the generator and the CI baseline reader use the same expansion.
+const DETAIL_PATTERN = /^<!-- task-detail: (ALL_TASKS_UNIFIED_[A-Z0-9_]+\.md) -->[ \t]*$/gm;
+export function listV39HistoryDetailNames(markdown) {
+  const names = [...String(markdown).matchAll(DETAIL_PATTERN)].map(m => m[1]);
+  if (new Set(names).size !== names.length) throw new Error("Duplicate task-detail marker");
+  return names;
+}
+export function expandV39HistoryMarkdown(markdown, readDetail) {
+  listV39HistoryDetailNames(markdown);
+  return String(markdown).replace(DETAIL_PATTERN, (_, name) => {
+    const detail = readDetail(name);
+    if (typeof detail !== "string") throw new Error("Missing task detail: " + name);
+    if (listV39HistoryDetailNames(detail).length) throw new Error("Nested task detail: " + name);
+    return detail + "\n";
+  });
+}
+export function listV39HistorySources(source = V39_HISTORY_SOURCE) {
+  return [source, ...listV39HistoryDetailNames(readFileSync(source, "utf8")).map(name => resolve(dirname(source), name))];
+}
+export function readV39HistoryMarkdown(source = V39_HISTORY_SOURCE) {
+  return expandV39HistoryMarkdown(readFileSync(source, "utf8"), name => readFileSync(resolve(dirname(source), name), "utf8"));
+}
 
 function* completedTaskLines(markdown) {
   let fence = null;
@@ -53,7 +77,7 @@ export function parseV39UpdateHistory(markdown) {
 }
 
 export function generateV39UpdateHistory({source=V39_HISTORY_SOURCE, output=V39_HISTORY_OUTPUT}={}) {
-  const rows = parseV39UpdateHistory(readFileSync(source,"utf8"));
+  const rows = parseV39UpdateHistory(readV39HistoryMarkdown(source));
   const json = JSON.stringify(rows,null,2)+"\n";
   if (!existsSync(output) || readFileSync(output,"utf8") !== json) writeFileSync(output,json,"utf8");
   return rows;

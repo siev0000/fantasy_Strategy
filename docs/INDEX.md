@@ -8,6 +8,14 @@
 ## 入口・共通ルール
 
 - [ai-simulation-report.json](ai-simulation-report.json) : `ai-simulation-report.json`
+- [統合タスク詳細：CS威力計算・取り込み](ALL_TASKS_UNIFIED_CS.md) : `ALL_TASKS_UNIFIED_CS.md`
+- [統合タスク詳細：ガチャバトル](ALL_TASKS_UNIFIED_GACHA.md) : `ALL_TASKS_UNIFIED_GACHA.md`
+- [統合タスク詳細：GitHub Issue照合記録](ALL_TASKS_UNIFIED_ISSUES.md) : `ALL_TASKS_UNIFIED_ISSUES.md`
+- [統合タスク詳細：Phase 0・A（基盤・現行ループ）](ALL_TASKS_UNIFIED_PHASE_0_A.md) : `ALL_TASKS_UNIFIED_PHASE_0_A.md`
+- [統合タスク詳細：Phase B〜G（内政・世界・外交・AI・品質）](ALL_TASKS_UNIFIED_PHASE_B_G.md) : `ALL_TASKS_UNIFIED_PHASE_B_G.md`
+- [統合タスク詳細：状態定義・直近実装キュー](ALL_TASKS_UNIFIED_QUEUE.md) : `ALL_TASKS_UNIFIED_QUEUE.md`
+- [統合タスク詳細：個別機能・確認待ち・最近の記録](ALL_TASKS_UNIFIED_RECENT.md) : `ALL_TASKS_UNIFIED_RECENT.md`
+- [統合タスク詳細：推奨順・再設計・追加ルール](ALL_TASKS_UNIFIED_ROADMAP.md) : `ALL_TASKS_UNIFIED_ROADMAP.md`
 - [実装ロードマップ / 設計バックログ](ALL_TASKS_UNIFIED.md) : `ALL_TASKS_UNIFIED.md`
 - [ChatGPT向けの仕様目次・運用メモ](CHATGPT_GUIDE.md) : `CHATGPT_GUIDE.md`
 - [クラススキル構成ルール](CLASS_SKILL_RULES.md) : `CLASS_SKILL_RULES.md`
