@@ -8,8 +8,8 @@
 - [現状ゲーム仕様メモ](現状ゲーム仕様メモ.md): 現在の仕様の概要と実装先。
 - [Codexの実装タスク](ALL_TASKS_UNIFIED.md) — 実装・調査・検証の残作業。詳細は同じ階層の `ALL_TASKS_UNIFIED_*.md` に分割し、旧見出しは入口として維持する。進捗は対応 Issue と照合する。更新履歴は入口の `task-detail` 管理行に従って分割先も含め生成する。
 - [ChatGPTからの相談・タスク候補](tasks/CHATGPT_TASKS.md) — 仕様相談、アイデア、Codexへの引き渡し待ち。大きな案件詳細は同じ `tasks/CHATGPT_TASKS_*.md` へ分離し、旧見出しを入口として維持する。
-- [スプレッドシート更新手順](SPREADSHEET_DATA_WORKFLOW.md): `@game_data` が編集原本。生成JSONを先に直さない。
-- [クラス・スキル配置ルール](CLASS_SKILL_RULES.md): クラス作成・再設計前の必読資料。
+- [スプレッドシート更新手順](SPREADSHEET_DATA_WORKFLOW.md): `@game_data` が編集原本。生成JSONを先に直さない。付与・変換対象・個別変更記録は分割先も確認する。
+- [クラス・スキル配置ルール](CLASS_SKILL_RULES.md): クラス作成・再設計前の必読資料。共通配置・系統別・P・強化A・攻撃Aの該当分割本文を確認する。
 - [ユニット画像生成ルール](UNIT_PORTRAIT_GENERATION_RULES.md): 画像生成・編集前の必読資料。
 - [画像素材準備リスト](references/画像素材準備リスト.md): 画像の制作依頼・受領・ゲーム反映状況の共通一覧。
 
@@ -27,10 +27,10 @@ node scripts/codex-context.mjs --search "対象名" --scope handoff --history
 node scripts/codex-context.mjs --sections --scope tasks
 node scripts/codex-context.mjs --sections --scope chat
 node scripts/codex-context.mjs --sections --file "docs/CLASS_SKILL_RULES.md"
-node scripts/codex-context.mjs --section 13 --file "docs/CLASS_SKILL_RULES.md" --limit 40
+node scripts/codex-context.mjs --search "配分100" --file "docs/CLASS_SKILL_RULES.md"
 ```
 
-`--sections` は現在の正本から見出し・開始/終了行・直下のチェック行数を生成する。固定の索引ファイルを増やさない。行番号は毎回取得し、例の13は固定値として扱わない。`--file` で任意の docs 内Markdownの検索・目次取得、`--section` で節の部分取得が可能。長い節は `--offset` で続け、長文の省略箇所と必須関連規則は必要に応じて別途確認する。
+`--sections` は現在の正本から見出し・開始/終了行・直下のチェック行数を生成する。固定の索引ファイルを増やさない。行番号は毎回取得し、固定値として扱わない。`--file` で任意の docs 内Markdownの検索・目次取得、`--section` で節の部分取得が可能。現状仕様メモ・クラスルール・シート運用の入口にある `spec-detail` 管理行により検索と目次は分割先まで対象にする。節の読み込みには検索結果に出た実際のファイルパスと行番号を使用する。必読指定は該当する分割本文を含む。長い節は `--offset` で続け、長文の省略箇所と必須関連規則は必要に応じて別途確認する。
 
 結果の行番号から該当節を読み、仕様・依存・最新の承認状態を確認する。未チェック行は候補であり、完了・保留等は正本で照合する。再開は [引き継ぎ.txt](../%E5%BC%95%E3%81%8D%E7%B6%99%E3%81%8E.txt) から。整理前の履歴は [保存版](history/handoff-2026-12-16.txt) に保持する。ゲーム内更新情報の生成元である統合タスクの完了行は維持する。
 

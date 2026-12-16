@@ -18,11 +18,24 @@
 - [統合タスク詳細：推奨順・再設計・追加ルール](ALL_TASKS_UNIFIED_ROADMAP.md) : `ALL_TASKS_UNIFIED_ROADMAP.md`
 - [実装ロードマップ / 設計バックログ](ALL_TASKS_UNIFIED.md) : `ALL_TASKS_UNIFIED.md`
 - [ChatGPT向けの仕様目次・運用メモ](CHATGPT_GUIDE.md) : `CHATGPT_GUIDE.md`
+- [クラススキル設計詳細：アクティブ強化の設計倍率](CLASS_SKILL_RULES_ACTIVE_BUFF.md) : `CLASS_SKILL_RULES_ACTIVE_BUFF.md`
+- [クラススキル設計詳細：攻撃型A・基礎威力・追加威力](CLASS_SKILL_RULES_ATTACK.md) : `CLASS_SKILL_RULES_ATTACK.md`
+- [クラススキル設計詳細：系統別設計方針](CLASS_SKILL_RULES_FAMILIES.md) : `CLASS_SKILL_RULES_FAMILIES.md`
+- [クラススキル設計詳細：パッシブのTier・配分・条件倍率](CLASS_SKILL_RULES_PASSIVE.md) : `CLASS_SKILL_RULES_PASSIVE.md`
 - [クラススキル構成ルール](CLASS_SKILL_RULES.md) : `CLASS_SKILL_RULES.md`
 - [文書・メモ運用ルール](DOCUMENTATION_RULES.md) : `DOCUMENTATION_RULES.md`
+- [現状仕様メモ詳細：経験値・追加仕様](GAME_SPEC_GROWTH_ADDITIONS.md) : `GAME_SPEC_GROWTH_ADDITIONS.md`
+- [現状仕様メモ詳細：ゲーム開始・ガチャバトル](GAME_SPEC_START_GACHA.md) : `GAME_SPEC_START_GACHA.md`
+- [現状仕様メモ詳細：研究・戦闘UI・保存・通信](GAME_SPEC_UI_SAVE.md) : `GAME_SPEC_UI_SAVE.md`
+- [現状仕様メモ詳細：ユニット・部隊・探索](GAME_SPEC_UNITS_EXPLORATION.md) : `GAME_SPEC_UNITS_EXPLORATION.md`
+- [現状仕様メモ詳細：冒頭の更新記録](GAME_SPEC_UPDATE_RECORDS.md) : `GAME_SPEC_UPDATE_RECORDS.md`
+- [現状仕様メモ詳細：マップ・領土・経済・建設](GAME_SPEC_WORLD_ECONOMY.md) : `GAME_SPEC_WORLD_ECONOMY.md`
 - [ファンタジーストラテジーゲーム 概要メモ](MEMO.md) : `MEMO.md`
 - [ドキュメントの入口](README.md) : `README.md`
 - [簡単モード技能併合メモ](SIMPLE_MODE_SKILL_MERGE_MEMO.md) : `SIMPLE_MODE_SKILL_MERGE_MEMO.md`
+- [シート運用詳細：付与データ・命名・効果](SPREADSHEET_DATA_WORKFLOW_AFFIX.md) : `SPREADSHEET_DATA_WORKFLOW_AFFIX.md`
+- [シート運用詳細：個別変更・棚卸しの記録](SPREADSHEET_DATA_WORKFLOW_RECORDS.md) : `SPREADSHEET_DATA_WORKFLOW_RECORDS.md`
+- [シート運用詳細：自動変換対象・専用変換規則](SPREADSHEET_DATA_WORKFLOW_TARGETS.md) : `SPREADSHEET_DATA_WORKFLOW_TARGETS.md`
 - [@game_data スプレッドシート → JSON 変換運用](SPREADSHEET_DATA_WORKFLOW.md) : `SPREADSHEET_DATA_WORKFLOW.md`
 - [ユニット立ち絵生成ルール](UNIT_PORTRAIT_GENERATION_RULES.md) : `UNIT_PORTRAIT_GENERATION_RULES.md`
 - [ローカル起動用メモ.md](%E3%83%AD%E3%83%BC%E3%82%AB%E3%83%AB%E8%B5%B7%E5%8B%95%E7%94%A8%E3%83%A1%E3%83%A2.md) : `ローカル起動用メモ.md`

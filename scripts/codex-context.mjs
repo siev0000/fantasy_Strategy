@@ -51,6 +51,19 @@ function allowedFile(file){
   const real=fs.realpathSync(target),docs=fs.realpathSync(path.join(root,'docs'));
   return real.startsWith(docs+path.sep);
 }
+// A specification root keeps legacy headings and explicit sibling-file routes.
+// Read/section always targets one actual file; search and indexes include details.
+function specificationFamily(file){
+  const names=[...fs.readFileSync(path.join(root,file),'utf8').matchAll(/^<!-- spec-detail: ([A-Z0-9_]+\.md) -->[ \t]*$/gm)].map(m=>m[1]);
+  if(new Set(names).size!==names.length)fail('Duplicate spec-detail marker: '+file);
+  const dir=path.posix.dirname(file);
+  const files=names.map(name=>dir+'/'+name);
+  for(const detail of files){
+    if(detail===file||!allowedFile(detail))fail('Invalid or missing specification detail: '+detail);
+    if(/^<!-- spec-detail:/m.test(fs.readFileSync(path.join(root,detail),'utf8')))fail('Nested spec-detail: '+detail);
+  }
+  return [file,...files];
+}
 function preview(text,query,max=240){
   const a=Array.from(text);if(a.length<=max)return text;
   const i=query?text.toLowerCase().indexOf(query.toLowerCase()):-1;
@@ -105,7 +118,7 @@ try{
     if(i<section.end)console.log('More: repeat --section '+sectionLine+' --file "'+file+'" --offset '+(i-section.line+1)+'.');
     console.log('Preview only; inspect omitted text, governing rules and dependent sections as needed.');
   }else{
-    const selected=file?[{file,scope:'file'}]:[...sources,...(history?archives:[])].filter(x=>scope==='all'||scope===x.scope);
+    const selected=file?specificationFamily(file).map(file=>({file,scope:'file'})):[...sources,...(history?archives:[])].filter(x=>scope==='all'||scope===x.scope);
     if(!mode){console.log(usage);for(const x of selected)console.log(x.file+' | '+fs.statSync(path.join(root,x.file)).size+' bytes');}
     else{
       const matches=[];
