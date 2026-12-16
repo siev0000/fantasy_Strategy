@@ -30,7 +30,7 @@ For new combat-effect test skills, add the test actions to the existing スキ�
 
 Before adding, reorganizing, or archiving documentation, read `docs/DOCUMENTATION_RULES.md`. Update an existing subsystem document instead of creating parallel current-spec memos. Regenerate `docs/INDEX.md` with `npm run docs:index` and validate with `npm run check:docs` after moving documents.
 
-Record Codex implementation, investigation, and verification tasks in `docs/ALL_TASKS_UNIFIED.md` or the linked issue. ChatGPT proposals and requests awaiting handoff belong in `docs/tasks/CHATGPT_TASKS.md`. See `docs/CHATGPT_GUIDE.md` for how to hand off an approved request and find its specification.
+Record Codex implementation, investigation, and verification tasks in `docs/ALL_TASKS_UNIFIED.md` or the linked issue. ChatGPT proposals and requests awaiting handoff belong in `docs/tasks/CHATGPT_TASKS.md` or its linked `CHATGPT_TASKS_*.md` case detail. Search `--scope chat` across all shards; edit the actual case body, not its old heading stub. See `docs/CHATGPT_GUIDE.md` for how to hand off an approved request and find its specification.
 
 When changing spreadsheet-managed game data, read `docs/SPREADSHEET_DATA_WORKFLOW.md` before editing generated JSON. For these datasets, `@game_data` is the editing source and `data/source/export/json` is generated runtime data. Do not preserve legacy JSON-only fields that no longer exist in the spreadsheet.
 

@@ -106,6 +106,11 @@
 
 ## 分野別タスク
 
+- [ChatGPT案件詳細：ガチャ戦闘・探索・合成](tasks/CHATGPT_TASKS_GACHA_RULES.md) : `tasks/CHATGPT_TASKS_GACHA_RULES.md`
+- [ChatGPT案件詳細：ガチャバトルUI](tasks/CHATGPT_TASKS_GACHA_UI.md) : `tasks/CHATGPT_TASKS_GACHA_UI.md`
+- [ChatGPT案件詳細：モーフ専用クラス](tasks/CHATGPT_TASKS_MORPH.md) : `tasks/CHATGPT_TASKS_MORPH.md`
+- [ChatGPT案件詳細：威力配分100・ゴーレム](tasks/CHATGPT_TASKS_POWER.md) : `tasks/CHATGPT_TASKS_POWER.md`
+- [ChatGPT案件詳細：粘体・異形・捕食](tasks/CHATGPT_TASKS_SLIME.md) : `tasks/CHATGPT_TASKS_SLIME.md`
 - [ChatGPTからの相談・タスク候補](tasks/CHATGPT_TASKS.md) : `tasks/CHATGPT_TASKS.md`
 - [UI修正一覧](tasks/UI_FIX_QUEUE.md) : `tasks/UI_FIX_QUEUE.md`
 - [戦闘エフェクト設定タスク](tasks/%E6%88%A6%E9%97%98%E3%82%A8%E3%83%95%E3%82%A7%E3%82%AF%E3%83%88%E8%A8%AD%E5%AE%9A%E3%82%BF%E3%82%B9%E3%82%AF.md) : `tasks/戦闘エフェクト設定タスク.md`

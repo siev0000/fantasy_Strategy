@@ -6,6 +6,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const sources=[
   {scope:'tasks',file:'docs/ALL_TASKS_UNIFIED.md'},
   {scope:'chat',file:'docs/tasks/CHATGPT_TASKS.md'},
+  ...fs.readdirSync(path.join(root,'docs/tasks')).filter(name=>/^CHATGPT_TASKS_[A-Z0-9_]+\.md$/.test(name)).sort().map(name=>({scope:'chat',file:'docs/tasks/'+name})),
   {scope:'handoff',file:'引き継ぎ.txt'}
 ];
 const historyDir=path.join(root,'docs/history');

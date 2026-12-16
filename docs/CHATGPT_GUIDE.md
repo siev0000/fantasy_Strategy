@@ -34,6 +34,6 @@
 
 巨大なタスク台帳は [軽量な参照方法](README.md#codexの軽量な参照方法) で対象の見出し・行・依存先を特定する。索引は正本から都度生成し、別の編集台帳を作らない。
 
-ChatGPTでの仕様相談、改善案、Codexに確認してほしい依頼は [ChatGPTタスク候補](tasks/CHATGPT_TASKS.md) に追記する。同じ内容が既にある場合は、既存項目に追記する。ユーザーが承認した実装範囲をCodexへ渡し、Codexは [統合タスク](ALL_TASKS_UNIFIED.md) または対応 Issue を更新する。
+ChatGPTでの仕様相談、改善案、Codexに確認してほしい依頼は [ChatGPTタスク候補](tasks/CHATGPT_TASKS.md) に追記する。大きな案件の本文は入口からリンクされた `CHATGPT_TASKS_*.md` の該当項目を更新する。同じ内容が既にある場合は、既存項目に追記する。ユーザーが承認した実装範囲をCodexへ渡し、Codexは [統合タスク](ALL_TASKS_UNIFIED.md) または対応 Issue を更新する。
 
 ChatGPTからリポジトリへ書き込めない場合は、タスク候補のテンプレートに沿ったMarkdownを返す。必要な資料にもアクセスできない場合は、上の目次から対象のファイル名を伝える。
