@@ -8,6 +8,9 @@
     ],
     "requiredRace": "只人",
     "minimumLevel": 40,
+    "grantedSkills": [
+      "検証・無影斬り"
+    ],
     "statusBonus": {
       "HP": 20,
       "攻撃": 15,

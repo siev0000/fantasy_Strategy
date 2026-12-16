@@ -3,7 +3,7 @@
     "requiredAffixes": [
       {
         "family": "光付与",
-        "minimumStage": 1
+        "minimumStage": 3
       }
     ],
     "materials": {
@@ -11,7 +11,7 @@
     },
     "uniqueEffect": "透明化",
     "name": "空刀・無影",
-    "baseWeapon": "刀",
+    "baseWeapon": "剣",
     "minimumQuality": "レジェンダリー",
     "requiredFacility": "鍛冶場",
     "qualityMultiplierBonus": 0.25
