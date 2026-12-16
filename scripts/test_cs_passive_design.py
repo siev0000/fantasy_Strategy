@@ -32,6 +32,39 @@ class PassiveDesignTests(unittest.TestCase):
         result, _ = self.calculate("Tier:3 攻撃手段:弓 射程+100")
         self.assertEqual(result["射程補正"], 20)
 
+    def test_sword_line_fixed_cutting_power(self):
+        cases = [
+            ("剣使い", "Tier:2 攻撃手段:剣 切断+50 命中+50", {"切断": 2, "命中": 18}),
+            ("剣聖", "Tier:3 攻撃手段:剣 切断+40 命中+30 早業+30", {"切断": 2, "命中": 16, "早業": 35}),
+            ("極斬", "Tier:4 条件系統:切断 切断+50 耐性貫通+50", {"切断": 3, "耐性貫通": 10}),
+            ("剣神", "Tier:4 攻撃手段:剣 切断+50 命中+25 Cr率+25", {"切断": 3, "命中": 18, "Cr率": 7}),
+        ]
+        for name, detail, expected in cases:
+            with self.subTest(name=name):
+                result, audit = self.calculate(detail)
+                self.assertEqual(audit["values"], expected)
+                self.assertIsNone(audit["grant_scope"])
+                self.assertNotIn("威力", result)
+                row = {2: name, 5: "P", 8: detail}
+                record, _ = row_to_skill(4, row, {}, passive_design_preview=True)
+                for field, value in expected.items():
+                    self.assertEqual(record[field], value)
+                    self.assertEqual(parse_data_field(record["詳細"])[0][field], value)
+        for method, expected in (("牙", 25), ("肉体", 15)):
+            result, audit = self.calculate(f"Tier:2 攻撃手段:{method} 条件系統:切断 切断+100")
+            self.assertEqual(result["切断"], expected)
+            self.assertIsNotNone(audit["grant_scope"])
+        for detail in ("Tier:2 切断+100", "Tier:2 攻撃手段:剣 炎+100",
+                       "Tier:2 攻撃手段:剣 切断+100%", "Tier:2 攻撃手段:剣 切断+63 命中+37",
+                       "Tier:2 攻撃手段:剣 切断-20 命中+120"):
+            with self.subTest(detail=detail), self.assertRaises(ValueError):
+                self.calculate(detail)
+        row = {2: "神眼", 5: "A", 8: "Tier:4 命中+25 速度+25 索敵+25 看破+25 効果時間:3t"}
+        record, audit = row_to_skill(4, row, {}, active_buff_design_preview=True)
+        self.assertEqual(audit["active_buff_design"]["values"],
+                         {"命中": 30, "速度": 30, "索敵": 60, "看破": 60})
+        self.assertEqual(record["索敵"], 60)
+
     def test_attribute_grant(self):
         for method, values in (("牙", (20, 25, 30, 40)), ("肉体", (10, 15, 20, 25))):
             for tier, expected in enumerate(values, 1):
