@@ -807,6 +807,112 @@ def row_to_skill(
     return record, info
 
 
+# Partial exports preserve references to unfinished skills, never executable payloads.
+# The source names below are the seven unresolved P migration entries in the 2026-12-16 handoff.
+# Hold the exact unresolved source definition, not the name forever. Changed definitions are revalidated.
+PARTIAL_HELD_DEFINITIONS = {
+    "不滅の肉体": "Tier:3 再生+20",
+    "光晶屈折": "Tier:3 光耐性+20",
+    "死際の狂乱": "Tier:2",
+    "寄生蜘蛛群": "Tier:2",
+    "金属感知": "Tier:2",
+    "ナイトシェイドの肉体": "Tier:4 物理軽減+25",
+    "盾の扱い": "Tier:2 物理ガード+10 魔法ガード+5",
+}
+# Known unsupported effects, as documented in スキル効果対応状況.md.
+PARTIAL_HELD_EFFECTS = frozenset(("前移動", "すり抜け", "憑依", "アンデッド化", "幻影", "魅了", "支配", "石化", "分身", "分身_影体", "影体_分身_", "眷族_ゾンビ", "眷族_グール"))
+
+
+def partial_placeholder(row_no, row, reason):
+    name = _clean_text(row.get(2))
+    action = normalize_action(row.get(5))
+    info = {"row": row_no, "name": name, "warnings": [], "partial_hold": reason}
+    if not name or action not in VALID_ACTIONS:
+        info["skipped"] = reason
+        return None, info
+    # An unfinished A must not enter combat action candidates, nor a P apply passives.
+    # 元行動 records the original classification without activating any effect.
+    return compact_record({"名前": name, "ルビ": _clean_text(row.get(3)),
+        "系統": _clean_text(row.get(4)), "行動": "未完成", "元行動": action,
+        "Lv": _json_scalar(row.get(1)), "取得条件": _clean_text(row.get(11)),
+        "未完成": True}), info
+
+
+def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
+                         known_passive_conditions=(), known_passive_terrains=(), trigger=None,
+                         legacy_details=None, known_effects=None):
+    name = _clean_text(row.get(2))
+    action = normalize_action(row.get(5))
+    detail = _clean_text(row.get(8))
+    parsed, duplicates, unparsed = parse_data_field(detail)
+    if not name or action not in VALID_ACTIONS:
+        return partial_placeholder(row_no, row, "必須項目なし")
+    if name.startswith("旧参照："):
+        return None, {"row": row_no, "name": name, "warnings": [], "skipped": "旧参照見出し"}
+    if action == "P" and PARTIAL_HELD_DEFINITIONS.get(name) == detail:
+        return partial_placeholder(row_no, row, "個別定義・移行未完成")
+    if not parsed and not _clean_text(row.get(9)):
+        return partial_placeholder(row_no, row, "効果未設定")
+    # Unparsed prose inside parentheses is explanatory; unknown executable tokens are not.
+    if duplicates or any(not (t.startswith("(") and t.endswith(")")) for t in unparsed):
+        return partial_placeholder(row_no, row, "重複または未解析記法")
+    effect_tokens = (set(re.split(r"[/／]", str(parsed.get("効果", "")))) | set(re.split(r"[/／]", _clean_text(row.get(9))))) - {""}
+    # Existing published vocabulary is only a compatibility baseline, not proof of implementation.
+    # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
+    unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
+    if known_effects is not None:
+        unsupported |= effect_tokens - known_effects - {"結界"}
+    if unsupported:
+        # Strip only the independent additional effect, and only when the remaining
+        # definition is an explicitly classified attack. Never drop a restriction or
+        # a special effect that is itself the action's purpose.
+        if action != "A" or "攻撃タイプ" not in parsed or trigger:
+            return partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
+    try:
+        if "Tier" in parsed and action == "P" and trigger:
+            raise ValueError("発動付きTier Pは固定値の個別設計が必要")
+        record, info = row_to_skill(row_no, row, effects, design_effects, power_table,
+            passive_design_preview=True, active_buff_design_preview=True,
+            known_passive_conditions=known_passive_conditions, known_passive_terrains=known_passive_terrains)
+    except ValueError as exc:
+        # An unchanged, previously published fixed A/P definition can retain its legacy
+        # source notation until its individual migration is complete. Never apply this
+        # exception to explicit attack allocations, changed inputs or held effects.
+        if ("Tier" in parsed and "攻撃タイプ" not in parsed and action in ("A", "P")
+                and not unsupported and not trigger and not duplicates and not unparsed
+                and legacy_details is not None and (name, action, detail) in legacy_details):
+            record, info = row_to_skill(row_no, row, effects, design_effects, power_table)
+            info["partial_legacy_fixed"] = str(exc)
+        else:
+            return partial_placeholder(row_no, row, str(exc))
+    if record is not None and unsupported:
+        # Preserve calculated numerical power and the original design's reduction.
+        removed = []
+        for key in ("効果", "追加効果"):
+            tokens = re.split(r"[/／]", str(record.get(key, "")))
+            kept = [v for v in tokens if v and v not in unsupported]
+            removed.extend(v for v in tokens if v in unsupported)
+            if kept:
+                record[key] = "/".join(kept)
+            else:
+                record.pop(key, None)
+        if removed:
+            record.pop("効果説明", None)
+            tokens = []
+            for token in _split_tokens(record.get("詳細", "")):
+                fields, _, _ = parse_data_field(token)
+                if "効果" in fields:
+                    if record.get("効果"):
+                        tokens.append("効果:" + record["効果"])
+                else:
+                    tokens.append(token)
+            record["詳細"] = " ".join(tokens)
+            info["partial_removed_effects"] = sorted(set(removed))
+    if record is not None and trigger:
+        record["発動"] = trigger
+    return record, info
+
+
 def _records_equal(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     # Lvの違いも定義差として扱う。
     return a == b
@@ -822,6 +928,8 @@ def convert(
     publish_design: bool = False,
     passive_design_preview: bool = False,
     active_buff_design_preview: bool = False,
+    partial: bool = False,
+    legacy_reference: Optional[Path] = None,
 ) -> Dict[str, Any]:
     # Tier付きPは現行原本では固定実数値。移行完了まで通常/本番の意味を変更しない。
     if passive_design_preview or active_buff_design_preview:
@@ -832,6 +940,25 @@ def convert(
         raise ValueError("choose either design_preview or publish_design")
     if design_preview and (output_path == DEFAULT_OUTPUT or "data/source/export/json" in output_path.resolve().as_posix()):
         raise ValueError("design preview requires staging output outside runtime data")
+    if partial and not (design_preview or publish_design):
+        raise ValueError("--partial requires --design-preview or --publish-design")
+    legacy_details = None
+    known_effects = None
+    if partial:
+        reference = legacy_reference or Path(__file__).resolve().parents[1] / "data/source/export/json/スキル一覧.json"
+        baseline = json.loads(reference.read_text(encoding="utf-8"))
+        if not isinstance(baseline, list):
+            raise ValueError("部分更新の既存JSON参照が不正です")
+        golem_reference = reference.with_name("ゴーレム追加スキル.json")
+        if golem_reference.exists():
+            golem_baseline = json.loads(golem_reference.read_text(encoding="utf-8"))
+            if not isinstance(golem_baseline, list):
+                raise ValueError("ゴーレム追加スキルの既存JSON参照が不正です")
+            baseline += golem_baseline
+        legacy_details = {(r.get("名前"), r.get("行動"), r.get("詳細")) for r in baseline
+                          if not r.get("未完成") and r.get("詳細")}
+        known_effects = {v for r in baseline for k in ("効果", "追加効果")
+                         for v in re.split(r"[/／]", str(r.get(k, ""))) if v}
     design_enabled = design_preview or publish_design
     records: List[Dict[str, Any]] = []
     golem_additions: List[Dict[str, Any]] = []
@@ -854,7 +981,7 @@ def convert(
         headers = next(row for number,row in xlsx.sheet_rows(cs_sheet) if number == output_check_header_row)
         known_passive_conditions = set()
         known_passive_terrains = set()
-        if passive_design_preview or active_buff_design_preview:
+        if partial or passive_design_preview or active_buff_design_preview:
             name_col = next(col for col, value in headers.items() if value == "スキル名")
             action_col = next(col for col, value in headers.items() if value == "行動")
             known_passive_conditions.update(
@@ -886,19 +1013,29 @@ def convert(
                 continue
 
             projected = project_cs_row(row, headers)
-            projected_action = normalize_action(projected.get(5))
-            projected_data = parse_data_field(_clean_text(projected.get(8)))[0]
-            is_buff = (passive_design_preview and projected_action == "P") or (active_buff_design_preview and projected_action == "A" and "攻撃タイプ" not in projected_data and "効果時間" in projected_data)
-            if is_buff and trigger_col is not None and _clean_text(row.get(trigger_col)):
-                if "Tier" in parse_data_field(_clean_text(projected.get(8)))[0]:
-                    raise ValueError(f"CS row {row_no}: 発動付きPは個別固定値として設計")
-            rec, info = row_to_skill(row_no, projected, effects, design_effects, power_table,
-                                     passive_design_preview=passive_design_preview,
-                                     active_buff_design_preview=active_buff_design_preview,
-                                     known_passive_conditions=known_passive_conditions,
-                                     known_passive_terrains=known_passive_terrains)
-            if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
-                rec["発動"] = _clean_text(row.get(trigger_col))
+            if partial:
+                rec, info = partial_row_to_skill(row_no, projected, effects, design_effects, power_table,
+                    known_passive_conditions=known_passive_conditions, known_passive_terrains=known_passive_terrains,
+                    trigger=_clean_text(row.get(trigger_col)) if trigger_col is not None else None,
+                    legacy_details=legacy_details, known_effects=known_effects)
+                # An unfinished golem addition must not enter the regular skill catalog.
+                if rec is not None and rec.get("未完成") and parse_data_field(_clean_text(projected.get(8)))[0].get("追加元"):
+                    rec = None
+                    info["skipped"] = "未完成のゴーレム追加スキル"
+            else:
+                projected_action = normalize_action(projected.get(5))
+                projected_data = parse_data_field(_clean_text(projected.get(8)))[0]
+                is_buff = (passive_design_preview and projected_action == "P") or (active_buff_design_preview and projected_action == "A" and "攻撃タイプ" not in projected_data and "効果時間" in projected_data)
+                if is_buff and trigger_col is not None and _clean_text(row.get(trigger_col)):
+                    if "Tier" in parse_data_field(_clean_text(projected.get(8)))[0]:
+                        raise ValueError(f"CS row {row_no}: 発動付きPは個別固定値として設計")
+                rec, info = row_to_skill(row_no, projected, effects, design_effects, power_table,
+                                         passive_design_preview=passive_design_preview,
+                                         active_buff_design_preview=active_buff_design_preview,
+                                         known_passive_conditions=known_passive_conditions,
+                                         known_passive_terrains=known_passive_terrains)
+                if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
+                    rec["発動"] = _clean_text(row.get(trigger_col))
             infos.append(info)
             if rec is None:
                 continue
@@ -974,6 +1111,10 @@ def convert(
         },
         "rows": infos,
     }
+    if partial:
+        report["partial"] = {"holds": [i for i in infos if i.get("partial_hold")],
+            "removed_effects": [i for i in infos if i.get("partial_removed_effects")],
+            "legacy_fixed": [i for i in infos if i.get("partial_legacy_fixed")]}
     if design_enabled:
         report["design_power_table"] = power_table
         report["design_mode"] = "publish" if publish_design else "preview"
@@ -1004,6 +1145,8 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--publish-design", action="store_true", help="確認済みの威力配分を正式出力する（ティア威力表が必須）")
     p.add_argument("--passive-design-preview", action="store_true", help="移行検証専用: Tier付きPを配分100として計算。本番出力不可")
     p.add_argument("--active-buff-design-preview", action="store_true", help="移行検証専用: Tier付き持続数値強化Aを配分100として計算。本番出力不可")
+    p.add_argument("--partial", action="store_true", help="完成済みを随時出力し、未完成は効果なしの非実行定義として記録")
+    p.add_argument("--legacy-reference", type=Path, help="部分更新の互換性比較元（既定: リポジトリの実行用スキル一覧JSON）")
     return p
 
 
@@ -1028,6 +1171,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             publish_design=args.publish_design,
             passive_design_preview=args.passive_design_preview,
             active_buff_design_preview=args.active_buff_design_preview,
+            partial=args.partial,
+            legacy_reference=args.legacy_reference,
         )
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

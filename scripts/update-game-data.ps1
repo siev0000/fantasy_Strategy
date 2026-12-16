@@ -69,13 +69,13 @@ try {
         $csStage = Join-Path ([IO.Path]::GetTempPath()) ("fantasy-strategy-cs-" + [Guid]::NewGuid())
         $csPreview = Join-Path $csStage 'preview/スキル一覧.json'
         $csPublish = Join-Path $csStage 'publish/スキル一覧.json'
-        & $python.Source @pythonArgs 'scripts/cs_skill_json_converter.py' $inputFile.FullName -o $csPreview --design-preview
+        & $python.Source @pythonArgs 'scripts/cs_skill_json_converter.py' $inputFile.FullName -o $csPreview --design-preview --partial
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     if ($ValidateOnly -or (Read-Host '検証結果を確認し、ゲーム用JSONを更新する場合は Y') -ine 'Y') { exit 0 }
 
     if ($hasCS) {
-        & $python.Source @pythonArgs 'scripts/cs_skill_json_converter.py' $inputFile.FullName -o $csPublish --publish-design
+        & $python.Source @pythonArgs 'scripts/cs_skill_json_converter.py' $inputFile.FullName -o $csPublish --publish-design --partial
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         $csFiles = @('スキル一覧.json', 'ゴーレム追加スキル.json')
         foreach ($name in $csFiles) {
