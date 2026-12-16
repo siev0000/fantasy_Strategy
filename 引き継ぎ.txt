@@ -1,3 +1,9 @@
+【2026-12-16 JST：竜人用重力・星系共通吐息8種登録】
+対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、原本更新前HEAD 19a3faea9d7cfb3ad5bd1df058e56367bbecf9df、文書反映76ccf3ca44bd2a30ae4fb278fc245b8a397e2498。ユーザー承認済み、Notion世界共通設定「竜｜色竜・金属竜」https://app.notion.com/3e3fa1b30dc981be8b81c270b76ad032 に色竜6・金属竜5の主属性および共通ブレス方針を保存・読戻し済み。赤炎、青氷、白光、緑風、紫毒・酸、黒闇、金太陽、銀月、銅重力、鉄星（惑星内部の熱と圧力）、岩地。太陽・月は既存吐息再利用、変更なし。
+原本CS727–734に重力・星の各4形態（唾/吐息/拡散する吐息/直進する吐息）追加。共通4形態のTier/AP/ST/射程/範囲/判定/CT3tを継承。重力打撃50怯み50、吹き飛ばし、星炎50貫通50、直進は貫通効果。A:M入力・N/O式継承、8/8読戻し、出力確認TRUE・重複なし。8行挿入で総10532行、後続の旧行番号は+8（名称で照合）。O735の見出し行の参照末端をC734へ調整、既存吐息グループ653–739の深さ2・折りたたみ復元を最新XLSXで確認。太陽の吐息4733・月の吐息4746の既存値維持。クラス・種族・魔法本体変更なし。
+残工程：現行CS変換器blob c39c003d3291f53fae04aff7b604ce46b63206ff、添付版blob 4f2c92d30e20605e309e0eeec961a3bf2231862d と不一致。ローカルGitHub接続DNS失敗により旧版を使用せず、生成JSON未更新。最新原本取得後、現行scripts/cs_skill_json_converter.py（cs_passive_design.py依存）で --design-preview --partial / --publish-design --partial の別出力比較、既存JSONの差分・参照整合・新規8件の実値と効果確認後に公開。重力4形態の素材はassets/effect/sheetsに存在、アニメID割当未確認。星の高圧噴流素材選定、吹き飛ばしと直進貫通、ゲーム内実行未検証。次は竜人の上位種の既存クラスと色/金属竜の派生・習得枠を整理。モーフ専用職の未確定詳細は維持。魔法本体修正保留。正本CLASS_SKILL_RULES.md 13.2、ALL_TASKS_UNIFIED.mdに検証項目。適用：strategy-skill-design、strategy-class-status、strategy-data-management、strategy-project-workflow、game-design、Notion、handoff-management。Codexローカル未確認。
+===============================================================
+
 【2026-12-16 JST：消化吸収を再生固定値Pに変更】
 対象：siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、変更前HEAD 19a3faea9d7cfb3ad5bd1df058e56367bbecf9df。ユーザー指示：再生+100、効果時間不要。直前の捕食条件を維持する解釈で、行挿入後のCS J10330に「条件:捕食 再生+100」、L10330に固定+100・延長なし・接続未対応の説明を登録。旧J10322は別スキルのため未変更。2セル読戻し一致、確認範囲B:Oの対象外値・数式・書式・入力規則・注記等差分0。再生は個別固定値でTier配分にしない。捕食条件・再生強化への実行接続は未実装。正式変換・コード・生成JSON未変更。関連タスクは統合タスクの捕食共通効果。今後は最新原本の名前と行位置を再照合。魔法本体保留。
 ===============================================================
