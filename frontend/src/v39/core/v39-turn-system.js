@@ -134,7 +134,7 @@ export function settleV39CombatFactionTurn(faction, turn, gameSettings) {
   return units.some((unit,index)=>unit!==settled.units[index])?{...settled,units}:settled;
 }
 
-export function restoreV39CombatUnitForTurn(unit,faction,playerId,state,activeTurn,nextTurn,{reserve=false,counterHoldTurns}={}){
+export function restoreV39CombatUnitForTurn(unit,faction,playerId,state,activeTurn,nextTurn,{reserve=false,counterHoldTurns,naturalHpRecovery=true}={}){
   if(reserve&&unit.splitBody?.generated&&unit.splitBody.createdTurn===activeTurn){
     return restoreUnitForTurn(unit,true,state,activeTurn,nextTurn);
   }
@@ -142,12 +142,12 @@ export function restoreV39CombatUnitForTurn(unit,faction,playerId,state,activeTu
     const {sustainApPaid,...waiting}=unit;
     return clearExpiredGuard(waiting,nextTurn);
   }
-  const recovered=recoverUnitHp(unit,faction,playerId,state,activeTurn);
+  const recovered=recoverUnitHp(unit,faction,playerId,state,activeTurn,false,naturalHpRecovery);
   const finished=counterHoldTurns===undefined?recovered:advanceV39SkillCounters(recovered,activeTurn,counterHoldTurns);
   return restoreUnitForTurn(clearExpiredGuard(finished,nextTurn),true,state,activeTurn,nextTurn);
 }
 
-export function recoverUnitHp(unit, faction, playerId, state, activityTurn, enemySide = false) {
+export function recoverUnitHp(unit, faction, playerId, state, activityTurn, enemySide = false, naturalHpRecovery = true) {
   if (!unit || isDead(unit)) return { ...unit };
   if (number(unit?.starvationStage) >= 3) return { ...unit };
   const maxHp = Math.max(1, Math.floor(number(unit.maxHp ?? unit?.status?.HP, 1)));
@@ -169,7 +169,7 @@ export function recoverUnitHp(unit, faction, playerId, state, activityTurn, enem
     : null;
   const nestRecovery = number(nest?.recoveryPercent ?? nest?.回復補正 ?? nest?.回復);
   const recovered = reduceV39BlockedHealing(unit,Math.floor(Math.max(1, Math.floor(maxHp * ((5 + featureRecovery + facilityRecovery + nestRecovery) / 100)))*v39HazardRecoveryFromState(state,unit)));
-  const nextHp = Math.min(maxHp, hp + recovered);
+  const nextHp = naturalHpRecovery ? Math.min(maxHp, hp + recovered) : hp;
   return reduceV39Bleeding(recoverAbilityDamage({ ...unit, hp:nextHp, currentHp:nextHp },recovered),recovered);
 }
 

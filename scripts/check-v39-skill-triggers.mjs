@@ -551,8 +551,8 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  const regenerating=regeneration.players[0].factionState.units[0];
  Object.assign(regenerating,{hp:100,currentHp:100,status:{...regenerating.status,再生:50}});
  const healed=m.advanceV39SkillTriggerTurn(regeneration,2,{random});
- assert.equal(healed.state.players[0].factionState.units[0].hp,116);
- assert.equal(healed.logs.find(log=>log.skill==='再生')?.healing,16);
+ assert.equal(healed.state.players[0].factionState.units[0].hp,101);
+ assert.equal(healed.logs.find(log=>log.skill==='再生')?.healing,1);
  assert.equal(m.advanceV39SkillTriggerTurn(healed.state,2,{random}).changed,false);
  regeneration.players[0].factionState.units[0]=m.addV39PeriodicStatus({...regenerating,hp:1,currentHp:1},'毒',30,2,1);
  const dead=m.advanceV39SkillTriggerTurn(regeneration,2,{random}).state.players[0].factionState.units[0];

@@ -435,6 +435,7 @@ function applyDirectDamage(unit, damage, skillRow, { directTarget = false } = {}
     hp,
     currentHp:hp,
     state:hp <= 0 ? "死亡" : text(unit?.state, "生存"),
+    ...(newlyDead?{regenerationRemainder:0}:{}),
     ...guardStatePatch(unit, damage),
     ...(directTarget ? { lastStealthBreakTurn:deathTurn, lastStealthBreakReason:"direct-target" } : {}),
     ...(newlyDead ? {
@@ -2134,7 +2135,7 @@ function performAttack(target, session = attackSession, options = {}) {
   const deathPatch = (unit, hp) => {
     if (hp > 0 || text(unit?.state) === "死亡") return {};
     return {
-      state:"死亡",
+      state:"死亡",regenerationRemainder:0,
       diedAtTurn:deathTurn,
       deadExpireTurn:resolveV39DeadlineTurn(deathTurn, resolveV39CorpseLifetimeTurns(unit)),
       deathPosition:{ x:integer(unit?.x), y:integer(unit?.y) },

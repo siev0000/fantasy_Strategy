@@ -39,12 +39,37 @@ try {
   const match=battle.createV39GachaMatch([wounded],wounded.id,immune,()=>{});
   Object.assign(match.active(1),{lastCombatTurn:1});
   match.nextTurn();
-  assert.equal(match.active(0).hp,58);
+  assert.equal(match.active(0).hp,50);
+  assert.equal(match.active(0).regenerationRemainder,25);
+  for(const [rate,gains] of [[0,[0,0,0]],[10,[0,0,1]],[15,[0,1,0,1]],[20,[0,1,1]],[30,[1,1,1]],[100,[3,3,4]]]){
+    const actor=match.active(0);
+    Object.assign(actor,{hp:50,currentHp:50,regenerationRemainder:0});
+    actor.status.再生=rate;
+    for(const gain of gains){
+      const before=match.active(0).hp;
+      match.nextTurn();
+      assert.equal(match.active(0).hp,before+gain,String(rate));
+    }
+  }
   assert.equal(match.active(1).hp,immune.hp);
+  const save=await vite.ssrLoadModule('/src/lib/v39-gacha-save.js');
+  const saved={...wounded,regenerationRemainder:15};
+  const [restored]=save.parseV39GachaSave(save.serializeV39GachaSave({units:[saved],selectedId:saved.id,mixedFusionSpecies:[]})).units;
+  assert.equal(restored.regenerationRemainder,15);
+  const full=match.active(0);
+  Object.assign(full,{hp:full.maxHp,currentHp:full.maxHp,regenerationRemainder:15});
+  full.status.再生=10;
+  match.nextTurn();
+  assert.equal(match.active(0).regenerationRemainder,15);
+  Object.assign(match.active(0),{hp:50,currentHp:50});
+  match.active(0).status.再生=15;
+  match.nextTurn();
+  assert.equal(match.active(0).hp,51);
   const dead=triggers.advanceV39SkillTriggerTurn({...state,enemies:[],
-    players:[{id:'slime-p',factionState:{units:[addV39PeriodicStatus({...slime,hp:1,currentHp:1,
+    players:[{id:'slime-p',factionState:{units:[addV39PeriodicStatus({...slime,hp:1,currentHp:1,regenerationRemainder:20,
       resistances:{},status:{...slime.status,毒耐性:0}},'毒',30,2,1)]}}]},2);
   assert.equal(dead.state.players[0].factionState.units[0].hp,0);
+  assert.equal(dead.state.players[0].factionState.units[0].regenerationRemainder,0);
   console.log('Poison damage, immunity, status display and turn regeneration verified');
 } finally {
   await vite.close();

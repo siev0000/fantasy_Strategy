@@ -91,7 +91,7 @@ function context(state,map){
   const logs=[];
   const setHp=(unit,value,cause)=>{
     const next=Math.min(Number(unit.maxHp??unit.status?.HP)||hp(unit),Math.max(0,value));
-    return {...unit,hp:next,currentHp:next,...(next<=0 && hp(unit)>0?{state:'死亡',deathTurn:turn,
+    return {...unit,hp:next,currentHp:next,...(next<=0 && hp(unit)>0?{state:'死亡',regenerationRemainder:0,deathTurn:turn,
       deathPosition:{x:unit.x,y:unit.y},deathCause:cause,corpseRemainTurns:resolveV39CorpseLifetimeTurns(unit)}:{})};
   };
   const shortenEffects=byUnit=>Object.fromEntries(Object.entries(byUnit).map(([id,effects])=>[id,
@@ -480,7 +480,7 @@ export function advanceV39SkillTriggerTurn(state,turn,{random=Math.random,map}={
       &&(unit.status?.再生||timedRegeneration.has(id)||unit.techniques?.some(row=>Number((row.source??row).再生)>0));
     const current=canRegenerate||unit.restraint||unit.periodicDamage?.some(effect=>effect.kind==='毒')
       ?resolveV39CurrentUnitAbilities(unit,{state:ctx.state,mapData:map}):unit;
-    const regeneration=canRegenerate?Math.max(0,Math.floor((Number(current.status?.再生)||0)/3)):0;
+    const regeneration=canRegenerate?Math.max(0,Number(current.status?.再生)||0):0;
     if(!regeneration&&!unit.controlStatuses?.凍結&&!(unit.controlStatuses?.感電?.expiresAtTurn>turn)
       &&!unit.restraint&&!unit.bleeding&&!unit.periodicDamage?.length
       &&!getV39TriggeredSkills(unit).some(row=>['ターン開始','ターン終了'].includes(row.発動)))continue;
@@ -498,9 +498,13 @@ export function advanceV39SkillTriggerTurn(state,turn,{random=Math.random,map}={
       ctx.logs.push({kind:status==='出血'?'bleeding-damage':'periodic-damage',status,targetId:id,
         damage:beforeHp-hp(next),beforeHp,afterHp:hp(next),entries,...(status==='出血'?{value:next.bleeding?.value||0}:{})});
     }
-    if(regeneration>0&&alive(next)){
+    if(regeneration>0&&alive(next)&&hp(next)<Number(next.maxHp??next.status?.HP)){
+      // Carry points in units of 1/30 HP so three ticks of 10 give exactly one HP.
+      const points=regeneration+(next.regenerationRemainder??0);
+      next={...next,regenerationRemainder:points%30};
+      const healing=Math.floor(points/30);
       const before=hp(next);
-      next=ctx.setHp(next,before+reduceV39BlockedHealing(next,regeneration),'再生');
+      next=ctx.setHp(next,before+reduceV39BlockedHealing(next,healing),'再生');
       if(hp(next)>before)ctx.logs.push({kind:'trigger',event:'ターン開始',skill:'再生',actorId:id,targetId:id,healing:hp(next)-before});
     }
     ctx.units.set(id,next);

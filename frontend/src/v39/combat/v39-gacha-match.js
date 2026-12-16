@@ -533,7 +533,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     update({players:advanceV39FactionPersonalDefenses(state.players,next)});
     combat.resolvePendingActions(next);
     update({players:state.players.map(player=>({...player,factionState:{...player.factionState,units:player.factionState.units.map(unit=>
-      restoreV39CombatUnitForTurn(unit,player.factionState,player.id,state,before,next,{reserve:isReserve(unit)})
+      restoreV39CombatUnitForTurn(unit,player.factionState,player.id,state,before,next,{reserve:isReserve(unit),naturalHpRecovery:false})
     )}})),timeline:{...state.timeline,turnNumber:next}});
     const triggered=combat.resolveTurnSkillTriggers(next);
     for(const log of triggered?.logs??[])report(formatV39SkillTriggerLog(log));

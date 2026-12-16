@@ -3,7 +3,7 @@ import {getGameAudioController} from "../../lib/audio-player.js";
 import {getV39FusionRecipes,getV39FusionSkills,inspectV39MonsterFusion,inspectV39FusionMaterial,executeV39MonsterFusion,isV39FusionTerritoryScope,resolveV39FusionMaterialRadius,getV39FusionMaterials} from '../../lib/v39-monster-fusion.js';
 import {getV39AvailableGachaFusionRecipes,getV39AvailableGachaMutationTargets,getV39FusionMainClassFailure,getV39GachaFusionRecipeList,matchV39SharedFusionClasses,matchesV39FusionRecipeSlot,V39_GACHA_EXP_FUSION_ID,V39_GACHA_MUTATION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
 import {describeV39FusionMaterial} from '../../lib/v39-fusion-material-types.js';
-import {getV39EvolutionFusionOutcomes,hasV39DiscoveredFusion,v39FusionResultKey,V39_EVOLUTION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
+import {getV39EvolutionFusionOutcomes,hasV39DiscoveredFusion,v39FusionResultKey,V39_EVOLUTION_FUSION_ID,withV39FusionPickerData} from '../../lib/v39-monster-fusion.js';
 import {collectV39FusionClassLevels} from '../../lib/v39-monster-fusion-growth.js';
 import {getV39NewSkillNames} from '../../lib/v39-unit-experience.js';
 import {findV39FusionMaterialAssignment,getV39FusionLevelFailure} from '../../lib/v39-fusion-level-requirements.js';
@@ -311,6 +311,10 @@ function render(){
   if(!session)return;
   const state=currentState();
   if(state.activePlayerId!==session.playerId||state.timeline.turnNumber!==session.turn||state.activeWorldId!==session.world){close();return;}
+  if(session.pickingRecipe)return withV39FusionPickerData(state,()=>renderFusionBody(state));
+  renderFusionBody(state);
+}
+function renderFusionBody(state){
   let host=document.getElementById('v39-fusion-modal');
   if(!host){host=document.createElement('div');host.id='v39-fusion-modal';document.body.append(host);}
   const recipes=getV39FusionRecipes(state);

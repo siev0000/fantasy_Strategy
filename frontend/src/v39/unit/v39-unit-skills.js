@@ -95,12 +95,19 @@ export function renderV39UnitSkills(unit, {
     const adjustedUnit = resolveV39CurrentUnitAbilities(unit,{mapData,state});
     const spatialPercent=resolveV39SpatialDistortionPercent(adjustedUnit,state)??100;
     const rows = techniqueEntries(adjustedUnit);
-    const weaponAttackRows = resolveAttackRows(adjustedUnit).filter(row => row?.装備攻撃 === true);
+    const attacks=resolveAttackRows(adjustedUnit);
+    const weaponAttackRows = attacks.filter(row => row?.装備攻撃 === true);
+    const variants=new Map(attacks.filter(row=>row.無刀元).map(row=>[row.無刀元,row]));
+    const availableNames=new Set(attacks.map(row=>row.名前));
     const bodyNames = new Set(weaponAttackRows.filter(row => row.身体武器).map(row => row.名前));
     const activeRows = [
       ...weaponAttackRows,
       ...rows.filter(row => text(techniqueSource(row)?.行動 ?? row?.action).toUpperCase() !== "P"
-        && !bodyNames.has(text(techniqueSource(row)?.名前 ?? row?.name)))
+        && !bodyNames.has(text(techniqueSource(row)?.名前 ?? row?.name))).flatMap(row=>{
+          const name=text(techniqueSource(row)?.名前??row?.name);
+          const variant=variants.get(name);
+          return !variant?[row]:availableNames.has(name)?[row,variant]:[variant];
+        })
     ];
     const passiveRows = rows.filter(row => text(techniqueSource(row)?.行動 ?? row?.action).toUpperCase() === "P");
     const renderTechnique = row => {

@@ -6,7 +6,7 @@ import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
 import magicSheetManifest from "../../../../assets/effect/manifest.json";
 import { resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
-import { normalizeV39EffectTransform, resolveV39EffectTransform, resolveV39EffectBeam, resolveV39BreathOrigin, V39_EFFECT_BASE_SCALE_PERCENT } from "../../lib/v39-effect-transform.js";
+import { normalizeV39EffectTransform, resolveV39EffectTransform, resolveV39ProjectileTransform, resolveV39EffectBeam, resolveV39BreathOrigin, V39_EFFECT_BASE_SCALE_PERCENT } from "../../lib/v39-effect-transform.js";
 import { v39AttackEffectMethod } from "../../lib/v39-attack-count-effect-settings.js";
 import { v39BreathSheetKey } from "../../lib/v39-bundled-attack-effects.js";
 import { getV39UnitFootprint } from "../../lib/v39-unit-footprint.js";
@@ -283,8 +283,10 @@ export async function playV39MapEffect(request = {}, context) {
     if (!instances.length) return false;
   }
   const flightAngle=flight?Math.atan2(endpoint.y-beamOrigin.y,endpoint.x-beamOrigin.x)*180/Math.PI:attackAngle;
-  const transform = beam || resolveV39EffectTransform(area ? {...playbackSettings,offsetX:0,offsetY:0} : playbackSettings,
-    flight&&!areaFlight?selectedPoint:position,flightAngle,request.angleDeg);
+  const transform = beam || (flight&&!areaFlight
+    ? resolveV39ProjectileTransform(playbackSettings,selectedPoint,beamOrigin,endpoint)
+    : resolveV39EffectTransform(area ? {...playbackSettings,offsetX:0,offsetY:0} : playbackSettings,
+        position,flightAngle,request.angleDeg));
   const angleDeg = transform.angleDeg;
   const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
   if (!sequence.length) return false;

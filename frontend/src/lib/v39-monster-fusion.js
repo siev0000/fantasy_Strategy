@@ -139,7 +139,18 @@ export function getV39FusionSkills(unit){
   if(unit?.fusionTestFixture&&isV39TestSkillModeEnabled())rows.push({名前:'テスト合体',行動:'A',効果:'合体',AP消費:20});
   return rows;
 }
+// Only share derived data during one synchronous picker render.
+const pickerData=new WeakMap();
+export function withV39FusionPickerData(state,render){
+  if(pickerData.has(state))return render();
+  pickerData.set(state,{recipes:getV39FusionRecipes(state),conditions:new Map()});
+  try{return render();}
+  finally{pickerData.delete(state);}
+}
+
 export function getV39FusionRecipes(state){
+  const picker=pickerData.get(state);
+  if(picker)return picker.recipes;
   const testing=isV39TestSkillModeEnabled()&&state.players?.some(p=>p.factionState?.units?.some(u=>u.fusionTestFixture));
   const sheetRows=getGameDataRows('モンスター合成');
   const rows=sheetRows.filter(row=>row.状態==='確定'||Object.hasOwn(defaults.sheetMaterialRules,row.合成結果)
@@ -388,12 +399,20 @@ export function getV39EvolutionFusionOutcomes(state,main,sub,{sizeFormsOnly=fals
   const targetLevel=Math.min(resolveV39FusionTotalLevelCap(main),Math.floor(level));
   const sizeForms=getV39SizeFormFusionOutcomes(main,sub).map(outcome=>({...outcome,key:outcome.id,targetLevel:Math.floor(level)}));
   if(sizeFormsOnly||targetLevel<=main.level)return sizeForms;
-  const classes=new Set(getGameDataRows('クラス').map(row=>row.名前));
-  const species=getV39FusionRecipes(state).filter(recipe=>{
-    if(!speciesEvolutionResults.has(recipe.合成結果)||!classes.has(recipe.合成結果))return false;
-    const slots=recipe.requirements.flatMap(row=>row&&row.count<=2?Array(row.count).fill(row.name):[null]);
-    return slots.length===2&&matchV39FusionMaterialRequirement(main,slots[0])&&matchV39FusionMaterialRequirement(sub,slots[1]);
-  }).map(recipe=>({id:v39FusionResultKey(recipe.合成結果),label:recipe.合成結果,className:recipe.合成結果,
+  const picker=pickerData.get(state);
+  let pairs=picker?.pairs;
+  if(!pairs){
+    const classes=new Set(getGameDataRows('クラス').map(row=>row.名前));
+    pairs=[];
+    for(const recipe of getV39FusionRecipes(state)){
+      if(!speciesEvolutionResults.has(recipe.合成結果)||!classes.has(recipe.合成結果))continue;
+      const slots=recipe.requirements.flatMap(row=>row&&row.count<=2?Array(row.count).fill(row.name):[null]);
+      if(slots.length===2)pairs.push({recipe,slots});
+    }
+    if(picker)picker.pairs=pairs;
+  }
+  const species=pairs.filter(({slots})=>matchV39FusionMaterialRequirement(main,slots[0])&&matchV39FusionMaterialRequirement(sub,slots[1]))
+    .map(({recipe})=>({id:v39FusionResultKey(recipe.合成結果),label:recipe.合成結果,className:recipe.合成結果,
     replaceBaseClass:true,levelRequirement:getV39RecipeFusionLevelRequirement(recipe)}));
   const variants=getV39GachaFusionOutcomes(main,sub,{useMaterialAptitudes:true}).filter(outcome=>outcome.id!=='base')
     .map(outcome=>({...outcome,key:`variant:${main.race}:${outcome.className}`}));
@@ -433,16 +452,24 @@ export function getV39AvailableGachaFusionRecipes(state,playerId,roster,{include
   const access=inspectV39FusionAccess(state,playerId,undefined,'prebattle');
   const units=(roster??access.faction?.units??[]).filter(unit=>
     !inspectV39FusionMaterial(state,playerId,access.actor,unit,defaults,'prebattle').length);
+  const conditions=pickerData.get(state)?.conditions;
   return getV39FusionRecipes(state).flatMap(recipe=>{
     if(recipe.requirements.some(row=>!row))return [];
-    const slots=recipeSlots(recipe);
+    const cached=conditions?.get(recipe);
+    const slots=cached?.slots??recipeSlots(recipe);
     if(slots.length<2||slots.length>units.length||slots.length>12)return [];
-    const requirement=getV39RecipeFusionLevelRequirement(recipe);
+    const requirement=cached?.requirement??getV39RecipeFusionLevelRequirement(recipe);
     if(!includeLevelBlocked&&requirement.issue)return [];
-    const mainClassRequirement=getV39FusionMainClassRequirement(recipe);
+    const mainClassRequirement=cached?.mainClassRequirement??getV39FusionMainClassRequirement(recipe);
+    const matches=cached?.matches??(conditions&&slots.map(()=>new Map()));
+    if(conditions&&!cached)conditions.set(recipe,{slots,requirement,mainClassRequirement,matches});
     const mainSlot=Math.max(0,requirement.mainSlot);
-    const candidates=slots.map((name,index)=>units.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,index,name)
-      &&(includeLevelBlocked||index!==mainSlot||!getV39FusionMainClassFailure(mainClassRequirement,unit))));
+    const candidates=slots.map((name,index)=>units.filter(unit=>{
+      const memo=matches?.[index];
+      if(memo&&!memo.has(unit))memo.set(unit,matchesV39FusionRecipeSlot(recipe,unit,index,name));
+      return (memo?memo.get(unit):matchesV39FusionRecipeSlot(recipe,unit,index,name))
+        &&(includeLevelBlocked||index!==mainSlot||!getV39FusionMainClassFailure(mainClassRequirement,unit));
+    }));
     const bypass=bypassGachaFusionMinimum(state,'prebattle');
     if(!includeLevelBlocked&&!bypass&&!findV39FusionMaterialAssignment(candidates,requirement))return [];
     let levelFailure='';

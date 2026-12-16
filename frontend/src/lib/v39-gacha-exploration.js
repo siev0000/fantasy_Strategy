@@ -282,7 +282,7 @@ export function carryV39GachaExplorationUnits(units,battleUnits) {
     const {level,exp,totalExp,expPeakLevel,fusionGrowth,prerequisiteClassLevels}=battled;
     const carried=applyV39DerivedCharacterData({...unit,level,exp,totalExp,expPeakLevel,fusionGrowth,prerequisiteClassLevels});
     const hp=living(battled)?Math.min(carried.maxHp,battled.hp):0;
-    return {...carried,hp,currentHp:hp,state:hp>0?"生存":"死亡"};
+    return {...carried,regenerationRemainder:hp>0?(battled.regenerationRemainder??0):0,hp,currentHp:hp,state:hp>0?"生存":"死亡"};
   });
 }
 

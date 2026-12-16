@@ -60,3 +60,9 @@ export function resolveV39EffectTransform(setting = {}, position = {}, attackAng
     angleDeg
   };
 }
+
+// Projectile art is authored facing right. Impact orientation remains independently configurable.
+export function resolveV39ProjectileTransform(setting, position, origin, target) {
+  const angle=Math.atan2(target.y-origin.y,target.x-origin.x)*180/Math.PI;
+  return resolveV39EffectTransform({...setting,orientToAttack:true},position,angle);
+}

@@ -48,6 +48,18 @@ try {
  }
  const {createV39GachaMatch}=matchModule;
  {
+   const build=(id,race)=>unit.buildV39UnitEntity({id,race,className:race,raceOnly:true,level:10,isNamed:false});
+   const match=createV39GachaMatch([build('a','ライオン')],'a',build('b','ウルフ'),()=>{});
+   for(const side of [0,1]){
+     const actor=match.active(side);
+     actor.hp=actor.currentHp=50;
+     actor.status.再生=side*30;
+   }
+   match.nextTurn();
+   assert.equal(match.active(0).hp,50);
+   assert.equal(match.active(1).hp,51);
+ }
+ {
    const {addV39PeriodicStatus}=await vite.ssrLoadModule('/src/lib/v39-periodic-status.js');
    const {formatV39SkillTriggerLog}=await vite.ssrLoadModule('/src/lib/v39-skill-triggers.js');
    const {renderV39UnitConditions}=await vite.ssrLoadModule('/src/v39/unit/v39-unit-detail.js');
