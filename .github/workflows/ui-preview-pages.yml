@@ -42,6 +42,8 @@ jobs:
         run: node scripts/check-v39-recipe-fusion-live.mjs
       - name: Verify attribute aura (non-UI)
         run: node scripts/check-v39-unit-attribute-aura.mjs
+      - name: Verify fusion class experience (non-UI)
+        run: node scripts/check-v39-fusion-class-experience.mjs
 
       - name: Build frontend for GitHub Pages
         env:

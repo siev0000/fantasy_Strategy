@@ -1,6 +1,6 @@
 import { toFiniteNumber as number } from "./finite-number.js";
 import { classData, factionData } from "./game-data-registry.js";
-import { V39_UNIT_EXP_BALANCE, V39_UNIT_INITIAL_LEVEL_BALANCE } from "./v39-gameplay-balance.js";
+import { V39_UNIT_EXP_BALANCE, V39_UNIT_INITIAL_LEVEL_BALANCE, V39_CLASS_PROGRESSION_BALANCE } from "./v39-gameplay-balance.js";
 import { applyV39DerivedCharacterData } from "../v39/unit/v39-character-derived-rules.js";
 import { RACE_CLASS_NAME_MAP } from "../constants/unitCommon.js";
 import { resolveV39FacilityClassGrowth } from "./v39-facility-growth-rules.js";
@@ -98,15 +98,21 @@ function fusionBaseProgress(unit,category) {
   return {baseLevel,baseExp,baseNeed};
 }
 
+// Use the same class-specific caps as recipe allocation, not the unit's
+// ordinary-animal classification. Former species retain levels but do not grow.
 function fusionExpTargets(unit,growth){
-  if(!isV39OrdinaryAnimal(unit)||!growth.levelsByClass){
-    return {base:unit.className,targets:['',...Object.keys(growth.classExp??{})],canGrow:()=>true};
-  }
   const levels=growth.levelsByClass;
-  const base=Object.hasOwn(levels,unit.race)?unit.race:unit.className;
-  const canGrow=name=>(levels[name||base]??0)<resolveV39AnimalFusionClassCap(name||base);
-  const targets=['',...Object.keys(levels).filter(name=>name!==base&&levels[name]>0)];
-  return {base,targets:targets.filter(canGrow),canGrow};
+  if(!levels)return {base:unit.className,held:['',...Object.keys(growth.classExp??{})],targets:['',...Object.keys(growth.classExp??{})]};
+  const prior=new Set(growth.priorSpecies??[]);
+  const names=Object.keys(levels).filter(name=>Number(levels[name])>0&&!prior.has(name)&&classByName.has(name));
+  const base=[unit.race,RACE_CLASS_NAME_MAP[unit.race],unit.className,...names].find(name=>names.includes(name));
+  if(!base)return {base:null,held:[],targets:[]};
+  const held=['',...names.filter(name=>name!==base)];
+  const cap=name=>['動物','蟲','動物/蟲'].includes(classByName.get(name)?.種類)
+    ?resolveV39AnimalFusionClassCap(name):V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
+  const eligible=held.filter(name=>Number(levels[name||base])<cap(name||base));
+  // Only if every growable owned class is at its cap, keep growing the base.
+  return {base,held,targets:eligible.length?eligible:['']};
 }
 
 export function resolveV39UnitExpDisplay(unit = {}) {
@@ -441,28 +447,42 @@ function grantFusionExperience(unit,amountRaw) {
   const growth=structuredClone(unit.fusionGrowth),levels=growth.levelsByClass;
   Object.assign(growth,fusionBaseProgress(unit,resolveV39UnitRaceCategory(unit)));
   growth.classExp??={};
-  const {base,targets,canGrow}=fusionExpTargets(unit,growth);
-  if(!targets.length||fromLevel>=V39_UNIT_LEVEL_CAP)return {unit,amount:0,fromLevel,toLevel:fromLevel,leveledUp:false};
+  const initial=fusionExpTargets(unit,growth);
+  const {base,held}=initial;
+  if(!initial.targets.length||fromLevel>=V39_UNIT_LEVEL_CAP)return {unit,amount:0,fromLevel,toLevel:fromLevel,leveledUp:false};
   const baseWeight=Math.max(1,Number(fusionDefaults.experienceBaseWeight)||1),classWeight=Math.max(1,Number(fusionDefaults.experienceAcquiredClassWeight)||1);
-  const weight=targets.reduce((sum,name)=>sum+(name?classWeight:baseWeight),0);
-  for(const name of targets){
-    if(name)growth.classExp[name]=number(growth.classExp[name])+amount*classWeight/weight;
-    else growth.baseExp+=amount*baseWeight/weight;
+  const read=name=>Math.max(0,number(name?growth.classExp[name]:growth.baseExp));
+  const write=(name,value)=>{if(name)growth.classExp[name]=value;else growth.baseExp=value;};
+  // A historical class pool may also name the base. Consume it exactly once.
+  if(Object.hasOwn(growth.classExp,base)){
+    growth.baseExp+=Math.max(0,number(growth.classExp[base]));
+    delete growth.classExp[base];
   }
-  let level=fromLevel,changed=true;
-  while(changed&&level<V39_UNIT_LEVEL_CAP){
-    changed=false;
+  function distribute(pool,targets){
+    const weight=targets.reduce((sum,name)=>sum+(name?classWeight:baseWeight),0);
+    for(const name of targets)write(name,read(name)+pool*(name?classWeight:baseWeight)/weight);
+  }
+  let pending=amount,level=fromLevel;
+  while(level<V39_UNIT_LEVEL_CAP){
+    const {targets}=fusionExpTargets(unit,growth);
+    // Redirect unspent EXP from capped classes, including old saves. Re-evaluate
+    // after each round so a large award cannot bypass a newly reached cap.
+    for(const name of held)if(!targets.includes(name)){
+      pending+=read(name);write(name,0);
+    }
+    if(pending){distribute(pending,targets);pending=0;}
+    let changed=false;
     for(const name of targets){
       if(level>=V39_UNIT_LEVEL_CAP)break;
-      if(!canGrow(name))continue;
-      const need=name?resolveV39UnitExpNeed(levels[name]||0,resolveV39UnitRaceCategory({race:name})):growth.baseNeed;
-      const exp=name?growth.classExp[name]:growth.baseExp;
-      if(exp+1e-9<need)continue;
       const target=name||base;
-      levels[target]=(levels[target]||0)+1;level++;changed=true;
-      if(name)growth.classExp[name]=Math.max(0,exp-need);
-      else {growth.baseExp=Math.max(0,exp-need);growth.baseLevel++;growth.baseNeed=resolveV39UnitExpNeed(growth.baseLevel,resolveV39UnitRaceCategory(unit));}
+      const need=name?resolveV39UnitExpNeed(levels[target],resolveV39UnitRaceCategory({race:target})):growth.baseNeed;
+      const exp=read(name);
+      if(exp+1e-9<need)continue;
+      levels[target]++;level++;changed=true;
+      write(name,Math.max(0,exp-need));
+      if(!name){growth.baseLevel++;growth.baseNeed=resolveV39UnitExpNeed(growth.baseLevel,resolveV39UnitRaceCategory(unit));}
     }
+    if(!changed)break;
   }
   const prerequisiteClassLevels=Object.fromEntries(Object.entries(levels).filter(([name])=>name!==unit.race&&name!==unit.className));
   const next=applyV39DerivedCharacterData({...unit,level,fusionGrowth:growth,prerequisiteClassLevels});
