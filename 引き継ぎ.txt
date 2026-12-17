@@ -152,3 +152,6 @@ siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始HEAD d862
 
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始HEAD 8a56d9cdc349c66e608abad559e7a228b9b1ccec。出現敵364〜434行へ71体の画像参照（IDなし）追加、既存66ロック・105イエティX/Y補完。入力288セル一致、C数式50行継承、対象外データ・書式・入力規則差分0。自然出現条件・Lv配分維持。画像7枚の番号は既存画像登録記録参照、汎用悪魔11枠は名称未確定で除外。
 ユーザー承認：一般Tier1/2、Tier3強敵・希少、Tier3ボス化でTier4相当、固有Tier4維持、四神四凶Tier5独立枠。モンスター合成B32:C39を最低Lv40・Tier5に登録、16/16一致、素材・技・候補・入力規則維持。四神出現Lv50維持、四凶40→50方針確定、追加10Lvの具体配分は未確定で出現敵未変更。白沢・麒麟・応龍Tier4維持。正本はdocs/rules/world/敵AI・巣・生態系仕様.md、docs/rules/units/モンスター合体ルール.mdの同日節。次は四凶配分・固有技・Tier3ボス化・Tier5生成枠。JSON出力・コード変更・ゲーム動作検証なし、Codexローカル未確認。適用strategy-monster-design/strategy-balance-analysis/strategy-data-management/strategy-project-workflow/handoff-management。
+
+【2026-12-17 追記：四凶配分・混沌登録】
+ユーザー確定：候補合体レシピの素材と出現敵のクラス構成は独立。四凶全員ダイアビーストLv10、饕餮デヴァウラーLv10。混沌は原本出現敵306行E:H・Jにウルフ10／レイス5／ダイアビースト10／ミシカルビースト10／ディメンションマスター5／シャドウチェーン10、総合Lv50を登録。正式名称ディメンションマスターに統一。前提クラス自動追加なし、出現数0・ID・他行維持、5セル読戻し一致。残り3体は配分案未承認のため変更なし。JSON出力・実装・ゲーム動作確認なし。通常の合体・クラス取得ルールは変更しない。
