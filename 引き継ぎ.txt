@@ -168,3 +168,6 @@ siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始HEAD d862
 
 【2026-12-17 JST：ガチャ共通Lv配分の実装着手】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始HEAD 01e6fc00f04fea747b138be5c29a9e3b79a113b9。ユーザー再確認：Lv配分は確定済みで再設計不要。frontend/src/lib/v39-gacha-tier-allocation.mjs、scripts/check-v39-gacha-tier-allocation.mjs 追加。解決済みクラス構成を入力として等分・Lv0保持・重複排除・欠落Tier/矛盾拒否を実装。14ケースを関数本体で実行確認。Node専用テスト・ビルド・実機は未実施、抽選未接続。余りは呼出元の定義順で処理する技術方式、優先順位自体は未決。次は同時進行の合体結果共通構成（代表行・継承指定）を参照して構成取得を共用し、正常候補の生成→共通プール→券・表示・保存育成へ接続。未解決構成は個別保留、既決仕様を再承認待ちにしない。docs/tasks/CHATGPT_TASKS_GACHA_RULES.md・docs/ALL_TASKS_UNIFIED_GACHA.md 更新。原本・生成JSON・既存抽選未変更、Codexローカル未確認。適用 code-workflow/testing-debugging/handoff-management と既読Strategy専用スキル。
+
+【2026-12-17 追記：部分継承の排他】
+ユーザー確定：エヴォリューション系同士・属性アニマル系同士の重複禁止、属性アニマルを代替する対応エレメンタルも重複禁止（フレイムアニマルとフレイムエレメンタル等）。合体先基本構成と継承候補間で確認。正本はdocs/rules/units/モンスター合体ルール.mdの基本構成置換・部分継承節。巨大化系の自動継承＋任意1クラス継承は提案中、異属性エレメンタル・上位段階の代替範囲、専用レシピ例外、継承Lvの詳細は未確定。既存クラス・素材条件・原本・JSON・コード変更なし。
