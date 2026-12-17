@@ -5,7 +5,7 @@ import { applyV39DerivedCharacterData } from "../v39/unit/v39-character-derived-
 import { RACE_CLASS_NAME_MAP } from "../constants/unitCommon.js";
 import { resolveV39FacilityClassGrowth } from "./v39-facility-growth-rules.js";
 import fusionDefaults from '../../../config/v39-fusion-defaults.json';
-import {isV39AnimalArmy,isV39OrdinaryAnimal,V39_ANIMAL_ARMY_SETTINGS,resolveV39AnimalFusionClassCap} from './v39-animal-army-profile.js';
+import {isV39AnimalArmy,isV39OrdinaryAnimal,V39_ANIMAL_ARMY_SETTINGS} from './v39-animal-army-profile.js';
 
 export const V39_UNIT_LEVEL_CAP = 120;
 export const V39_UNIT_EXP_LEVEL_SPLIT = 15;
@@ -108,9 +108,8 @@ function fusionExpTargets(unit,growth){
   const base=[unit.race,RACE_CLASS_NAME_MAP[unit.race],unit.className,...names].find(name=>names.includes(name));
   if(!base)return {base:null,held:[],targets:[]};
   const held=['',...names.filter(name=>name!==base)];
-  const cap=name=>['動物','蟲','動物/蟲'].includes(classByName.get(name)?.種類)
-    ?resolveV39AnimalFusionClassCap(name):V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
-  const eligible=held.filter(name=>Number(levels[name||base])<cap(name||base));
+  // Fusion EXP growth uses the normal class cap for every owned class, including animals/insects.
+  const eligible=held.filter(name=>Number(levels[name||base])<V39_CLASS_PROGRESSION_BALANCE.classLevelLimit);
   // Only if every growable owned class is at its cap, keep growing the base.
   return {base,held,targets:eligible.length?eligible:['']};
 }
