@@ -1,0 +1,144 @@
+name: Game data update
+
+on:
+  push:
+    branches:
+      - ui/mobile-responsive-port-20260912
+    paths:
+      - config/game-data-update-request.json
+
+permissions:
+  contents: write
+
+concurrency:
+  group: game-data-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'siev0000/fantasy_Strategy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            config
+            data/source/export/json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Google authentication client
+        run: python -m pip install 'google-auth>=2.40,<3' 'requests>=2.32,<3'
+      - name: Export current workbook (read only)
+        env:
+          GOOGLE_CREDENTIALS: ${{ secrets.GAME_DATA_GOOGLE_CREDENTIALS }}
+          GAME_DATA_SHEET_ID: ${{ vars.GAME_DATA_SHEET_ID }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, zipfile
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import AuthorizedSession
+          secret = os.environ.get('GOOGLE_CREDENTIALS')
+          sheet_id = os.environ.get('GAME_DATA_SHEET_ID')
+          if not secret or not sheet_id:
+              raise SystemExit('Configure GAME_DATA_GOOGLE_CREDENTIALS secret and GAME_DATA_SHEET_ID variable first.')
+          if not all(c.isalnum() or c in '-_' for c in sheet_id):
+              raise SystemExit('Invalid spreadsheet ID.')
+          mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          try:
+              credentials = service_account.Credentials.from_service_account_info(json.loads(secret), scopes=['https://www.googleapis.com/auth/drive.readonly'])
+              session = AuthorizedSession(credentials)
+              response = session.get(f'https://www.googleapis.com/drive/v3/files/{sheet_id}/export', params={'mimeType': mime}, timeout=120)
+              response.raise_for_status()
+              workbook = pathlib.Path(os.environ['RUNNER_TEMP']) / 'game_data.xlsx'
+              workbook.write_bytes(response.content)
+              with zipfile.ZipFile(workbook) as z:
+                  if 'xl/workbook.xml' not in z.namelist():
+                      raise ValueError('Invalid workbook')
+          except Exception as exc:
+              raise SystemExit(f'Workbook export failed ({type(exc).__name__}); check Drive API, sharing and credentials.') from None
+          print('XLSX export verified.')
+          PY
+      - name: Convert and validate requested sheets
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib, shutil, subprocess, sys
+          from collections import Counter
+          root = pathlib.Path('data/source/export/json')
+          request = json.loads(pathlib.Path('config/game-data-update-request.json').read_text(encoding='utf-8'))
+          allowed = {'CS': ('スキル一覧.json', 'ゴーレム追加スキル.json'), 'モンスター合成': ('モンスター合成.json',), '召喚モンスターリスト': ('召喚モンスターリスト.json',)}
+          sheets = request.get('sheets')
+          mode = request.get('mode')
+          if not isinstance(sheets, list) or not sheets or any(not isinstance(s, str) or s not in allowed for s in sheets) or len(set(sheets)) != len(sheets):
+              raise SystemExit('Invalid or unsupported sheet list.')
+          if mode not in ('preview', 'publish'):
+              raise SystemExit('Mode must be preview or publish.')
+          stage = pathlib.Path(os.environ['RUNNER_TEMP']) / 'game-data-stage'
+          preview, publish = stage / 'preview', stage / 'publish'
+          preview.mkdir(parents=True); publish.mkdir()
+          workbook = pathlib.Path(os.environ['RUNNER_TEMP']) / 'game_data.xlsx'
+          def run(*args):
+              # Converter output can contain unpublished source details. Do not print it in public CI logs.
+              result = subprocess.run([sys.executable, *map(str, args)], capture_output=True)
+              if result.returncode:
+                  raise SystemExit(f'Converter failed: {args[0]} (exit {result.returncode}). Inspect the converter locally.')
+          if 'CS' in sheets:
+              for folder, flag in ((preview, '--design-preview'), (publish, '--publish-design')):
+                  run('scripts/cs_skill_json_converter.py', workbook, '-o', folder / 'スキル一覧.json', flag, '--partial')
+                  golem = folder / 'ゴーレム追加スキル.json'
+                  if not golem.exists(): golem.write_bytes(b'[]\n')
+              for name in allowed['CS']:
+                  if (preview / name).read_bytes() != (publish / name).read_bytes():
+                      raise SystemExit(f'CS preview/publish mismatch: {name}')
+          normal = [s for s in sheets if s != 'CS']
+          if normal:
+              args = ['scripts/game_data_converter.py', '--input', workbook, '--partial', '--reference-dir', root, '--output-dir', publish]
+              for sheet in normal: args += ['--sheet', sheet]
+              run(*args, *(['--skill-catalog', preview / 'スキル一覧.json'] if 'CS' in sheets else []), '--dry-run', '--report', stage / 'normal-preview.json')
+              run(*args, *(['--skill-catalog', publish / 'スキル一覧.json'] if 'CS' in sheets else []), '--report', stage / 'normal-publish.json')
+              a, b = (json.loads((stage / f'normal-{x}.json').read_text(encoding='utf-8-sig')) for x in ('preview', 'publish'))
+              if a['summary'] != b['summary'] or a['sheets'] != b['sheets'] or b['summary']['errors']:
+                  raise SystemExit('Normal conversion preview/publish mismatch or error.')
+              print('Normal conversion totals:', json.dumps(b['summary'], ensure_ascii=False))
+          expected = sorted(name for sheet in sheets for name in allowed[sheet])
+          if sorted(p.name for p in publish.glob('*.json') if not p.name.endswith('.report.json')) != expected:
+              raise SystemExit('Unexpected output file set.')
+          digest = hashlib.sha256()
+          for name in expected:
+              old, new = (root / name).read_bytes(), (publish / name).read_bytes()
+              old_data, new_data = (json.loads(x) for x in (old, new))
+              if not isinstance(old_data, list) or not isinstance(new_data, list) or (not new_data and name != 'ゴーレム追加スキル.json'):
+                  raise SystemExit(f'Invalid output: {name}')
+              old_rows = Counter(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in old_data)
+              new_rows = Counter(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in new_data)
+              print(f'{name}: {len(old_data)} -> {len(new_data)}; removed/changed old rows {sum((old_rows-new_rows).values())}; added/changed new rows {sum((new_rows-old_rows).values())}')
+              digest.update(name.encode() + b'\0' + hashlib.sha256(old).digest() + hashlib.sha256(new).digest())
+          value = digest.hexdigest()
+          print(f'REVIEW_DIGEST={value}')
+          if mode == 'preview':
+              print('Preview only. No runtime file or branch changed.')
+              raise SystemExit(0)
+          if request.get('review_digest') != value:
+              raise SystemExit('Preview digest differs; request a fresh preview. Nothing published.')
+          branch = os.environ['GITHUB_REF_NAME']
+          remote = subprocess.check_output(['git', 'ls-remote', 'origin', f'refs/heads/{branch}'], text=True).split()[0]
+          if remote != os.environ['GITHUB_SHA']:
+              raise SystemExit('Branch advanced; request a fresh preview. Nothing published.')
+          paths = []
+          for name in expected:
+              target = root / name
+              shutil.copyfile(publish / name, target)
+              paths.append(str(target))
+          subprocess.run(['git', 'add', '--', *paths], check=True)
+          if subprocess.run(['git', 'diff', '--cached', '--quiet']).returncode == 0:
+              print('Already up to date.'); raise SystemExit(0)
+          subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'], check=True)
+          subprocess.run(['git', 'config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com'], check=True)
+          subprocess.run(['git', 'commit', '-m', 'data: refresh reviewed game data'], check=True)
+          subprocess.run(['git', 'push', 'origin', f'HEAD:refs/heads/{branch}'], check=True)
+          print('Published reviewed JSON to target branch. Pages deployment is separate.')
+          PY
