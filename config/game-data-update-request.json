@@ -1,11 +1,7 @@
 {
   "mode": "preview",
   "sheets": [
-    "クラス",
-    "出現敵",
-    "モンスター合成",
-    "召喚モンスターリスト",
-    "モンスター基本構成"
+    "モンスター共通データ"
   ],
-  "request_id": "20261217-fusion-base-composition-preview-710ea0a"
+  "request_id": "20261217-monster-common-data-preview-116eb62"
 }
