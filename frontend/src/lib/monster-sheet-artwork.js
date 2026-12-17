@@ -125,7 +125,7 @@ const golemArtworkSlots=new Map([
 ]);
 
 const devilSummonSlots=new Map([
-  ['レムレ',1],['レムレー',1],['インプ',2],['スパインド・デヴィル',3],['ヘルハウンド',4],
+  ['レムレ',1],['レムレー',1],['インプ',2],['スパインド・デヴィル',3],
   ['ナイトメア',5],['ビアデッド・デヴィル',6],['バーブド・デヴィル',7],['ボーン・デヴィル',8],
   ['エリニュス',9],['アイス・デヴィル',10],['コントラクト・デヴィル',11],['ヘレシー・デヴィル',12]
 ]);
@@ -219,6 +219,7 @@ function resolveReferenceFromEnemy(enemy) {
       return (!fromSpawn&&resolveDirectMonsterReference(enemy,false))||dedicated;
     }
   }
+  if(summonName==='ヘルハウンド')return resolveBeastArtworkReference({name:summonName});
   const devilSlot=devilSummonSlots.get(summonName);
   if(devilSlot)return {fileName:'デヴィル_召喚集.webp',slotNumber:devilSlot};
   const angelSlot=angelSummonSlots.get(summonName);
