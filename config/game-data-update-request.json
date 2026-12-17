@@ -1,8 +1,7 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
-    "クラス"
+    "出現敵"
   ],
-  "request_id": "20261217-ghost-class-publish",
-  "review_digest": "7d4b526a8899176b96c5ef4270e1c53b28476f3be3a16c3b6340ddbdc2ec69d1"
+  "request_id": "20261217-fusion-artwork-enemy-preview"
 }
