@@ -1,10 +1,7 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
-    "CS",
-    "モンスター合成",
-    "召喚モンスターリスト"
+    "クラス"
   ],
-  "request_id": "20261217-initial-publish",
-  "review_digest": "27bdb5900ca1fd21fa9951766c484efb1461dd2a61c245472b746bf687012af6"
+  "request_id": "20261217-ghost-class-preview"
 }
