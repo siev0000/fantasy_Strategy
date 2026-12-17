@@ -68,6 +68,7 @@ function findSheet(fileNameValue) {
 }
 
 const monsterSheetReferenceByName = new Map();
+const namedMonsterArtworkReferences = new Map();
 const monsterSheetReferenceByRace = new Map();
 const canonicalRaceReferences = new Set();
 const monsterSheetReferenceByDefinitionId = new Map();
@@ -100,6 +101,7 @@ for (const row of monsterArtworkRows) {
   }
 
   if (!name) continue;
+  if(!definitionId&&!namedMonsterArtworkReferences.has(name))namedMonsterArtworkReferences.set(name,reference);
   const existing = monsterSheetReferenceByName.get(name);
   if (!existing) {
     monsterSheetReferenceByName.set(name, reference);
@@ -141,8 +143,51 @@ export function isV39SpawnArtworkSource(enemy) {
   return getDefinitionIds(enemy).some(id=>id.startsWith("出現敵:")||monsterSheetReferenceByDefinitionId.has(id));
 }
 
+// A stored explicit frame is respected if its image still exists.
+function resolveDirectMonsterReference(enemy,fromSpawn) {
+  const directFileName = text(
+    fromSpawn ? enemy?.画像ファイル : enemy?.画像ファイル ?? enemy?.imageFile ?? enemy?.sheetFile
+  );
+  const legacySheetNumber = integer(
+    enemy?.画像シート
+    ?? enemy?.imageSheet
+    ?? enemy?.sheetNumber
+  );
+  const directSlotNumber = integer(
+    enemy?.画像番号
+    ?? enemy?.imageIndex
+    ?? enemy?.slotNumber
+  );
+
+  if (directSlotNumber !== null) {
+    const sizeByLevel = enemy?.画像サイズ連動 === true || enemy?.sizeArtworkByLevel === true;
+    if (directFileName) {
+      const reference={fileName:directFileName,slotNumber:directSlotNumber,sizeByLevel};
+      if(hasV39MonsterSheetFrame(reference))return reference;
+    }
+    if (!fromSpawn && legacySheetNumber !== null) {
+      const reference={fileName:legacySheetFileName(legacySheetNumber),slotNumber:directSlotNumber,sizeByLevel};
+      if(hasV39MonsterSheetFrame(reference))return reference;
+    }
+  }
+
+  return null;
+}
+
 function resolveReferenceFromEnemy(enemy) {
   const summonName=text(enemy?.summon?.catalogName||enemy?.fusionGrowth?.gachaCatalogName||(enemy?.id==='summon-preview'?enemy?.name:''));
+  // Catalog/result identity is independent of the unit's editable display name.
+  // A real undead conversion or an explicit appearance change keeps its existing route.
+  if(!enemy?.undeadOrigin&&!enemy?.fusionGrowth?.gachaAppearance){
+    const identities=[enemy?.fusionGrowth?.recipeName,enemy?.strongFusionResultName,summonName,
+      enemy?.種族名,enemy?.speciesName,enemy?.enemyName].map(text).filter(Boolean);
+    const dedicated=identities.map(name=>namedMonsterArtworkReferences.get(name))
+      .find(reference=>reference&&hasV39MonsterSheetFrame(reference));
+    if(dedicated){
+      const fromSpawn=isV39SpawnArtworkSource(enemy);
+      return (!fromSpawn&&resolveDirectMonsterReference(enemy,false))||dedicated;
+    }
+  }
   const devilSlot=devilSummonSlots.get(summonName);
   if(devilSlot)return {fileName:'デヴィル_召喚集.webp',slotNumber:devilSlot};
   const angelSlot=angelSummonSlots.get(summonName);
@@ -183,27 +228,8 @@ function resolveReferenceFromEnemy(enemy) {
   if(fusionName==='ワイバーン')return {fileName:'ワイバーン_ユニット集.webp',slotNumber:1};
   const beastReference=resolveBeastArtworkReference(enemy);
   if(beastReference)return beastReference;
-  const directFileName = text(
-    fromSpawn ? enemy?.画像ファイル : enemy?.画像ファイル ?? enemy?.imageFile ?? enemy?.sheetFile
-  );
-  const legacySheetNumber = integer(
-    enemy?.画像シート
-    ?? enemy?.imageSheet
-    ?? enemy?.sheetNumber
-  );
-  const directSlotNumber = integer(
-    enemy?.画像番号
-    ?? enemy?.imageIndex
-    ?? enemy?.slotNumber
-  );
-
-  if (directSlotNumber !== null) {
-    const sizeByLevel = enemy?.画像サイズ連動 === true || enemy?.sizeArtworkByLevel === true;
-    if (directFileName) return { fileName:directFileName, slotNumber:directSlotNumber, sizeByLevel };
-    if (!fromSpawn && legacySheetNumber !== null) {
-      return { fileName:legacySheetFileName(legacySheetNumber), slotNumber:directSlotNumber, sizeByLevel };
-    }
-  }
+  const directReference=resolveDirectMonsterReference(enemy,fromSpawn);
+  if(directReference)return directReference;
 
   if(!fusionName&&[
     baseRace,text(enemy?.className??enemy?.クラス),...resultNames
@@ -223,7 +249,7 @@ function resolveReferenceFromEnemy(enemy) {
   for(const name of resultNames){
     if(name===baseRace)continue;
     const reference=monsterSheetReferenceByName.get(name);
-    if(reference)return reference;
+    if(reference&&hasV39MonsterSheetFrame(reference))return reference;
   }
 
   const animalReference = resolveAnimalArtworkReference(enemy);
@@ -231,7 +257,7 @@ function resolveReferenceFromEnemy(enemy) {
 
   for (const definitionId of definitionIds) {
     const reference = monsterSheetReferenceByDefinitionId.get(definitionId);
-    if (reference) return reference;
+    if (reference&&hasV39MonsterSheetFrame(reference)) return reference;
   }
 
   const names = [
@@ -247,17 +273,17 @@ function resolveReferenceFromEnemy(enemy) {
 
   for (const name of names) {
     const reference = monsterSheetReferenceByName.get(name);
-    if (reference) return reference;
+    if (reference&&hasV39MonsterSheetFrame(reference)) return reference;
   }
 
   for (const definitionId of definitionIds) {
     const parts = definitionId.split(":");
     const name = parts[0] === "出現敵" ? text(parts[2]) : "";
     const reference = name ? monsterSheetReferenceByName.get(name) : null;
-    if (reference) return reference;
+    if (reference&&hasV39MonsterSheetFrame(reference)) return reference;
   }
   const raceReference = monsterSheetReferenceByRace.get(baseRace);
-  if (raceReference) return raceReference;
+  if (raceReference&&hasV39MonsterSheetFrame(raceReference)) return raceReference;
   if (golemSlot && fusionName) {
     return { fileName:'ゴーレム_ユニット集.webp', slotNumber:golemSlot };
   }

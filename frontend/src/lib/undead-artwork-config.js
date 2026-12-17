@@ -24,13 +24,10 @@ export const アンデッド画像対応 = Object.freeze({
   蒼炎のデュラハン:undeadSlot(12),
   青炎デュラハン:undeadSlot(12)
 });
-// 召喚カタログのうち専用枠を持たない上位2種は、系統の既存画像を暫定流用する。
-const summonOnlyFallbackSlots=Object.freeze({ガスト:3,ドゥームゾンビ:5});
 function resolveSummonUndeadArtwork(unit){
   const name=String(unit.summon?.catalogName||unit.fusionGrowth?.gachaCatalogName||
     (unit.id==='summon-preview'?unit.name:'')||'').trim();
   if(Object.hasOwn(アンデッド画像対応,name))return {...アンデッド画像対応[name],sizeByLevel:false};
-  if(Object.hasOwn(summonOnlyFallbackSlots,name))return {...undeadSlot(summonOnlyFallbackSlots[name]),sizeByLevel:false};
   return null;
 }
 
@@ -42,7 +39,7 @@ const 種族別アンデッド画像 = {
 };
 
 export function resolveUndeadArtworkReference(unit={}) {
-  const summon=resolveSummonUndeadArtwork(unit);
+  const summon=unit.undeadOrigin?null:resolveSummonUndeadArtwork(unit);
   if(summon)return summon;
   const insect=resolveInsectSpecies(unit);
   const names=[...getArtworkClassNames(unit),unit.race,unit.raceName,unit.種族名,unit.種族];
