@@ -1176,7 +1176,14 @@ export function openV39GachaScreen({testMode=false}={}) {
     });
   });
   screen.querySelector("[data-v39-gacha-list]").addEventListener("click",()=>{
-    if(units.length)window.openV39CharacterModal?.({roster:units,party:exploration.parties[exploration.activeParty]});
+    if(units.length)window.openV39CharacterModal?.({roster:units,party:exploration.parties[exploration.activeParty],
+      equip:exploration.expedition||battle||pendingReward?undefined:(unitId,onUpdated)=>{
+        if(exploration.expedition||battle||pendingReward)return;
+        openV39GachaExplorationDialog(screen,{initialTab:"loot",initialAccessoryUnitId:unitId,testMode,progress:exploration,units,
+          save:()=>{save();setRevealControls(false);},
+          onClosed:next=>onUpdated?.(next)});
+      }
+    });
   });
   setup.querySelector("[data-v39-gacha-back]").addEventListener("click",()=>{
     if(reveal||readingFile)return;

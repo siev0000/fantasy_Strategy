@@ -472,3 +472,28 @@
 .v39-expedition-shrines button>:is(strong,small,span){grid-column:2}
 .v39-expedition-split .v39-expedition-pane>.v39-unit-tile { width:100%;grid-template-columns:56px minmax(0,1fr);align-items:center; }
 .v39-expedition-pane>.v39-unit-tile .v39-card-portrait{grid-row:1/4;width:52px}
+
+/* Both accessory entry points share the fixed target/slots and independent panes. */
+.v39-gacha-expedition[data-accessory="true"] .v39-gacha-expedition-body{overflow:hidden;padding:4px}
+.v39-accessory-change{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;min-height:0;min-width:0;gap:4px}
+.v39-accessory-fixed{display:grid;gap:4px;min-width:0}
+.v39-accessory-target{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 5px;background:var(--exp-pane);border-radius:5px}
+.v39-accessory-target>.v39-unit-tile{width:100%}
+.v39-accessory-target>.v39-equipment-display-row{flex:1;min-width:0}
+.v39-accessory-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.v39-gacha-expedition .v39-accessory-slots>button{min-width:0;padding:3px 5px;display:grid;gap:2px;text-align:start}
+.v39-accessory-slots .v39-equipment-display-row{min-width:0;overflow-wrap:anywhere}
+.v39-accessory-panes{min-height:0;height:100%;gap:4px}
+.v39-accessory-panes>.v39-expedition-pane,.v39-accessory-panes>.v39-change-comparison{padding:4px;min-height:0;overflow:auto}
+.v39-accessory-toolbar{position:sticky;top:0;z-index:2;background:var(--exp-pane);display:grid;gap:4px;padding-bottom:3px}
+.v39-accessory-panes .v39-unit-icon-grid{align-content:start}
+.v39-accessory-panes .v39-loot-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,76px),1fr));gap:4px}
+.v39-gacha-expedition .v39-accessory-panes .v39-loot-grid .v39-equip-tile{min-height:70px;padding:3px;gap:2px}
+.v39-accessory-panes .v39-loot-grid .v39-equip-icon{width:40px;height:40px}
+.v39-accessory-panes .v39-loot-grid .v39-equip-tile-name{font-size:var(--font-compact,12px)}
+.v39-accessory-panes .v39-expedition-pills>button{flex:1;min-width:0;padding:3px;font-size:var(--font-compact,12px)}
+.v39-gacha-expedition[data-accessory="true"] .v39-change-footer-buttons{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:4px}
+.v39-gacha-expedition[data-accessory="true"] .v39-change-footer-buttons button{min-width:0;padding:3px;font-size:var(--font-body,14px)}
+@media (max-width:779.98px),(orientation:portrait){
+  .v39-accessory-panes{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+}
