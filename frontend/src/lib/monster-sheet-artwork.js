@@ -1,7 +1,7 @@
 import { text, pathFileName, pathStem, lookupKey } from "./artwork-path.js";
 import {withArtworkFlip, withMonsterArtworkFlip} from "./artwork-flip.js";
 import { enemySpawnData, getGameDataRows } from "./game-data-registry.js";
-import { resolveAnimalArtworkReference, getArtworkClassNames } from "./animal-artwork-config.js";
+import { resolveAnimalArtworkReference, resolveV39AnimalMutationArtworkReference, getArtworkClassNames } from "./animal-artwork-config.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
 import {migrateRetiredMonsterArtwork} from './retired-monster-artwork.js';
 import {resolveYokaiArtworkReference} from './yokai-artwork-config.js';
@@ -174,7 +174,38 @@ function resolveDirectMonsterReference(enemy,fromSpawn) {
   return null;
 }
 
+// Named fusion results may have a material race different from their visible body.
+// Only an explicit new inheritance record permits changing a distinct result's
+// dedicated sprite. Resolve variants against the result identity, never the material.
+function resolveRecipeMutationReference(enemy){
+  const growth=enemy?.fusionGrowth;
+  const result=text(growth?.recipeName);
+  const race=text(enemy?.race||enemy?.種族||enemy?.raceName);
+  if(!result||enemy?.undeadOrigin||growth?.gachaAppearance)return null;
+  const inherited=Array.isArray(growth.inheritedClassNames)?growth.inheritedClassNames:null;
+  if(result!==race&&!inherited)return null;
+  const levels=growth.levelsByClass;
+  const held=levels?Object.keys(levels).filter(name=>Number(levels[name])>0):getArtworkClassNames(enemy);
+  const classes=inherited?held.filter(name=>inherited.includes(name)):held;
+  const variant=resolveV39AnimalMutationArtworkReference({
+    race:result,prerequisiteClassLevels:Object.fromEntries(classes.map(name=>[name,1]))
+  },hasV39MonsterSheetFrame);
+  if(variant)return variant;
+  if(result===race||!inherited)return null;
+  // Inherited mutations without compatible result art must not substitute a material
+  // animal's sprite or a generic undead image for a dedicated named result.
+  return [namedMonsterArtworkReferences.get(result),monsterSheetReferenceByName.get(result),
+    resolveBeastArtworkReference({name:result}),resolveYokaiArtworkReference({name:result}),
+    resolveAnimalArtworkReference({race:result},hasV39MonsterSheetFrame)]
+    .find(ref=>ref&&hasV39MonsterSheetFrame(ref))||null;
+}
+
 function resolveReferenceFromEnemy(enemy) {
+  const recipeMutation=resolveRecipeMutationReference(enemy);
+  if(recipeMutation){
+    const fromSpawn=isV39SpawnArtworkSource(enemy);
+    return (!fromSpawn&&resolveDirectMonsterReference(enemy,false))||recipeMutation;
+  }
   const summonName=text(enemy?.summon?.catalogName||enemy?.fusionGrowth?.gachaCatalogName||(enemy?.id==='summon-preview'?enemy?.name:''));
   // Catalog/result identity is independent of the unit's editable display name.
   // A real undead conversion or an explicit appearance change keeps its existing route.
@@ -210,7 +241,7 @@ function resolveReferenceFromEnemy(enemy) {
       const ref=monsterSheetReferenceByName.get(name);
       return ref?.race===baseRace&&ref?.className==='ゴースト';
     }));
-  if(undead&&!namedGhostBeast&&!namedYokaiFusion)return undead;
+  if(undead&&!namedGhostBeast&&!namedYokaiFusion&&hasV39MonsterSheetFrame(undead))return undead;
   const definitionIds = getDefinitionIds(enemy);
   const fromSpawn = definitionIds.some(id=>id.startsWith("出現敵:")||monsterSheetReferenceByDefinitionId.has(id));
   for (const definitionId of definitionIds) {
@@ -222,7 +253,7 @@ function resolveReferenceFromEnemy(enemy) {
     }
   }
   if(enemy?.fusionGrowth?.gachaAppearance){
-    const gachaAppearance=resolveAnimalArtworkReference(enemy);
+    const gachaAppearance=resolveAnimalArtworkReference(enemy,hasV39MonsterSheetFrame);
     if(gachaAppearance)return gachaAppearance;
   }
   if(fusionName==='ワイバーン')return {fileName:'ワイバーン_ユニット集.webp',slotNumber:1};
@@ -252,7 +283,7 @@ function resolveReferenceFromEnemy(enemy) {
     if(reference&&hasV39MonsterSheetFrame(reference))return reference;
   }
 
-  const animalReference = resolveAnimalArtworkReference(enemy);
+  const animalReference = resolveAnimalArtworkReference(enemy,hasV39MonsterSheetFrame);
   if (animalReference) return animalReference;
 
   for (const definitionId of definitionIds) {

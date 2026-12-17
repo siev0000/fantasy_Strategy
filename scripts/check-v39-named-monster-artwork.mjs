@@ -49,4 +49,22 @@ for(const [unit,expected] of regression)check(unit,expected);
 for(const row of data['出現敵'].filter(r=>r.画像ファイル==='魔獣_ユニット集5.webp'))check(row,row.画像ファイル+':'+row.画像番号);
 for(const row of data['出現敵'].filter(r=>r.種族名==='ウルフ'&&['魔獣_ユニット集1.webp','狼・馬_ユニット集.webp'].includes(r.画像ファイル)))check({...row,画像ファイル:'魔獣_ユニット集1.webp',画像番号:3},'狼・馬_ユニット集.webp:1');
 check({name:'ガスト',race:'ゾンビ',summon:{catalogName:'ガスト'},imageFile:'狼・馬_ユニット集.webp',imageIndex:9},'狼・馬_ユニット集.webp:9');
+// Mutation priority, real frame fallback and result identity protection.
+const variant=deps.resolveV39AnimalMutationArtworkReference;
+const variantFrame=(u,exists)=>{const f=variant(u,exists);return f&&f.fileName+':'+f.slotNumber;};
+function checkVariant(unit,expected,exists){assert.equal(variantFrame(unit,exists),expected,JSON.stringify(unit));checks++;}
+const ant={race:'アリ',prerequisiteClassLevels:{'エヴォリューション・ファング':3,ゾンビ:2,フレイムアニマル:2}};
+checkVariant(ant,'アント・ビー_ユニット集.webp:6');
+checkVariant(ant,'アント・ビー_ユニット集.webp:2',ref=>ref.slotNumber!==6);
+checkVariant({...ant,prerequisiteClassLevels:{'エヴォリューション・ファング':3,ゾンビ:0}},'アント・ビー_ユニット集.webp:2');
+checkVariant({race:'タイガー',className:'スパークアニマル',prerequisiteClassLevels:{ゾンビ:2}},'クロコダイル・タイガー_ユニット集.webp:12');
+checkVariant({race:'タイガー',className:'スパークアニマル',prerequisiteClassLevels:{ゾンビ:2}},'クロコダイル・タイガー_ユニット集.webp:8',ref=>ref.slotNumber!==12);
+checkVariant({race:'タイガー',className:'フレイムアニマル'},null);
+checkVariant({race:'マンティコア',className:'ゾンビ'},null);
+checkVariant({race:'アリ',className:'スケルトン'},null);
+checkVariant(ant,null,()=>false);
+check({name:'改名',race:'アリ',fusionGrowth:{recipeName:'アリ',levelsByClass:ant.prerequisiteClassLevels}},'アント・ビー_ユニット集.webp:6');
+check({name:'改名',race:'ビートル',fusionGrowth:{recipeName:'アンケグ',levelsByClass:{ゾンビ:2},inheritedClassNames:['ゾンビ']}},'アンケグ・スコーピオン_ユニット集.webp:6');
+check({name:'改名',race:'タイガー',fusionGrowth:{recipeName:'マンティコア',levelsByClass:{タイガー:10,ゾンビ:2},inheritedClassNames:['ゾンビ']}},'魔獣_ユニット集.webp:1');
+check({name:'改名',race:'ビートル',fusionGrowth:{recipeName:'アンケグ',levelsByClass:{ゾンビ:0},inheritedClassNames:['ゾンビ']}},'アンケグ・スコーピオン_ユニット集.webp:1');
 console.log(checks+' named monster artwork and fallback checks passed');

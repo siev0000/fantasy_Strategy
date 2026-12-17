@@ -73,10 +73,40 @@ export function getArtworkUndeadClass(unit={}) {
     .find(name=>['ゾンビ','スケルトン','ヴァンパイア'].includes(name)) || '';
 }
 
-export function resolveAnimalArtworkReference(enemy = {}) {
+// Select an actual same-species mutation frame. A normal sprite is not a mutation.
+// The frame validator is supplied by the sheet resolver (no circular dependency).
+export function resolveV39AnimalMutationArtworkReference(enemy={},hasFrame=()=>true){
+  const classes=getArtworkClassNames(enemy);
+  const undead=getArtworkUndeadClass(enemy);
+  const race=String(enemy.race||enemy.種族||enemy.raceName||'').trim();
+  if(resolveInsectSpecies({race})){
+    const base=resolveInsectArtwork({race});
+    const candidates=[
+      undead&&resolveInsectArtwork({race},undead),
+      ...classes.map(name=>resolveInsectArtwork({race},'', [name]))
+    ];
+    return candidates.find(ref=>ref&&base&&(ref.fileName!==base.fileName||ref.slotNumber!==base.slotNumber)&&hasFrame(ref))||null;
+  }
+  if(!対象別画像.has(`通常${race}`))return null;
+  for(const attribute of [undead,...classes.map(name=>動物属性クラス対応[name])].filter(Boolean)){
+    const row=対象別画像.get(`${attribute}${race}`);
+    if(!row)continue;
+    const ref={fileName:row.ファイル,slotNumber:row.番号,sizeByLevel:false};
+    if(hasFrame(ref))return ref;
+  }
+  return null;
+}
+
+export function resolveAnimalArtworkReference(enemy = {}, hasFrame=()=>true) {
   const undeadClass=getArtworkUndeadClass(enemy);
   const classes = getArtworkClassNames(enemy);
-  if(resolveInsectSpecies(enemy))return resolveInsectArtwork(enemy,undeadClass,[enemy.fusionAppearanceClass,...classes]);
+  if(resolveInsectSpecies(enemy)){
+    if(undeadClass==='スケルトン')return null;
+    const race=resolveInsectSpecies(enemy);
+    const mutation=resolveV39AnimalMutationArtworkReference({...enemy,race},hasFrame);
+    const base=resolveInsectArtwork({race});
+    return mutation||(base&&hasFrame(base)?base:null);
+  }
   const names = [enemy.race, enemy.種族, enemy.raceName, enemy.speciesName, enemy.種族名, enemy.name]
     .map(value => String(value || "").trim());
   const species = names.find(name => 対象別画像.has(`通常${name}`));
@@ -84,11 +114,12 @@ export function resolveAnimalArtworkReference(enemy = {}) {
   if (species === "ホース" && !undeadClass) {
     const target = classes.map(name => 属性ホース名称[name]).find(Boolean);
     const horse = 対象別画像.get(target);
-    if (horse) return { fileName:horse.ファイル, slotNumber:horse.番号, sizeByLevel:false };
+    if (horse) { const ref={fileName:horse.ファイル,slotNumber:horse.番号,sizeByLevel:false}; if(hasFrame(ref))return ref; }
   }
-  const attribute = undeadClass || classes.map(name => 動物属性クラス対応[name]
-    || (name === "スケルトン" || name === "ゾンビ" ? name : "")).find(Boolean);
+  const mutation=resolveV39AnimalMutationArtworkReference({...enemy,race:species},hasFrame);
+  if(mutation)return mutation;
   // 属性画像がない組み合わせを、別の動物や別属性の画像で代用しない。
-  const row = 対象別画像.get(`${attribute || "通常"}${species}`) || 対象別画像.get(`通常${species}`);
-  return { fileName:row.ファイル, slotNumber:row.番号, sizeByLevel:false };
+  const row=対象別画像.get(`通常${species}`);
+  const base={fileName:row.ファイル,slotNumber:row.番号,sizeByLevel:false};
+  return hasFrame(base)?base:null;
 }
