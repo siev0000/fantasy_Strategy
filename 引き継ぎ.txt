@@ -161,3 +161,7 @@ siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始HEAD d862
 
 【2026-12-17 JST：ガチャ共通仕様の横断適用】
 開始HEAD c83fc3f97b614c4b5cc709d369410a14888fe322、対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。ユーザー指示：既決仕様を適用するだけの系統別提案・再承認は不要。実際に問題となる箇所のみ確認し進める。不死者・精霊・天使・悪魔・亜人等も既決共通ルールで自動候補生成。原本クラスA:G/CA・合成A:Iを照合、精霊13属性のTier1〜4条件クラス経路あり。天使の条件クラス空欄、バンシー等の欠落Tier、ペガサス等の結果Tier/構成不一致、未完成の上位不死者等は個別参照検証対象。既存種族箱分類・動物蟲/粘体の例外は維持。詳細・未決は docs/tasks/CHATGPT_TASKS_GACHA_RULES.md、正本 docs/GAME_SPEC_START_GACHA.md、実装タスク docs/ALL_TASKS_UNIFIED_GACHA.md。共通処理と検証・保留理由出力を先行し、正常候補を個別承認待ちにしない。原本・生成JSON・コード未変更、実装/テスト未実施。strategy-project-workflow / strategy-monster-design / strategy-data-management / strategy-balance-analysis / handoff-management 本文参照。Codexローカル未確認。
+
+【2026-12-17 JST：合体結果の基本構成置換・部分継承】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、記録開始HEAD 6e19e1a408f5f5cb77fa57b0d23376993b12f10c。ユーザー承認：新しいモンスターを生成するレシピ合成は出現敵の結果名に対応する基本クラス構成を正本として置換し、一部の素材クラス等のみ継承する。素材条件と結果構成は独立。経験値合成・属性/身体変異は区別し既存ルール維持。出現敵の基準Lvをそのまま付与せず既存の合成総合Lvを維持。原本例：ティラノサウロス出現敵267行（ティラノサウロス5〜10＋リザード10）、合成59行（リザード＋タイガー、候補）、キメラ53/193行同名、混沌306行Lv50。合体例Lv12ならリザード10＋ティラノサウロス2、素材タイガーは無条件継承しない。
+正本 docs/rules/units/モンスター合体ルール.md の2026-12-17節、引き渡し docs/tasks/CHATGPT_TASKS_GACHA_RULES.md。次は代表行識別・継承対象/記法・Lv不足余剰/配分/EXP/技能の具体案、全合成結果照合、原本列追加の承認、共通実装・検証。原本/JSON/コード未変更、候補維持、Codexローカル未確認。既読strategy-monster-design/strategy-data-management/strategy-project-workflow/strategy-class-status/handoff-management継続。
