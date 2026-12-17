@@ -10,6 +10,8 @@ import {resolveV39ActiveTransformationArtwork} from '../../lib/v39-transformatio
 import {resolveV39NamedUnitArtwork} from '../../lib/v39-named-unit-artwork.js';
 import {renderV39ScreenIcon} from "../ui/v39-screen-icons.js";
 import "./v39-unit-card.css";
+import {resolveV39UnitAttributeAura} from "../../lib/v39-unit-attribute-aura.js";
+import {renderV39AuraLayers} from "./v39-attribute-aura-view.js";
 import "../ui/v39-selection-state.css";
 import './v39-unit-card-name-fit.js';
 import {v39SquadMoveMode,v39SquadMoveLabel} from '../../lib/v39-squad-coordination.js';
@@ -64,7 +66,8 @@ function portraitMarkup(unit, exp, expTitle, snapshot, tile=false, showLevel=tru
     ? `background-size:${columns*100}% ${rows*100}%;background-position:${columns>1?frame.column/(columns-1)*100:0}% ${rows>1?frame.row/(rows-1)*100:0}%`
     : 'background-size:contain;background-position:center';
   const progress=showLevel?` style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"`:"";
-  return `<span class="v39-card-portrait"${progress}><span class="v39-card-portrait-image" style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style};${art.flipX ? "scale:-1 1;" : ""}--v39-artwork-brightness:${brightness}" data-v39-portrait-file="${escapeHtml(frame?.fileName||art.name)}" data-v39-portrait-slot="${frame?.slotNumber||''}" aria-hidden="true"></span>${showLevel?`<span class="v39-card-portrait-level" aria-hidden="true">${exp.level}</span>`:""}</span>`;
+  const aura=resolveV39UnitAttributeAura(unit,art), layers=renderV39AuraLayers(aura);
+  return `<span class="v39-card-portrait${aura?' v39-aura-composite':''}"${progress}>${layers.back}<span class="v39-card-portrait-image" style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style};${art.flipX ? "scale:-1 1;" : ""}--v39-artwork-brightness:${brightness}" data-v39-portrait-file="${escapeHtml(frame?.fileName||art.name)}" data-v39-portrait-slot="${frame?.slotNumber||''}" aria-hidden="true"></span>${layers.front}${showLevel?`<span class="v39-card-portrait-level" aria-hidden="true">${exp.level}</span>`:""}</span>`;
 }
 
 export function getV39UnitCardVitals(unit, sustainAp=0) {

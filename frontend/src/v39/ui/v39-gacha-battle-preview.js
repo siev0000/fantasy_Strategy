@@ -1,6 +1,8 @@
 import {buildV39ChargeTravelFrames,buildV39UnitMotionFrames,getV39UnitMotion,playV39DomUnitMotion,stopV39DomUnitMotion} from "../../lib/v39-unit-motion.js";
 import field from "../../../../config/v39-gacha-field.json";
 import {resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
+import {resolveV39UnitAttributeAura} from "../../lib/v39-unit-attribute-aura.js";
+import {renderV39AuraLayers} from "../unit/v39-attribute-aura-view.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 
 import {V39_GACHA_FIELD_TILES,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
@@ -49,17 +51,29 @@ function legacyLayerImage(name,layer) {
 
 function renderBattleUnit(host,unit) {
   const art=resolveUnitArtwork(unit);
+  const aura=resolveV39UnitAttributeAura(unit,art);
+  const key=aura?.attribute||'';
+  if(host.dataset.v39Aura!==key){
+    host.dataset.v39Aura=key;
+    host.classList.toggle('v39-aura-composite',!!aura);
+    const layers=renderV39AuraLayers(aura,true);
+    host.innerHTML=aura?`${layers.back}<span class="v39-aura-body" aria-hidden="true"></span>${layers.front}`:'';
+  }
+  const body=aura?host.querySelector('.v39-aura-body'):host;
   host.style.backgroundImage="";
   host.style.backgroundSize="";
   host.style.backgroundPosition="";
+  body.style.backgroundImage="";
+  body.style.backgroundSize="";
+  body.style.backgroundPosition="";
   host.style.scale=art?.flipX ? "-1 1" : "";
   if(!art?.src)return false;
-  host.style.backgroundImage=`url("${art.src}")`;
+  body.style.backgroundImage=`url("${art.src}")`;
   const frame=art.sheetFrame;
   if(frame){
     const {columns,rows,column,row}=frame;
-    host.style.backgroundSize=`${columns*100}% ${rows*100}%`;
-    host.style.backgroundPosition=`${columns>1?column/(columns-1)*100:0}% ${rows>1?row/(rows-1)*100:0}%`;
+    body.style.backgroundSize=`${columns*100}% ${rows*100}%`;
+    body.style.backgroundPosition=`${columns>1?column/(columns-1)*100:0}% ${rows>1?row/(rows-1)*100:0}%`;
   }
   return true;
 }

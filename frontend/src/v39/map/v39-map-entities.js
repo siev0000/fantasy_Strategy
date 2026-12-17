@@ -37,6 +37,7 @@ import {resolveV39ActiveTransformationArtwork} from '../../lib/v39-transformatio
 import {resolveV39NamedUnitArtwork} from '../../lib/v39-named-unit-artwork.js';
 import {resolveV39TransformedUnitSiz} from '../../lib/v39-transformation.js';
 import {getV39UnitFootprint} from '../../lib/v39-unit-footprint.js';
+import {resolveV39UnitAttributeAura,V39_AURA_FRAMES,V39_AURA_FRAME_SIZE,v39AuraFrameAt} from "../../lib/v39-unit-attribute-aura.js";
 
 const STRUCTURE_LAYER_DEPTH = 10;
 const UNIT_FRAME_LAYER_DEPTH = 19.5;
@@ -138,7 +139,7 @@ function visualUnitSignature(unit,state) {
     unit.currentHp, unit.hp, unit.maxHp, unit.state, unit.condition, unit.waitTurnNumber, unit.recoveryWaitTargetPercent,fieldUnitImageScale(unit,state),
     unit.unitType, profile.mode, profile.unitTypeLabel, profile.memberCount, profile.populationCost,
     unit.lastStealthBreakTurn, unit.lastStealthBreakReason, unit.lastStealthAttackTurn,
-    JSON.stringify(unit.shield), JSON.stringify(unit.barrier)
+    JSON.stringify(unit.shield), JSON.stringify(unit.barrier), JSON.stringify(unit.fusionGrowth?.levelsByClass), JSON.stringify(unit.fusionGrowth?.inheritedClassNames), JSON.stringify(unit.prerequisiteClassLevels)
   ].map(value => String(value ?? "")).join("~");
 }
 
@@ -659,8 +660,44 @@ function addUnitArtwork(scene, marker, unit, diameter) {
   image.setAngle(v39FieldUnitAngle(unit));
   if (unit?.state === "死亡" || Number(unit?.hp ?? unit?.currentHp) <= 0) image.setTint(0x777f82).setAlpha(0.72);
   else image.setTint(getV39UnitWaitTint(unit, window.getV39TimelineState?.()?.turnNumber));
-  marker.add(image);
+  addAttributeAura(scene,marker,unit,artwork,image);
   return true;
+}
+
+// Keep the existing body Image discoverable by motion/pose code; the aura layers
+// are sprites and follow that image even if its local position/size changes.
+function addAttributeAura(scene,marker,unit,artwork,body){
+  const aura=resolveV39UnitAttributeAura(unit,artwork);
+  const specs=aura?['back','front'].map(side=>({src:aura[side],textureKey:'v39-attribute-aura:'+aura.attribute+':'+side})): [];
+  const ready=specs.map(spec=>ensureArtworkTexture(scene,spec));
+  if(!aura||!ready.every(Boolean)){marker.add(body);return;}
+  const textures=specs.map(spec=>scene.textures.get(spec.textureKey));
+  if(!textures.every(texture=>texture.source[0].width===V39_AURA_FRAME_SIZE*V39_AURA_FRAMES&&texture.source[0].height===V39_AURA_FRAME_SIZE)){
+    marker.add(body);return;
+  }
+  for(const texture of textures)for(let i=0;i<V39_AURA_FRAMES;i++){
+    const key='aura-'+i;
+    if(!texture.has(key))texture.add(key,0,i*V39_AURA_FRAME_SIZE,0,V39_AURA_FRAME_SIZE,V39_AURA_FRAME_SIZE);
+  }
+  const pair=specs.map(spec=>scene.add.sprite(0,0,spec.textureKey,'aura-15').setOrigin(.5));
+  marker.add([pair[0],body,pair[1]]);
+  let last=-1;
+  const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const update=time=>{
+    const frame=reduce?.matches?15:v39AuraFrameAt(time);
+    for(const sprite of pair){
+      sprite.setPosition(body.x,body.y).setAngle(body.angle).setFlipX(body.flipX);
+      const size=Math.max(body.displayWidth,body.displayHeight);
+      sprite.setDisplaySize(size,size).setAlpha(body.alpha).setVisible(body.visible);
+      if(last!==frame)sprite.setFrame('aura-'+frame);
+    }
+    if(last!==frame){last=frame;scene.game.v39InvalidateRender?.();}
+  };
+  update(scene.time.now);
+  scene.events.on('update',update);
+  const cleanup=()=>{scene.events.off('update',update);scene.events.off('shutdown',cleanup);};
+  marker.once('destroy',cleanup);
+  scene.events.once('shutdown',cleanup);
 }
 
 function scaleUnitArtwork(image,target) {
@@ -752,7 +789,7 @@ function addEnemyArtwork(scene, marker, enemy, diameter) {
   image.setFlipX(artwork.flipX === true);
   image.setAngle(v39FieldUnitAngle(enemy));
   if (enemy?.state === "死亡" || Number(enemy?.hp ?? enemy?.currentHp) <= 0) image.setTint(0x777f82).setAlpha(0.72);
-  marker.add(image);
+  addAttributeAura(scene,marker,enemy,artwork,image);
   return true;
 }
 

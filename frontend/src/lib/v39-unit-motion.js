@@ -270,6 +270,7 @@ function createDomGhost(node,tileSizeCssVar){
   const art=isImage?node:node.firstElementChild;
   if(!art)return null;
   const artStyle=globalThis.getComputedStyle(art);
+  const bodyStyle=globalThis.getComputedStyle(art.querySelector?.(".v39-aura-body")||art);
   const ghost=doc.createElement("div"),image=doc.createElement("div");
   ghost.setAttribute("aria-hidden","true");
   ghost.inert=true;
@@ -277,8 +278,8 @@ function createDomGhost(node,tileSizeCssVar){
     width:tileSizeCssVar?node.style.width||style.width:style.width,height:style.height,transform:style.transform,transformOrigin:style.transformOrigin,
     zIndex:style.zIndex,opacity:"0"});
   Object.assign(image.style,{position:"absolute",inset:"0",pointerEvents:"none",backgroundRepeat:"no-repeat",
-    backgroundImage:isImage?'url("'+(node.currentSrc||node.src)+'")':artStyle.backgroundImage,
-    backgroundSize:isImage?"contain":artStyle.backgroundSize,backgroundPosition:isImage?"center":artStyle.backgroundPosition,
+    backgroundImage:isImage?'url("'+(node.currentSrc||node.src)+'")':bodyStyle.backgroundImage,
+    backgroundSize:isImage?"contain":bodyStyle.backgroundSize,backgroundPosition:isImage?"center":bodyStyle.backgroundPosition,
     transform:isImage?"none":artStyle.transform,scale:isImage?"none":artStyle.scale,transformOrigin:artStyle.transformOrigin});
   ghost.append(image);
   parent.insertBefore(ghost,node);

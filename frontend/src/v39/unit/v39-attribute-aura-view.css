@@ -1,0 +1,15 @@
+/* Paired layers share a stepped timeline. */
+.v39-aura-composite{isolation:isolate}
+.fusion-portrait.v39-aura-composite,.v39-unit-detail-aura{position:relative}
+.v39-attribute-aura-layer,.v39-aura-body{position:absolute;inset:0;display:block;pointer-events:none;background-repeat:no-repeat}
+.v39-attribute-aura-layer{background-size:var(--v39-aura-columns) 100%;background-position:50% 0}
+.v39-aura-back{z-index:0}
+.v39-aura-body{z-index:1;background-position:center;background-size:contain}
+.v39-aura-front{z-index:2}
+.v39-aura-animated{animation:v39-attribute-aura-rotation var(--v39-aura-duration) steps(31,end) infinite}
+@keyframes v39-attribute-aura-rotation{from{background-position:0% 0}to{background-position:103.3333333333% 0}}
+.v39-card-portrait.v39-aura-composite .v39-attribute-aura-layer{inset:2px}
+.v39-card-portrait.v39-aura-composite .v39-card-portrait-image{position:relative;z-index:1;background-color:transparent}
+.v39-card-portrait.v39-aura-composite .v39-card-portrait-level{z-index:3}
+.v39-unit-detail-aura{display:block;width:72px;aspect-ratio:1;margin:0 auto}
+@media(prefers-reduced-motion:reduce){.v39-aura-animated{animation:none}}

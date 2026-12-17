@@ -15,6 +15,8 @@ import {getV39EffectiveEquipment,getV39GeneratedWeapon} from '../../lib/v39-gene
 import { RESISTANCE_FIELDS } from "../../constants/unitCommon.js";
 import { formatResistanceValue, getResistanceIconSrc, resistanceValueTone } from "../../lib/resistance-display.js";
 import "./v39-unit-detail.css";
+import {resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
+import {renderV39AuraPortrait} from "./v39-attribute-aura-view.js";
 import {canV39ChangeUnitEquipmentSlot} from '../../lib/v39-equipment-rules.js';
 import {EQUIPMENT_SLOT_KEYS} from '../../constants/unitCommon.js';
 import {renderV39EquipmentDisplayRow} from '../ui/v39-equipment-display.js';
@@ -270,7 +272,12 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, c
   const level=Math.max(1,Math.floor(Number(unit?.level??unit?.lv??unit?.Lv)||1));
   const identity=unit&&!hideIdentity?`<div class="v39-unit-lineage v39-unit-lineage-pair"><span>種族：${escapeHtml(unit.race||'-')}</span><span>クラス：${escapeHtml(unit.className||'-')}</span><span>体分類：${escapeHtml(adjusted.bodyType)}</span></div>`:'';
   const aura=!hideIdentity&&adjusted?.cityAuraSkillNames?.length?`<div class="v39-unit-lineage">都市常時：${escapeHtml(adjusted.cityAuraSkillNames.join(' / '))}</div>`:'';
-  const status=renderV39DetailSection(unit&&!hideIdentity?`ステータス Lv${level}`:'ステータス', `${identity}${aura}<div class="squad-detail-stats v39-char-status-grid">${stats}</div>`);
+  const art=unit&&!hideIdentity&&!statusOnly?resolveUnitArtwork(unit):null;
+  const frame=art?.sheetFrame;
+  const bodyStyle=art?.src?`background-image:url(&quot;${escapeHtml(art.src)}&quot;);${frame?`background-size:${frame.columns*100}% ${frame.rows*100}%;background-position:${frame.column/Math.max(1,frame.columns-1)*100}% ${frame.row/Math.max(1,frame.rows-1)*100}%`:'background-size:contain;background-position:center'}`:'';
+  const auraPortrait=renderV39AuraPortrait(unit,art,bodyStyle);
+  const portrait=auraPortrait?`<span class="v39-unit-detail-aura v39-aura-composite" style="${art.flipX?'scale:-1 1':''}" aria-hidden="true">${auraPortrait}</span>`:'';
+  const status=renderV39DetailSection(unit&&!hideIdentity?`ステータス Lv${level}`:'ステータス', `${portrait}${identity}${aura}<div class="squad-detail-stats v39-char-status-grid">${stats}</div>`);
   if (statusOnly) return status;
   const skills = Object.entries(adjusted?.skillLevels || {})
     .filter(([key, value]) => key !== "飛行" && Number.isFinite(Number(value)) && Number(value) !== 0)

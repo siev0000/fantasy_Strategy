@@ -9,6 +9,7 @@ import {getV39NewSkillNames} from '../../lib/v39-unit-experience.js';
 import {findV39FusionMaterialAssignment,getV39FusionLevelFailure} from '../../lib/v39-fusion-level-requirements.js';
 import {resolveUnitArtwork} from '../../lib/map-entity-artwork.js';
 import {resolveMonsterSheetArtwork} from '../../lib/monster-sheet-artwork.js';
+import {renderV39AuraPortrait} from './v39-attribute-aura-view.js';
 import {renderV39UnitAbility,renderV39DetailTabs,renderV39UnitEquipment,renderV39UnitGrowth} from './v39-unit-detail.js';
 import {renderV39UnitSkills} from './v39-unit-skills.js';
 import {getV39GrowthSkillSchedule} from './v39-character-derived-rules.js';
@@ -69,10 +70,11 @@ function backFromRecipePicker(){
   render();
 }
 const fusionArtwork=unit=>unit?(resolveMonsterSheetArtwork(unit)||resolveUnitArtwork(unit)):null;
-function portrait(unit,silhouette=false){
+function portrait(unit,silhouette=false,animated=false){
   const art=fusionArtwork(unit),frame=art?.sheetFrame;
   const style=art?`background-image:url('${esc(art.src)}');background-size:${frame?`${frame.columns*100}% ${frame.rows*100}%`:'contain'};background-position:${frame?`${frame.column/(frame.columns-1)*100}% ${frame.row/(frame.rows-1)*100}%`:'center'};`:'';
-  return `<div class="fusion-portrait${silhouette?' silhouette':''}" style="${style}${art?.flipX ? "scale:-1 1;" : ""}" aria-label="${esc(silhouette?'未作成の合体結果':unit?.name||'画像なし')}">${art?'':'?'}</div>`;
+  const composite=!silhouette&&renderV39AuraPortrait(unit,art,style,{animated});
+  return `<div class="fusion-portrait${silhouette?' silhouette':''}${composite?' v39-aura-composite':''}" style="${composite?'':style}${art?.flipX ? "scale:-1 1;" : ""}" aria-label="${esc(silhouette?'未作成の合体結果':unit?.name||'画像なし')}">${composite||(art?'':'?')}</div>`;
 }
 function renderFusionVortex(materials){
   const portraits=materials.map((unit,index)=>{
@@ -377,7 +379,7 @@ function renderFusionBody(state){
     .map(unit=>`${unit.name} ${unit.exp??unit.status?.exp??'—'}`).join(' / '):'';
   const preview=`<div class="fusion-preview fusion-result${animating?' animating':''}" data-fusion-preview${animating&&fusionInversionEnabled?" data-fusion-invert":""}${timing}>
     <span class="fusion-preview-label">${session.created?'合成完了':'合成後のユニット'}</span>
-    ${animating?renderFusionVortex(session.animationMaterials):''}${portrait(result||outline,hidden||(session.source&&!result))}
+    ${animating?renderFusionVortex(session.animationMaterials):''}${portrait(result||outline,hidden||(session.source&&!result),true)}
     <h3>${esc(resultLabel)}</h3><b>${result?`Lv${result.level}`:'素材を選択してください'}</b>
     ${levelSummary?`<small>${esc(levelSummary)}</small>`:''}
     ${newSkills.length?`<small class="fusion-new-skills" data-fusion-acquired-skills>獲得スキル　${newSkills.map(esc).join('、')}</small>`:''}

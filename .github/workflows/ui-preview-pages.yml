@@ -40,6 +40,8 @@ jobs:
 
       - name: Verify recipe fusion trial (non-UI)
         run: node scripts/check-v39-recipe-fusion-live.mjs
+      - name: Verify attribute aura (non-UI)
+        run: node scripts/check-v39-unit-attribute-aura.mjs
 
       - name: Build frontend for GitHub Pages
         env:
