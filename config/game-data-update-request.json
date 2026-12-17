@@ -1,8 +1,7 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
     "出現敵"
   ],
-  "request_id": "20261217-fusion-artwork-enemy-publish",
-  "review_digest": "ef6a165bb75493458207cdd6bc6816b40d745805bcd1ff42f8548abb28d0350e"
+  "request_id": "20261217-wolf-artwork-correction-preview"
 }
