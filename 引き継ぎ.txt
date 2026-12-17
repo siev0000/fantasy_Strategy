@@ -316,3 +316,8 @@ GitHub ui/mobile-responsive-port-20260912。bab1d09268fa69787740342de3c61752786e
 
 【2026-12-18：合体後クラス成長不具合】
 ユーザー報告：バイコーンのホースLv15で他クラスが育たない。上げられるクラスがない場合以外は上限超過しない。v39-unit-experience.js の合体育成対象決定を、保有・登録済み・旧種族でないクラス全体から上限未満を選ぶ方式へ変更。既存動物/蟲上限、他の既存通常上限、配分重み・既存基礎EXP必要量・総合Lv120を維持。大きいEXP付与の途中も対象再計算、上限到達分の残EXP再配分、全対象上限時のみ基礎側超過。保存済みLvを切り捨てない。クラス取得・合体時配分・生成JSON・シート・通常育成は未変更。テスト check-v39-fusion-class-experience.mjs を Pages CI に追加、実機確認未実施。前回の属性オーラ CI 50090178191 はbuild/deploy成功を確認。Codexローカル未確認。
+
+【2026-12-18 JST：武器ガード・攻撃回数・加算威力分割の仕様確定／実装待ち】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。調査HEAD 84b8a29b41c07565238cc7c53e2f328311cf7c0f。ユーザー「これで進める」承認。加算型の攻撃回数は未指定=本体回数、符号なし数値=固定回数、+N=本体に加算、N倍=本体回数を倍率変更（既存「2倍加」互換確認）。加算型の1Hit威力=本体1Hit威力＋スキル加算威力÷確定スキル内Hit数。従来の全威力割合は合算後に1回適用、軍隊人数倍率は別、独立型・魔法等の個別仕様維持。通常武器ガードの品質・付与込み参照、防御能力倍率、加算型継承、軽減前ガード消費への修正方針。盾・障壁・結界の厳密な適用順等の未確定点を独断変更しない。
+仕様記録・読戻し一致：docs/CLASS_SKILL_RULES_ATTACK.md (f79bae6cd92b9320df0a87f2add7076390a1b33e)、docs/rules/units/戦闘ダメージ・耐性ルール.md (129895a8796e8c6339e88818fabe5ee1d4349324)、実装と回帰のタスク docs/ALL_TASKS_UNIFIED_PHASE_0_A.md A-8 (b3c545f0dc679afe6b603b6b94752bd8b683f995)。
+次工程：最新HEAD・引き継ぎ・3文書を確認し、frontend/src/lib/v39-combat-engine.js の buildWeaponAttackRow / resolveSkillGuard / resolveAttackPower / computeAttackDamage / applyV39GuardToDamage と scripts/cs_skill_json_converter.py の回数・旧多段威力処理を共通経路で修正・非UI回帰テスト・ビルド確認。旧「連打」の固定2と倍率2意図の不一致は原本の該当セルを最新照合し、承認後に訂正する。双竜の既存記法、時限/P、軍隊倍率、盾等の例外維持。生成JSONを直接編集しない。ローカルgit取得は証明書エラーで未成功のためコード・実行テスト・原本・JSONは未変更、ゲーム内反映・Codexローカル未確認。適用 strategy-skill-design / strategy-project-workflow / code-workflow / change-impact-analysis / testing-debugging / handoff-management。
