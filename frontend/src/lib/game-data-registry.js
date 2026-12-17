@@ -56,7 +56,7 @@ const TABLE_KEY_FIELDS = Object.freeze({
   クラス:["名前"], テストクラス:["名前"], スキル一覧:["名前"], テストスキル:["名前"], テストゲーム状態:["activePlayerId"],
   外交姿勢:["項目カテゴリ", "項目名"], 研究:["技術対象", "Lv", "項目名"], 効果:["追加効果"],
   災害:["表示名"], 施設:["施設名"], 種族:["key"], 種族分類:["種類"], 種族幸福度仮:["名前"],
-  モンスター画像参照:["種族名"],
+  モンスター画像参照:["種族名"], モンスター基本構成:["種族名"],
   出現敵:["出現地形", "種族名", "Lv_Min", "Lv_Max", "編成人数"], 消費量:["種別", "Lv"],
   勢力:["種族"], 説明:["技能名"], 技能:["技能参照キー"], 組織:["項目名"], 装備:["装備名"],
   ネームド武器:["name"], ネームドユニット:["name"],
@@ -73,7 +73,7 @@ const RUNTIME_ROW_KEY_FIELDS = Object.freeze({
   特産品:["名前"],
   クラス:["名前"], テストクラス:["名前"], スキル一覧:["名前"], テストスキル:["名前"],
   種族:["key"], 勢力:["種族"], 説明:["技能名"], 技能:["技能参照キー"], 範囲:["範囲タイプ"], 効果:["追加効果"],
-  地形:["地形"], 出現敵:["ID"], モンスター画像参照:["種族名"], 災害:["表示名"], 都市:["項目名"], 外交姿勢:["項目カテゴリ", "項目名"],
+  地形:["地形"], 出現敵:["ID"], モンスター画像参照:["種族名"], モンスター基本構成:["種族名"], 災害:["表示名"], 都市:["項目名"], 外交姿勢:["項目カテゴリ", "項目名"],
   組織:["項目名"], 体制:["項目カテゴリ", "項目名"], 施設:["施設名"], 研究:["ID"],
   付与:["付与能力", "Lv"], 消費量:["Lv", "種別"], 装備:["装備名"], 勝利対象土地:["ID"],
   ネームド武器:["name"], ネームドユニット:["name"]
@@ -85,7 +85,7 @@ const REQUIRED_FIELDS = Object.freeze({
   道具:["名前", "AP消費", "携帯上限"],
   特産品:["名前", "出現地形", "分類"],
   クラス:["名前", "種類"], テストクラス:["名前", "種類", "テスト専用"], スキル一覧:["名前", "行動"], テストスキル:["名前", "行動", "テスト専用"], 装備:["装備名", "装備箇所"],
-  地形:["地形"], 出現敵:["ID", "出現地形", "種族名"],
+  地形:["地形"], 出現敵:["ID", "出現地形", "種族名"], モンスター基本構成:["種族名","種族"],
   研究:["ID", "項目名", "技術対象", "Lv", "必要ユニットLv"], 災害:["表示名", "効果"],
   命名辞書:["種族", "語", "意味", "区分", "性別傾向"],
   種族:["key", "name", "className"], 種族分類:["種類", "説明"], 勢力:["種族", "カナ", "マーカー文字", "マーカー色"], 範囲:["範囲タイプ", "処理タイプ"],
@@ -115,6 +115,7 @@ export const GAME_DATA_TABLE_METADATA = Object.freeze({
   種族分類:{ purpose:"開始種族UIの人族・亜人・魔族分類説明", status:"connected" },
   種族幸福度仮:{ purpose:"クラス.jsonへ幸福度係数を追加するまでの種族別幸福度フォールバック", status:"provisional" },
   出現敵:{ purpose:"地形別の敵、レベル、装備、個体数", status:"connected" },
+  モンスター基本構成:{purpose:"出現敵原本からの画像・出現条件と独立した基本保有クラス名。合体・召喚・ガチャの接続は後続",status:"definition-only"},
   消費量:{ purpose:"装備生成、レア度変更、付与の資材費", status:"connected" },
   勢力:{ purpose:"種族統合表から生成した初期人口・土地傾向・国家基礎値。編集元は種族1表", status:"connected" },
   説明:{ purpose:"技能・能力の表示説明", status:"connected" },
@@ -247,6 +248,12 @@ export function validateGameDataRegistry() {
       }
       if (["クラス", "テストクラス"].includes(table.name)) for (const field of Object.keys(row)) {
         if (/^(Skill|スキル)[1-9]\d*$/.test(field)) validateSkillReference(issues, table.name, id, field, row[field]);
+      }
+      if (table.name === "モンスター基本構成") {
+        for (const field of ["種族","サブクラス"]) for (const {name,valid} of parseV39EnemyClassColumn(row[field])) {
+          if (!valid) issues.push({level:"error",type:"invalid-base-composition",table:table.name,recordId:id,field});
+          validateReference(issues, table.name, id, field, "クラス", "名前", name);
+        }
       }
       if (table.name === "出現敵") {
         for (const field of ["種族","サブクラス"]) {

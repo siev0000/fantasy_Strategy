@@ -52,6 +52,7 @@ SHEET_TO_JSON = {
     "地形": "地形.json",
     "出現敵": "出現敵.json",
     "モンスター画像参照": "モンスター画像参照.json",
+    "モンスター基本構成": "モンスター基本構成.json",
     "災害": "災害.json",
     "都市基本データ": "都市基本データ.json",
     "都市": "都市.json",
@@ -182,7 +183,7 @@ def validate_unified_race_table(reader):
 
 
 def source_sheet_name(reader, table_name):
-    if table_name == "モンスター画像参照":
+    if table_name in ("モンスター画像参照", "モンスター基本構成"):
         return "出現敵"
     if table_name == "勢力" and has_unified_race_table(reader):
         return "種族"
@@ -270,6 +271,7 @@ UNIQUE_KEYS = {
     "地形": ("地形",),
     "出現敵": ("ID",),
     "モンスター画像参照": ("種族名",),
+    "モンスター基本構成": ("種族名",),
     "災害": ("表示名",),
     "都市": ("項目名",),
     "外交姿勢": ("項目カテゴリ", "項目名"),
@@ -715,7 +717,93 @@ CLASS_SKILL_FIELD = re.compile(r"(?:Skill|スキル)[1-9]\d*$")
 PARTIAL_ROW_ERRORS = {"formula_without_cached_value", "xlsx_formula_error", "invalid_class_aptitudes"}
 
 
+# A separate logical table: never treat an ID-less composition as a spawn.
+def monster_composition_names(value):
+    if is_blank(value):
+        return ()
+    if not isinstance(value, str):
+        raise ValueError("クラス構成は文字列で指定してください")
+    names = []
+    for token in re.split(r"[,、，]", value):
+        token = token.strip()
+        match = re.fullmatch(r"(.*?)\s*_(\d+)(?:\s*[~〜～]\s*(\d+))?", token)
+        if match:
+            name, low, high = match.groups()
+            if not name.strip() or not 1 <= int(low) <= int(high or low):
+                raise ValueError("クラスLv表記が不正です")
+            names.append(name.strip())
+        elif token and "_" not in token and not token.startswith("#"):
+            names.append(token)
+        else:
+            raise ValueError("クラス名またはクラスLv表記が不正です")
+    return tuple(names)
+
+
+def convert_monster_base_compositions(reader, output_name, *, partial=False):
+    result = SheetResult("モンスター基本構成", output_name)
+    rows = iter(reader.sheet_rows("出現敵"))
+    _, header = next(rows, (0, {}))
+    fields = ("種族名", "種族", "サブクラス")
+    columns = {name: [i for i, cell in header.items() if cell.value == name] for name in fields}
+    if any(len(indices) != 1 for indices in columns.values()):
+        result.errors.append({"type": "missing_or_duplicate_composition_header", "fields": list(fields)})
+        return result
+    indices = [columns[name][0] for name in fields]
+    signatures = defaultdict(dict)
+    invalid = defaultdict(list)
+    for row_no, cells in rows:
+        result.input_rows += 1
+        name_cell, main_cell, sub_cell = [cells.get(i, CellValue()) for i in indices]
+        name = normalize_value(name_cell.value)
+        if is_blank(name) or not isinstance(name, str):
+            result.skipped_missing_key_rows += 1
+            continue
+        # Blank/unknown composition is not an eligible representative row.
+        if all(is_blank(cell.value) and not cell.formula for cell in (main_cell, sub_cell)):
+            result.skipped_blank_rows += 1
+            continue
+        try:
+            for cell in (name_cell, main_cell, sub_cell):
+                if cell.formula and not cell.has_cached_value or isinstance(cell.value, dict):
+                    raise ValueError("構成セルの数式キャッシュまたは値が不正です")
+            main = monster_composition_names(normalize_value(main_cell.value))
+            sub = monster_composition_names(normalize_value(sub_cell.value))
+            if not main or len(set(main + sub)) != len(main + sub):
+                raise ValueError("主種族なし、またはクラス名重複")
+            signatures[name].setdefault((main, sub), row_no)
+        except ValueError:
+            invalid[name].append(row_no)
+
+    def hold(name, reason, rows):
+        issue = {"type": reason, "name": name, "rows": rows}
+        if partial:
+            result.skipped_partial_rows += 1
+            result.warnings.append(issue)
+        else:
+            result.errors.append(issue)
+
+    for name in dict.fromkeys([*signatures, *invalid]):
+        choices = signatures[name]
+        if invalid[name]:
+            hold(name, "invalid_base_composition", invalid[name])
+            continue
+        if len(choices) != 1:
+            hold(name, "ambiguous_base_composition", list(choices.values()))
+            continue
+        (main, sub), row_no = next(iter(choices.items()))
+        record = {"種族名": name, "種族": ",".join(main)}
+        if sub:
+            record["サブクラス"] = ",".join(sub)
+        result.records.append(record)
+        result.source_rows[id(record)] = row_no
+    if not result.records:
+        result.errors.append({"type": "no_valid_base_compositions"})
+    return result
+
+
 def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=False, *, partial=False):
+    if sheet_name == "モンスター基本構成":
+        return convert_monster_base_compositions(reader, output_name, partial=partial)
     result = SheetResult(sheet_name, output_name)
     rows = list(logical_table_rows(reader, sheet_name))
     if not rows:
@@ -1216,6 +1304,43 @@ def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion
             result.errors.append({"type": "partial_no_valid_records", "message": "全行保留。空のJSONへの上書きを中止"})
 
 
+def validate_monster_base_composition_references(results, reference_dir, *, partial=False):
+    by_sheet = {r.sheet: r for r in results}
+    composition = by_sheet.get("モンスター基本構成")
+    if composition is None:
+        # Protect an already-published composition table on later class-only updates.
+        path = reference_dir / "モンスター基本構成.json"
+        if "クラス" not in by_sheet or not path.exists():
+            return
+        names = {r["名前"] for r in by_sheet["クラス"].records if class_has_base_stats(r)}
+        for row in load_reference_json(path):
+            missing = sorted(enemy_referenced_classes(row) - names)
+            if missing:
+                by_sheet["クラス"].errors.append({"type": "base_composition_reference_regression",
+                    "name": row.get("種族名"), "classes": missing})
+        return
+    if any(r.errors for r in results):
+        return
+    class_rows = by_sheet["クラス"].records if "クラス" in by_sheet else load_reference_json(reference_dir / "クラス.json")
+    names = {r["名前"] for r in class_rows if class_has_base_stats(r)}
+    kept = []
+    for row in composition.records:
+        missing = sorted(enemy_referenced_classes(row) - names)
+        if missing:
+            issue = {"type": "incomplete_base_composition_class", "name": row["種族名"],
+                     "row": composition.source_rows.get(id(row)), "classes": missing}
+            if partial:
+                composition.skipped_partial_rows += 1
+                composition.warnings.append(issue)
+            else:
+                composition.errors.append(issue)
+        else:
+            kept.append(row)
+    composition.records = kept
+    if not kept:
+        composition.errors.append({"type": "no_valid_base_compositions"})
+
+
 def parse_golem_recipes(reader, result):
     terrains = {row.get("地形") for row in convert_sheet(reader, "地形", "地形.json").records}
     resources = {row.get("データ分類") for row in convert_sheet(reader, "都市基本データ", "都市基本データ.json").records
@@ -1553,7 +1678,7 @@ def main():
                     if name == "種族" and has_unified_race_table(reader):
                         tables = ["種族","勢力"]
                     if name == "出現敵":
-                        tables = ["出現敵", "モンスター画像参照"]
+                        tables = ["出現敵", "モンスター画像参照", "モンスター基本構成"]
                     if tables:
                         mark = "-> " + ", ".join(SHEET_TO_JSON[table] for table in tables)
                     else:
@@ -1561,7 +1686,8 @@ def main():
                     print(f"{name}: {mark}")
                 return 0
 
-            selected = expand_selected_tables(args.sheet or list(SHEET_TO_JSON))
+            # The new non-spawn table is explicitly selected during staged migration.
+            selected = expand_selected_tables(args.sheet or [s for s in SHEET_TO_JSON if s != "モンスター基本構成"])
             if not args.sheet:
                 selected = [sheet for sheet in selected if (sheet not in NAMED_TABLES and sheet not in ("命名辞書", "画像反転")) or sheet in reader.sheet_targets]
             # Older workbooks can still synchronize the original dictionary tables.
@@ -1589,6 +1715,7 @@ def main():
 
         if args.partial:
             apply_partial_publication(results, args.reference_dir, args.skill_catalog, args.fusion_config)
+        validate_monster_base_composition_references(results, args.reference_dir, partial=args.partial)
 
         report = {
             "version": VERSION,
