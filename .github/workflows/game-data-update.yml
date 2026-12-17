@@ -70,7 +70,7 @@ jobs:
           from collections import Counter
           root = pathlib.Path('data/source/export/json')
           request = json.loads(pathlib.Path('config/game-data-update-request.json').read_text(encoding='utf-8'))
-          allowed = {'CS': ('スキル一覧.json', 'ゴーレム追加スキル.json'), 'モンスター合成': ('モンスター合成.json',), '召喚モンスターリスト': ('召喚モンスターリスト.json',), 'クラス': ('クラス.json',), '出現敵': ('出現敵.json', 'モンスター画像参照.json'), 'モンスター共通データ': ('モンスター共通データ.json',)}
+          allowed = {'CS': ('スキル一覧.json', 'ゴーレム追加スキル.json'), 'モンスター合成': ('モンスター合成.json',), '召喚モンスターリスト': ('召喚モンスターリスト.json',), 'クラス': ('クラス.json',), '出現敵': ('出現敵.json', 'モンスター画像参照.json')}
           sheets = request.get('sheets')
           mode = request.get('mode')
           if not isinstance(sheets, list) or not sheets or any(not isinstance(s, str) or s not in allowed for s in sheets) or len(set(sheets)) != len(sheets):
@@ -86,9 +86,6 @@ jobs:
               result = subprocess.run([sys.executable, *map(str, args)], capture_output=True)
               if result.returncode:
                   raise SystemExit(f'Converter failed: {args[0]} (exit {result.returncode}). Inspect the converter locally.')
-          if 'モンスター共通データ' in sheets:
-              run('-m', 'unittest', 'discover', '-s', 'scripts', '-p', 'test_monster_base_composition_converter.py')
-              print('Monster common data converter tests passed.')
           if 'CS' in sheets:
               for folder, flag in ((preview, '--design-preview'), (publish, '--publish-design')):
                   run('scripts/cs_skill_json_converter.py', workbook, '-o', folder / 'スキル一覧.json', flag, '--partial')
@@ -107,22 +104,13 @@ jobs:
               if a['summary'] != b['summary'] or a['sheets'] != b['sheets'] or b['summary']['errors']:
                   raise SystemExit('Normal conversion preview/publish mismatch or error.')
               print('Normal conversion totals:', json.dumps(b['summary'], ensure_ascii=False))
-              for report in b['sheets']:
-                  if report['sheet'] == 'モンスター共通データ':
-                      print('Monster common data counts:', json.dumps({'records': report['records'], 'held': report['skipped_partial_rows'], 'warning_types': dict(Counter(x['type'] for x in report['warnings']))}, ensure_ascii=False))
           expected = sorted(name for sheet in sheets for name in allowed[sheet])
           if sorted(p.name for p in publish.glob('*.json') if not p.name.endswith('.report.json')) != expected:
               raise SystemExit('Unexpected output file set.')
           digest = hashlib.sha256()
           for name in expected:
-              target = root / name
-              first_composition_output = name == 'モンスター共通データ.json' and not target.exists()
-              old = b'ABSENT:monster-common-data' if first_composition_output else target.read_bytes()
-              new = (publish / name).read_bytes()
-              old_data = [] if first_composition_output else json.loads(old)
-              new_data = json.loads(new)
-              if name == 'モンスター共通データ.json':
-                  print('Common data coverage:', json.dumps({'composition': sum(bool(r.get('種族')) for r in new_data), 'artwork': sum(bool(r.get('画像ファイル')) for r in new_data), 'both': sum(bool(r.get('種族') and r.get('画像ファイル')) for r in new_data)}, ensure_ascii=False))
+              old, new = (root / name).read_bytes(), (publish / name).read_bytes()
+              old_data, new_data = (json.loads(x) for x in (old, new))
               if not isinstance(old_data, list) or not isinstance(new_data, list) or (not new_data and name != 'ゴーレム追加スキル.json'):
                   raise SystemExit(f'Invalid output: {name}')
               old_rows = Counter(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in old_data)

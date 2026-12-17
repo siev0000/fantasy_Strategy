@@ -1,7 +1,10 @@
 {
   "mode": "preview",
   "sheets": [
-    "モンスター共通データ"
+    "クラス",
+    "出現敵",
+    "モンスター合成",
+    "召喚モンスターリスト"
   ],
-  "request_id": "20261217-monster-common-data-preview-116eb62"
+  "request_id": "20261217-existing-sheet-output-restore-preview"
 }
