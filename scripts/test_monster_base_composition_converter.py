@@ -19,17 +19,17 @@ class Reader:
 
 
 class BaseCompositionTests(unittest.TestCase):
-    header = ["種族名", "種族", "サブクラス", "ID", "画像ファイル", "Lv_Min", "Lv_Max"]
+    header = ["種族名", "種族", "サブクラス", "ID", "画像ファイル", "画像番号", "画像サイズ連動", "反転表示", "Lv_Min", "Lv_Max"]
 
     def convert(self, rows, partial=True):
-        return convert_sheet(Reader([self.header, *rows]), "モンスター基本構成",
-                             "モンスター基本構成.json", partial=partial)
+        return convert_sheet(Reader([self.header, *rows]), "モンスター共通データ",
+                             "モンスター共通データ.json", partial=partial)
 
     def test_image_and_id_independent(self):
-        r = self.convert([[2,5,6,23,24,7,8], ["A","B_1~10","C_1"], ["D","E_2",None,"enemy","image",2,2],
-                          ["F",None,None,None,"image"], ["G",None,None]])
+        r = self.convert([[2,5,6,23,24,7,8], ["A","B_1~10","C_1"], ["D","E_2",None,"enemy","image",2,False,True],
+                          ["F",None,None,None,"image",3], ["G",None,None]])
         self.assertFalse(r.errors)
-        self.assertEqual(r.records,[{"種族名":"A","種族":"B","サブクラス":"C"},{"種族名":"D","種族":"E"}])
+        self.assertEqual(r.records,[{"種族名":"A","種族":"B","サブクラス":"C"},{"種族名":"D","種族":"E","画像ファイル":"image","画像番号":2,"画像サイズ連動":False,"反転表示":True},{"種族名":"F","画像ファイル":"image","画像番号":3}])
 
     def test_duplicate_encounter_levels_collapse(self):
         r = self.convert([["A","B_1~10","C_1"],["A","B_3","C_5","enemy",None,8,8]])
@@ -46,12 +46,27 @@ class BaseCompositionTests(unittest.TestCase):
         r = self.convert([["A","B"],["A",CellValue({"__xlsx_error__":"#REF!"})],["G","B"]])
         self.assertEqual([x["種族名"] for x in r.records],["G"])
 
+    def test_artwork_conflict_does_not_erase_composition(self):
+        r = self.convert([["A","B",None,None,"a",1],["A","B",None,None,"b",2]])
+        self.assertFalse(r.errors)
+        self.assertEqual(r.records,[{"種族名":"A","種族":"B"}])
+        self.assertEqual(r.warnings[0]["type"],"ambiguous_common_artwork")
+
+    def test_incomplete_composition_retains_image(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"クラス.json").write_text("[]",encoding="utf-8")
+            r = self.convert([["A","B",None,None,"a",1]])
+            validate_monster_base_composition_references([r],root,partial=True)
+            self.assertFalse(r.errors)
+            self.assertEqual(r.records,[{"種族名":"A","画像ファイル":"a","画像番号":1}])
+
     def test_strict_conflict(self):
         r = self.convert([["A","B"],["A","C"],["G","B"]],partial=False)
         self.assertTrue(r.errors)
 
     def test_missing_header_and_empty_output(self):
-        self.assertTrue(convert_sheet(Reader([["種族名","種族"]]),"モンスター基本構成","test.json").errors)
+        self.assertTrue(convert_sheet(Reader([["種族名","種族"]]),"モンスター共通データ","test.json").errors)
         self.assertTrue(self.convert([["A",None,None]]).errors)
 
     def test_class_reference_and_staged_class_precedence(self):
@@ -72,14 +87,14 @@ class BaseCompositionTests(unittest.TestCase):
     def test_class_only_update_protects_published_reference(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root/"モンスター基本構成.json").write_text(json.dumps([{"種族名":"A","種族":"B"}]),encoding="utf-8")
+            (root/"モンスター共通データ.json").write_text(json.dumps([{"種族名":"A","種族":"B"}]),encoding="utf-8")
             staged = SheetResult("クラス","クラス.json",records=[])
             validate_monster_base_composition_references([staged],root,partial=True)
             self.assertEqual(staged.errors[0]["type"],"base_composition_reference_regression")
 
     def test_existing_spawn_and_artwork_selection_unchanged(self):
         self.assertEqual(expand_selected_tables(["出現敵"]),["出現敵","モンスター画像参照"])
-        self.assertEqual(expand_selected_tables(["モンスター基本構成"]),["モンスター基本構成"])
+        self.assertEqual(expand_selected_tables(["モンスター共通データ"]),["モンスター共通データ"])
 
 
 if __name__ == "__main__":

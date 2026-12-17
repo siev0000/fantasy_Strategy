@@ -52,7 +52,7 @@ SHEET_TO_JSON = {
     "地形": "地形.json",
     "出現敵": "出現敵.json",
     "モンスター画像参照": "モンスター画像参照.json",
-    "モンスター基本構成": "モンスター基本構成.json",
+    "モンスター共通データ": "モンスター共通データ.json",
     "災害": "災害.json",
     "都市基本データ": "都市基本データ.json",
     "都市": "都市.json",
@@ -183,7 +183,7 @@ def validate_unified_race_table(reader):
 
 
 def source_sheet_name(reader, table_name):
-    if table_name in ("モンスター画像参照", "モンスター基本構成"):
+    if table_name in ("モンスター画像参照", "モンスター共通データ"):
         return "出現敵"
     if table_name == "勢力" and has_unified_race_table(reader):
         return "種族"
@@ -271,7 +271,7 @@ UNIQUE_KEYS = {
     "地形": ("地形",),
     "出現敵": ("ID",),
     "モンスター画像参照": ("種族名",),
-    "モンスター基本構成": ("種族名",),
+    "モンスター共通データ": ("種族名",),
     "災害": ("表示名",),
     "都市": ("項目名",),
     "外交姿勢": ("項目カテゴリ", "項目名"),
@@ -739,8 +739,8 @@ def monster_composition_names(value):
     return tuple(names)
 
 
-def convert_monster_base_compositions(reader, output_name, *, partial=False):
-    result = SheetResult("モンスター基本構成", output_name)
+def convert_monster_common_data(reader, output_name, *, partial=False):
+    result = SheetResult("モンスター共通データ", output_name)
     rows = iter(reader.sheet_rows("出現敵"))
     _, header = next(rows, (0, {}))
     fields = ("種族名", "種族", "サブクラス")
@@ -749,8 +749,16 @@ def convert_monster_base_compositions(reader, output_name, *, partial=False):
         result.errors.append({"type": "missing_or_duplicate_composition_header", "fields": list(fields)})
         return result
     indices = [columns[name][0] for name in fields]
+    art_fields = ("画像ファイル", "画像番号", "画像サイズ連動", "反転表示")
+    art_columns = {name: [i for i, cell in header.items() if cell.value == name] for name in art_fields}
+    if any(len(indices) > 1 for indices in art_columns.values()):
+        result.errors.append({"type": "duplicate_common_artwork_header"})
+        return result
     signatures = defaultdict(dict)
     invalid = defaultdict(list)
+    artwork = defaultdict(dict)
+    invalid_artwork = defaultdict(list)
+    source_names = {}
     for row_no, cells in rows:
         result.input_rows += 1
         name_cell, main_cell, sub_cell = [cells.get(i, CellValue()) for i in indices]
@@ -758,6 +766,19 @@ def convert_monster_base_compositions(reader, output_name, *, partial=False):
         if is_blank(name) or not isinstance(name, str):
             result.skipped_missing_key_rows += 1
             continue
+        source_names.setdefault(name, row_no)
+        # Image data is independent of the readiness of class composition.
+        art_cells = {key: cells.get(indices[0], CellValue()) for key, indices in art_columns.items() if indices}
+        art = {key: normalize_value(cell.value) for key, cell in art_cells.items() if not is_blank(cell.value)}
+        if art:
+            file_name, slot = art.get("画像ファイル"), art.get("画像番号")
+            if (any(cell.formula and not cell.has_cached_value or isinstance(cell.value, dict) for cell in art_cells.values())
+                    or not isinstance(file_name, str) or type(slot) is not int or not 1 <= slot <= 12
+                    or any(type(art[key]) is not bool for key in ("画像サイズ連動", "反転表示") if key in art)):
+                invalid_artwork[name].append(row_no)
+            else:
+                key = tuple(art.get(field) for field in art_fields)
+                artwork[name].setdefault(key, row_no)
         # Blank/unknown composition is not an eligible representative row.
         if all(is_blank(cell.value) and not cell.formula for cell in (main_cell, sub_cell)):
             result.skipped_blank_rows += 1
@@ -782,28 +803,36 @@ def convert_monster_base_compositions(reader, output_name, *, partial=False):
         else:
             result.errors.append(issue)
 
-    for name in dict.fromkeys([*signatures, *invalid]):
+    for name, row_no in source_names.items():
+        record = {"種族名": name}
         choices = signatures[name]
         if invalid[name]:
             hold(name, "invalid_base_composition", invalid[name])
-            continue
-        if len(choices) != 1:
+        elif len(choices) > 1:
             hold(name, "ambiguous_base_composition", list(choices.values()))
-            continue
-        (main, sub), row_no = next(iter(choices.items()))
-        record = {"種族名": name, "種族": ",".join(main)}
-        if sub:
-            record["サブクラス"] = ",".join(sub)
-        result.records.append(record)
-        result.source_rows[id(record)] = row_no
+        elif choices:
+            main, sub = next(iter(choices))
+            record["種族"] = ",".join(main)
+            if sub:
+                record["サブクラス"] = ",".join(sub)
+        images = artwork[name]
+        if invalid_artwork[name]:
+            hold(name, "invalid_common_artwork", invalid_artwork[name])
+        elif len(images) > 1:
+            hold(name, "ambiguous_common_artwork", list(images.values()))
+        elif images:
+            record.update({field: value for field, value in zip(art_fields, next(iter(images))) if value is not None})
+        if len(record) > 1:
+            result.records.append(record)
+            result.source_rows[id(record)] = row_no
     if not result.records:
-        result.errors.append({"type": "no_valid_base_compositions"})
+        result.errors.append({"type": "no_valid_monster_common_data"})
     return result
 
 
 def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=False, *, partial=False):
-    if sheet_name == "モンスター基本構成":
-        return convert_monster_base_compositions(reader, output_name, partial=partial)
+    if sheet_name == "モンスター共通データ":
+        return convert_monster_common_data(reader, output_name, partial=partial)
     result = SheetResult(sheet_name, output_name)
     rows = list(logical_table_rows(reader, sheet_name))
     if not rows:
@@ -1306,10 +1335,10 @@ def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion
 
 def validate_monster_base_composition_references(results, reference_dir, *, partial=False):
     by_sheet = {r.sheet: r for r in results}
-    composition = by_sheet.get("モンスター基本構成")
+    composition = by_sheet.get("モンスター共通データ")
     if composition is None:
         # Protect an already-published composition table on later class-only updates.
-        path = reference_dir / "モンスター基本構成.json"
+        path = reference_dir / "モンスター共通データ.json"
         if "クラス" not in by_sheet or not path.exists():
             return
         names = {r["名前"] for r in by_sheet["クラス"].records if class_has_base_stats(r)}
@@ -1332,13 +1361,16 @@ def validate_monster_base_composition_references(results, reference_dir, *, part
             if partial:
                 composition.skipped_partial_rows += 1
                 composition.warnings.append(issue)
+                # Do not publish an incomplete class composition, but retain valid artwork.
+                if row.get("画像ファイル"):
+                    kept.append({key: value for key, value in row.items() if key not in ("種族", "サブクラス")})
             else:
                 composition.errors.append(issue)
         else:
             kept.append(row)
     composition.records = kept
     if not kept:
-        composition.errors.append({"type": "no_valid_base_compositions"})
+        composition.errors.append({"type": "no_valid_monster_common_data"})
 
 
 def parse_golem_recipes(reader, result):
@@ -1678,7 +1710,7 @@ def main():
                     if name == "種族" and has_unified_race_table(reader):
                         tables = ["種族","勢力"]
                     if name == "出現敵":
-                        tables = ["出現敵", "モンスター画像参照", "モンスター基本構成"]
+                        tables = ["出現敵", "モンスター画像参照", "モンスター共通データ"]
                     if tables:
                         mark = "-> " + ", ".join(SHEET_TO_JSON[table] for table in tables)
                     else:
@@ -1687,7 +1719,7 @@ def main():
                 return 0
 
             # The new non-spawn table is explicitly selected during staged migration.
-            selected = expand_selected_tables(args.sheet or [s for s in SHEET_TO_JSON if s != "モンスター基本構成"])
+            selected = expand_selected_tables(args.sheet or [s for s in SHEET_TO_JSON if s != "モンスター共通データ"])
             if not args.sheet:
                 selected = [sheet for sheet in selected if (sheet not in NAMED_TABLES and sheet not in ("命名辞書", "画像反転")) or sheet in reader.sheet_targets]
             # Older workbooks can still synchronize the original dictionary tables.
