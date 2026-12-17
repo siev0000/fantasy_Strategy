@@ -11,6 +11,7 @@ import {resolveUnitArtwork} from '../../lib/map-entity-artwork.js';
 import {resolveMonsterSheetArtwork} from '../../lib/monster-sheet-artwork.js';
 import {renderV39UnitAbility,renderV39DetailTabs,renderV39UnitEquipment,renderV39UnitGrowth} from './v39-unit-detail.js';
 import {renderV39UnitSkills} from './v39-unit-skills.js';
+import {getV39GrowthSkillSchedule} from './v39-character-derived-rules.js';
 import {playV39FusionMesh} from './v39-fusion-mesh.js';
 import {renderV39UnitCard} from './v39-unit-card.js';
 import {renderV39UnitHeading} from './v39-unit-heading.js';
@@ -117,16 +118,31 @@ function changedClassLevels(main,result){
     return diff?[{name,previous,diff}]:[];
   });
 }
+function renderRecipeAllocation(unit,check){
+  const levels=unit.fusionGrowth?.levelsByClass||{};
+  const names=Object.keys(levels);
+  if(!names.length)return '';
+  const selected=names.includes(session.recipeSkillClass)?session.recipeSkillClass:names[0];
+  const schedule=getV39GrowthSkillSchedule(unit,selected,{race:selected===unit.race,level:levels[selected]});
+  const inherited=new Set(unit.fusionGrowth.inheritedClassNames||[]);
+  const bounds=check.growth?.boundsByClass||{};
+  return `<section class="fusion-recipe-allocation"><h4>自動Lv配分</h4>
+    <div>総合Lv ${esc(unit.level)}${check.growth?.recipeAllocation?` / 最低Lv ${esc(check.growth.minimumLevel)} / 余剰 ${esc(unit.level-check.growth.minimumLevel)}`:''}</div>
+    <div class="fusion-toolbar" style="flex-wrap:wrap">${names.map(name=>`<button type="button" data-fusion-recipe-skill-class="${esc(name)}" aria-pressed="${name===selected}">${esc(name)} Lv${esc(levels[name])}${bounds[name]?` / ${esc(bounds[name].max)}`:''}${inherited.has(name)?' 継承':''}</button>`).join('')}</div>
+    <h4>${esc(selected)} の習得スキル</h4>
+    <div class="technique-list">${schedule.length?schedule.map(skill=>`<div class="fusion-recipe-skill-row">Lv${esc(skill.level)}　${esc(skill.name)}　<span>${levels[selected]>=skill.level?'習得済み':'未習得'}</span></div>`).join(''):'習得スキルなし'}</div></section>`;
+}
 function detail(unit,check,growthOpenClass){
   if(!unit)return '<div class="squad-empty">素材を選択すると詳細を表示します</div>';
   const display={state:null,mapData:null,showMaxHp:true,
     compareUnit:session.detailSource==='result'?mainMaterial(check):undefined};
-  const content=session.detailTab==='skills'?`<div class="technique-list">${renderV39UnitSkills(unit,{...display,expandedName:session.expandedSkillName})}</div>`
+  const recipeAllocation=unit.fusionGrowth?.recipeAllocationVersion===1;
+  const content=session.detailTab==='allocation'&&recipeAllocation?renderRecipeAllocation(unit,check):session.detailTab==='skills'?`<div class="technique-list">${renderV39UnitSkills(unit,{...display,expandedName:session.expandedSkillName})}</div>`
     :session.detailTab==='equipment'?renderV39UnitEquipment(unit)
     :session.detailTab==='growth'?renderV39UnitGrowth(unit,{openClassName:growthOpenClass}):renderV39UnitAbility(unit,display);
-  const allocation=session.detailSource==='result'&&check.growth?.ok&&!session.source?`<details><summary>合成Lvの計算</summary><p>最高Lv${check.growth.highestLevel} ＋ 残りLv${check.growth.sourceLevel-check.growth.highestLevel} × 20% ＝ ${check.growth.targetValue}</p><p>条件・獲得クラスは最低Lv1。残りは元のLv比率で配分。</p><p>端数EXP ${check.growth.baseProgress.exp.toFixed(1)}</p></details>`:'';
+  const allocation=session.detailSource==='result'&&check.growth?.ok&&!session.source?`<details><summary>合成Lvの計算</summary><p>最高Lv${check.growth.highestLevel} ＋ 残りLv${check.growth.sourceLevel-check.growth.highestLevel} × 20% ＝ ${check.growth.targetValue}</p><p>${check.growth.recipeAllocation?'基本構成・継承の最低必要Lvを確保し、余剰Lvを均等に配分。':'条件・獲得クラスは最低Lv1。残りは元のLv比率で配分。'}</p><p>端数EXP ${check.growth.baseProgress.exp.toFixed(1)}</p></details>`:'';
   return `<div class="squad-detail-header">${renderV39UnitHeading(unit)}${unit.soulStored?'<span>魂</span>':''}</div>
-    ${renderV39DetailTabs([['status','能力'],['skills','スキル'],['equipment','装備'],['growth','成長']],session.detailTab,'data-fusion-detail-tab')}
+    ${renderV39DetailTabs([['status','能力'],['skills','スキル'],['equipment','装備'],['growth','成長'],...(recipeAllocation?[['allocation','配分']]:[])],session.detailTab,'data-fusion-detail-tab')}
     <div class="squad-detail-tab-content"><div class="squad-detail-tab-panel" data-fusion-detail-scroll>${content}${allocation}</div></div>`;
 }
 function recipeOutline(recipe){
@@ -538,6 +554,8 @@ document.addEventListener('click',event=>{
   const source=el.closest('[data-fusion-source]'),tab=el.closest('[data-fusion-detail-tab]');
   if(source){session.detailSource=source.dataset.fusionSource;render();return;}
   if(tab){session.detailTab=tab.dataset.fusionDetailTab;render();return;}
+  const recipeSkillClass=el.closest('[data-fusion-recipe-skill-class]');
+  if(recipeSkillClass){session.recipeSkillClass=recipeSkillClass.dataset.fusionRecipeSkillClass;render();return;}
   const technique=el.closest('[data-v39-character-skill]');
   if(technique){session.expandedSkillName=session.expandedSkillName===technique.dataset.v39CharacterSkill?'':technique.dataset.v39CharacterSkill;render();return;}
   if(session.created||session.busy)return;

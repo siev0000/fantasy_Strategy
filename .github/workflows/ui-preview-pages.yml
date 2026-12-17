@@ -38,6 +38,9 @@ jobs:
           V39_UPDATE_HISTORY_BASE: ${{ github.event.before }}
         run: npm run check:update-history
 
+      - name: Verify recipe fusion trial (non-UI)
+        run: node scripts/check-v39-recipe-fusion-live.mjs
+
       - name: Build frontend for GitHub Pages
         env:
           VITE_BASE_PATH: /fantasy_Strategy/
