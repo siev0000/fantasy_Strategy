@@ -205,10 +205,12 @@ def logical_table_rows(reader, table_name):
         yield row_no, image_header
         id_cols = [col for col, cell in header.items() if cell.value == "ID"]
         file_cols = [col for col, cell in header.items() if cell.value == "画像ファイル"]
+        class_cols = [col for col, cell in header.items() if cell.value == "種族"]
         for row_no, cells in rows:
             if any(not is_blank(cells.get(col, CellValue()).value) for col in id_cols):
                 continue
-            if any(not is_blank(cells.get(col, CellValue()).value) for col in file_cols):
+            # Keep the existing non-spawn output; composition does not require artwork.
+            if any(not is_blank(cells.get(col, CellValue()).value) for col in file_cols + class_cols):
                 yield row_no, {col: cell for col, cell in cells.items() if col in image_header}
         return
     if source == table_name:
@@ -903,10 +905,30 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                                       "message": "反転表示はTRUE/FALSEまたは空欄で指定してください"})
         if sheet_name == "モンスター画像参照":
             slot = record.get("画像番号")
-            if not isinstance(record.get("画像ファイル"), str) or type(slot) is not int or not 1 <= slot <= 12:
-                result.errors.append({"type": "invalid_monster_artwork", "row": row_no,
-                                      "message": "画像ファイルと1〜12の画像番号を指定してください"})
+            has_artwork = "画像ファイル" in record or "画像番号" in record
+            if has_artwork:
+                if not isinstance(record.get("画像ファイル"), str) or type(slot) is not int or not 1 <= slot <= 12:
+                    result.errors.append({"type": "invalid_monster_artwork", "row": row_no,
+                                          "message": "画像ファイルと1〜12の画像番号を指定してください"})
+                    continue
+            elif not isinstance(record.get("種族"), str) or not record["種族"].strip():
+                result.errors.append({"type": "invalid_monster_composition", "row": row_no,
+                                      "message": "画像がない行は基本種族が必要です"})
                 continue
+            else:
+                record.pop("画像サイズ連動", None)
+                record.pop("反転表示", None)
+                tokens = [token.strip() for field in ("種族", "サブクラス")
+                          for token in re.split(r"[,、，]", str(record.get(field, "") or "")) if token.strip()]
+                parsed = [re.fullmatch(r"(.*?)\s*_(\d+)(?:\s*[~〜～]\s*(\d+))?", token) for token in tokens]
+                names = [match[1].strip() if match else token for token, match in zip(tokens, parsed)]
+                if (not tokens or len(set(names)) != len(names)
+                        or any(not name or name.startswith("#") or (not match and "_" in token)
+                               or (match and not 1 <= int(match[2]) <= int(match[3] or match[2]))
+                               for token, match, name in zip(tokens, parsed, names))):
+                    result.errors.append({"type": "invalid_monster_composition", "row": row_no,
+                                          "message": "基本構成のクラス表記が不正です"})
+                    continue
         if sheet_name == "出現敵" and "編成人数" in record:
             count = record["編成人数"]
             if isinstance(count, bool) or not isinstance(count, (int, float)) or not float(count).is_integer() or not 1 <= count <= 99:
@@ -1162,7 +1184,7 @@ def filter_partial_enemies(result, class_names):
 def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion_config=None):
     by_sheet = {r.sheet: r for r in results}
     affected = PARTIAL_TABLES.intersection(by_sheet)
-    if not affected or any(r.errors for r in results):
+    if not (affected or "モンスター画像参照" in by_sheet) or any(r.errors for r in results):
         return
     previous_classes = load_reference_json(reference_dir / "クラス.json")
     if "クラス" in affected:
@@ -1178,6 +1200,17 @@ def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion
     classes = {r["名前"] for r in class_rows if class_has_base_stats(r)}
     if "出現敵" in affected:
         filter_partial_enemies(by_sheet["出現敵"], {r["名前"] for r in class_rows})
+    # New composition-only rows require complete classes; preserve legacy artwork.
+    if "モンスター画像参照" in by_sheet:
+        refs = by_sheet["モンスター画像参照"]
+        kept = []
+        for record in refs.records:
+            missing = sorted(enemy_referenced_classes(record) - classes) if not record.get("画像ファイル") else []
+            if missing:
+                partial_skip(refs, record, ["未定義・未完成基本構成クラス: " + "、".join(missing)])
+            else:
+                kept.append(record)
+        refs.records = kept
     if "クラス" in by_sheet:
         # Never publish a newly broken hard reference from an existing enemy or race.
         # Check the staged companion table when selected, otherwise the published one.
