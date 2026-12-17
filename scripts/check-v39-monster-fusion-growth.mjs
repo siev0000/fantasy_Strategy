@@ -113,4 +113,20 @@ for(const material of [zombie,skeleton]){
     }
   }
 }
-console.log('fusion growth: total level, bonus, proportional materials and special-form restrictions verified');
+// The new path is explicit; old recipe and species-evolution tests above stay unchanged.
+const resolvedComposition={ok:true,resultName:'キメラ',race:'タイガー',className:'スネーク',classNames:['タイガー','スネーク','ミシカルビースト']};
+const recipeAllocation={composition:resolvedComposition,selectedNames:[],boundsByClass:{タイガー:{min:10,max:10},スネーク:{min:1,max:10},ミシカルビースト:{min:1,max:10}}};
+const newArgs={materials:chimeraParts,requiredClasses:['タイガー','スネーク','ディア'],acquiredClasses:['ミシカルビースト'],recipeAllocation};
+const newGrowth=rules.calculateV39MonsterFusionGrowth(newArgs);
+assert(newGrowth.ok,newGrowth.reason);
+assert.equal(newGrowth.level,24);
+assert.equal(newGrowth.targetValue,24.4);
+assert.deepEqual(newGrowth.levelsByClass,{タイガー:10,スネーク:7,ミシカルビースト:7});
+assert.equal(newGrowth.baseProgress.fraction,.4);
+assert.equal(newGrowth.className,'スネーク');
+assert(!Object.hasOwn(newGrowth.levelsByClass,'ディア'));
+assert(!rules.calculateV39MonsterFusionGrowth({...newArgs,requiredClasses:['未保持']}).ok);
+assert(!rules.calculateV39MonsterFusionGrowth({...newArgs,evolutionSpecies:'ティラノサウロス'}).ok);
+const gachaGrowth=rules.calculateV39MonsterFusionGrowth({...newArgs,gachaLevelGain:2});
+assert(gachaGrowth.ok&&gachaGrowth.level===24&&gachaGrowth.baseProgress.fraction===0);
+console.log('fusion growth: total level, bonus, proportional materials, explicit recipe allocation and special-form restrictions verified');

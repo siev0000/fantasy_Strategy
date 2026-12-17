@@ -51,3 +51,36 @@ export function resolveV39EnemyClassGrowth(composition, level, random = Math.ran
     prerequisiteClassLevels:Object.fromEntries([...levels].filter(([name]) => name !== race && name !== className))
   };
 }
+
+// Shared composition lookup for recipe fusion and future catalog consumers.
+// Do not use encounter Lv_Min/Lv_Max as the new unit's Lv allocation.
+export function resolveV39EnemyResultComposition(resultName,enemyRows,classRows){
+  const fail=(reason,detail=[])=>({ok:false,reason,detail});
+  if(typeof resultName!=='string'||!resultName.trim()||!Array.isArray(enemyRows)||!Array.isArray(classRows))return fail('invalid-input');
+  const name=resultName.trim(),matches=enemyRows.filter(row=>String(row?.種族名??'').trim()===name);
+  if(!matches.length)return fail('missing-result');
+  const signatures=new Map(),counts=new Map();
+  for(const row of classRows){
+    const key=String(row?.名前??'').trim();
+    if(key)counts.set(key,(counts.get(key)??0)+1);
+  }
+  for(const row of matches){
+    // Image-only rows are not a composition. Encounter ID and Lv range are irrelevant.
+    const main=parseV39EnemyClassColumn(row.種族),sub=parseV39EnemyClassColumn(row.サブクラス);
+    if(!main.length&&!sub.length)continue;
+    const entries=[...main,...sub];
+    if(!main.length||entries.some(entry=>!entry.valid))return fail('invalid-result-composition');
+    const names=entries.map(entry=>entry.name);
+    if(new Set(names).size!==names.length)return fail('duplicate-result-class');
+    const invalid=names.filter(key=>counts.get(key)!==1);
+    if(invalid.length)return fail('unknown-or-ambiguous-class',invalid);
+    const race=main[0].name,className=sub[0]?.name??main[1]?.name??race;
+    const signature=JSON.stringify([race,className,names]);
+    signatures.set(signature,{race,className,classNames:names});
+  }
+  if(!signatures.size)return fail('missing-result-composition');
+  // Same composition at multiple encounter levels is allowed. Conflicting rows
+  // are not resolved by arbitrary row order or by choosing the highest Lv.
+  if(signatures.size!==1)return fail('ambiguous-result-composition',[...signatures.values()]);
+  return {ok:true,resultName:name,...signatures.values().next().value};
+}

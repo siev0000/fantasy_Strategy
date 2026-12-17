@@ -11,6 +11,7 @@ import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-ru
 import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
 import {parseV39ClassCondition} from './v39-class-rules.js';
 import {isV39OrdinaryAnimal,resolveV39AnimalFusionClassCap} from './v39-animal-army-profile.js';
+import {allocateV39ResolvedRecipeFusion} from './v39-recipe-fusion-composition.mjs';
 
 const text=value=>String(value??'').trim();
 const fail=reason=>({ok:false,reason});
@@ -372,7 +373,7 @@ function inheritedLevels(weights,required,budget){
   return {ok:true,levels:Object.fromEntries(rows.filter(row=>row.level>0).map(row=>[row.name,row.level]))};
 }
 
-export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[],acquiredClasses=[],levelCap=120,gachaLevelGain=null,catalogLevels=null,evolutionSpecies=null,retainMainClassLevels=false}={}){
+export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[],acquiredClasses=[],levelCap=120,gachaLevelGain=null,catalogLevels=null,evolutionSpecies=null,retainMainClassLevels=false,recipeAllocation=null}={}){
   if(materials.length<2)return fail('合体には異なる素材ユニットが2体以上必要です');
   const ids=materials.map(unit=>text(unit.id));
   if(ids.some(id=>!id)||new Set(ids).size!==ids.length)return fail('同じ素材ユニットを重複して使用できません');
@@ -398,6 +399,25 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
   const catalogTotal=catalogEntries.reduce((sum,[,lv])=>sum+lv,0);
   const targetValue=gachaLevelGain===null?highestLevel+addedValue:Math.min(levelCap,highestLevel+addedValue);
   if(targetValue>levelCap)return fail(`合体後のLvが上限${levelCap}を超えます`);
+  if(recipeAllocation!==null){
+    if(evolutionSpecies||retainMainClassLevels||catalogLevels)return fail('新規レシピ配分と既存進化・カタログ配分を同時に指定できません');
+    const result=allocateV39ResolvedRecipeFusion({
+      ...recipeAllocation,materialLevels,classRows:getGameDataRows('クラス'),
+      totalLevel:Math.floor(targetValue),requiredBonusNames:acquired
+    });
+    if(!result.ok)return fail('結果構成・配分を確定できません: '+result.reason);
+    const levelsByClass=result.levelsByClass;
+    const acquiredPool=acquired.reduce((sum,name)=>sum+levelsByClass[name],0);
+    const baseValue=targetValue-acquiredPool;
+    const baseProgress=fractionalProgress(baseValue,resolveV39UnitRaceCategory({race:result.race}));
+    const acquiredProgress=Object.fromEntries(acquired.map(name=>[name,{
+      ...fractionalProgress(levelsByClass[name],resolveV39UnitRaceCategory({race:name})),finalLevel:levelsByClass[name]
+    }]));
+    return {ok:true,sourceLevel,highestLevel,targetValue,baseValue,baseProgress,
+      baseLevels:Object.fromEntries(Object.entries(levelsByClass).filter(([name])=>!acquired.includes(name))),
+      acquiredProgress,acquiredPool,levelsByClass,level:result.totalLevel,requiredClasses:[...required],
+      race:result.race,className:result.className,inheritedClassNames:result.inheritedClassNames};
+  }
   if(evolutionSpecies){
     const main=materials[0],level=Math.floor(targetValue);
     const evolution=evolveV39SpeciesLevels(collectV39FusionClassLevels(main),speciesClass(main),evolutionSpecies,level,main.fusionGrowth?.priorSpecies);
