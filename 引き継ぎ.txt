@@ -147,3 +147,8 @@ AGENTS.md / docs/README.md の正本・承認・検証ルールに従う。
 
 【2026-12-17 JST：古代種条件クラス登録・動物蟲ガチャ分類】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始HEAD d86270fca0ed9b1c22822acb0c6d785085405332。game_data クラス CA473=ホーク_10（ケツァルコアトルス）、CA474=クロコダイル_10（モササウルス）、承認済み2セル原本登録・A473:DE474読戻し差分2セルのみ（入力値）。他の値/数式/書式/入力規則/注記を維持。生成JSON・コード未変更、画面目視未実施。通常動物・蟲は★1/2箱まで、魔獣・魔蟲・聖獣・聖蟲をまとめた★3箱を設ける方針確定。インペリアルマンモス・フェニックスも同箱に含める（2026-12-17追加承認、Tier3維持）。共通4クラスは現行Tier2で変更なし。結果Tierとの整合、Tier2の4系統の排出先、★2箱+1枠、その他Tier3動物の扱いは未決。確定仕様と実装タスクは docs/GAME_SPEC_START_GACHA.md、docs/tasks/CHATGPT_TASKS_GACHA_RULES.md、docs/ALL_TASKS_UNIFIED_GACHA.md。strategy-data-management / strategy-monster-design / strategy-project-workflow、Google Sheetsスキルを適用。Codexローカル未確認。
+
+【2026-12-17 JST：画像参照追加・四神四凶Tier5・ボス化方針】
+
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始HEAD 8a56d9cdc349c66e608abad559e7a228b9b1ccec。出現敵364〜434行へ71体の画像参照（IDなし）追加、既存66ロック・105イエティX/Y補完。入力288セル一致、C数式50行継承、対象外データ・書式・入力規則差分0。自然出現条件・Lv配分維持。画像7枚の番号は既存画像登録記録参照、汎用悪魔11枠は名称未確定で除外。
+ユーザー承認：一般Tier1/2、Tier3強敵・希少、Tier3ボス化でTier4相当、固有Tier4維持、四神四凶Tier5独立枠。モンスター合成B32:C39を最低Lv40・Tier5に登録、16/16一致、素材・技・候補・入力規則維持。四神出現Lv50維持、四凶40→50方針確定、追加10Lvの具体配分は未確定で出現敵未変更。白沢・麒麟・応龍Tier4維持。正本はdocs/rules/world/敵AI・巣・生態系仕様.md、docs/rules/units/モンスター合体ルール.mdの同日節。次は四凶配分・固有技・Tier3ボス化・Tier5生成枠。JSON出力・コード変更・ゲーム動作検証なし、Codexローカル未確認。適用strategy-monster-design/strategy-balance-analysis/strategy-data-management/strategy-project-workflow/handoff-management。
