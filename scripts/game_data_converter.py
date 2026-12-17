@@ -206,7 +206,11 @@ def logical_table_rows(reader, table_name):
         id_cols = [col for col, cell in header.items() if cell.value == "ID"]
         file_cols = [col for col, cell in header.items() if cell.value == "画像ファイル"]
         class_cols = [col for col, cell in header.items() if cell.value == "種族"]
+        name_cols = [col for col, cell in header.items() if cell.value == "種族名"]
         for row_no, cells in rows:
+            # The source has a numeric column-guide row immediately after the header.
+            if row_no == 2 and any(cells.get(col, CellValue()).value == 2 for col in name_cols) and any(cells.get(col, CellValue()).value == 5 for col in class_cols):
+                continue
             if any(not is_blank(cells.get(col, CellValue()).value) for col in id_cols):
                 continue
             # Keep the existing non-spawn output; composition does not require artwork.
@@ -969,7 +973,7 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 result.errors.append({"type": "invalid_enchantment_stage", "row": row_no, "message": str(error)})
         else:
             result.records.append(record)
-            if partial:
+            if partial or sheet_name == "モンスター画像参照":
                 result.source_rows[id(record)] = row_no
 
     key_fields = UNIQUE_KEYS.get(sheet_name)
@@ -1211,6 +1215,8 @@ def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion
             else:
                 kept.append(record)
         refs.records = kept
+        if not kept and refs.skipped_partial_rows:
+            refs.errors.append({"type": "partial_no_valid_records", "message": "全行保留。空のJSONへの上書きを中止"})
     if "クラス" in by_sheet:
         # Never publish a newly broken hard reference from an existing enemy or race.
         # Check the staged companion table when selected, otherwise the published one.

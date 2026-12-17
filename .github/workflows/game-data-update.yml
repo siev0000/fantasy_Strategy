@@ -85,7 +85,17 @@ jobs:
               # Converter output can contain unpublished source details. Do not print it in public CI logs.
               result = subprocess.run([sys.executable, *map(str, args)], capture_output=True)
               if result.returncode:
+                  # Print only error types/counts, never source rows or values.
+                  if '--report' in args:
+                      report_path = pathlib.Path(args[args.index('--report')+1])
+                      if report_path.exists():
+                          data = json.loads(report_path.read_text(encoding='utf-8-sig'))
+                          errors = {s['sheet']: dict(Counter(e['type'] for e in s['errors'])) for s in data['sheets'] if s['errors']}
+                          print('Conversion error types:', json.dumps(errors, ensure_ascii=False))
                   raise SystemExit(f'Converter failed: {args[0]} (exit {result.returncode}). Inspect the converter locally.')
+          if '出現敵' in sheets:
+              run('-m', 'unittest', 'discover', '-s', 'scripts', '-p', 'test_monster_fusion_converter.py')
+              print('Monster export regression tests passed.')
           if 'CS' in sheets:
               for folder, flag in ((preview, '--design-preview'), (publish, '--publish-design')):
                   run('scripts/cs_skill_json_converter.py', workbook, '-o', folder / 'スキル一覧.json', flag, '--partial')

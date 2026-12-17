@@ -54,7 +54,8 @@ class FusionConverterTests(unittest.TestCase):
 
     def test_existing_artwork_table_accepts_non_spawn_composition_without_image(self):
         header = ["種族名","種族","サブクラス","ID","画像ファイル","画像番号","反転表示"]
-        rows = [["A","B_1~10","C_1",None,None,None,False],
+        rows = [[2,5,6,None,None,None,None],
+                ["A","B_1~10","C_1",None,None,None,False],
                 ["D","E_2",None,"spawn","image",1,True],
                 ["F",None,None,None,"image",2,False],
                 ["G",None,None,None,None,None,None]]
