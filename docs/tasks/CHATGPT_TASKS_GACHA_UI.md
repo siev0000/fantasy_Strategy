@@ -617,6 +617,22 @@ Figma4フレーム・SVG4枚。共通ヘッダー/カード/ボタンを再利�
 
 受入条件：名前検索、実データから選択肢・件数・並び替え、0件からの解除、同一ID・詳細タブ・スクロールの維持、編成状態、合体個体/戦闘不能、全項目共通尺度の単体詳細、閲覧で所持/編成/保存を変えない。本編の編集用モーダルへの回帰なし。Figma2フレームとSVG2枚、実素材・視覚・プロトタイプ・コード・ビルド未確認。前回までの原PNG取得経路の障害があるため今回は独自SVGで引き渡し、原PNG未取得。参考R07と既存詳細の構成を利用。
 
+##### 共通ユニット選択UIのCodex引き渡し（2026-12-17）
+
+共通化方針承認・未実装。調査HEAD b6daaf9a19786bc685ab8bb3056c8a8549db5569、登録前HEAD 25cff8150e68ce2cfd886f1d97dc4853f6dcf5da、ブランチ ui/mobile-responsive-port-20260912。正本は[共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#ユニット選択の共通化2026-12-17-方針承認未実装)。
+
+| 対象 | 現行入口 | 適用範囲 |
+| --- | --- | --- |
+| 所持一覧 | frontend/src/v39/unit/v39-character-modal.js renderRoster | 基準の検索・絞込・並替え・5列 |
+| 編成変更 | frontend/src/v39/ui/v39-gacha-exploration-dialog.js renderPartyChange | 未編成初期フィルタ、5列、前後比較 |
+| 装飾品変更 | 同 renderAccessoryChange の装備起点 | 同じ候補、装飾1/2上部固定 |
+| 合体素材 | frontend/src/v39/unit/v39-fusion-modal.js renderFusionBody | 素材条件、複数選択、利用不可理由維持 |
+| 対戦準備 | frontend/src/v39/ui/v39-gacha-duel-lobby.js roomView | 6枠表示を通常編成と共用、5列候補、通信条件保持 |
+
+実装順：既存 renderV39UnitCard / v39-unit-icon-grid / renderV39GachaUnitDetail / renderV39TwoPanes / renderV39ChangeComparison / v39-equipment-list-options と保持描画を棚卸し→所持一覧の検索・絞込・並替えを純粋処理と共通表示へ抽出→編成・装飾品・合体・対戦へ順次適用→既存比較・詳細・装備一覧・固定フッター・スクロール保持の等価部分を整理。選択ID、対象配列、許可条件、理由、単一/複数選択、初期フィルタは呼出元のオプション。元配列の変更禁止。縦上下、横左右の独立ペイン、5列基準、名前検索と並替え、折り畳み絞込、件数、空状態、解除。状態は各画面独立。候補から消えた選択は明示解除または既存閲覧用代替選択。既存の比較尺度・装備UI・探索ロックを維持。
+
+受入条件：検索0件・解除、長名・同名別ID、並替えで選択維持、各ペインのスクロール/フォーカス、戦闘不能・満枠・編成済み・探索制限、装飾1/2・在庫切れ・取消・外す・確定、合体条件・複数選択・秘匿・消費、対戦の準備ロック・再接続・通常セーブ隔離。閲覧だけではゲーム状態不変。既存の非UIテスト（ガチャ保存、合体、対戦、装備）・ビルド・更新履歴チェックを実行し、ユーザー実画面確認と区別。実装前に最新HEADとAGENTSを確認し、Codexローカル変更を保護。別の画面再設計（遭遇確認、探索報酬、召喚結果など）および初期装飾品・装飾品ガチャは今回の共通化実装に含めない。
+
 ##### 所持品・装備変更の追加参考（2026-12-11・検討中）
 
 - ドラゴンクエストウォークのこころ変更：[出典](https://dragonquest-matomesoku.blog.jp/archives/5900176.html)。<img src="https://livedoor.blogimg.jp/dragonquest_matome/imgs/7/2/7206594d.png" alt="こころ変更の前後比較" width="300" /> 基本性能と特殊効果を分離し、前後の対象と数値変化を示す。掲載時の版は不明。
