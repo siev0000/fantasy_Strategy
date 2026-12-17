@@ -1,6 +1,7 @@
 import {autoV39RecipeFusionAllocation,selectV39RecipeFusionInheritance} from './v39-recipe-fusion-allocation.mjs';
 import {動物属性クラス対応} from './animal-artwork-config.js';
 import {INSECT_EVOLUTION_CLASSES} from './insect-artwork-config.js';
+import {isV39ProfessionClassRow,parseV39ClassCondition,splitV39ClassCondition} from './v39-class-rules.js';
 
 const bodies=new Set(Object.values(INSECT_EVOLUTION_CLASSES));
 const attributes=new Set([...Object.keys(動物属性クラス対応),'フォレストアニマル',
@@ -57,4 +58,52 @@ export function allocateV39ResolvedRecipeFusion({composition,materialLevels,clas
   const allocated=autoV39RecipeFusionAllocation({totalLevel,classes});
   if(!allocated.ok)return allocated;
   return {...allocated,race:composition.race,className:composition.className,inheritedClassNames:[...selectedNames]};
+}
+
+/** Test-mode resolver: never use encounter Lv bounds as acquisition bounds. */
+export function resolveV39RecipeFusionTrialPlan({composition,materialLevels,classRows,totalLevel,requiredBonusNames=[],classCap,canUseUndead=()=>false}={}){
+  const pool=resolveV39RecipeFusionInheritanceCandidates({composition,materialLevels,classRows});
+  if(!pool.ok)return pool;
+  const rows=new Map(classRows.map(row=>[row.名前,row]));
+  const complete=row=>row&&['HP','攻撃','防御','魔力','精神','速度','命中'].every(key=>typeof row[key]==='number'&&Number.isFinite(row[key]));
+  if(typeof classCap!=='function'||!Number.isSafeInteger(totalLevel)||totalLevel<1)return fail('invalid-trial-bounds');
+  function bounds(names){
+    const out={};
+    for(const name of names){
+      const row=rows.get(name);
+      if(!complete(row))return fail('incomplete-result-class',[name]);
+      const max=classCap(name,row);
+      if(!Number.isSafeInteger(max)||max<1)return fail('unknown-class-cap',[name]);
+      out[name]={min:1,max};
+    }
+    for(const name of names){
+      const row=rows.get(name);
+      if(composition.classNames.includes(name)&&isV39ProfessionClassRow(row))continue;
+      for(const condition of splitV39ClassCondition(row.条件クラス)){
+        const requirement=parseV39ClassCondition(condition);
+        if(!requirement||!Object.hasOwn(out,requirement.token))return fail('missing-prerequisite-class',[name,condition]);
+        out[requirement.token].min=Math.max(out[requirement.token].min,requirement.required);
+      }
+      if(Number(row.合計Lv)>totalLevel)return fail('insufficient-class-total-level',[name]);
+    }
+    if(Object.values(out).some(row=>row.min>row.max))return fail('prerequisite-above-cap');
+    return {ok:true,boundsByClass:out};
+  }
+  const base=composition.classNames;
+  if(requiredBonusNames.some(name=>!base.includes(name)))return fail('recipe-bonus-composition-mismatch');
+  let selectedNames=[];
+  let checked=bounds(base);
+  if(!checked.ok)return checked;
+  if(Object.values(checked.boundsByClass).reduce((sum,row)=>sum+row.min,0)>totalLevel)return fail('insufficient-level-budget');
+  // Trial only: stable material/class order wins a conflict; never remove base classes.
+  for(const candidate of pool.candidates){
+    const name=candidate.name;
+    if(['ゾンビ','スケルトン','ゴースト'].includes(name)&&!canUseUndead(name))continue;
+    const next=[...selectedNames,name];
+    if(!selectV39RecipeFusionInheritance({...pool,selectedNames:next}).ok)continue;
+    const proposed=bounds([...base,...next]);
+    if(!proposed.ok||Object.values(proposed.boundsByClass).reduce((sum,row)=>sum+row.min,0)>totalLevel)continue;
+    selectedNames=next;checked=proposed;
+  }
+  return {ok:true,composition,selectedNames,boundsByClass:checked.boundsByClass};
 }

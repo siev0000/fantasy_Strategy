@@ -1,5 +1,6 @@
 import {getV39MonsterSkills,getV39UnitMonsterSkills} from './v39-monster-skills.js';
 import {getGameDataRows} from './game-data-registry.js';
+import {resolveV39EnemyResultComposition} from './v39-enemy-class-composition.js';
 import {V39_GACHA_FUSION_LEVEL_GAIN,applyV39GachaFusionOutcome,calculateV39MonsterFusionGrowth,collectV39FusionClassLevels,getV39GachaFusionAppearanceClasses,getV39GachaFusionOutcomes,getV39GachaThreeMaterialOutcomes,getV39SizeFormFusionOutcomes,isV39SizeFormFusionId,threeMaterialAnimalRecipes,isV39FusionVariantClass,resolveV39FusionTotalLevelCap} from './v39-monster-fusion-growth.js';
 import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-rules.js';
 import {getHexDistance,getHexOffsetNeighbors} from './hex-grid.js';
@@ -155,7 +156,7 @@ export function getV39FusionRecipes(state){
   const sheetRows=getGameDataRows('モンスター合成');
   const rows=sheetRows.filter(row=>row.状態==='確定'||Object.hasOwn(defaults.sheetMaterialRules,row.合成結果)
     ||testing&&['候補','未定'].includes(row.状態));
-  const exploration=state.gachaPreparation===true&&state.gachaExploration===true&&!testing;
+  const exploration=state.gachaPreparation===true&&(state.gachaExploration===true||state.gachaTestMode===true)&&!testing;
   const existingCount=rows.length;
   if(exploration)rows.push(...sheetRows.filter(row=>row.状態==='候補'&&row.合成結果&&row.素材&&!rows.includes(row)));
   if(testing)rows.push(defaults.testRecipe);
@@ -351,7 +352,17 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
       ? [matchV39FusionMaterialRequirement(materials[0],slots[0]),...sharedMatches]
       : materials.map((unit,index)=>matchRecipeMaterial(unit,fusionSlotRequirement(recipe,index)));
     const speciesEvolution=!recipe.composition&&(recipe.speciesEvolution||speciesEvolutionResults.has(recipe.合成結果))&&classes.has(recipe.合成結果);
+    // Existing gacha test mode only: normal and special recipes are unchanged.
+    const trial=gacha&&state.gachaTestMode===true&&!recipe.composition&&!speciesEvolution&&!recipe.retainMainClassLevels
+      &&!recipe.sharedClasses?.length&&recipe.状態!=='テスト専用';
+    const base=trial?resolveV39EnemyResultComposition(recipe.合成結果,[
+      ...getGameDataRows('出現敵'),...getGameDataRows('モンスター画像参照')
+    ],classRows):null;
+    const trialEligible=base?.ok&&['動物','蟲'].includes(classRows.find(row=>row.名前===base.race)?.種類)
+      &&!skippedClasses.length;
+    if(trial&&!trialEligible)warnings.push('基本構成の試験対象外：既存配分方式を使用');
     growth=calculateV39MonsterFusionGrowth({materials,requiredClasses,acquiredClasses,
+      ...(trialEligible?{recipeAllocation:{composition:base,trial:true}}:{}),
       retainMainClassLevels:recipe.retainMainClassLevels,
       evolutionSpecies:speciesEvolution?recipe.合成結果:null,
       ...(gacha?{gachaLevelGain:V39_GACHA_FUSION_LEVEL_GAIN,levelCap:recipe.composition||speciesEvolution||recipe.retainMainClassLevels
@@ -360,12 +371,12 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
     if(!growth.ok)reasons.push(growth.reason);
     else {
       for(const name of Object.keys(growth.levelsByClass))if(!classes.has(name))reasons.push(`継承クラス未登録: ${name}`);
-      const race=speciesEvolution?recipe.合成結果:recipe.composition?.race||materials[0].race;
-      const className=speciesEvolution?race:recipe.composition?.className||acquiredClasses[0]||materials[0].className;
+      const race=speciesEvolution?recipe.合成結果:growth.race||recipe.composition?.race||materials[0].race;
+      const className=speciesEvolution?race:growth.className||recipe.composition?.className||acquiredClasses[0]||materials[0].className;
       const raceClass=resolveV39RaceDefinition(race)?.className||race;
       const levels=growth.levelsByClass;
       if(mode==='prebattle'&&state.gachaPreparation===true){
-        const jobs=getV39GachaDisallowedJobs(race,levels);
+        const jobs=getV39GachaDisallowedJobs(race,growth.recipeAllocation?Object.fromEntries(Object.entries(levels).filter(([name])=>!base.classNames.includes(name))):levels);
         if(jobs.length)return {...access,recipe,slots,materials,growth,preview:null,warnings,
           reasons:[`合成後の種族の職業適正外: ${jobs.join('、')}`],available:false};
       }
@@ -379,10 +390,11 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
         x:origin.x,y:origin.y,position:[origin.x,origin.y],
         fusionAppearanceClass:Object.keys(levels).find(name=>['デヴィル','エンジェル'].includes(name))||'',
         fusionGrowth:{levelsByClass:{...levels},
+          ...(growth.recipeAllocation?{recipeAllocationVersion:1,inheritedClassNames:[...growth.inheritedClassNames]}:{}),
           ...(speciesEvolution?{priorSpecies:growth.priorSpecies}:recipe.retainMainClassLevels?{priorSpecies:materials[0].fusionGrowth?.priorSpecies}:{}),
           baseLevel:Math.floor(growth.baseValue),baseExp:growth.baseProgress.exp,baseNeed:growth.baseProgress.need,
           classExp:speciesEvolution?{}:Object.fromEntries(Object.entries(growth.acquiredProgress).map(([name,p])=>[name,p.exp])),
-          recipeName:recipe.合成結果,sourceIds:[...materialIds],skippedClasses:[...skippedClasses],acquiredSkillNames:speciesEvolution?[]:acquiredSkillNames,
+          recipeName:recipe.合成結果,sourceIds:[...materialIds],skippedClasses:[...skippedClasses],acquiredSkillNames:speciesEvolution?[]:growth.recipeAllocation?[...new Set(recipe.acquiredSkills.filter(name=>typeof name==='string'&&!isV39InvalidDataToken(name)).map(name=>name.trim()))]:acquiredSkillNames,
           ...(recipe.catalog?{gachaCatalogName:recipe.catalog.名称}:{})},
         prerequisiteClassLevels:Object.fromEntries(Object.entries(levels).filter(([name])=>name!==race&&name!==raceClass&&name!==className))});
       const exp=growth.baseProgress.exp,totalExp=resolveV39UnitTotalExpForLevel(growth.level,resolveV39UnitRaceCategory(preview))+exp;

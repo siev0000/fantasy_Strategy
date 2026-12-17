@@ -2,7 +2,7 @@ import gachaRecipes from '../../../config/v39-gacha-fusion-recipes.json';
 import {resolveV39UnitExpDisplay,resolveV39UnitExpNeed,resolveV39UnitLevelCap,resolveV39UnitRaceCategory,resolveV39UnitTotalExpForLevel,V39_UNIT_LEVEL_CAP} from './v39-unit-experience.js';
 import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getGameDataRows} from './game-data-registry.js';
-import {resolveAnimalArtworkReference,動物属性クラス対応} from './animal-artwork-config.js';
+import {resolveAnimalArtworkReference,resolveV39AnimalMutationArtworkReference,動物属性クラス対応} from './animal-artwork-config.js';
 import {getInsectEvolutionParts,INSECT_EVOLUTION_CLASSES} from './insect-artwork-config.js';
 import {hasV39MonsterSheetFrame,resolveMonsterSheetArtwork} from './monster-sheet-artwork.js';
 import {canV39SpeciesBecomeUndead} from './v39-undead-species-rules.js';
@@ -11,7 +11,7 @@ import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-ru
 import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
 import {parseV39ClassCondition} from './v39-class-rules.js';
 import {isV39OrdinaryAnimal,resolveV39AnimalFusionClassCap} from './v39-animal-army-profile.js';
-import {allocateV39ResolvedRecipeFusion} from './v39-recipe-fusion-composition.mjs';
+import {allocateV39ResolvedRecipeFusion,resolveV39RecipeFusionTrialPlan} from './v39-recipe-fusion-composition.mjs';
 
 const text=value=>String(value??'').trim();
 const fail=reason=>({ok:false,reason});
@@ -401,9 +401,23 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
   if(targetValue>levelCap)return fail(`合体後のLvが上限${levelCap}を超えます`);
   if(recipeAllocation!==null){
     if(evolutionSpecies||retainMainClassLevels||catalogLevels)return fail('新規レシピ配分と既存進化・カタログ配分を同時に指定できません');
+    const classRows=getGameDataRows('クラス');
+    const totalLevel=Math.floor(targetValue);
+    let plan=recipeAllocation;
+    if(recipeAllocation.trial===true){
+      const composition=recipeAllocation.composition;
+      plan=resolveV39RecipeFusionTrialPlan({
+        composition,materialLevels,classRows,totalLevel,requiredBonusNames:acquired,
+        classCap:(name,row)=>['動物','蟲','動物/蟲'].includes(row.種類)
+          ?resolveV39AnimalFusionClassCap(name):V39_CLASS_PROGRESSION_BALANCE.classLevelLimit,
+        canUseUndead:name=>Boolean(resolveV39AnimalMutationArtworkReference({
+          race:composition.resultName,prerequisiteClassLevels:{[name]:1}
+        },hasV39MonsterSheetFrame))
+      });
+      if(!plan.ok)return fail('基本構成・継承条件を確認してください: '+plan.reason+(plan.detail?.length?' / '+plan.detail.join('、'):''));
+    }
     const result=allocateV39ResolvedRecipeFusion({
-      ...recipeAllocation,materialLevels,classRows:getGameDataRows('クラス'),
-      totalLevel:Math.floor(targetValue),requiredBonusNames:acquired
+      ...plan,materialLevels,classRows,totalLevel,requiredBonusNames:acquired
     });
     if(!result.ok)return fail('結果構成・配分を確定できません: '+result.reason);
     const levelsByClass=result.levelsByClass;
@@ -416,7 +430,8 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
     return {ok:true,sourceLevel,highestLevel,targetValue,baseValue,baseProgress,
       baseLevels:Object.fromEntries(Object.entries(levelsByClass).filter(([name])=>!acquired.includes(name))),
       acquiredProgress,acquiredPool,levelsByClass,level:result.totalLevel,requiredClasses:[...required],
-      race:result.race,className:result.className,inheritedClassNames:result.inheritedClassNames};
+      race:result.race,className:result.className,inheritedClassNames:result.inheritedClassNames,
+      recipeAllocation:true,minimumLevel:result.minimum,boundsByClass:plan.boundsByClass};
   }
   if(evolutionSpecies){
     const main=materials[0],level=Math.floor(targetValue);
