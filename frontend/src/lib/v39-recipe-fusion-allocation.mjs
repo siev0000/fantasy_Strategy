@@ -53,3 +53,24 @@ export function selectV39RecipeFusionInheritance({baseClasses,candidates,selecte
   }
   return {ok:true,classes:[...baseClasses,...entries]};
 }
+
+// 最低必要Lvを確保してから余剰を均等配分する。上限到達後は残りのクラスに再配分。
+export function autoV39RecipeFusionAllocation({totalLevel,classes}={}){
+  const initial=createV39RecipeFusionAllocation({totalLevel,classes});
+  if(!initial.ok)return initial;
+  const levelsByClass={...initial.levelsByClass};
+  let remaining=initial.remaining;
+  // Distribute only the surplus; stable caller order breaks indivisible ties.
+  while(remaining>0){
+    const available=classes.filter(row=>levelsByClass[row.name]<row.max);
+    if(!available.length)return {ok:false,reason:'insufficient-class-capacity'};
+    const share=Math.max(1,Math.floor(remaining/available.length));
+    for(const row of available){
+      const gain=Math.min(share,row.max-levelsByClass[row.name],remaining);
+      levelsByClass[row.name]+=gain;
+      remaining-=gain;
+      if(!remaining)break;
+    }
+  }
+  return createV39RecipeFusionAllocation({totalLevel,classes,levelsByClass,requireComplete:true});
+}

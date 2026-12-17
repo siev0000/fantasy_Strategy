@@ -1,4 +1,4 @@
-import {createV39RecipeFusionAllocation,changeV39RecipeFusionAllocation,selectV39RecipeFusionInheritance} from '../frontend/src/lib/v39-recipe-fusion-allocation.mjs';
+import {createV39RecipeFusionAllocation,changeV39RecipeFusionAllocation,selectV39RecipeFusionInheritance,autoV39RecipeFusionAllocation} from '../frontend/src/lib/v39-recipe-fusion-allocation.mjs';
 const suite=()=>{
  const check=(v,msg)=>{if(!v)throw Error(msg)};
  const classes=[{name:'種族',min:10,max:20},{name:'固有',min:1,max:10},{name:'属性',min:1,max:10},{name:'Lv0保持',min:0,max:0}];
@@ -30,3 +30,36 @@ const suite=()=>{
  return 21;
 };
 console.log('recipe fusion allocation:',suite(),'checks passed');
+
+const autoSuite=function autoSuite(){
+  const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+  const classes=[{name:'種族',min:10,max:20},{name:'固有',min:1,max:10},{name:'属性',min:1,max:10},{name:'Lv0保持',min:0,max:0}];
+  const run=(totalLevel,rows=classes)=>autoV39RecipeFusionAllocation({totalLevel,classes:rows});
+  const a=run(24);
+  check(a.ok&&a.complete&&a.minimum===12&&a.remaining===0,'complete');
+  check(a.levelsByClass.種族===14&&a.levelsByClass.固有===5&&a.levelsByClass.属性===5,'equal surplus rather than equal final levels');
+  check(a.levelsByClass.Lv0保持===0,'fixed zero');
+  const b=run(25);
+  check(b.ok&&b.levelsByClass.種族===15&&b.levelsByClass.固有===5&&b.levelsByClass.属性===5,'stable remainder');
+  const c=run(30,[{name:'前提',min:10,max:10},{name:'固有',min:1,max:20},{name:'追加',min:1,max:3}]);
+  check(c.ok&&c.levelsByClass.前提===10&&c.levelsByClass.固有===17&&c.levelsByClass.追加===3,'redistribute capped shares');
+  check(run(12).ok&&run(12).levelsByClass.種族===10,'minimum exact');
+  check(run(40).ok&&run(40).levelsByClass.固有===10&&run(40).levelsByClass.属性===10&&run(40).levelsByClass.種族===20,'capacity exact');
+  check(!run(11).ok,'minimum failure');
+  check(!run(41).ok,'capacity failure');
+  check(!run(24,[...classes,classes[0]]).ok,'duplicate failure');
+  check(!run(24,[{name:'bad',min:1,max:0}]).ok,'invalid bounds');
+  check(classes[0].min===10&&classes[1].min===1,'immutable');
+  // Compare with a simple one-point round robin reference across capped cases.
+  for(let maxA=1;maxA<=7;maxA++)for(let maxB=1;maxB<=7;maxB++)for(let maxC=1;maxC<=7;maxC++){
+    const rows=[{name:'A',min:1,max:maxA},{name:'B',min:1,max:maxB},{name:'C',min:1,max:maxC}];
+    for(let total=3;total<=maxA+maxB+maxC;total++){
+      const expected={A:1,B:1,C:1};let left=total-3;
+      while(left){for(const row of rows){if(left&&expected[row.name]<row.max){expected[row.name]++;left--;}}}
+      const actual=run(total,rows);
+      check(actual.ok&&rows.every(row=>actual.levelsByClass[row.name]===expected[row.name]),'round robin reference');
+    }
+  }
+  return 12;
+};
+console.log('recipe fusion automatic allocation:',autoSuite(),'checks/groups passed');
