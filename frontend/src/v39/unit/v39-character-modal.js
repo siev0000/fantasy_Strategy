@@ -309,7 +309,7 @@ function renderRoster(body) {
   const key=JSON.stringify([rosterView.selectedId,rosterView.tab]);
   const markup=selected?renderV39GachaUnitDetail(selected,{
     tab:rosterView.tab,skillName:rosterView.skillName,tabAttribute:"data-v39-character-detail-tab",
-    equipmentAction:rosterView.equip?`<button type="button" data-roster-equip${isDead(selected)?" disabled":""}>装備変更</button>`:""
+    equipmentAction:rosterView.equip?`<button type="button" data-roster-equip${(rosterView.equipAllowed?!rosterView.equipAllowed(selected):isDead(selected))?" disabled":""}>装備変更</button>`:""
   }):"<p>表示対象がありません。</p>";
   if(host.dataset.detailKey!==key){
     renderedMarkup.delete(host);
@@ -414,7 +414,7 @@ function openCharacterModal(options={}) {
   const modal = document.getElementById("characterModal");
   if (!(modal instanceof HTMLElement)) return false;
   rosterView=Array.isArray(options.roster)
-    ? {units:options.roster,filters:{search:""},party:options.party??[],equip:options.equip,selectedId:options.roster[0]?.id,tab:"status",skillName:"",initialized:false} : null;
+    ? {units:options.roster,filters:{search:""},party:options.party??[],equip:options.equip,equipAllowed:options.equipAllowed,selectedId:options.roster[0]?.id,tab:"status",skillName:"",initialized:false} : null;
   const heading=modal.querySelector(".modal-head h2");
   if(heading)heading.textContent=rosterView?`ユニット一覧 ${rosterView.units.length}体`:"ユニット一覧";
   if(rosterView){

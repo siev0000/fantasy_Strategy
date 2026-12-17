@@ -478,7 +478,8 @@
 .v39-accessory-change{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;min-height:0;min-width:0;gap:4px}
 .v39-accessory-fixed{display:grid;gap:4px;min-width:0}
 .v39-accessory-target{display:flex;align-items:center;gap:5px;min-width:0;padding:3px 5px;background:var(--exp-pane);border-radius:5px}
-.v39-accessory-target>.v39-unit-tile{width:100%}
+.v39-accessory-target>.v39-unit-tile,.v39-accessory-target>.squad-card{width:100%;min-width:0}
+.v39-accessory-selected-unit{overflow-wrap:anywhere}
 .v39-accessory-target>.v39-equipment-display-row{flex:1;min-width:0}
 .v39-accessory-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .v39-gacha-expedition .v39-accessory-slots>button{min-width:0;padding:3px 5px;display:grid;gap:2px;text-align:start}

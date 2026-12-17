@@ -1177,6 +1177,7 @@ export function openV39GachaScreen({testMode=false}={}) {
   });
   screen.querySelector("[data-v39-gacha-list]").addEventListener("click",()=>{
     if(units.length)window.openV39CharacterModal?.({roster:units,party:exploration.parties[exploration.activeParty],
+      equipAllowed:unit=>!!unit&&!unit.splitBody?.generated&&!unit.summon&&!exploration.expedition&&!battle&&!pendingReward,
       equip:exploration.expedition||battle||pendingReward?undefined:(unitId,onUpdated)=>{
         if(exploration.expedition||battle||pendingReward)return;
         openV39GachaExplorationDialog(screen,{initialTab:"loot",initialAccessoryUnitId:unitId,testMode,progress:exploration,units,
