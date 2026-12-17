@@ -4,7 +4,8 @@
     "クラス",
     "出現敵",
     "モンスター合成",
-    "召喚モンスターリスト"
+    "召喚モンスターリスト",
+    "モンスター基本構成"
   ],
-  "request_id": "20261217-fusion-composition-dependencies-preview-5768a6e"
+  "request_id": "20261217-fusion-base-composition-preview-710ea0a"
 }
