@@ -1,3 +1,4 @@
+import {resolveV39SkillAttackCount,resolveV39AttackCountSpec} from './v39-attack-count-rules.mjs';
 import {DAMAGE_TYPE_FIELDS} from '../constants/unitCommon.js';
 import {isV39ExplicitSelfTarget} from './v39-unit-guarding.js';
 import {resolveScaleStatValue,resolveSkillBasePower} from './skill-power.js';
@@ -40,7 +41,9 @@ export function enhanceBodyAttack(unit,action,state){
       if(row[key]==null)continue;
       status[key]=Math.max(0,(Number(status[key])||0)*(1+percentChange(row[key])/100)+(Number(row[key])||0));
     }
-    if(row.攻撃回数)skill.攻撃回数=(Number(skill.攻撃回数)||1)+Number(row.攻撃回数);
+    if(["add","fixed","multiply"].includes(resolveV39AttackCountSpec(row).kind)){
+      skill.攻撃回数=resolveV39SkillAttackCount(row,skill.攻撃回数);
+    }
     power+=(Number(row.威力)||0)*scale;
     for(const key of bonuses){
       if(row[key]==null)continue;

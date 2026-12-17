@@ -1,3 +1,4 @@
+import {v39ConsumedGuardPatch,v39DefenseDamagePatch} from './v39-defense-rules.js';
 import { classData, raceData, equipmentData } from "./game-data-registry.js";
 import {isV39RacePlayable} from './v39-race-definitions.js';
 import {v39HazardRecoveryMultiplier} from './v39-hazard-zones.js';
@@ -162,6 +163,7 @@ export function reorderCaveParty(game,unitId,direction) {
 function hurt(game,attacker,target,row,random) {
   const before=Math.max(0,target.hp);
   const damage=computeAttackDamage({attacker,target,skillRow:row,random});
+  Object.assign(target,v39ConsumedGuardPatch(target,damage),v39DefenseDamagePatch(target,damage));
   target.hp-=damage.total;target.currentHp=target.hp;target.state=alive(target)?"生存":"死亡";
   log(game,`${attacker.name} → ${target.name}：${row.名前} ${damage.total} (${damage.hits.join(",")})${damage.missCount?" Miss":""}${alive(target)?"":" 撃破"}`);
   return {before,damage};

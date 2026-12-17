@@ -1,3 +1,4 @@
+import {v39ConsumedGuardPatch,v39DefenseDamagePatch} from './v39-defense-rules.js';
 import {V39_FORCED_MOVEMENT_DEFAULTS} from './v39-forced-movement.js';
 import {applyV39SkillForcedMovement} from './v39-skill-forced-movement.js';
 import {attachV39HitStatusPopups} from './v39-combat-popup-rules.js';
@@ -201,7 +202,7 @@ function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
         const damage=computeAttackDamage({attacker:actor,target,skillRow:action,isCounter:true,random,state:ctx.state,mapData:map});
         const fire=isV39FireSkill(action,actor);
         if(fire)ctx.units.set(text(actor.id),thawV39Unit(actor));
-        const damaged=ctx.setHp(target,hp(target)-damage.total,row.名前);
+        const damaged={...ctx.setHp(target,hp(target)-damage.total,row.名前),...v39ConsumedGuardPatch(target,damage),...v39DefenseDamagePatch(target,damage)};
         ctx.units.set(text(target.id),fire&&damage.hitCount>0?thawV39Unit(damaged):damaged);
         const entry={...damage,targetId:target.id,targetName:target.name,x:target.x,y:target.y,beforeHp:hp(target),afterHp:hp(damaged)};
         ctx.logs.push({kind:'trigger',event:event.name,skill:row.名前,actorId:actor.id,targetId:target.id,

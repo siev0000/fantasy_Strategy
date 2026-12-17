@@ -186,6 +186,22 @@ def _set_value(out: Dict[str, Any], key: str, value: Any, duplicates: List[dict]
         duplicates.append({"field": key, "kept": out[key], "ignored": value, "token": token})
 
 
+def attack_count_notation(detail: str) -> Optional[str]:
+    """Keep the distinction erased by numeric normalization of +N."""
+    for token in _split_tokens(detail):
+        if not token.startswith("攻撃回数"):
+            continue
+        if re.fullmatch(r"攻撃回数:?\+\d+", token):
+            return "加算"
+        if re.fullmatch(r"攻撃回数:?\d+(?:\.\d+)?倍(?:加)?", token):
+            return "倍率"
+        if re.fullmatch(r"攻撃回数:?\d+", token):
+            return "固定"
+        if token.startswith("攻撃回数:"):
+            return None
+    return None
+
+
 def parse_data_field(data: str) -> Tuple[Dict[str, Any], List[dict], List[str]]:
     parsed: Dict[str, Any] = {}
     duplicate_fields: List[dict] = []
@@ -614,8 +630,11 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
             turns = max(0, int(match[1]) - (1 if mode == "魔法" else 0))
             factor("追加待機", Decimal(1) + Decimal("0.5") * turns)
     hit = out.get("攻撃回数", 1)
-    if re.search(r"(?:^|\s)攻撃回数[+-]", detail):
-        warn("additive hit count requires runtime review")
+    count_notation = attack_count_notation(detail)
+    if count_notation in ("加算", "倍率"):
+        # Dynamic counts depend on the equipped/body weapon. Preserve any explicitly
+        # authored all-power multiplier; do not infer a fixed per-hit percentage.
+        warn("relative hit count requires runtime review")
     elif type(hit) is int and 1 <= hit <= 8:
         if hit > 1:
             per_hit = HIT_PERCENT[hit - 1]
@@ -791,6 +810,13 @@ def row_to_skill(
             info["warnings"].append({
                 "direct_field_conflict": {"field": key, "direct": record[key], "data": value}
             })
+
+    # Preserve signed A count notation for the runtime without changing the
+    # numeric fields used by passive/buff allocation and legacy save data.
+    if action == "A" and "攻撃回数" in record:
+        notation = attack_count_notation(detail)
+        if notation:
+            record["攻撃回数方式"] = notation
 
     # CS I列は機械処理用の「効果:～」と衝突させず別名で保持する。
     added_effect = _clean_text(row.get(9))

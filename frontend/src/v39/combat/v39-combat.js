@@ -1,3 +1,4 @@
+import {resolveScaleStatValue} from '../../lib/skill-power.js';
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
 import {selectV39BaseGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
@@ -310,8 +311,9 @@ function resolveAppliedAttackDamage({ attacker, target, skillRow, scale = 1, pow
       baseDamage.missCount=baseDamage.hitResults.filter(hit=>!hit.hit).length;
       baseDamage.criticalCount=baseDamage.hitResults.filter(hit=>hit.critical).length;
     }
-    const personalConsumed = Math.min(personalBarrier,baseDamage.barrierAbsorbed);
-    let consumed = Math.max(0, baseDamage.barrierAbsorbed - personalConsumed);
+    // Protect the covered unit with the field before using its personal barrier.
+    let consumed = Math.min(fieldValue,baseDamage.barrierAbsorbed);
+    const personalConsumed = Math.min(personalBarrier,Math.max(0,baseDamage.barrierAbsorbed-consumed));
     baseDamage.fieldBarrierAbsorbed = consumed;
     for (const field of fields) {
       const amount = Math.min(field.hp, consumed);
@@ -477,7 +479,7 @@ function applyChainAttacks(state,patch,map,attacker,skillRow,combatLog,{depth,at
       const target=updates.get(id)||byId.get(id);
       const beforeHp=number(target?.hp,target?.currentHp);
       if(beforeHp<=0)return false;
-      const row={...skillRow,攻撃回数:1,効果:followUp?`${skillRow.効果}/必中`:skillRow.効果};
+      const row={...skillRow,__singleHit:true,効果:followUp?`${skillRow.効果}/必中`:skillRow.効果};
       const damage=resolveAppliedAttackDamage({attacker:chainAttacker,target,skillRow:row,powerScale:scale,onlyDamageType:attribute,isCounter:attribute&&isCounter});
       const afterHp=Math.max(0,beforeHp-damage.total);
       let next={...applyDirectDamage(target,damage,row),lastCombatTurn:turn};
@@ -2183,7 +2185,7 @@ function performAttack(target, session = attackSession, options = {}) {
     const targetUnit=player.factionState.units.find(unit=>text(unit.id)===unitId);
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
     const baseMaxHp=number(previousTransformation?.baseMaxHp,targetUnit?.maxHp);
-    const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:Number(adjustedAttacker?.status?.HP)||0}:{}) };
+    const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:Number(adjustedAttacker?.status?.HP)||0,additionalPowerValue:resolveScaleStatValue(session.skillRow.追加威力,{...adjustedAttacker?.skillLevels,...adjustedAttacker?.status})}:{}) };
     if(transformation?.bodyType)nextEffect.bodyType=transformation.bodyType;
     activeEffectsByUnitId[unitId] = transformation?replaceV39TransformationEffect(active,nextEffect):[...active.filter(effect=>text(effect?.skillName)!==nextEffect.skillName),nextEffect];
   }

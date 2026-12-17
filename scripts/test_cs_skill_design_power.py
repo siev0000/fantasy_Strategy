@@ -1,6 +1,6 @@
 import unittest
 from decimal import Decimal
-from cs_skill_json_converter import calculate_design_power, parse_data_field, design_blast_multiplier
+from cs_skill_json_converter import calculate_design_power, parse_data_field, design_blast_multiplier, attack_count_notation, row_to_skill
 
 
 class DesignPowerTests(unittest.TestCase):
@@ -35,6 +35,23 @@ class DesignPowerTests(unittest.TestCase):
         self.assertEqual((result['炎'], result['打撃']), (46, 31))
         result, _, _ = self.calculate('攻撃タイプ:加算 Tier:3 威力+100 攻撃回数:2')
         self.assertEqual((result['威力'], result['全威力']), (35, '-40%'))
+
+    def test_attack_count_notation_preserved(self):
+        for detail, kind, value in (
+            ("攻撃回数:4", "固定", 4),
+            ("攻撃回数+2", "加算", 2),
+            ("攻撃回数:2倍", "倍率", "2倍"),
+            ("攻撃回数:3倍加", "倍率", "3倍加"),
+        ):
+            with self.subTest(detail=detail):
+                self.assertEqual(attack_count_notation(detail), kind)
+                result, _ = row_to_skill(2, {2:"テスト",5:"A",8:detail}, {})
+                self.assertEqual(result["攻撃回数"], value)
+                self.assertEqual(result["攻撃回数方式"], kind)
+        for detail in ("攻撃回数+2", "攻撃回数:3倍"):
+            result, _, _ = self.calculate("攻撃タイプ:加算 Tier:3 威力+100 " + detail + " 全威力-40%")
+            self.assertEqual(result["威力"], 35)
+            self.assertEqual(result["全威力"], "-40%")
 
     def test_invalid_allocation(self):
         for detail in ('打撃+90', '打撃+100 炎-10'):

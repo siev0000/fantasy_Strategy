@@ -95,7 +95,7 @@ export function resolveV39GroundCollapses(turn){
     if((unit.worldId||'surface')!==state.activeWorldId||Number(unit.hp??unit.currentHp)<=0)return unit;
     const impact=impacts.get(key(unit));if(!impact)return unit;
     const impactName=impact.kind==='landslide'?'土砂崩れ':'落石';
-    const damage=computeAttackDamage({attacker:{id:'rockfall',level:1,status:{攻撃:0}},target:applyV39TerrainModifiers(unit,result.map),skillRow:{名前:impactName,攻撃手段:'肉体',判定:'攻撃',[impact.element||rules.collapse?.element||'打撃']:impact.power,効果:'必中'},random:()=>0,gameSettings:state.gameSettings});
+    const damage=computeAttackDamage({attacker:{id:'rockfall',level:1,status:{攻撃:0}},target:applyV39TerrainModifiers(unit,result.map),skillRow:{名前:impactName,攻撃手段:'肉体',判定:'攻撃',[impact.element||rules.collapse?.element||'打撃']:impact.power,効果:'必中'},random:()=>0,gameSettings:state.gameSettings,applyPowerGuard:false});
     const beforeHp=Number(unit.hp??unit.currentHp),hp=Math.max(0,beforeHp-damage.total);
     entries.push({...damage,targetId:unit.id,targetName:unit.name,x:unit.x,y:unit.y,beforeHp,afterHp:hp,maxHp:unit.maxHp||unit.status?.HP||beforeHp});
     return {...unit,hp,currentHp:hp,...(hp<=0?{state:'死亡',deathCause:impactName,diedAtTurn:turn,deathPosition:{x:unit.x,y:unit.y}}:{} )};

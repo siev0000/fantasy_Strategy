@@ -45,6 +45,13 @@ export function advanceV39FactionPersonalDefenses(players,turn) {
   }}));
 }
 
+// For direct combat paths which do not use the map's guard grant/refresh code.
+export function v39ConsumedGuardPatch(unit,damage){
+  if(!Number.isFinite(damage?.guardRemaining))return {};
+  const guard=Math.max(0,number(damage.guardRemaining));
+  return guard>0?{guard}:{guard:0,guardExpiresAtTurn:0};
+}
+
 export function v39DefenseDamagePatch(unit, damage) {
   const patch = {};
   if (unit?.shield && Number.isFinite(damage?.shieldRemaining)) patch.shield = {

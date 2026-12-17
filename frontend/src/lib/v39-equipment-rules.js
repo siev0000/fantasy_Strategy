@@ -1,3 +1,4 @@
+import {resolveV39EquipmentAttackCount} from './v39-attack-count-rules.mjs';
 import { toFiniteNumber as number } from "./finite-number.js";
 import {resolveV39WeaponPhysicalPower,sumV39WeaponPhysicalPower,V39_WEAPON_PHYSICAL_TYPES} from "./v39-weapon-physical-power.js";
 import {getV39GeneratedWeapon} from "./v39-generated-weapon.js";
@@ -800,7 +801,7 @@ export function previewV39EquipmentEnchantment(item,rows){
   compare("射程",before.range,after.range);
   compare("Cr率",before.criticalRate,after.criticalRate,"%");
   compare("Cr威力",before.criticalPower,after.criticalPower,"%");
-  compare("攻撃回数",1+before.enchantAttackCount,1+after.enchantAttackCount);
+  compare("攻撃回数",resolveV39EquipmentAttackCount(before),resolveV39EquipmentAttackCount(after));
   const beforePhysical=weapon?resolveV39WeaponPhysicalPower(before):null;
   const afterPhysical=weapon?resolveV39WeaponPhysicalPower(after):null;
   for(const key of enchantAttackFields){

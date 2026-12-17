@@ -53,7 +53,9 @@ export function resolveSkillBasePower(row) {
     sum += value;
     found = true;
   }
-  return found ? sum : 0;
+  // Generic additive power is authored separately from elemental allocation.
+  if (row?.攻撃タイプ === "加算") sum += toSafeNumber(row?.威力, 0);
+  return found || row?.攻撃タイプ === "加算" ? sum : 0;
 }
 
 export function resolveSkillAllPowerMultiplier(row) {
