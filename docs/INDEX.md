@@ -139,6 +139,7 @@
 ## 設計・検討案
 
 - [都市システム仕様（City System Design）](design/city_system_design.md) : `design/city_system_design.md`
+- [ドラゴンソード系 設計・旧技名候補メモ](design/dragon_sword_design.md) : `design/dragon_sword_design.md`
 - [ファンタジーストラテジー コア設計メモ](design/fantasy_strategy_core_design.md) : `design/fantasy_strategy_core_design.md`
 - [ワールドマップ・マルチプレイ ルーム設計](design/MULTIPLAYER_ROOM_DESIGN.md) : `design/MULTIPLAYER_ROOM_DESIGN.md`
 - [イベントシステム設計](design/%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A8%AD%E8%A8%88.md) : `design/イベントシステム設計.md`
