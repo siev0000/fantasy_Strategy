@@ -140,3 +140,7 @@ AGENTS.md / docs/README.md の正本・承認・検証ルールに従う。
 【2026-12-17 JST：召喚バトル共通UIのCodex引き渡し】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、登録前HEAD 25cff8150e68ce2cfd886f1d97dc4853f6dcf5da。装飾品変更の両起点共通UIは 829d711e7a6f7d828752a132e79ba7b5925afc30 で反映済み、UI Preview Pages 49952677718 のビルド・更新履歴チェック・公開成功、ユーザー実画面未確認。今回の共通化方針承認済み・実装未着手。次は docs/tasks/CHATGPT_TASKS_GACHA_UI.md の「共通ユニット選択UIのCodex引き渡し（2026-12-17）」と docs/rules/ui/GAME_UI_LAYOUT_RULES.md、docs/ALL_TASKS_UNIFIED_GACHA.md を参照し、最新HEADで既存検索・一覧・カードを共通化、各画面適用、非UI回帰・ビルドを実施。初期装飾品・装飾品ガチャは別途検討中、変更しない。ゲームコード・原本・生成JSON未変更。ui-design / code-workflow / testing-debugging / strategy-project-workflow / handoff-management 適用。Codexローカル未確認。
 ===============================================================
+
+【2026-12-17 JST：通常召喚のTier選択方式・確定仕様】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、記録前HEAD 6babf8dfb1c309881782cf046207b99517d10db9。ユーザー承認済み基本仕様の正本は docs/GAME_SPEC_START_GACHA.md の「通常召喚のレア度選択方式」。★=Tier、選択★と+1当たり枠、券1/10/30、通常Lv10/15/25、当たりLv11/21/31、確率は正本参照。下位TierごとにクラスLv合計10、最高Tierへ残余。初回無料20体は★1確定・当たりなし（直前提案承認として記録）。古代種は動物系の基本Tier2、インペリアルマンモスTier3維持。ゴーレム除外。原本クラス/召喚/合成/出現敵/種族を照合済み、候補・実行未対応を自動有効化しない。次は docs/tasks/CHATGPT_TASKS_GACHA_RULES.md の同節から、個別ラインナップ、同Tier内配分・欠落Tierの扱い、種族別箱、解放条件等の未決差分のみ検討し、docs/ALL_TASKS_UNIFIED_GACHA.md の未完了タスクへ接続。仕様書・タスク・引き継ぎのみ変更、原本/生成JSON/コード未変更、実装・ビルド・実機未検証。strategy-project-workflow / strategy-monster-design / strategy-data-management / strategy-balance-analysis / handoff-management 継続適用。Codexローカル未確認。
+===============================================================
