@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import {createServer} from "vite";
+const vite=await createServer({configFile:false,root:"frontend",server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:"custom"});
+try {
+  const {buildV39GachaFusionPreview:build,projectV39GachaFusionBands:project}=await vite.ssrLoadModule("/src/lib/v39-gacha-tier-lineup.js");
+  const row=(名前,Tire,種類="粘体")=>({名前,Tire,種類,HP:50});
+  const base=row("スライム",1), t2=row("試験上位",2), t3=row("試験最上位",3);
+  const enemy=(種族名,種族,サブクラス)=>({種族名,種族,サブクラス,Lv_Min:70,Lv_Max:90});
+  const recipe=(合成結果,Tier,状態="確定")=>({合成結果,Tier,状態});
+  const recipeRows=[
+    recipe("通常A",2),recipe("通常A",2),recipe("通常B",2,"候補"),recipe("当たりA",3),recipe("当たりB",3),
+    recipe("欠けあり",3),recipe("同名矛盾",2),recipe("端数あり",2),recipe("ショゴス",2),recipe("試験ゴーレム",2),
+    recipe("Tier不一致",3),recipe("未決異Tier",2),recipe("未決異Tier",3,"候補")
+  ];
+  const enemyRows=[
+    enemy("通常A","スライム_10","試験上位_70"),enemy("通常A","スライム_20","試験上位_80"),
+    enemy("通常B","スライム_10","試験上位_70"),enemy("当たりA","スライム_10","試験上位_20,試験最上位_40"),
+    enemy("当たりB","スライム_10","試験上位_20,試験最上位_40"),
+    enemy("欠けあり","スライム_10","試験最上位_60"),
+    enemy("同名矛盾","スライム_10","試験上位_70"),enemy("同名矛盾","スライム_10","試験上位_60,もう一体_10"),
+    enemy("端数あり","スライム_10","試験上位_60,もう一体_10"),
+    enemy("Tier不一致","スライム_10","試験上位_70")
+  ];
+  const classRows=[base,t2,t3,row("もう一体",2)];
+  const data={recipeRows,enemyRows,classRows};
+  const original=build(data);
+  const bands=project(original,"slimes",2);
+  assert.deepEqual(bands.normal.candidates,[{name:"通常A",levels:[{name:"スライム",level:10},{name:"試験上位",level:5}]}]);
+  assert.equal(bands.normal.perCandidateProbability,95);
+  assert.deepEqual(bands.hit.candidates.map(v=>v.name),["当たりA","当たりB"]);
+  assert.equal(bands.hit.perCandidateProbability,2.5);
+  assert.deepEqual(bands.hit.candidates[0].levels.map(x=>x.level),[10,10,1]);
+  assert.equal(bands.normal.held.find(x=>x.name==="端数あり").reason,"allocation-order-unresolved");
+  for(const [name,reason] of [
+    ["欠けあり","missing-lower-tier"],["同名矛盾","ambiguous-result-composition"],["ショゴス","excluded"],
+    ["試験ゴーレム","excluded"],["Tier不一致","class-tier-mismatch"],["未決異Tier","result-tier-unresolved"],
+    ["通常B","recipe-not-confirmed"]
+  ])assert.equal(original.held.find(x=>x.name===name).reason,reason);
+
+  const next=build({...data,recipeRows:recipeRows.map(row=>row.合成結果==="通常B"?{...row,状態:"確定"}:row)});
+  assert.equal(project(next,"slimes",2).normal.perCandidateProbability,47.5);
+  assert.equal(bands.normal.perCandidateProbability,95);
+  const noHit=project(original,"slimes",3);
+  assert.equal(noHit.normal.perCandidateProbability,48.5);
+  assert.equal(noHit.hit.probability,3);
+  assert.equal(noHit.hit.perCandidateProbability,null);
+  assert.equal(noHit.hit.status,"empty");
+  assert.equal(project(original,"standard",1).hit.status,"scope-pending");
+  assert.equal(project(original,"animals",2).hit.status,"scope-pending");
+  assert.equal(project(original,"slimes",4),null);
+  assert.equal(project(original,"slimes","toString"),null);
+
+  const {getGameDataRows}=await vite.ssrLoadModule("/src/lib/game-data-registry.js");
+  const snapshot=build({
+    recipeRows:getGameDataRows("モンスター合成"),enemyRows:getGameDataRows("出現敵"),
+    classRows:getGameDataRows("クラス"),summonRows:getGameDataRows("召喚モンスターリスト")
+  });
+  assert.ok(snapshot.candidates.length+snapshot.held.length>0);
+  assert.ok(!snapshot.candidates.some(row=>/ゴーレム/.test(row.name)));
+  assert.ok(!snapshot.candidates.some(row=>["ショゴス","ニョグタ","ウボ・サスラ"].includes(row.name)));
+  console.log("Gacha preview: data-driven deduplication, confirmation gate, separate equal shares, empty-band guard and fixed levels OK.");
+  console.log("Exported data:",JSON.stringify({eligible:snapshot.candidates.map(({name,group,resultTier})=>({name,group,resultTier})),held:snapshot.held.length}));
+} finally {await vite.close();}

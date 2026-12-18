@@ -1,4 +1,6 @@
 import {escapeHtml} from "../../lib/escape-html.js";
+import {getGameDataRows} from "../../lib/game-data-registry.js";
+import {buildV39GachaFusionPreview,projectV39GachaFusionBands} from "../../lib/v39-gacha-tier-lineup.js";
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 
 // UI draft only. A listed slot is not a promise that a matching summon pool exists.
@@ -40,8 +42,9 @@ export function renderV39GachaTierPreview(){
       `<section class="v39-gacha-banner" tabindex="0" aria-label="選択した券ガチャ">
         <h3 data-preview-selection role="status"></h3>
         <div class="v39-gacha-tier-preview-placeholder">
-          <strong>排出候補は未確定</strong>
-          <p>候補確定後に立ち絵・提供割合・消費枚数を表示します。</p>
+          <strong>合成由来の候補（開発用）</strong>
+          <p data-preview-bands aria-live="polite"></p>
+          <p>基本種・職業枠は未接続です。実際の提供割合ではありません。</p>
         </div>
       </section>`,{className:"v39-gacha-box-panes"}
     )}
@@ -62,6 +65,19 @@ export function openV39GachaTierPreview(screen,trigger){
     const groupButtons=[...dialog.querySelectorAll("[data-preview-group]")];
     const tierButtons=[...dialog.querySelectorAll("[data-preview-tier]")];
     let selection=resolveV39GachaTierPreview();
+    const lineup=buildV39GachaFusionPreview({
+      recipeRows:getGameDataRows("モンスター合成"),
+      enemyRows:getGameDataRows("出現敵"),
+      classRows:getGameDataRows("クラス"),
+      summonRows:getGameDataRows("召喚モンスターリスト")
+    });
+    const formatRate=new Intl.NumberFormat("ja-JP",{maximumSignificantDigits:5});
+    function bandSummary(label,band,canEstimate){
+      if(band.status==="scope-pending")return label+"：候補範囲が未確定";
+      if(band.status==="empty")return label+"：該当候補なし";
+      return label+"："+band.candidates.length+"種"+
+        (canEstimate?"（合成候補だけなら1種あたり約"+formatRate.format(band.perCandidateProbability)+"%）":"");
+    }
     function select(groupId,tier){
       selection=resolveV39GachaTierPreview(groupId,tier);
       for(const button of groupButtons)
@@ -72,6 +88,10 @@ export function openV39GachaTierPreview(screen,trigger){
         button.setAttribute("aria-pressed",String(value===selection.tier));
       }
       dialog.querySelector("[data-preview-selection]").textContent=`${selection.group.label} ★${selection.tier}`;
+      const {normal,hit}=projectV39GachaFusionBands(lineup,selection.group.id,selection.tier);
+      const canEstimate=normal.status==="ready"&&hit.status==="ready";
+      dialog.querySelector("[data-preview-bands]").textContent=
+        bandSummary("通常",normal,canEstimate)+" ／ "+bandSummary("当たり",hit,canEstimate);
     }
     for(const button of groupButtons)
       button.addEventListener("click",()=>select(button.dataset.previewGroup,selection.tier));

@@ -19,7 +19,7 @@ try {
   assert.equal(resolve("standard",2).tier,1);
   assert.match(html,/v39-two-panes/);
   assert.match(html,/v39-gacha-banner/);
-  assert.match(html,/排出候補は未確定/);
+  assert.match(html,/合成由来の候補（開発用）/);
   assert.match(html,/<button type="button"[^>]*disabled>召喚できません（開発用）<\/button>/);
   assert.doesNotMatch(html,/data-v39-gacha-(ticket|draw|save)|\d+枚|\d+%/);
   console.log("Ticket tier preview: 10 groups, 24 draft slots, valid tier fallback and no live draw action.");
