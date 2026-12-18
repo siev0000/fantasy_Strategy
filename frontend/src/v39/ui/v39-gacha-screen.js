@@ -10,7 +10,7 @@ import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {createV39GachaEntry} from "../../lib/v39-gacha-entry.js";
 import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39GachaLegacySave} from "../../lib/v39-gacha-save.js";
-import {drawV39GachaTicketUnits,getV39GachaTicketDrawLimit,getV39GachaParty,normalizeV39GachaExploration,returnV39GachaExploration,
+import {drawV39GachaTicketUnits,getV39GachaTicketDrawLimit,getV39GachaParty,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
 import {buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
@@ -208,7 +208,8 @@ function setRevealControls(revealing) {
     resume.hidden=!priority;
     screen.querySelector("[data-v39-gacha-leader]").innerHTML=leader?renderUnitPortrait(leader):"";
     screen.querySelector("[data-v39-gacha-party-summary]").textContent=leader
-      ? `編成${exploration.activeParty+1} · ${party.length}体　先発 ${leader.name} Lv${leader.level}`:"出撃ユニットを編成してください。";
+      ? `編成${exploration.activeParty+1} · ${party.length}体　先発 ${leader.name} Lv${leader.level}`
+      :"合体でユニットを作り、「編成」で出撃メンバーを決めましょう。";
   }
   screen.querySelector("[data-v39-gacha-abandon]").hidden=!battle||!!pendingReward||battle.kind==="exploration";
   screen.querySelector("[data-v39-gacha-reward]").hidden=!pendingReward||!!battle;
@@ -617,7 +618,7 @@ export function openV39GachaScreen({testMode=false}={}) {
     }
     units=drawn;
     selectedId="";
-    exploration=normalizeV39GachaExploration({...exploration,parties:null},units,"");
+    exploration=prepareV39GachaStarterExploration(exploration,units);
     setup.dataset.page="starterResult";
     status.textContent="";
     save();
@@ -682,8 +683,12 @@ export function openV39GachaScreen({testMode=false}={}) {
   });
   screen.querySelector("[data-v39-gacha-confirm]").addEventListener("click",()=>{
     if(reveal||setup.dataset.page!=="starterResult"||!units.length)return;
-    exploration.starterConfirmed=true;
-    selectedId=getV39GachaParty(exploration,units)[0]?.id??"";
+    if(!exploration.starterConfirmed){
+      // A save made during the opening draw may still contain the old automatic party.
+      exploration=prepareV39GachaStarterExploration(exploration,units);
+      selectedId="";
+      exploration.starterConfirmed=true;
+    }
     save();
     showGachaPage("base");
   });

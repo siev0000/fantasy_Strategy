@@ -58,6 +58,11 @@ export function normalizeV39GachaExploration(value,units,selectedId) {
   };
 }
 
+export function prepareV39GachaStarterExploration(progress,units) {
+  return normalizeV39GachaExploration({...progress,starterConfirmed:false,
+    parties:Array.from({length:partyCount},()=>[])},units,"");
+}
+
 export function recordV39GachaFusionSkillLog(progress,{unitName,newSkillNames}){
   if(!newSkillNames.length)return;
   const entry={message:`合成 · ${unitName}がスキルを獲得`,skills:newSkillNames.join("、")};
@@ -67,6 +72,14 @@ export function recordV39GachaFusionSkillLog(progress,{unitName,newSkillNames}){
 export function getV39GachaParty(progress,units) {
   const byId=new Map(units.map(unit=>[unit.id,unit]));
   return progress.parties[progress.activeParty].map(id=>byId.get(id)).filter(living);
+}
+
+export function getV39GachaAutoPartyIds(units) {
+  const rows=units.filter(living).map((unit,index)=>({
+    id:unit.id,index,level:resolveV39UnitExpDisplay(unit).level,rarity:Number(unit.gachaRarity)||0
+  }));
+  rows.sort((a,b)=>b.level-a.level||b.rarity-a.rarity||a.index-b.index);
+  return [...new Set(rows.map(row=>row.id))].slice(0,config.partyLimit);
 }
 
 export function updateV39GachaParty(progress, units, ids, {encounter}={}) {

@@ -2030,17 +2030,38 @@ try {
    assert.equal(recruit.level,recruit.fusionGrowth?.baseLevel??rules.V39_GACHA_UNIT_LEVEL,box.id);
    assert(pool.some(entry=>entry.race===recruit.race&&entry.rarity===recruit.gachaRarity),box.id);
   }
-  const starting=exploration.normalizeV39GachaExploration(null,draft,'');
-  assert.equal(starting.parties[0].length,6,'出撃編成は6体');
+  const legacyStarting=exploration.normalizeV39GachaExploration(null,draft,'');
+  assert.equal(legacyStarting.parties[0].length,6,'編成を持たない旧セーブの補完を維持');
+  const starting=exploration.prepareV39GachaStarterExploration(legacyStarting,draft);
+  assert(starting.parties.every(ids=>ids.length===0),'初回召喚後は全編成が空');
   assert(save.writeV39GachaSave({...progress,units:draft,exploration:{...starting,drawBox:box.id}}));
   const restored=save.readV39GachaSave();
   assert.equal(restored.exploration.starterConfirmed,false,'unconfirmed draw returns to its results');
+  assert(restored.exploration.parties.every(ids=>ids.length===0),'空の編成を読み戻せる');
   assert.equal(restored.exploration.drawBox,box.id);
   assert.deepEqual(restored.units.map(u=>u.fusionGrowth?.priorSpecies),draft.map(u=>u.fusionGrowth?.priorSpecies));
   assert.deepEqual(restored.units.map(u=>u.fusionGrowth?.levelsByClass),draft.map(u=>u.fusionGrowth?.levelsByClass));
   assert(save.writeV39GachaSave({...restored,exploration:{...restored.exploration,starterConfirmed:true}}));
   assert.equal(save.readV39GachaSave().exploration.starterConfirmed,true,'confirmation survives reload');
   assert.equal(save.readV39GachaSave().exploration.started,false,'confirmation does not start an expedition');
+ }
+
+ {
+  const sample=(id,level,rarity,hp=10,state)=>({id,race:'ウルフ',level,gachaRarity:rarity,hp,state});
+  const recruits=[sample('low',9,4),sample('star1',10,1),sample('star3a',10,3),
+    sample('fused',14,null),sample('star3b',10,3),sample('star2',10,2),sample('low2',8,4),
+    sample('fallen',99,4,0),sample('dead',98,4,10,'死亡')];
+  const ids=exploration.getV39GachaAutoPartyIds(recruits);
+  assert.deepEqual(ids,['fused','star3a','star3b','star2','star1','low']);
+  assert.deepEqual(exploration.getV39GachaAutoPartyIds(recruits.slice(0,2)),['star1','low']);
+  assert.deepEqual(exploration.getV39GachaAutoPartyIds(recruits.slice(-2)),[]);
+  assert.equal(recruits[0].id,'low','所持順そのものは変更しない');
+  const progress=exploration.normalizeV39GachaExploration({activeParty:1,parties:[['low2'],[]]},recruits,'');
+  assert(exploration.updateV39GachaParty(progress,recruits,ids));
+  assert.deepEqual(progress.parties[0],['low2'],'別の編成パターンに触れない');
+  assert.deepEqual(progress.parties[1],ids);
+  progress.expedition={partyIds:ids};
+  assert.equal(exploration.updateV39GachaParty(progress,recruits,ids),false,'探索中は自動編成しない');
  }
 
  const ally=unit.buildV39UnitEntity({id:'winner',name:'ライオン',race:'ライオン',className:'ライオン',level:60,raceOnly:true,isNamed:false,unitType:'通常ユニット'});

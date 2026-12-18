@@ -4,7 +4,7 @@ import {canEditPartySlot} from "../../lib/v39-gacha-presentation.js";
 import {abilityGauges,teamComparison,selectComparison} from "./v39-gacha-comparison.js";
 import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
 import {escapeHtml as esc} from "../../lib/escape-html.js";
-import {scoutV39GachaEncounter,getV39GachaExplorationRecipes,getV39GachaParty,getV39GachaRegionRewardPreview,updateV39GachaParty,
+import {scoutV39GachaEncounter,getV39GachaExplorationRecipes,getV39GachaParty,getV39GachaRegionRewardPreview,getV39GachaAutoPartyIds,updateV39GachaParty,
   V39_GACHA_EXPLORATION as config} from "../../lib/v39-gacha-exploration.js";
 import {getV39EquipmentSlotCandidates,getV39EquipmentEnhancementDisplay} from "../../lib/v39-equipment-rules.js";
 import {getV39EquipmentDisplayStats,renderV39EquipmentTile,renderV39EquipmentDisplayRow,compareV39Equipment} from "./v39-equipment-display.js";
@@ -62,7 +62,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     });
   }
   function partyDetail(unit,index,locked){
-    if(!unit)return "<p>空き枠からユニットを追加してください。</p>";
+    if(!unit)return "<p>自動編成でまとめて入れるか、空き枠からユニットを追加してください。</p>";
     return renderV39GachaUnitDetail(unit,{
       tab:detailTab,skillName,tabAttribute:"data-party-detail",
       headerAction:`<button type="button" data-edit-slot="${index}"${disabled(locked)}>編成変更</button>`,
@@ -440,6 +440,9 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       const ids=progress.parties[progress.activeParty],before=units.find(unit=>unit.id===ids[editIndex]),after=units.find(unit=>unit.id===candidateId);
       const reason=after&&!validCandidate(ids,after)?dead(after)?"戦闘不能のユニットです。":ids.includes(after.id)?"すでに出撃編成にいます。":"変更できません。":"";
       footer=`<small class="v39-change-reason">${esc(reason||(!after?"候補を選択してください。":"変更を確定するまで編成は変わりません。"))}</small><div class="v39-change-footer-buttons">${before?renderV39IconButton({icon:"外す",label:"編成から外す",showLabel:true,attributes:'data-action="party-remove"'+disabled(isEncounterEdit()&&!dead(before)&&members.length===1)}):""}${before&&!dead(before)&&party()[0]?.id!==before.id?renderV39IconButton({icon:"先発",label:"先発にする",showLabel:true,attributes:'data-action="party-leader"'}):""}${primary("party-confirm",before?"変更確定":"追加確定",!validCandidate(ids,after))}</div>`;
+    }else if(page==="party"&&!expedition){
+      footer=footerCopy(`編成${progress.activeParty+1}`,"Lv順・同Lvは★順で組み直します")+
+        primary("party-auto","自動編成（Lv順）",!units.some(unit=>!dead(unit)&&unit.hp>0));
     }else if(search&&encounter){
       footer=footerCopy(`${esc(encounter.region)} · 深度${encounter.depth}`,`敵${encounter.enemies.length}体 · 味方${members.length}体`)+
         primary("battle","戦闘開始",!members.length);
@@ -516,6 +519,17 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       if(editIndex===null||partyLocked())return;
       candidateId=button.dataset.changeCandidate;
       render();return;
+    }
+    if(action==="party-auto"){
+      if(page!=="party"||editIndex!==null||progress.expedition)return;
+      const next=getV39GachaAutoPartyIds(units);
+      if(!next.length||!updateV39GachaParty(progress,units,next))return;
+      viewedId=next[0];detailTab="status";skillName="";
+      save();
+      render();
+      status.textContent=`${next.length}体を自動編成しました。`;
+      actions.querySelector('[data-action="party-auto"]')?.focus({preventScroll:true});
+      return;
     }
     if(action==="party-confirm"||action==="party-remove"||action==="party-leader"){commitPartyChange(action);return;}
     if(action==="close"&&editIndex!==null){finishPartyChange();return;}
