@@ -23,7 +23,7 @@ import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget} from '../../lib/v39-unit
 import {isV39SlimeSplit,isV39SlimeFusion,settleV39BattleSplits} from '../../lib/v39-slime-split.js';
 import {openV39SplitDialog,openV39ReabsorbDialog} from './v39-split-dialog.js';
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
-import {formatV39MoveSummary,renderV39MoveConfirmation} from "../unit/v39-move-confirmation.js";
+import {renderV39MoveConfirmation} from "../unit/v39-move-confirmation.js";
 import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
 
 import {pathTo} from "../unit/v39-unit-movement.js";
@@ -202,8 +202,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     icon:card.querySelector(".v39-gacha-battle-hud-icon"),
     name:card.querySelector("[data-v39-gacha-hud-name]"),
     hp:card.querySelector("[data-v39-gacha-hud-hp]"),
-    ap:card.querySelector("[data-v39-gacha-hud-ap]")
+    ap:card.querySelector("[data-v39-gacha-hud-ap]"),
+    apMarkup:""
   }));
+  let apHudSustain=sides.map(()=>new Map());
   const list=panel.querySelector("[data-v39-battle-list]");
   const detail=panel.querySelector("[data-v39-battle-detail]");
   const log=panel.querySelector("[data-v39-battle-log]");
@@ -537,7 +539,32 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     return {tile:Math.min(...occupiedTiles),width:occupiedTiles.length,occupiedTiles};
   }
 
+  function selectedMovePreview(move) {
+    const key=moveMode&&moveTile!==null?move?.plan.clickable.get(moveTile+",0"):null;
+    if(!key)return null;
+    const cost=move.plan.costs.get(key);
+    return Number.isFinite(cost)&&cost>=0?{key,cost,group:move.group}:null;
+  }
+
+  function updateApHud(preview) {
+    sides.forEach((side,index)=>{
+      const unit=match.active(side);
+      const plan=side===selected&&canControl(side)?preview:null;
+      const mount=plan&&plan.group.mountedRiderId===unit.id?plan.group.leader:null;
+      const payer=mount??unit;
+      const {ap}=getV39UnitCardVitals(payer,apHudSustain[index].get(String(payer.id)));
+      const markup=renderV39CardVital('ap',mount?'騎獣AP':'AP',ap,[],{plannedCost:plan?.cost,plannedOwner:mount?.name});
+      if(hud[index].apMarkup!==markup){
+        hud[index].ap.innerHTML=markup;
+        hud[index].apMarkup=markup;
+      }
+    });
+  }
+
   function updateStage() {
+    const movement=moveMode?match.movement(selected):null;
+    const movePreview=selectedMovePreview(movement);
+    updateApHud(movePreview);
     updatePositionGauge();
     if(!stage.clientWidth||!stage.clientHeight)return;
     for(const {element,width,height} of environmentLayers){
@@ -550,7 +577,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const imageSize=match.fighterImageSize(unit);
       return {unit,imageSize,...fighterFootprint(unit)};
     });
-    const movement=moveMode?match.movement(selected):null;
     const range=attackRow?(usesCharge(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
     const cameraSubjects=[...fighters];
     if(movingPath){
@@ -575,7 +601,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const selectingTarget=Boolean(attackRow||moveMode);
     stage.classList.toggle("v39-gacha-target-selection",selectingTarget);
     const canSelect=column=>targetPositions?.has(column+",0")??false;
-    const moveAnchor=moveTile===null?null:movement?.plan.clickable.get(moveTile+",0");
+    const moveAnchor=movePreview?.key;
     const movePath=new Set(moveAnchor
       ?pathTo(movement.plan,movement.group,{x:Number(moveAnchor.split(",")[0]),y:0}).map(point=>point.x)
       :[]);
@@ -626,12 +652,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         +'</div>';
     }
     const move=moveTile!==null?match.movement(selected):null;
-    const key=move?.plan.clickable.get(moveTile+",0");
-    if(!key)return renderV39MoveConfirmation({instruction:unit.name+"：黄色い枠内から移動先を選択"});
-    const cost=move.plan.costs.get(key);
+    const preview=selectedMovePreview(move);
+    if(!preview)return renderV39MoveConfirmation({instruction:unit.name+"：黄色い枠内から移動先を選択"});
+    const {key,cost}=preview;
     const path=pathTo(move.plan,move.group,{x:Number(key.split(",")[0]),y:0});
     return renderV39MoveConfirmation({instruction:"経路を確認してください",ready:true,cost,
-      summary:formatV39MoveSummary(path.length-1,cost,Math.max(0,move.group.moveAp-cost))});
+      summary:`距離 ${path.length-1}`});
   }
 
   function showDetail() {
@@ -661,15 +687,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   let clearRewardName=clearReward;
   function render() {
-    const sustainAp=sides.map(side=>getV39SustainApByUnit(match.faction(side),match.turn()));
+    const sustainAp=apHudSustain=sides.map(side=>getV39SustainApByUnit(match.faction(side),match.turn()));
     const current=sides.map(side=>visualHp.visualUnit(match.active(side)));
     current.forEach((unit,index)=>{
-      const {icon,name,hp,ap}=hud[index];
+      const {icon,name,hp}=hud[index];
       const values=getV39UnitCardVitals(unit,sustainAp[index].get(String(unit.id)));
       icon.textContent=renderBattleUnit(icon,unit)?'':'◆';
       name.textContent=unit.name+(index===1&&unit.gachaRarity&&!duel?` ★${unit.gachaRarity}`:"");
       hp.innerHTML=renderV39CardVital('hp','HP',values.hp);
-      ap.innerHTML=renderV39CardVital('ap','AP',values.ap);
     });
     const top=list.scrollTop;
     list.innerHTML=[current[0],...match.faction(own).units.filter(u=>u.id!==current[0].id)].map((member,i)=>renderV39UnitCard(member,{

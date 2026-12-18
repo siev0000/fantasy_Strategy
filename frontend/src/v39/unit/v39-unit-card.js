@@ -77,15 +77,24 @@ export function getV39UnitCardVitals(unit, sustainAp=0) {
   };
 }
 
-export function renderV39CardVital(kind,label,values,overlays=[]) {
+export function renderV39CardVital(kind,label,values,overlays=[],{plannedCost,plannedOwner}={}) {
   const sustain = kind==='ap' ? values.sustain : 0;
   const sustainWidth = ratio(sustain || 0,values.max);
   const sustainLabel = sustain ? `維持AP ${sustain}／ターン` : '';
-  const sustainHint = sustainLabel ? ` title="${sustainLabel}" role="img" aria-label="AP ${values.current}/${values.max}、${sustainLabel}"` : '';
+  const planned = kind==='ap'&&Number.isFinite(plannedCost)&&plannedCost>=0;
+  const remaining = planned ? Math.max(0,values.current-plannedCost) : values.current;
+  const remainingWidth = ratio(remaining,values.max);
+  const plannedWidth = planned ? ratio(values.current,values.max)-remainingWidth : 0;
+  const plannedLabel = planned ? `残り${remaining} / 消費予定−${plannedCost} AP` : '';
+  const ownerLabel = planned&&plannedOwner ? `${plannedOwner}の移動AP、` : '';
+  const vitalHint = (planned||sustainLabel) ? ` title="${escapeHtml([ownerLabel+plannedLabel,sustainLabel].filter(Boolean).join('、'))}" role="img" aria-label="${escapeHtml(planned?[ownerLabel+plannedLabel,sustainLabel].filter(Boolean).join('、'):`AP ${values.current}/${values.max}、${sustainLabel}`)}"` : '';
+  const plannedFill = plannedWidth>0
+    ? `<i class="v39-card-planned-ap-fill" style="--v39-card-ap-left:${remainingWidth.toFixed(2)}%" aria-hidden="true"></i>`
+    : '';
   const sustainFill = sustainWidth > 0
     ? `<i class="v39-card-sustain-fill${values.current+sustain>values.max?' overlapping':''}" style="width:${sustainWidth.toFixed(2)}%" aria-hidden="true"></i>`
     : '';
-  return `<div class="v39-card-vital ${kind}"><span class="v39-card-vital-label">${label}</span><span class="v39-card-vital-track"${sustainHint}><i class="v39-card-vital-fill" style="width:${ratio(values.current,values.max).toFixed(2)}%"></i>${sustainFill}${overlays.map(value=>`<i class="v39-card-defense-fill ${value.kind}" style="width:${value.percent.toFixed(2)}%" aria-hidden="true"></i>`).join("")}<b class="v39-card-vital-value">${values.current}/${values.max}</b></span></div>`;
+  return `<div class="v39-card-vital ${kind}${planned?' v39-card-vital-planned':''}"${planned?` style="--v39-card-planned-width:${plannedWidth.toFixed(2)}%"`:''}><span class="v39-card-vital-label">${label}</span><span class="v39-card-vital-track"${vitalHint}><i class="v39-card-vital-fill" style="width:${remainingWidth.toFixed(2)}%"></i>${plannedFill}${sustainFill}${overlays.map(value=>`<i class="v39-card-defense-fill ${value.kind}" style="width:${value.percent.toFixed(2)}%" aria-hidden="true"></i>`).join("")}<b class="v39-card-vital-value">${planned?`<span class="v39-card-ap-wide">残${remaining} / 予定−${plannedCost}</span><span class="v39-card-ap-compact">${remaining}/−${plannedCost}</span>`:`${values.current}/${values.max}`}</b></span></div>`;
 }
 
 // 部隊一覧と自キャラ画面が同じカードを描く。クリック先だけ呼出し側で指定する。

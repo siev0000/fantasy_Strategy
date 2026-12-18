@@ -97,6 +97,11 @@
     :is(.squad-card,.v39-unit-tile) .v39-card-vital.ap .v39-card-vital-fill{
       background:linear-gradient(90deg,#247dc2,#72caff)!important;
     }
+    .v39-card-ap-compact{display:none}
+    .v39-card-planned-ap-fill{
+      position:absolute;inset-block:0;left:var(--v39-card-ap-left);width:var(--v39-card-planned-width);
+      pointer-events:none;background:repeating-linear-gradient(135deg,#992b39 0 3px,#ed7880 3px 5px);
+    }
     .v39-card-sustain-fill{
       position:absolute;inset:0 0 0 auto;z-index:1;pointer-events:none;
       background:linear-gradient(#f6c267,#a35520);border-radius:inherit;

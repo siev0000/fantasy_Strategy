@@ -241,6 +241,15 @@
 }
 .v39-gacha-battle-hud [data-v39-gacha-hud-side="1"] .v39-card-vital-fill { inset:0 auto 0 0; }
 .v39-gacha-battle-hud .ap .v39-card-vital-fill { background:linear-gradient(#71d6ee,#2e83c0); }
+.v39-gacha-battle-hud [data-v39-gacha-hud-side="0"] .v39-card-vital-planned .v39-card-vital-fill { right:var(--v39-card-planned-width); }
+.v39-gacha-battle-hud [data-v39-gacha-hud-side="0"] .v39-card-planned-ap-fill { left:auto;right:0; }
+.v39-gacha-battle-hud .v39-card-vital-planned .v39-card-vital-value { font-size:min(.85em,12px);white-space:nowrap; }
+.v39-gacha-battle-hud .v39-card-vital-planned .v39-card-vital-label { white-space:nowrap; }
+.v39-gacha-battle-hud .v39-card-vital-planned .v39-card-vital-track { container-type:inline-size; }
+@container (max-width:80px) {
+  .v39-gacha-battle-hud .v39-card-ap-wide { display:none; }
+  .v39-gacha-battle-hud .v39-card-ap-compact { display:inline; }
+}
 .v39-gacha-battle-hud [data-v39-gacha-hud-side="0"] .v39-card-sustain-fill { left:0;right:auto; }
 .v39-gacha-battle-hud .v39-card-vital-value {
   z-index:2;
