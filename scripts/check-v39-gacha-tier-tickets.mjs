@@ -22,7 +22,10 @@ try{
     results.push([group,tier,pool.status,pool.normal.candidates.length,pool.hit.candidates.length]);
     for(const band of [pool.normal,pool.hit]){
       if(band.perCandidateProbability!==null)
-        assert.equal(band.perCandidateProbability,band.probability/band.candidates.length);
+        assert.equal(band.perCandidateProbability,(band.probability-(band.fixedProbability??0))/
+          (band.candidates.length-(band.fixedProbability===null?0:1)));
+      if(band.probability!==null)
+        assert.ok(Math.abs(band.candidates.reduce((sum,row)=>sum+(row.probability??0),0)-band.probability)<1e-9);
       assert.equal(new Set(band.candidates.map(row=>row.name)).size,band.candidates.length);
       for(const candidate of band.candidates){
         assert.doesNotMatch(candidate.name,/ゴーレム|ショゴス|ニョグタ|ウボ・サスラ|^(ドレイク|ワイバーン)$/);
@@ -47,8 +50,17 @@ try{
       assert.equal(high.drawn[0].name,(pool.hit.candidates.length?pool.hit:pool.normal).candidates.at(-1).name);
     }else assert.equal(draw(pool,wallet,roster,{count:1,random:()=>0}),null);
   }
-  assert.equal(results.filter(([, , status])=>status.startsWith("normal-")&&status!=="normal-empty").length,10);
-  assert.ok(box(data,"standard",1).normal.candidates.some(row=>row.name==="スライム"));
+  assert.equal(results.filter(([, , status])=>status.startsWith("normal-")&&status!=="normal-empty").length,11);
+  const standard=box(data,"standard",1);
+  assert.equal(standard.normal.candidates[0].name,"スライム");
+  assert.equal(standard.normal.candidates[0].probability,5);
+  assert.equal(standard.hit.probability,5);
+  assert.ok(standard.hit.candidates.some(row=>row.name==="ポイズンスライム"));
+  assert.ok(standard.hit.candidates.some(row=>row.name==="アークフレイムエレメンタル"));
+  assert.equal(draw(standard,wallet,roster,{count:1,random:()=>0.049999}).drawn[0].name,"スライム");
+  assert.notEqual(draw(standard,wallet,roster,{count:1,random:()=>0.05}).drawn[0].name,"スライム");
+  assert.equal(draw(standard,wallet,roster,{count:1,random:()=>0.95}).drawn[0].gachaRarity,2);
+  assert.equal(draw(standard,wallet,roster,{count:3,random:()=>0}).tickets,97);
   const demihumans=box(data,"demihumans",1);
   assert.ok(demihumans.normal.candidates.some(row=>row.variants.length>1));
   const animals=box(data,"animals",1);

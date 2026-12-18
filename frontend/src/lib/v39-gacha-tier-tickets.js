@@ -85,7 +85,7 @@ export function getV39GachaTierTicketBox(lineup,group,tier){
   const baseNames=new Set(lineup.candidates.filter(row=>row.box===group&&row.resultTier===tier).map(row=>row.name));
   const candidates=lineup.candidates.filter(row=>row.base||row.resultTier!==tier||!baseNames.has(row.name));
   const bands=projectV39GachaFusionBands({candidates},group,tier,{prepare:prepareCandidate});
-  return {...bands,ticketCost};
+  return bands?{...bands,ticketCost}:null;
 }
 
 function canDraw(box){

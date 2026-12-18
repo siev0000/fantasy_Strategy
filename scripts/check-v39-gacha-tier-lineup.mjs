@@ -72,7 +72,21 @@ try {
   assert.equal(scope.normal.probability,null);
   assert.equal(scope.hit.probability,null);
   assert.equal(pick(scope,0.2),null);
-  assert.equal(project(original,"standard",1).hit.status,"scope-pending");
+  const slime={name:"スライム",box:"standard",base:true,resultTier:1};
+  const other={name:"基本種",box:"standard",base:true,resultTier:1};
+  const g=project({candidates:[other,slime,...original.candidates]},"standard",1);
+  assert.equal(g.normal.probability,95);
+  assert.deepEqual(g.normal.candidates.map(row=>[row.name,row.probability]),[["スライム",5],["基本種",90]]);
+  assert.equal(pick(g,0.049999).candidate.name,"スライム");
+  assert.equal(pick(g,0.05).candidate.name,"基本種");
+  assert.equal(pick(g,0.95).band,"hit");
+  const noStandardHit=project({candidates:[other,slime]},"standard",1);
+  assert.deepEqual(noStandardHit.normal.candidates.map(row=>row.probability),[5,95]);
+  assert.equal(pick(noStandardHit,0.99999).candidate.name,"基本種");
+  const onlySlime=project({candidates:[slime]},"standard",1);
+  assert.equal(onlySlime.status,"distribution-unavailable");
+  assert.equal(pick(onlySlime,0),null);
+  assert.equal(project({candidates:[other]},"standard",1).normal.candidates[0].probability,100);
   assert.equal(project(original,"slimes",4),null);
   assert.equal(project(original,"slimes","toString"),null);
 

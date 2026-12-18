@@ -12,7 +12,8 @@ const mythicMarkers=new Set(["マジックビースト","マジックインセ�
 // Documented exceptions, not a hand-maintained lineup.
 const mythicExceptions=new Set(["インペリアルマンモス","フェニックス"]);
 const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ"]);
-const scopePending=(group,tier)=>group==="standard"||group==="angels"||group==="demons"||
+const standardSlimeRate=5; // Absolute percent per paid draw, not a weight within the normal band.
+const scopePending=(group,tier)=>group==="angels"||group==="demons"||
   group==="mythic"||((group==="animals"||group==="insects")&&tier===2);
 
 function add(map,key,row){
@@ -95,20 +96,30 @@ function makeBand(candidates,{tier,totalLevel,pending,prepare}){
 export function projectV39GachaFusionBands(snapshot,group,tier,{prepare}={}){
   if(!Number.isInteger(tier))return null;
   const rule=RULES[tier];
-  if(!rule)return null;
+  if(!rule||(group==="standard"&&tier!==1))return null;
   const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"||row.group===group);
   const normal=makeBand(pool,{tier,totalLevel:rule.level,prepare});
   const hit=makeBand(pool,{tier:tier+1,totalLevel:rule.hitLevel,pending:scopePending(group,tier),prepare});
-  // "No classified candidates" and "the tier scope was never confirmed" differ.
-  const status=normal.status==="empty"?"normal-empty":hit.status==="scope-pending"?"scope-pending"
+  // A known, empty bonus band can fall back to normal. An unconfirmed scope can't.
+  const fixedSlime=group==="standard"&&tier===1?normal.candidates.find(row=>row.name==="スライム"):null;
+  const status=normal.status==="empty"?"normal-empty"
+    :fixedSlime&&normal.candidates.length===1?"distribution-unavailable"
+    :hit.status==="scope-pending"?"scope-pending"
     :hit.status==="empty"?"normal-only":"normal-and-hit";
-  function effective(band,probability){
-    const count=band.candidates.length;
-    return {...band,probability,perCandidateProbability:count&&probability!==null?probability/count:null};
+  function effective(band,probability,fixed=null){
+    const others=band.candidates.filter(row=>row!==fixed);
+    const fixedProbability=fixed&&probability>0?standardSlimeRate:null;
+    const perCandidateProbability=others.length&&probability!==null
+      ?(probability-(fixedProbability??0))/others.length:null;
+    const candidates=[
+      ...(fixed?[{...fixed,probability:fixedProbability??probability}]:[]),
+      ...others.map(row=>({...row,probability:perCandidateProbability}))
+    ];
+    return {...band,candidates,probability,perCandidateProbability,fixedProbability};
   }
-  const rates=status==="normal-empty"?[0,0]:status==="scope-pending"?[null,null]
-    :status==="normal-only"?[100,0]:[rule.normal,rule.hit];
-  return {status,normal:effective(normal,rates[0]),hit:effective(hit,rates[1])};
+  const rates=status==="normal-empty"?[0,0]:status==="normal-only"?[100,0]
+    :status==="normal-and-hit"?[rule.normal,rule.hit]:[null,null];
+  return {status,normal:effective(normal,rates[0],fixedSlime),hit:effective(hit,rates[1])};
 }
 
 export function pickV39GachaFusionPreviewCandidate(bands,roll){
@@ -118,7 +129,14 @@ export function pickV39GachaFusionPreviewCandidate(bands,roll){
   const isNormal=percent<bands.normal.probability;
   const band=isNormal?bands.normal:bands.hit;
   if(!band.candidates.length||!(band.probability>0))return null;
-  const offset=isNormal?percent:percent-bands.normal.probability;
-  const index=Math.min(band.candidates.length-1,Math.floor(offset/band.probability*band.candidates.length));
-  return {candidate:band.candidates[index],band:isNormal?"normal":"hit"};
+  let offset=isNormal?percent:percent-bands.normal.probability;
+  let last=null;
+  for(const candidate of band.candidates){
+    if(!(candidate.probability>0))continue;
+    last=candidate;
+    if(offset<candidate.probability)return {candidate,band:isNormal?"normal":"hit"};
+    offset-=candidate.probability;
+  }
+  // Guard against accumulation rounding at a band's upper edge.
+  return last?{candidate:last,band:isNormal?"normal":"hit"}:null;
 }

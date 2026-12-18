@@ -95,8 +95,9 @@ export function openV39GachaTierPreview(screen,trigger,{getLimit,draw,testMode=f
     function bandSummary(label,band,canEstimate){
       if(band.status==="scope-pending")return label+"：候補範囲が未確定";
       if(band.status==="empty")return label+"：0種"+(band.probability===0?"（0%）":"");
+      const scope=band.fixedProbability===null?"1種あたり":`スライム${formatRate.format(band.fixedProbability)}%、ほか1種あたり`;
       return label+"："+band.candidates.length+"種"+
-        (canEstimate?"（枠"+formatRate.format(band.probability)+"%、1種あたり約"+formatRate.format(band.perCandidateProbability)+"%）":"");
+        (canEstimate?"（枠"+formatRate.format(band.probability)+"%、"+scope+"約"+formatRate.format(band.perCandidateProbability)+"%）":"");
     }
     function select(groupId,tier){
       selection=resolveV39GachaTierPreview(groupId,tier);
@@ -118,15 +119,15 @@ export function openV39GachaTierPreview(screen,trigger,{getLimit,draw,testMode=f
       const holder=dialog.querySelector("[data-preview-candidates]");
       holder.replaceChildren();
       for(const [label,band] of [["通常",normal],["当たり",hit]]){
-        for(const {name} of band.candidates){
+        for(const {name,probability:rate} of band.candidates){
           const row=document.createElement("p");
-          const probability=canEstimate?` · 約${formatRate.format(band.perCandidateProbability)}%`:"";
+          const probability=canEstimate?` · 約${formatRate.format(rate)}%`:"";
           row.textContent=`${label} · ${name} Lv${band.totalLevel}${probability}`;
           holder.append(row);
         }
       }
       dialog.querySelector("[data-preview-cost]").textContent=!canEstimate
-        ?(hit.status==="scope-pending"?"当たり枠の範囲が未確定のため召喚できません。":"通常候補がないため召喚できません。")
+        ?(status==="distribution-unavailable"?"スライム以外の通常候補がないため召喚できません。":hit.status==="scope-pending"?"当たり枠の範囲が未確定のため召喚できません。":"通常候補がないため召喚できません。")
         :testMode?"テストモードでは券を消費しません。":`1回 ${box.ticketCost}枚 ／ 所持 ${wallet?.()??0}枚`;
       countInput.value="2";
       refreshControls();
