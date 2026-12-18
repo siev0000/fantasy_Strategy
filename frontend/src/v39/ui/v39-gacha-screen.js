@@ -427,7 +427,7 @@ function chooseClearReward(host,claim) {
   dialog.showModal();
 }
 
-export function openV39GachaScreen({testMode=false}={}) {
+export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) {
   if(screen)return true;
   if(testMode){
     const progress=createV39GachaTestProgress();
@@ -436,6 +436,7 @@ export function openV39GachaScreen({testMode=false}={}) {
   }else{
     restoreProgress(emptyProgress());
   }
+  const showTicketPreview=testMode||import.meta.env.DEV;
   const app=document.querySelector(".app");
   const previousInert=app?.inert;
   screen=document.createElement("section");
@@ -489,7 +490,7 @@ export function openV39GachaScreen({testMode=false}={}) {
         ${testMode?'<label class="v39-gacha-test-select v39-gacha-wide">レア度 <select data-v39-gacha-test-rarity><option value="">通常確率</option></select></label>':""}
         <button type="button" class="v39-gacha-primary" data-v39-gacha-ticket></button>
         <button type="button" data-v39-gacha-ticket-batch aria-haspopup="dialog">まとめて召喚</button>
-        ${import.meta.env.DEV?'<button type="button" class="v39-gacha-wide" data-v39-gacha-open-tier-preview aria-haspopup="dialog">新ガチャ画面（開発用）</button>':""}
+        ${showTicketPreview?'<button type="button" class="v39-gacha-wide" data-v39-gacha-open-tier-preview aria-haspopup="dialog">新しい券ガチャを試す</button>':""}
       </div>
       <div class="v39-gacha-actions" data-v39-gacha-page="starterResult ticketResult">
         <button type="button" data-v39-gacha-skip hidden>残りの演出をすべてスキップ</button>
@@ -721,11 +722,11 @@ export function openV39GachaScreen({testMode=false}={}) {
     }
     return finishTicketDraw(drawn,exploration.tickets-(testMode?0:drawn.length*V39_GACHA_EXPLORATION.ticketCost));
   }
-  if(import.meta.env.DEV){
-    const trigger=screen.querySelector("[data-v39-gacha-open-tier-preview]");
-    trigger.addEventListener("click",()=>{
+  const tierPreviewTrigger=screen.querySelector("[data-v39-gacha-open-tier-preview]");
+  if(tierPreviewTrigger){
+    tierPreviewTrigger.addEventListener("click",()=>{
       if(!canDrawTickets())return;
-      openV39GachaTierPreview(screen,trigger,{
+      openV39GachaTierPreview(screen,tierPreviewTrigger,{
         testMode,wallet:()=>exploration.tickets,
         getLimit:box=>canDrawTickets()?getV39GachaTierTicketLimit(box,exploration,units.length,{testMode}):0,
         draw:(box,count,close)=>{
@@ -1246,5 +1247,9 @@ export function openV39GachaScreen({testMode=false}={}) {
   if(app)app.inert=true;
   document.body.appendChild(screen);
   showInitialPage();
+  if(testMode&&openTicketPreview){
+    showGachaPage("ticket");
+    tierPreviewTrigger?.click();
+  }
   return true;
 }

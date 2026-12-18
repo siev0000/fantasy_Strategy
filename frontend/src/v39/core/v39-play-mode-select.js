@@ -96,6 +96,7 @@ function createModal() {
         <div class="v39-play-mode-options">
           <button type="button" data-v39-test-tools><strong>テスト操作</strong><small>召喚・輸送などの専用テストを選択します。</small></button>
           <button type="button" data-v39-start-gacha-test><strong>召喚バトル検証</strong><small>召喚・合体・戦闘・編成を試せます。</small></button>
+          <button type="button" data-v39-start-ticket-preview><strong>新しい券ガチャを試す</strong><small>チケット消費・セーブへの反映なしで、新しい召喚と提供割合を確認します。</small></button>
           <button type="button" data-v39-cave-test><strong>洞窟生成テスト</strong><small>洞窟の形状・出入口・モンスター配置を確認します。</small></button>
         </div>
       </details>
@@ -179,6 +180,10 @@ function createModal() {
     }
     if (event.target instanceof Element && event.target.closest("[data-v39-start-gacha]")) {
       if (openV39GachaScreen()) closePlayModeSelection();
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest("[data-v39-start-ticket-preview]")) {
+      if (openV39GachaScreen({testMode:true,openTicketPreview:true})) closePlayModeSelection();
       return;
     }
     if (event.target instanceof Element && event.target.closest("[data-v39-start-gacha-test]")) {
