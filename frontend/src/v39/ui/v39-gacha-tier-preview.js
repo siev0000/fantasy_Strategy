@@ -74,9 +74,9 @@ export function openV39GachaTierPreview(screen,trigger){
     const formatRate=new Intl.NumberFormat("ja-JP",{maximumSignificantDigits:5});
     function bandSummary(label,band,canEstimate){
       if(band.status==="scope-pending")return label+"：候補範囲が未確定";
-      if(band.status==="empty")return label+"：該当候補なし";
+      if(band.status==="empty")return label+"：0種"+(band.probability===0?"（0%）":"");
       return label+"："+band.candidates.length+"種"+
-        (canEstimate?"（合成候補だけなら1種あたり約"+formatRate.format(band.perCandidateProbability)+"%）":"");
+        (canEstimate?"（枠"+formatRate.format(band.probability)+"%、1種あたり約"+formatRate.format(band.perCandidateProbability)+"%）":"");
     }
     function select(groupId,tier){
       selection=resolveV39GachaTierPreview(groupId,tier);
@@ -88,8 +88,8 @@ export function openV39GachaTierPreview(screen,trigger){
         button.setAttribute("aria-pressed",String(value===selection.tier));
       }
       dialog.querySelector("[data-preview-selection]").textContent=`${selection.group.label} ★${selection.tier}`;
-      const {normal,hit}=projectV39GachaFusionBands(lineup,selection.group.id,selection.tier);
-      const canEstimate=normal.status==="ready"&&hit.status==="ready";
+      const {status,normal,hit}=projectV39GachaFusionBands(lineup,selection.group.id,selection.tier);
+      const canEstimate=status==="normal-only"||status==="normal-and-hit";
       dialog.querySelector("[data-preview-bands]").textContent=
         bandSummary("通常",normal,canEstimate)+" ／ "+bandSummary("当たり",hit,canEstimate);
     }

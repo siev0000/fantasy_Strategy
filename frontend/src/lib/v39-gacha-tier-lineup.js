@@ -74,16 +74,15 @@ function assignLevels(candidate,totalLevel){
   return levels;
 }
 
-function makeBand(candidates,{probability,tier,totalLevel,pending}){
-  if(pending)return {probability,tier,totalLevel,candidates:[],held:[],status:"scope-pending"};
+function makeBand(candidates,{tier,totalLevel,pending}){
+  if(pending)return {tier,totalLevel,candidates:[],held:[],status:"scope-pending"};
   const eligible=[],held=[];
   for(const candidate of candidates.filter(row=>row.resultTier===tier)){
     const levels=assignLevels(candidate,totalLevel);
     if(!levels){held.push({name:candidate.name,reason:"allocation-order-unresolved"});continue;}
     eligible.push({name:candidate.name,levels});
   }
-  const perCandidateProbability=eligible.length?probability/eligible.length:null;
-  return {probability,tier,totalLevel,candidates:eligible,held,perCandidateProbability,status:eligible.length?"ready":"empty"};
+  return {tier,totalLevel,candidates:eligible,held,status:eligible.length?"ready":"empty"};
 }
 
 export function projectV39GachaFusionBands(snapshot,group,tier){
@@ -91,8 +90,29 @@ export function projectV39GachaFusionBands(snapshot,group,tier){
   const rule=RULES[tier];
   if(!rule)return null;
   const pool=snapshot.candidates.filter(row=>group==="standard"||row.group===group);
-  const normal=makeBand(pool,{probability:rule.normal,tier,totalLevel:rule.level});
-  const hit=makeBand(pool,{probability:rule.hit,tier:tier+1,totalLevel:rule.hitLevel,pending:scopePending(group,tier)});
-  // This is a partial (fusion-only) analysis, not a complete live summon pool.
-  return {normal,hit};
+  const normal=makeBand(pool,{tier,totalLevel:rule.level});
+  const hit=makeBand(pool,{tier:tier+1,totalLevel:rule.hitLevel,pending:scopePending(group,tier)});
+  // "No classified candidates" and "the tier scope was never confirmed" differ.
+  // This analysis is fusion-only and is not the live summon pool.
+  const status=normal.status==="empty"?"normal-empty":hit.status==="scope-pending"?"scope-pending"
+    :hit.status==="empty"?"normal-only":"normal-and-hit";
+  function effective(band,probability){
+    const count=band.candidates.length;
+    return {...band,probability,perCandidateProbability:count&&probability!==null?probability/count:null};
+  }
+  const rates=status==="normal-empty"?[0,0]:status==="scope-pending"?[null,null]
+    :status==="normal-only"?[100,0]:[rule.normal,rule.hit];
+  return {status,normal:effective(normal,rates[0]),hit:effective(hit,rates[1])};
+}
+
+export function pickV39GachaFusionPreviewCandidate(bands,roll){
+  if(!bands||!Number.isFinite(roll)||roll<0||roll>=1||
+    !["normal-only","normal-and-hit"].includes(bands.status))return null;
+  const percent=roll*100;
+  const isNormal=percent<bands.normal.probability;
+  const band=isNormal?bands.normal:bands.hit;
+  if(!band.candidates.length||!(band.probability>0))return null;
+  const offset=isNormal?percent:percent-bands.normal.probability;
+  const index=Math.min(band.candidates.length-1,Math.floor(offset/band.probability*band.candidates.length));
+  return {candidate:band.candidates[index],band:isNormal?"normal":"hit"};
 }

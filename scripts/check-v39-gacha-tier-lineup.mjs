@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {createServer} from "vite";
 const vite=await createServer({configFile:false,root:"frontend",server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:"custom"});
 try {
-  const {buildV39GachaFusionPreview:build,projectV39GachaFusionBands:project}=await vite.ssrLoadModule("/src/lib/v39-gacha-tier-lineup.js");
+  const {buildV39GachaFusionPreview:build,projectV39GachaFusionBands:project,pickV39GachaFusionPreviewCandidate:pick}=await vite.ssrLoadModule("/src/lib/v39-gacha-tier-lineup.js");
   const row=(名前,Tire,種類="粘体")=>({名前,Tire,種類,HP:50});
   const base=row("スライム",1), t2=row("試験上位",2), t3=row("試験最上位",3);
   const enemy=(種族名,種族,サブクラス)=>({種族名,種族,サブクラス,Lv_Min:70,Lv_Max:90});
@@ -30,6 +30,9 @@ try {
   assert.deepEqual(bands.hit.candidates.map(v=>v.name),["当たりA","当たりB"]);
   assert.equal(bands.hit.perCandidateProbability,2.5);
   assert.deepEqual(bands.hit.candidates[0].levels.map(x=>x.level),[10,10,1]);
+  assert.equal(pick(bands,0.94999).band,"normal");
+  assert.equal(pick(bands,0.95).candidate.name,"当たりA");
+  assert.equal(pick(bands,0.999999).candidate.name,"当たりB");
   assert.equal(bands.normal.held.find(x=>x.name==="端数あり").reason,"allocation-order-unresolved");
   for(const [name,reason] of [
     ["欠けあり","missing-lower-tier"],["同名矛盾","ambiguous-result-composition"],["ショゴス","excluded"],
@@ -41,12 +44,29 @@ try {
   assert.equal(project(next,"slimes",2).normal.perCandidateProbability,47.5);
   assert.equal(bands.normal.perCandidateProbability,95);
   const noHit=project(original,"slimes",3);
-  assert.equal(noHit.normal.perCandidateProbability,48.5);
-  assert.equal(noHit.hit.probability,3);
+  assert.equal(noHit.status,"normal-only");
+  assert.equal(noHit.normal.probability,100);
+  assert.equal(noHit.normal.perCandidateProbability,50);
+  assert.equal(noHit.hit.probability,0);
   assert.equal(noHit.hit.perCandidateProbability,null);
   assert.equal(noHit.hit.status,"empty");
+  assert.equal(pick(noHit,0).candidate.name,"当たりA");
+  assert.equal(pick(noHit,0.5).candidate.name,"当たりB");
+  assert.equal(pick(noHit,0.999999).band,"normal");
+  for(const roll of [-1,1,NaN])assert.equal(pick(noHit,roll),null);
+  const noNormal=project({candidates:original.candidates.filter(row=>row.resultTier===3)},"slimes",2);
+  assert.equal(noNormal.status,"normal-empty");
+  assert.equal(noNormal.normal.probability,0);
+  assert.equal(noNormal.hit.probability,0);
+  assert.equal(pick(noNormal,0.9),null);
+  assert.equal(pick(project({candidates:[]},"slimes",2),0),null);
+  // Use explicit pending in a structurally valid pool; this is not the empty-band fallback.
+  const scope=project({candidates:[{...original.candidates[0],group:"animals"}]},"animals",2);
+  assert.equal(scope.status,"scope-pending");
+  assert.equal(scope.normal.probability,null);
+  assert.equal(scope.hit.probability,null);
+  assert.equal(pick(scope,0.2),null);
   assert.equal(project(original,"standard",1).hit.status,"scope-pending");
-  assert.equal(project(original,"animals",2).hit.status,"scope-pending");
   assert.equal(project(original,"slimes",4),null);
   assert.equal(project(original,"slimes","toString"),null);
 
