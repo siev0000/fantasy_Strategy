@@ -68,10 +68,11 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
 }
 
 export function collectV39PassiveBonuses(rows) {
-  const result={status:{},skillLevels:{},resistances:{},bodyWeaponValues:{},action:{},power:0,unsupported:[]};
+  const result={status:{},skillLevels:{},resistances:{},bodyWeaponValues:{},action:{},legCount:0,power:0,unsupported:[]};
   for (const row of rows.filter(row=>!text(row.発動))) for (const [raw,value] of Object.entries(normalizeV39ReductionFields(row))) {
     if (!numeric(value)||["Lv"].includes(raw)) continue;
     const key=normalizeV39ReductionKey(aliases[raw]||raw),n=Number(value);
+    if(raw==="脚数"){result.legCount+=n;continue;}
     let bucket;
     if (raw==="全威力"||raw==="威力") { result.power+=n; continue; }
     if (statusFields.has(key)) bucket=result.status;

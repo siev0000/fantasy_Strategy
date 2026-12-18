@@ -245,6 +245,7 @@
 - [ドキュメント案内 / 仕様書の優先順位](history/docs-index-before-2026-10-23.md) : `history/docs-index-before-2026-10-23.md`
 - [document-moves-2026-10-23.json](history/document-moves-2026-10-23.json) : `history/document-moves-2026-10-23.json`
 - [handoff-2026-12-16.txt](history/handoff-2026-12-16.txt) : `history/handoff-2026-12-16.txt`
+- [handoff-2026-12-17-dragon-sword.txt](history/handoff-2026-12-17-dragon-sword.txt) : `history/handoff-2026-12-17-dragon-sword.txt`
 - [実装タスク（順次進行）](history/legacy-notes/NEXT_TASKS.md) : `history/legacy-notes/NEXT_TASKS.md`
 - [ルール設計タスクメモ](history/legacy-notes/RULE_TASKS.md) : `history/legacy-notes/RULE_TASKS.md`
 - [ファンタジーストラテジー 実装メモ（草案）](history/legacy-notes/%E3%83%95%E3%82%A1%E3%83%B3%E3%82%BF%E3%82%B8%E3%83%BC%E3%82%B9%E3%83%88%E3%83%A9%E3%83%86%E3%82%B8%E3%83%BC%20%E5%AE%9F%E8%A3%85%E3%83%A1%E3%83%A2%EF%BC%88%E8%8D%89%E6%A1%88%EF%BC%89.md) : `history/legacy-notes/ファンタジーストラテジー 実装メモ（草案）.md`

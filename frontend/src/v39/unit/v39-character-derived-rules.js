@@ -451,7 +451,7 @@ export function applyV39DerivedCharacterData(unit = {}) {
     derived.skillLevels=split.skillLevels;
   }
   const movement = resolveV39MovementStatFromStatus(status, {
-    legCount: derived.raceRow?.脚数
+    legCount: number(derived.raceRow?.脚数)+number(derived.passiveBonuses?.legCount)
   });
   status.移動 = movement + number(derived.passiveBonuses?.status?.移動);
   if(unit.testOnly===true)status.移動=Math.max(status.移動,number(unit.testMovementMinimum));
