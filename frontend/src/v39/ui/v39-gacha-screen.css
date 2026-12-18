@@ -522,3 +522,24 @@
 .v39-gacha-results[data-count="2"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .v39-gacha-ground-adjusting .v39-gacha-battle-panes.squad-content-split { display:none; }
 .v39-gacha-reward-choice li img { width:28px;height:28px;object-fit:contain; }
+
+/* Ticket tier screen: the development dialog reuses the existing box panes and banner. */
+.v39-gacha-tier-preview[open] {
+  width:min(900px,calc(100% - 16px)); height:min(720px,calc(100dvh - 16px));
+  grid-template-rows:auto minmax(0,1fr) auto; padding:8px; overflow:hidden;
+}
+.v39-gacha-tier-preview .v39-gacha-box-panes { min-height:0; }
+.v39-gacha-tier-preview .v39-gacha-box-choices h3 { margin:4px 0; }
+.v39-gacha-tier-preview .v39-gacha-box-tabs button[aria-pressed] {
+  grid-template-columns:minmax(0,1fr); justify-items:center; min-height:44px;
+}
+.v39-gacha-tier-preview button[hidden] { display:none; }
+.v39-gacha-tier-preview .v39-gacha-banner { grid-template-rows:auto minmax(0,1fr); }
+.v39-gacha-tier-preview-placeholder {
+  display:grid; align-content:center; justify-items:center; gap:4px;
+  min-height:100px; padding:8px; text-align:center;
+}
+.v39-gacha-tier-preview-placeholder p { margin:0; }
+@media (orientation:portrait), (max-width:779px){
+  .v39-gacha-tier-preview .v39-gacha-box-panes { grid-template-rows:minmax(0,3fr) minmax(0,2fr); }
+}

@@ -26,6 +26,7 @@ import {renderV39IconButton} from "./v39-screen-icons.js";
 import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes} from "./v39-screen-layout.js";
 import {renderV39ScreenHelp} from "./v39-screen-help.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
+import {openV39GachaTierPreview} from "./v39-gacha-tier-preview.js";
 import fieldConfig from "../../../../config/v39-gacha-field.json";
 
 const revealEffects = {
@@ -487,6 +488,7 @@ export function openV39GachaScreen({testMode=false}={}) {
         ${testMode?'<label class="v39-gacha-test-select v39-gacha-wide">レア度 <select data-v39-gacha-test-rarity><option value="">通常確率</option></select></label>':""}
         <button type="button" class="v39-gacha-primary" data-v39-gacha-ticket></button>
         <button type="button" data-v39-gacha-ticket-batch aria-haspopup="dialog">まとめて召喚</button>
+        ${import.meta.env.DEV?'<button type="button" class="v39-gacha-wide" data-v39-gacha-open-tier-preview aria-haspopup="dialog">新ガチャ画面（開発用）</button>':""}
       </div>
       <div class="v39-gacha-actions" data-v39-gacha-page="starterResult ticketResult">
         <button type="button" data-v39-gacha-skip hidden>残りの演出をすべてスキップ</button>
@@ -713,6 +715,12 @@ export function openV39GachaScreen({testMode=false}={}) {
     setup.dataset.page="ticketResult";
     void animateDraw(drawn);
     return true;
+  }
+  if(import.meta.env.DEV){
+    const trigger=screen.querySelector("[data-v39-gacha-open-tier-preview]");
+    trigger.addEventListener("click",()=>{
+      if(setup.dataset.page==="ticket"&&!reveal)openV39GachaTierPreview(screen,trigger);
+    });
   }
   screen.querySelector("[data-v39-gacha-ticket]").addEventListener("click",()=>drawTickets(1));
   const batchDialog=screen.querySelector("[data-v39-gacha-batch-dialog]");
