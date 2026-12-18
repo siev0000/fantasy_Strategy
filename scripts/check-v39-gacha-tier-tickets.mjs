@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import {createServer} from "vite";
+globalThis.HTMLElement=class {};
+globalThis.window={addEventListener(){},dispatchEvent(){},setTimeout(){}};
+globalThis.document={getElementById:()=>null,addEventListener(){},querySelector:()=>null};
+
+const vite=await createServer({configFile:false,root:"frontend",server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:"custom"});
+try{
+  const load=name=>vite.ssrLoadModule(`/src/lib/v39-gacha-${name}.js`);
+  const {getV39GachaTierTicketLineup:lineup,getV39GachaTierTicketBox:box,getV39GachaTierTicketLimit:limit,
+    drawV39GachaTierTickets:draw}=await load("tier-tickets");
+  const {serializeV39GachaSave,parseV39GachaSave}=await load("save");
+  const {drawV39GachaUnits}=await load("rules");
+  const data=lineup();
+  const wallet={tickets:100,drawBox:"beasts"};
+  const roster=[{id:"gacha-ticket-unit-1",race:"タイガー"}];
+  const groups={standard:[1],animals:[1,2],insects:[1,2],mythic:[2,3],spirits:[1,2,3],
+    slimes:[2,3],undead:[1,2,3],demihumans:[1,2,3],angels:[1,2,3],demons:[1,2,3]};
+  const results=[];
+  for(const [group,tiers] of Object.entries(groups))for(const tier of tiers){
+    const pool=box(data,group,tier);
+    results.push([group,tier,pool.status,pool.normal.candidates.length,pool.hit.candidates.length]);
+    for(const band of [pool.normal,pool.hit]){
+      if(band.perCandidateProbability!==null)
+        assert.equal(band.perCandidateProbability,band.probability/band.candidates.length);
+      assert.equal(new Set(band.candidates.map(row=>row.name)).size,band.candidates.length);
+      for(const candidate of band.candidates){
+        assert.doesNotMatch(candidate.name,/ゴーレム|ショゴス|ニョグタ|ウボ・サスラ|^(ドレイク|ワイバーン)$/);
+        for(const unit of candidate.variants){
+          assert.equal(unit.name,candidate.name);
+          assert.equal(unit.gachaRarity,band.tier);
+          assert.equal(unit.level,band.totalLevel);
+          if(candidate.levels.length)assert.deepEqual(unit.fusionGrowth.levelsByClass,
+            Object.fromEntries(candidate.levels.map(({name,level})=>[name,level])));
+        }
+      }
+    }
+    if(pool.status==="normal-only"||pool.status==="normal-and-hit"){
+      assert.equal(pool.ticketCost,[0,1,10,30][tier]);
+      const max=limit(pool,wallet,roster.length);
+      assert.equal(max,Math.min(99,Math.floor(100/pool.ticketCost)));
+      const one=draw(pool,wallet,roster,{count:1,random:()=>0});
+      assert.equal(one.drawn[0].id,"gacha-ticket-unit-2");
+      assert.equal(one.drawn[0].name,pool.normal.candidates[0].name);
+      assert.equal(one.tickets,100-pool.ticketCost);
+      const high=draw(pool,wallet,roster,{count:1,random:()=>0.999999});
+      assert.equal(high.drawn[0].name,(pool.hit.candidates.length?pool.hit:pool.normal).candidates.at(-1).name);
+    }else assert.equal(draw(pool,wallet,roster,{count:1,random:()=>0}),null);
+  }
+  assert.equal(results.filter(([, , status])=>status.startsWith("normal-")&&status!=="normal-empty").length,10);
+  assert.ok(box(data,"standard",1).normal.candidates.some(row=>row.name==="スライム"));
+  const demihumans=box(data,"demihumans",1);
+  assert.ok(demihumans.normal.candidates.some(row=>row.variants.length>1));
+  const animals=box(data,"animals",1);
+  assert.ok(animals.normal.candidates.some(row=>row.name==="タイガー"));
+  const slimes=box(data,"slimes",2);
+  assert.equal(slimes.status,"normal-and-hit");
+  assert.ok(slimes.normal.candidates.some(row=>row.name==="ポイズンスライム"));
+  assert.equal(slimes.normal.probability,95);
+  const topSlimes=box(data,"slimes",3);
+  assert.equal(topSlimes.normal.probability,100);
+  assert.equal(topSlimes.hit.probability,0);
+  assert.equal(box(data,"spirits",3).hit.totalLevel,31);
+  assert.ok(box(data,"spirits",3).hit.candidates.length>0);
+  const batch=draw(slimes,wallet,roster,{count:3,random:()=>0});
+  assert.equal(batch.tickets,70);
+  assert.deepEqual(batch.drawn.map(row=>row.id),["gacha-ticket-unit-2","gacha-ticket-unit-3","gacha-ticket-unit-4"]);
+  assert.notEqual(batch.drawn[0].fusionGrowth,batch.drawn[1].fusionGrowth);
+  assert.equal(draw(slimes,{...wallet,tickets:9},roster,{count:1}),null);
+  assert.equal(draw(slimes,{...wallet,expedition:{}},roster,{count:1}),null);
+  assert.equal(draw(slimes,wallet,new Array(100).fill(roster[0]),{count:1}),null);
+  assert.equal(draw(slimes,wallet,roster,{count:11}),null);
+  let calls=0;
+  assert.equal(draw(slimes,wallet,roster,{count:2,random:()=>calls++?NaN:0}),null);
+  assert.equal(draw(slimes,wallet,roster,{count:2,random:()=>0,testMode:true}).tickets,100);
+  assert.equal(wallet.tickets,100);
+  assert.equal(roster.length,1);
+
+  const source={version:1,units:[...roster,...batch.drawn],mixedFusionSpecies:[],exploration:{...wallet,tickets:batch.tickets}};
+  const saved=parseV39GachaSave(serializeV39GachaSave(source));
+  assert.equal(saved.exploration.tickets,70);
+  assert.equal(saved.exploration.drawBox,"beasts");
+  assert.deepEqual(saved.units.slice(1).map(row=>row.fusionGrowth),batch.drawn.map(row=>row.fusionGrowth));
+  assert.equal(drawV39GachaUnits({random:()=>0}).length,20);
+  console.log(JSON.stringify(results));
+  console.log("Tier ticket transactions, base/job and fusion candidates, tier costs, save round-trip and starter separation OK.");
+}finally{
+  await vite.close();
+}

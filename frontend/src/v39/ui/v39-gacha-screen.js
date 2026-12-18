@@ -26,6 +26,7 @@ import {renderV39IconButton} from "./v39-screen-icons.js";
 import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes} from "./v39-screen-layout.js";
 import {renderV39ScreenHelp} from "./v39-screen-help.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
+import {drawV39GachaTierTickets,getV39GachaTierTicketLimit} from "../../lib/v39-gacha-tier-tickets.js";
 import {openV39GachaTierPreview} from "./v39-gacha-tier-preview.js";
 import fieldConfig from "../../../../config/v39-gacha-field.json";
 
@@ -700,26 +701,41 @@ export function openV39GachaScreen({testMode=false}={}) {
   });
   for(const button of screen.querySelectorAll("[data-v39-gacha-up],[data-v39-gacha-ticket-done]"))
     button.addEventListener("click",()=>showGachaPage("base"));
+  const canDrawTickets=()=>!reveal&&!battle&&!pendingReward&&setup.dataset.page==="ticket";
+  function finishTicketDraw(drawn,tickets){
+    exploration.tickets=tickets;
+    units=[...units,...drawn];
+    status.textContent=drawn.length===1?`${drawn[0].name} Lv${drawn[0].level}が加入しました。`:`${drawn.length}体が加入しました。`;
+    save();
+    setup.dataset.page="ticketResult";
+    void animateDraw(drawn);
+    return true;
+  }
   function drawTickets(count){
-    if(reveal||battle||pendingReward||setup.dataset.page!=="ticket")return false;
+    if(!canDrawTickets())return false;
     const rarity=screen.querySelector("[data-v39-gacha-test-rarity]")?.value;
     const drawn=drawV39GachaTicketUnits(exploration,units,{count,forcedRarity:rarity?Number(rarity):undefined,ignoreRosterLimit:testMode});
     if(!drawn.length){
       status.textContent="召喚できるユニットがありません。";
       return false;
     }
-    if(!testMode)exploration.tickets-=drawn.length*V39_GACHA_EXPLORATION.ticketCost;
-    units=[...units,...drawn];
-    status.textContent=count===1?`${drawn[0].name} Lv${drawn[0].level}が加入しました。`:`${drawn.length}体が加入しました。`;
-    save();
-    setup.dataset.page="ticketResult";
-    void animateDraw(drawn);
-    return true;
+    return finishTicketDraw(drawn,exploration.tickets-(testMode?0:drawn.length*V39_GACHA_EXPLORATION.ticketCost));
   }
   if(import.meta.env.DEV){
     const trigger=screen.querySelector("[data-v39-gacha-open-tier-preview]");
     trigger.addEventListener("click",()=>{
-      if(setup.dataset.page==="ticket"&&!reveal)openV39GachaTierPreview(screen,trigger);
+      if(!canDrawTickets())return;
+      openV39GachaTierPreview(screen,trigger,{
+        testMode,wallet:()=>exploration.tickets,
+        getLimit:box=>canDrawTickets()?getV39GachaTierTicketLimit(box,exploration,units.length,{testMode}):0,
+        draw:(box,count,close)=>{
+          if(!canDrawTickets())return false;
+          const receipt=drawV39GachaTierTickets(box,exploration,units,{count,testMode});
+          if(!receipt)return false;
+          close();
+          return finishTicketDraw(receipt.drawn,receipt.tickets);
+        }
+      });
     });
   }
   screen.querySelector("[data-v39-gacha-ticket]").addEventListener("click",()=>drawTickets(1));

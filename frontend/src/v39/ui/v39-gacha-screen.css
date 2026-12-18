@@ -534,6 +534,7 @@
   grid-template-columns:minmax(0,1fr); justify-items:center; min-height:44px;
 }
 .v39-gacha-tier-preview button[hidden] { display:none; }
+.v39-gacha-tier-preview [data-preview-count] { inline-size:4em; }
 .v39-gacha-tier-preview .v39-gacha-banner { grid-template-rows:auto minmax(0,1fr); }
 .v39-gacha-tier-preview-placeholder {
   display:grid; align-content:center; justify-items:center; gap:4px;

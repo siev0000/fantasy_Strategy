@@ -12,7 +12,8 @@ const mythicMarkers=new Set(["マジックビースト","マジックインセ�
 // Documented exceptions, not a hand-maintained lineup.
 const mythicExceptions=new Set(["インペリアルマンモス","フェニックス"]);
 const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ"]);
-const scopePending=(group,tier)=>group==="standard"||((group==="animals"||group==="insects")&&tier===2);
+const scopePending=(group,tier)=>group==="standard"||group==="angels"||group==="demons"||
+  group==="mythic"||((group==="animals"||group==="insects")&&tier===2);
 
 function add(map,key,row){
   if(!key)return;
@@ -21,9 +22,13 @@ function add(map,key,row){
   map.set(key,rows);
 }
 
-export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows=[],summonRows=[]}={}){
+export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows=[],summonRows=[],directSpeciesRows=[]}={}){
   const recipes=new Map(),classes=new Map(),enemies=new Map(),families=new Map();
   for(const row of recipeRows)add(recipes,text(row.合成結果),row);
+  // Established direct species can also come from the class table. Recipe
+  // entries, including conflicting or incomplete ones, are never overridden.
+  for(const row of directSpeciesRows)if(!recipes.has(text(row.名前)))
+    add(recipes,text(row.名前),{Tier:row.Tire});
   for(const row of classRows)add(classes,text(row.名前),row);
   for(const row of enemyRows)add(enemies,text(row.種族名),row);
   for(const row of summonRows)add(families,text(row.名称),catalogGroups.get(text(row.分類)));
@@ -57,7 +62,7 @@ export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows
     const group=mythicExceptions.has(name)||members.some(row=>mythicMarkers.has(row.name))
       ?"mythic":explicitFamily.length===1?explicitFamily[0]:explicitFamily.length===0?speciesGroups.get(text(race?.種類)):null;
     if(!group){hold(name,"family-unresolved");continue;}
-    candidates.push({name,resultTier,group,race:composition.race,members});
+    candidates.push({name,resultTier,group,race:composition.race,className:composition.className,members});
   }
   return {candidates,held};
 }
@@ -74,26 +79,27 @@ function assignLevels(candidate,totalLevel){
   return levels;
 }
 
-function makeBand(candidates,{tier,totalLevel,pending}){
+function makeBand(candidates,{tier,totalLevel,pending,prepare}){
   if(pending)return {tier,totalLevel,candidates:[],held:[],status:"scope-pending"};
   const eligible=[],held=[];
   for(const candidate of candidates.filter(row=>row.resultTier===tier)){
-    const levels=assignLevels(candidate,totalLevel);
+    const levels=candidate.base?[]:assignLevels(candidate,totalLevel);
     if(!levels){held.push({name:candidate.name,reason:"allocation-order-unresolved"});continue;}
-    eligible.push({name:candidate.name,levels});
+    const projected=prepare?prepare(candidate,levels,{tier,totalLevel}):{name:candidate.name,levels};
+    if(!projected){held.push({name:candidate.name,reason:"unit-not-usable"});continue;}
+    eligible.push(projected);
   }
   return {tier,totalLevel,candidates:eligible,held,status:eligible.length?"ready":"empty"};
 }
 
-export function projectV39GachaFusionBands(snapshot,group,tier){
+export function projectV39GachaFusionBands(snapshot,group,tier,{prepare}={}){
   if(!Number.isInteger(tier))return null;
   const rule=RULES[tier];
   if(!rule)return null;
-  const pool=snapshot.candidates.filter(row=>group==="standard"||row.group===group);
-  const normal=makeBand(pool,{tier,totalLevel:rule.level});
-  const hit=makeBand(pool,{tier:tier+1,totalLevel:rule.hitLevel,pending:scopePending(group,tier)});
+  const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"||row.group===group);
+  const normal=makeBand(pool,{tier,totalLevel:rule.level,prepare});
+  const hit=makeBand(pool,{tier:tier+1,totalLevel:rule.hitLevel,pending:scopePending(group,tier),prepare});
   // "No classified candidates" and "the tier scope was never confirmed" differ.
-  // This analysis is fusion-only and is not the live summon pool.
   const status=normal.status==="empty"?"normal-empty":hit.status==="scope-pending"?"scope-pending"
     :hit.status==="empty"?"normal-only":"normal-and-hit";
   function effective(band,probability){

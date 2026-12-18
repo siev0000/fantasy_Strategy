@@ -169,6 +169,34 @@ export function getV39GachaPoolEntries(box) {
   });
 }
 
+// Reuse the existing base species, job eligibility, equipment and insect growth.
+export function getV39GachaTierOneBaseCandidates(box){
+  const {groups}=getV39GachaPool(box);
+  return groups.flatMap(group=>group.candidates.filter(row=>!row.fusionGrowth&&!row.catalog&&(row.tier==null||row.tier===1)));
+}
+
+export function buildV39GachaCandidateUnit(candidate,{id,rarity,random=Math.random,tierOneSpecies,hasGiantFormClass,preserveExplicitGrowth=false}){
+  tierOneSpecies??=new Map(classData.filter(row=>Number(row.Tire)===1&&Number(row.HP)>0).map(row=>[row.名前,row]));
+  hasGiantFormClass??=classData.some(row=>row.名前===giantFormClass);
+  const {race,name,className,raceOnly=false,jobChoices,catalog,fusionGrowth,fusionAppearanceClass}=candidate;
+  const drawnClass=jobChoices?jobChoices[Math.min(jobChoices.length-1,Math.floor(random()*jobChoices.length))].名前:className;
+  const startsAsGiantInsect=!(preserveExplicitGrowth&&fusionGrowth)&&raceOnly&&hasGiantFormClass&&tierOneSpecies.get(race)?.種類==="蟲";
+  const unit=buildV39UnitEntity({
+    id,name,race,gachaRarity:rarity,className:drawnClass,level:fusionGrowth?.baseLevel??V39_GACHA_UNIT_LEVEL,
+    unitType:raceOnly?"通常ユニット":"ヒーロー",isMob:raceOnly,isNamed:false,raceOnly,
+    ...(fusionGrowth?{
+      fusionGrowth:structuredClone(fusionGrowth),fusionAppearanceClass,
+      prerequisiteClassLevels:Object.fromEntries(Object.entries(fusionGrowth.levelsByClass).filter(([key])=>key!==race&&key!==className))
+    }:{}),
+    equipment:resolveV39GachaEquipment({name,race,className:drawnClass,fusionGrowth},catalog),
+    ...(startsAsGiantInsect?{
+      prerequisiteClassLevels:{[giantFormClass]:1},
+      classGrowthStart:{level:V39_GACHA_UNIT_LEVEL,raceLevels:V39_GACHA_UNIT_LEVEL-1,classLevels:0}
+    }:{})
+  });
+  return {...unit,...(catalog?.sourceDefinitionId?{sourceDefinitionId:catalog.sourceDefinitionId}:{})};
+}
+
 export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT,forcedRarity,...box}={}) {
   const pool=getV39GachaPool(box);
   const {tierOneSpecies}=pool;
@@ -176,26 +204,12 @@ export function drawV39GachaUnits({random=Math.random,count=V39_GACHA_DRAW_COUNT
   if(!groups.length||groups.some(group=>!group.candidates.length))return [];
   const hasGiantFormClass=classData.some(row=>row.名前===giantFormClass);
 
-  const pick=rows=>rows[Math.min(rows.length-1,Math.floor(random()*rows.length))];
   return Array.from({length:count},(_,index)=>{
     const group=pickWeighted(groups,row=>row.rate,random);
-    const {race,name,className,raceOnly=false,jobChoices,catalog,fusionGrowth,fusionAppearanceClass}=pickWeighted(group.candidates,row=>row.weight,random);
-    const drawnClass=jobChoices?pick(jobChoices).名前:className;
-    const startsAsGiantInsect=raceOnly&&hasGiantFormClass&&tierOneSpecies.get(race)?.種類==="蟲";
-    const unit=buildV39UnitEntity({
-      id:`gacha-unit-${index+1}`,name,race,gachaRarity:group.rarity,className:drawnClass,level:fusionGrowth?.baseLevel??V39_GACHA_UNIT_LEVEL,
-      unitType:raceOnly?"通常ユニット":"ヒーロー",isMob:raceOnly,isNamed:false,raceOnly,
-      ...(fusionGrowth?{
-        fusionGrowth:structuredClone(fusionGrowth),fusionAppearanceClass,
-        prerequisiteClassLevels:Object.fromEntries(Object.entries(fusionGrowth.levelsByClass).filter(([key])=>key!==race&&key!==className))
-      }:{}),
-      equipment:resolveV39GachaEquipment({name,race,className:drawnClass,fusionGrowth},catalog),
-      ...(startsAsGiantInsect?{
-        prerequisiteClassLevels:{[giantFormClass]:1},
-        classGrowthStart:{level:V39_GACHA_UNIT_LEVEL,raceLevels:V39_GACHA_UNIT_LEVEL-1,classLevels:0}
-      }:{})
+    const candidate=pickWeighted(group.candidates,row=>row.weight,random);
+    return buildV39GachaCandidateUnit(candidate,{
+      id:`gacha-unit-${index+1}`,rarity:group.rarity,random,tierOneSpecies,hasGiantFormClass
     });
-    return {...unit,...(catalog?.sourceDefinitionId?{sourceDefinitionId:catalog.sourceDefinitionId}:{})};
   });
 }
 

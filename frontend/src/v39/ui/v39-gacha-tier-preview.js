@@ -1,9 +1,8 @@
 import {escapeHtml} from "../../lib/escape-html.js";
-import {getGameDataRows} from "../../lib/game-data-registry.js";
-import {buildV39GachaFusionPreview,projectV39GachaFusionBands} from "../../lib/v39-gacha-tier-lineup.js";
+import {getV39GachaTierTicketBox,getV39GachaTierTicketLineup} from "../../lib/v39-gacha-tier-tickets.js";
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 
-// UI draft only. A listed slot is not a promise that a matching summon pool exists.
+// A listed slot may still lack eligible candidates or a confirmed scope.
 const groups=[
   {id:"standard",label:"通常",tiers:[1]},
   {id:"animals",label:"動物（古代種含む）",tiers:[1,2]},
@@ -31,7 +30,7 @@ export function renderV39GachaTierPreview(){
     `<button type="button" class="v39-choice" data-preview-tier="${tier}" aria-pressed="false" hidden><b>★${tier}</b></button>`
   ).join("");
   return `
-    ${renderV39CompactHeader({title:"券ガチャの画面プレビュー",titleId:"v39-gacha-tier-preview-title"})}
+    ${renderV39CompactHeader({title:"券ガチャ（開発用）",titleId:"v39-gacha-tier-preview-title"})}
     ${renderV39TwoPanes(
       `<section class="v39-gacha-box-choices" tabindex="0" aria-label="系統と星ランク">
         <h3>1. 系統</h3>
@@ -42,19 +41,22 @@ export function renderV39GachaTierPreview(){
       `<section class="v39-gacha-banner" tabindex="0" aria-label="選択した券ガチャ">
         <h3 data-preview-selection role="status"></h3>
         <div class="v39-gacha-tier-preview-placeholder">
-          <strong>合成由来の候補（開発用）</strong>
+          <strong>召喚候補と提供割合（開発用）</strong>
           <p data-preview-bands aria-live="polite"></p>
-          <p>基本種・職業枠は未接続です。実際の提供割合ではありません。</p>
+          <p data-preview-cost></p>
+          <details><summary>候補一覧</summary><div data-preview-candidates></div></details>
         </div>
       </section>`,{className:"v39-gacha-box-panes"}
     )}
     <form method="dialog" class="v39-gacha-actions">
-      <button type="button" class="v39-gacha-primary" disabled>召喚できません（開発用）</button>
+      <button type="button" class="v39-gacha-primary" data-preview-draw disabled>1体召喚</button>
+      <label>回数 <input type="number" data-preview-count value="2" min="2" step="1" disabled></label>
+      <button type="button" data-preview-batch disabled>まとめて召喚</button>
       <button type="submit">現行の券ガチャに戻る</button>
     </form>`;
 }
 
-export function openV39GachaTierPreview(screen,trigger){
+export function openV39GachaTierPreview(screen,trigger,{getLimit,draw,testMode=false,wallet}={}){
   let dialog=screen.querySelector("[data-v39-gacha-tier-preview]");
   if(!dialog){
     dialog=document.createElement("dialog");
@@ -65,12 +67,30 @@ export function openV39GachaTierPreview(screen,trigger){
     const groupButtons=[...dialog.querySelectorAll("[data-preview-group]")];
     const tierButtons=[...dialog.querySelectorAll("[data-preview-tier]")];
     let selection=resolveV39GachaTierPreview();
-    const lineup=buildV39GachaFusionPreview({
-      recipeRows:getGameDataRows("モンスター合成"),
-      enemyRows:getGameDataRows("出現敵"),
-      classRows:getGameDataRows("クラス"),
-      summonRows:getGameDataRows("召喚モンスターリスト")
-    });
+    const lineup=getV39GachaTierTicketLineup(),cache=new Map();
+    const drawButton=dialog.querySelector("[data-preview-draw]");
+    const batchButton=dialog.querySelector("[data-preview-batch]");
+    const countInput=dialog.querySelector("[data-preview-count]");
+    let box=null;
+    const costText=cost=>testMode?"消費なし":`${cost}枚`;
+    function refreshControls(){
+      const limit=getLimit?.(box)??0;
+      drawButton.disabled=limit<1;
+      drawButton.textContent=`1体召喚（${costText(box.ticketCost)}）`;
+      countInput.disabled=limit<2;
+      countInput.max=String(Math.max(2,limit));
+      const count=countInput.valueAsNumber;
+      const valid=Number.isInteger(count)&&count>=2&&count<=limit;
+      batchButton.disabled=!valid;
+      batchButton.textContent=valid?`${count}体召喚（${costText(count*box.ticketCost)}）`:"まとめて召喚";
+    }
+    function submit(count){
+      const close=()=>{dialog.dataset.drawn="true";dialog.close();};
+      if(!draw?.(box,count,close))refreshControls();
+    }
+    countInput.addEventListener("input",refreshControls);
+    drawButton.addEventListener("click",()=>submit(1));
+    batchButton.addEventListener("click",()=>submit(countInput.valueAsNumber));
     const formatRate=new Intl.NumberFormat("ja-JP",{maximumSignificantDigits:5});
     function bandSummary(label,band,canEstimate){
       if(band.status==="scope-pending")return label+"：候補範囲が未確定";
@@ -88,22 +108,42 @@ export function openV39GachaTierPreview(screen,trigger){
         button.setAttribute("aria-pressed",String(value===selection.tier));
       }
       dialog.querySelector("[data-preview-selection]").textContent=`${selection.group.label} ★${selection.tier}`;
-      const {status,normal,hit}=projectV39GachaFusionBands(lineup,selection.group.id,selection.tier);
+      const key=`${selection.group.id}:${selection.tier}`;
+      if(!cache.has(key))cache.set(key,getV39GachaTierTicketBox(lineup,selection.group.id,selection.tier));
+      box=cache.get(key);
+      const {status,normal,hit}=box;
       const canEstimate=status==="normal-only"||status==="normal-and-hit";
       dialog.querySelector("[data-preview-bands]").textContent=
         bandSummary("通常",normal,canEstimate)+" ／ "+bandSummary("当たり",hit,canEstimate);
+      const holder=dialog.querySelector("[data-preview-candidates]");
+      holder.replaceChildren();
+      for(const [label,band] of [["通常",normal],["当たり",hit]]){
+        for(const {name} of band.candidates){
+          const row=document.createElement("p");
+          const probability=canEstimate?` · 約${formatRate.format(band.perCandidateProbability)}%`:"";
+          row.textContent=`${label} · ${name} Lv${band.totalLevel}${probability}`;
+          holder.append(row);
+        }
+      }
+      dialog.querySelector("[data-preview-cost]").textContent=!canEstimate
+        ?(hit.status==="scope-pending"?"当たり枠の範囲が未確定のため召喚できません。":"通常候補がないため召喚できません。")
+        :testMode?"テストモードでは券を消費しません。":`1回 ${box.ticketCost}枚 ／ 所持 ${wallet?.()??0}枚`;
+      countInput.value="2";
+      refreshControls();
     }
     for(const button of groupButtons)
       button.addEventListener("click",()=>select(button.dataset.previewGroup,selection.tier));
     for(const button of tierButtons)
       button.addEventListener("click",()=>select(selection.group.id,Number(button.dataset.previewTier)));
     dialog.addEventListener("close",()=>{
-      if(trigger.isConnected)trigger.focus({preventScroll:true});
+      if(trigger.isConnected&&!dialog.dataset.drawn)trigger.focus({preventScroll:true});
     });
-    select(selection.group.id,selection.tier);
+    dialog.addEventListener("v39-tier-refresh",()=>select(selection.group.id,selection.tier));
     screen.append(dialog);
   }
   if(!dialog.open){
+    delete dialog.dataset.drawn;
+    dialog.dispatchEvent(new Event("v39-tier-refresh"));
     dialog.showModal();
     dialog.querySelector('[data-preview-group][aria-pressed="true"]').focus({preventScroll:true});
   }

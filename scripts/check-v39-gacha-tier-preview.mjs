@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import {createServer} from "vite";
+globalThis.HTMLElement=class {};
+globalThis.window={addEventListener(){},dispatchEvent(){},setTimeout(){}};
+globalThis.document={getElementById:()=>null,addEventListener(){},querySelector:()=>null};
 
 const vite=await createServer({configFile:false,root:"frontend",server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:"custom"});
 try {
@@ -19,10 +22,10 @@ try {
   assert.equal(resolve("standard",2).tier,1);
   assert.match(html,/v39-two-panes/);
   assert.match(html,/v39-gacha-banner/);
-  assert.match(html,/合成由来の候補（開発用）/);
-  assert.match(html,/<button type="button"[^>]*disabled>召喚できません（開発用）<\/button>/);
+  assert.match(html,/召喚候補と提供割合（開発用）/);
+  assert.match(html,/<button type="button"[^>]*disabled>1体召喚<\/button>/);
   assert.doesNotMatch(html,/data-v39-gacha-(ticket|draw|save)|\d+枚|\d+%/);
-  console.log("Ticket tier preview: 10 groups, 24 draft slots, valid tier fallback and no live draw action.");
+  console.log("Ticket tier preview: 10 groups, 24 draft slots, valid tier fallback and draw controls disabled before selection.");
 } finally {
   await vite.close();
 }
