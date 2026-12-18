@@ -50,7 +50,22 @@ try{
       assert.equal(high.drawn[0].name,(pool.hit.candidates.length?pool.hit:pool.normal).candidates.at(-1).name);
     }else assert.equal(draw(pool,wallet,roster,{count:1,random:()=>0}),null);
   }
-  assert.equal(results.filter(([, , status])=>status.startsWith("normal-")&&status!=="normal-empty").length,11);
+  assert.equal(results.filter(([, , status])=>status.startsWith("normal-")&&status!=="normal-empty").length,12);
+  const demons=box(data,"demons",1);
+  const devil=demons.normal.candidates.find(row=>row.name==="悪魔");
+  assert.ok(devil?.variants.length>0);
+  assert.ok(devil.variants.every(unit=>unit.gachaRarity===1&&unit.level===10));
+  assert.equal(demons.ticketCost,1);
+  assert.equal(demons.normal.tier,1);
+  assert.equal(demons.hit.tier,2);
+  const devilDraw=draw(demons,wallet,roster,{count:1,random:()=>0});
+  assert.equal(devilDraw.tickets,99);
+  assert.equal(devilDraw.drawn[0].name,"悪魔");
+  assert.equal(devilDraw.drawn[0].gachaRarity,1);
+  const withoutDemonBox={candidates:data.candidates.filter(row=>row.box!=="demons")};
+  assert.deepEqual(box(data,"standard",1),box(withoutDemonBox,"standard",1));
+  const legacyDemon=drawV39GachaUnits({catalogDraw:true,forcedRarity:2,count:1,random:()=>0});
+  assert.equal(legacyDemon[0].gachaRarity,2);
   const standard=box(data,"standard",1);
   assert.equal(standard.normal.candidates[0].name,"スライム");
   assert.equal(standard.normal.candidates[0].probability,5);

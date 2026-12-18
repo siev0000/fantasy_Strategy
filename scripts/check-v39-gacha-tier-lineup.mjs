@@ -72,6 +72,14 @@ try {
   assert.equal(scope.normal.probability,null);
   assert.equal(scope.hit.probability,null);
   assert.equal(pick(scope,0.2),null);
+  const demonTest={candidates:[{name:"悪魔",group:"demons",resultTier:1,base:true},
+    {...original.candidates[0],group:"demons"}]};
+  const demonBands=project(demonTest,"demons",1);
+  assert.equal(demonBands.normal.probability,95);
+  assert.equal(demonBands.hit.probability,5);
+  assert.equal(demonBands.hit.totalLevel,11);
+  assert.equal(project({candidates:demonTest.candidates.slice(0,1)},"demons",1).normal.probability,100);
+  assert.equal(project(demonTest,"demons",2).status,"scope-pending");
   const slime={name:"スライム",box:"standard",base:true,resultTier:1};
   const other={name:"基本種",box:"standard",base:true,resultTier:1};
   const g=project({candidates:[other,slime,...original.candidates]},"standard",1);

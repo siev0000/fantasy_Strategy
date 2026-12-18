@@ -56,6 +56,11 @@ export function getV39GachaTierTicketLineup(){
       candidates.push({name:base.name,box,resultTier:1,base});
     }
   }
+  // Keep the base devil's existing job/equipment path, but use its class Tier
+  // (not the legacy catalog's level-based rarity). Do not widen the standard pool.
+  const devilBase={classDraw:{names:["デヴィル"],ratesByTier:{1:100},withJobs:true}};
+  for(const base of getV39GachaTierOneBaseCandidates(devilBase))
+    candidates.push({name:base.name,box:"demons",resultTier:1,base});
   candidates.push(...spiritEvolutions(classRows,candidates.filter(row=>row.box==="spirits"),
     new Set(recipeRows.map(row=>row.合成結果?.trim()))));
   return {...snapshot,candidates};

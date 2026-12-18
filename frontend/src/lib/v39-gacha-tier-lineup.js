@@ -13,7 +13,7 @@ const mythicMarkers=new Set(["マジックビースト","マジックインセ�
 const mythicExceptions=new Set(["インペリアルマンモス","フェニックス"]);
 const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ"]);
 const standardSlimeRate=5; // Absolute percent per paid draw, not a weight within the normal band.
-const scopePending=(group,tier)=>group==="angels"||group==="demons"||
+const scopePending=(group,tier)=>group==="angels"||(group==="demons"&&tier>1)||
   group==="mythic"||((group==="animals"||group==="insects")&&tier===2);
 
 function add(map,key,row){
