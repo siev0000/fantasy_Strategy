@@ -81,6 +81,10 @@ try{
   assert.equal(draw(slimes,{...wallet,tickets:9},roster,{count:1}),null);
   assert.equal(draw(slimes,{...wallet,expedition:{}},roster,{count:1}),null);
   assert.equal(draw(slimes,wallet,new Array(100).fill(roster[0]),{count:1}),null);
+  const seededTestRoster=new Array(120).fill(roster[0]);
+  const freeTestDraw=draw(slimes,{...wallet,tickets:0},seededTestRoster,{count:1,testMode:true,random:()=>0});
+  assert.equal(freeTestDraw.tickets,0);
+  assert.equal(freeTestDraw.drawn[0].id,"gacha-ticket-unit-2");
   assert.equal(draw(slimes,wallet,roster,{count:11}),null);
   let calls=0;
   assert.equal(draw(slimes,wallet,roster,{count:2,random:()=>calls++?NaN:0}),null);

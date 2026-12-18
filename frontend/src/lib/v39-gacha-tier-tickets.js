@@ -95,7 +95,9 @@ function canDraw(box){
 export function getV39GachaTierTicketLimit(box,progress,ownedCount,{testMode=false}={}){
   if(!canDraw(box)||progress.expedition)return 0;
   const budget=Math.min(testMode?Infinity:progress.tickets,config.ticketSpendLimit);
-  return Math.max(0,Math.min(config.rosterLimit-ownedCount,Math.floor(budget/box.ticketCost)));
+  // The isolated test roster contains every available class; match the old test summon path.
+  const freeSlots=config.rosterLimit-(testMode?0:ownedCount);
+  return Math.max(0,Math.min(freeSlots,Math.floor(budget/box.ticketCost)));
 }
 
 // Transaction result only. The caller applies both roster and wallet together on success.
