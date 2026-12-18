@@ -630,7 +630,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(!key)return renderV39MoveConfirmation({instruction:unit.name+"：黄色い枠内から移動先を選択"});
     const cost=move.plan.costs.get(key);
     const path=pathTo(move.plan,move.group,{x:Number(key.split(",")[0]),y:0});
-    return renderV39MoveConfirmation({instruction:"経路を確認してください",ready:true,
+    return renderV39MoveConfirmation({instruction:"経路を確認してください",ready:true,cost,
       summary:formatV39MoveSummary(path.length-1,cost,Math.max(0,move.group.moveAp-cost))});
   }
 

@@ -1,5 +1,5 @@
 import { tileMetrics, tileCenter, hexPoints } from "../../lib/field-tile-geometry.js";
-import {formatV39MoveSummary} from "./v39-move-confirmation.js";
+import {formatV39MoveConfirmLabel,formatV39MoveSummary} from "./v39-move-confirmation.js";
 
 import {getV39ActionBlock} from '../../lib/v39-control-status.js';
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
@@ -311,13 +311,16 @@ function showToast(message) {
   showV39Feedback(message);
 }
 
-function setMoveConfirm(visible, message = "") {
+function setMoveConfirm(visible, message = "", cost) {
   const confirm = document.getElementById("moveConfirm");
   const label = document.getElementById("moveText");
   if (label) { label.textContent = message; label.hidden = !visible; }
   if (confirm) confirm.hidden = !visible;
   const button = document.getElementById("moveOk");
-  if (button) button.disabled = !visible;
+  if (button) {
+    button.disabled = !visible;
+    button.textContent = formatV39MoveConfirmLabel(visible?cost:undefined);
+  }
 }
 
 function persistMoveCommand(unitIdValue, reason, playerId) {
@@ -477,7 +480,7 @@ function previewTarget(tile) {
   moveSession.target = { x, y, cost };
   moveSession.path = path;
   drawPath(path);
-  setMoveConfirm(true,formatV39MoveSummary(path.length-1,cost,remaining));
+  setMoveConfirm(true,formatV39MoveSummary(path.length-1,cost,remaining),cost);
   setBanner(assigned || key === coordKey(tile?.x, tile?.y)
     ? "経路を確認してください"
     : "目的地へ到達できないため、表示位置で停止します");
