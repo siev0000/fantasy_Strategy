@@ -31,7 +31,7 @@ export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows
   const hold=(name,reason,detail=[])=>held.push({name,reason,detail});
   for(const [name,rows] of recipes){
     if(fusionOnly.has(name)||/ゴーレム/.test(name)){hold(name,"excluded");continue;}
-    if(!rows.some(row=>text(row.状態)==="確定")){hold(name,"recipe-not-confirmed");continue;}
+    // Recipe status governs fusion, not gacha eligibility; require exported unit data and a valid composition below.
     const tiers=[...new Set(rows.map(row=>Number(row.Tier)))];
     if(tiers.length!==1||!Number.isInteger(tiers[0])||tiers[0]<1||tiers[0]>4){hold(name,"result-tier-unresolved");continue;}
     const resultTier=tiers[0];

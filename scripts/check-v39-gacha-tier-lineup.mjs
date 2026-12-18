@@ -8,9 +8,9 @@ try {
   const enemy=(種族名,種族,サブクラス)=>({種族名,種族,サブクラス,Lv_Min:70,Lv_Max:90});
   const recipe=(合成結果,Tier,状態="確定")=>({合成結果,Tier,状態});
   const recipeRows=[
-    recipe("通常A",2),recipe("通常A",2),recipe("通常B",2,"候補"),recipe("当たりA",3),recipe("当たりB",3),
+    recipe("通常A",2),recipe("通常A",2),recipe("通常B",2,"候補"),recipe("当たりA",3,"未定"),recipe("当たりB",3),
     recipe("欠けあり",3),recipe("同名矛盾",2),recipe("端数あり",2),recipe("ショゴス",2),recipe("試験ゴーレム",2),
-    recipe("Tier不一致",3),recipe("未決異Tier",2),recipe("未決異Tier",3,"候補")
+    recipe("Tier不一致",3),recipe("未決異Tier",2),recipe("未決異Tier",3,"候補"),recipe("構成未登録",2)
   ];
   const enemyRows=[
     enemy("通常A","スライム_10","試験上位_70"),enemy("通常A","スライム_20","試験上位_80"),
@@ -25,8 +25,9 @@ try {
   const data={recipeRows,enemyRows,classRows};
   const original=build(data);
   const bands=project(original,"slimes",2);
-  assert.deepEqual(bands.normal.candidates,[{name:"通常A",levels:[{name:"スライム",level:10},{name:"試験上位",level:5}]}]);
-  assert.equal(bands.normal.perCandidateProbability,95);
+  assert.deepEqual(bands.normal.candidates.map(row=>row.name),["通常A","通常B"]);
+  assert.deepEqual(bands.normal.candidates[0].levels,[{name:"スライム",level:10},{name:"試験上位",level:5}]);
+  assert.equal(bands.normal.perCandidateProbability,47.5);
   assert.deepEqual(bands.hit.candidates.map(v=>v.name),["当たりA","当たりB"]);
   assert.equal(bands.hit.perCandidateProbability,2.5);
   assert.deepEqual(bands.hit.candidates[0].levels.map(x=>x.level),[10,10,1]);
@@ -37,12 +38,17 @@ try {
   for(const [name,reason] of [
     ["欠けあり","missing-lower-tier"],["同名矛盾","ambiguous-result-composition"],["ショゴス","excluded"],
     ["試験ゴーレム","excluded"],["Tier不一致","class-tier-mismatch"],["未決異Tier","result-tier-unresolved"],
-    ["通常B","recipe-not-confirmed"]
+    ["構成未登録","missing-result"]
   ])assert.equal(original.held.find(x=>x.name===name).reason,reason);
 
-  const next=build({...data,recipeRows:recipeRows.map(row=>row.合成結果==="通常B"?{...row,状態:"確定"}:row)});
-  assert.equal(project(next,"slimes",2).normal.perCandidateProbability,47.5);
-  assert.equal(bands.normal.perCandidateProbability,95);
+  const same=build({...data,recipeRows:recipeRows.map(row=>({...row,状態:"未定"}))});
+  assert.deepEqual(same,original);
+  const next=build({...data,
+    recipeRows:[...recipeRows,{合成結果:"通常C",Tier:2}],
+    enemyRows:[...enemyRows,enemy("通常C","スライム_10","試験上位_70")]
+  });
+  assert.equal(project(next,"slimes",2).normal.perCandidateProbability,95/3);
+  assert.equal(bands.normal.perCandidateProbability,47.5);
   const noHit=project(original,"slimes",3);
   assert.equal(noHit.status,"normal-only");
   assert.equal(noHit.normal.probability,100);
@@ -78,6 +84,6 @@ try {
   assert.ok(snapshot.candidates.length+snapshot.held.length>0);
   assert.ok(!snapshot.candidates.some(row=>/ゴーレム/.test(row.name)));
   assert.ok(!snapshot.candidates.some(row=>["ショゴス","ニョグタ","ウボ・サスラ"].includes(row.name)));
-  console.log("Gacha preview: data-driven deduplication, confirmation gate, separate equal shares, empty-band guard and fixed levels OK.");
-  console.log("Exported data:",JSON.stringify({eligible:snapshot.candidates.map(({name,group,resultTier})=>({name,group,resultTier})),held:snapshot.held.length}));
+  console.log("Gacha preview: data-driven deduplication, independent recipe status, separate equal shares, empty-band guard and fixed levels OK.");
+  console.log("Exported data:",JSON.stringify({eligible:snapshot.candidates.length,held:snapshot.held.length,first:snapshot.candidates.slice(0,4).map(({name,group,resultTier})=>({name,group,resultTier}))}));
 } finally {await vite.close();}
