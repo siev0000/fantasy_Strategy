@@ -243,6 +243,7 @@ export function validateGameDataRegistry() {
       else if (seen.has(id)) issues.push({ level:"error", type:"duplicate-id", table:table.name, recordId:id });
       else { seen.add(id); idsByTable[table.name].push(id); }
       for (const field of REQUIRED_FIELDS[table.name] || []) {
+        if(table.name==="召喚モンスターリスト"&&(row.種族||row.基礎種族)&&!row.クラス構成&&!row.総Lv&&field!=="名称")continue;
         if (!asText(row?.[field])) issues.push({ level:"warning", type:"missing-required", table:table.name, recordId:id, field });
       }
       if (["クラス", "テストクラス"].includes(table.name)) for (const field of Object.keys(row)) {

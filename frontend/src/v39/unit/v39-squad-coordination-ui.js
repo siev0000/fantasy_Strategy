@@ -1,6 +1,7 @@
 import { escapeHtml as escape } from "../../lib/escape-html.js";
 import {advanceV39SquadRallies,orderV39SquadMovement,v39SquadMoveMode,v39SquadMoveLabel,v39SquadAutomaticDuty} from '../../lib/v39-squad-coordination.js';
 import {getV39GolemBoardingTargets,GOLEM_BOARD_AP,isV39GolemPilot,operateV39GolemBoarding} from '../../lib/v39-golem-boarding.js';
+import {resolveV39MountedPair,dismountV39Unit} from '../../lib/v39-mount-rules.js';
 import {playV39UnitMovementPath} from './v39-unit-movement.js';
 import './v39-squad-coordination-ui.css';
 
@@ -26,6 +27,12 @@ export function renderV39SquadCoordination(unit,faction) {
   return `<details class="v39-squad-coordination" data-unit-id="${escape(unit.id)}"${collapsedUnits.has(String(unit.id))?'':' open'} aria-label="部隊行動"><summary>部隊行動：${escape(v39SquadMoveLabel(unit))}${pending.length?` · 集合 ${ready}/${ready+pending.length}`:''}</summary><div>${button('follow','追従','↪','移動先頭に合わせて移動する',mode==='follow')}${button('independent','単独行動','➜','部隊に所属したまま個別に移動する',mode==='independent')}${button('scatter','全員散開','↗','部隊の全員を単独行動にする')}${button('gather','先頭へ集合','↩','部隊の移動先頭に集まる')}${button('pick','集合先を指定','⌖','フィールドのマスを選んで集合する')}${pending.length?button('cancel','集合を中止','×','未到着メンバーの集合を取り消す'):''}</div>${unit.squadGather?.reason?`<p>${escape(unit.squadGather.reason)}</p>`:''}</details>`;
 }
 export function renderV39GolemBoarding(unit,faction,map){
+  const mounted=resolveV39MountedPair(faction,unit.id);
+  if(mounted){
+    return `<section class="v39-squad-coordination" data-basic-action-label="降車" data-basic-action-meta="AP0"><div>
+      <span>騎乗中　${escape(mounted.mount.name)} / AP ${Number(mounted.mount.ap??mounted.mount.currentAp)||0}</span>
+      <button type="button" class="technique-card technique-select-card system-action-card v39-squad-order-card" data-mount-dismount="${escape(unit.id)}"><span class="technique-summary"><b class="technique-name">降車</b></span></button></div></section>`;
+  }
   const card=(golemId,label,pilotId,disabled=false)=>`<button type="button"
     class="technique-card technique-select-card system-action-card v39-squad-order-card"
     data-golem-board="${escape(golemId)}" data-golem-pilot="${escape(pilotId)}" ${disabled?'disabled':''}>
@@ -70,6 +77,18 @@ async function command(squadId,action,unitId='',point=null) {
   return true;
 }
 document.addEventListener('click',event=>{
+  const dismount=event.target.closest?.('[data-mount-dismount]');
+  if(dismount){
+    if(window.isV39MapInputLocked?.())return;
+    const state=window.getV39GameState({includeWorlds:false});
+    const result=dismountV39Unit(state,window.__v39FieldRuntime?.mapData,state.activePlayerId,dismount.dataset.mountDismount);
+    if(!result.ok){window.showV39TurnBanner?.(result.reason);return;}
+    window.cancelV39SelectedUnitMove?.();
+    window.cancelV39SelectedUnitAttack?.();
+    window.setV39GameState({players:result.state.players},{reason:'mount-disembarked'});
+    window.refreshV39SquadDerivedUI?.();
+    return;
+  }
   const boarding=event.target.closest?.('[data-golem-board]');
   if(boarding){
     if(boarding.disabled||window.isV39MapInputLocked?.())return;

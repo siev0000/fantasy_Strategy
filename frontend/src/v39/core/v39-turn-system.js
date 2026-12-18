@@ -107,7 +107,7 @@ export function settleV39SustainedEffectsForTurn(state, recoveryTurn, {isReserve
 export function restoreUnitForTurn(unit, applyParalysis=false, state=null, recoveryTurn=0, apTurn=recoveryTurn) {
   unit = finishV39RecoveryWait(unit);
   if (!unit || isDead(unit)) return { ...unit };
-  const {sustainApPaid=0,timeDistortionAp,...restoredUnit}=unit;
+  const {sustainApPaid=0,timeDistortionAp,gachaChargeEvasion,...restoredUnit}=unit;
   const {baseMaxAp,starvationCap,percent,maxAp,availableAp}=resolveV39TurnAp(unit,applyParalysis,state,recoveryTurn);
   const ap=Math.max(0,availableAp-sustainApPaid);
   return {

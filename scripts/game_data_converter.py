@@ -1111,6 +1111,10 @@ def filter_partial_classes(result, previous_classes, known_skills):
 
 
 def summon_partial_reasons(record, classes):
+    race = record.get("種族") or record.get("基礎種族")
+    if not is_blank(race) and is_blank(record.get("クラス構成")) and is_blank(record.get("総Lv")):
+        # Percentage-based summons are selected by exact name; the skill supplies Lv.
+        return [] if race in classes else ["未定義・未完成種族: " + str(race)]
     reasons = []
     if is_blank(record.get("分類")):
         reasons.append("分類未設定")

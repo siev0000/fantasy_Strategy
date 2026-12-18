@@ -11,7 +11,7 @@ import {resolveV39SpatialDistortionPercent} from '../../lib/v39-spatial-distorti
 import {formatV39SkillCombatValues,resolveSkillBaseGuard,resolveSkillBasePower,resolveSkillBaseState} from '../../lib/skill-power.js';
 import { getV39UnitTestTechniques } from "../../lib/v39-test-skill-rules.js";
 import { inspectV39Passive } from "../../lib/v39-passive-rules.js";
-import {getV39SummonEntries} from "../../lib/v39-summon-rules.js";
+import {getV39SummonEntries,isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
 import {getV39CallEntries} from '../../lib/v39-call-rules.js';
 import {getV39FusionSkills,inspectV39FusionAccess} from '../../lib/v39-monster-fusion.js';
 import {getV39TeleportEntries,parseV39TeleportEffect} from '../../lib/v39-teleport-rules.js';
@@ -171,7 +171,7 @@ export function renderV39UnitSkills(unit, {
     const cast=providedState===undefined?getV39UnitCast(null,unit.id):owner?.factionState?.combatRuntime?.pendingActionsByUnitId?.[unit.id];
     const castInfo=describeV39Cast(cast,state?.timeline?.turnNumber??window.getV39TimelineState?.()?.turnNumber);
     const castHtml=fieldActions&&cast?.aimAfterCast?`<section class="v39-cast-status"><strong>${escapeHtml(cast.skillName)} / ${castInfo.label}</strong><div>${castInfo.ready?'<button type="button" data-v39-cast-release title="位置を指定して発動">発動</button>':''}<button type="button" data-v39-cast-cancel title="詠唱解除・AP返還なし">解除</button></div></section>`:'';
-    const activeHtml = castHtml+activeRows.filter(row=>!interactive||(!parseV39TeleportEffect(techniqueSource(row))&&!/^(召喚|呼集)_/.test(String(techniqueSource(row)?.効果 || ''))&&String(techniqueSource(row)?.効果||'')!=='合体')).map(renderTechnique).join("")
+    const activeHtml = castHtml+activeRows.filter(row=>!interactive||(!parseV39TeleportEffect(techniqueSource(row))&&(!/^(召喚|呼集)_/.test(String(techniqueSource(row)?.効果 || ''))||!fieldActions&&isV39MountedSummonSkill(techniqueSource(row)))&&String(techniqueSource(row)?.効果||'')!=='合体')).map(renderTechnique).join("")
       +(fieldActions&&teleports.length?`<button type="button" class="technique-card action-technique" data-v39-teleport-open="${escapeHtml(unit.id)}"><span class="technique-summary"><b class="technique-name">転移</b><small>${teleports.length}スキル / 地点を選ぶ</small></span></button>`:'')
       +(fieldActions&&(fusionSkills.length||fusionFacility)?`<button type="button" class="technique-card action-technique" data-v39-fusion-open="${escapeHtml(unit.id)}" data-fusion-mode="${fusionSkills.length?'skill':'facility'}"><span class="technique-summary"><b class="technique-name">合体</b><small>${fusionSkills.length?'素材を選ぶ':'魔術工房'}</small></span></button>`:'')
       +(fieldActions&&summons.length?`<button type="button" class="technique-card action-technique" data-v39-technique-name="召喚" data-v39-summon-open="${escapeHtml(unit.id)}"><span class="technique-summary"><span class="technique-icon technique-icon-neutral"><span class="technique-icon-glyph">◆</span></span><b class="technique-name">召喚</b><small>候補${summons.length}</small></span></button>`:'')

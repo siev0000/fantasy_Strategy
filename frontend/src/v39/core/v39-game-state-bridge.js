@@ -21,6 +21,7 @@ import {resolveV39NamedWeaponCreation} from "../../lib/v39-equipment-rules.js";
 import {resolveV39NamedUnit} from "../../lib/v39-named-unit-rules.js";
 import { normalizeGameStartSettings } from "../../lib/game-start-settings.js";
 import {releaseV39DestroyedGolemPilots} from '../../lib/v39-golem-boarding.js';
+import {reconcileV39MountedPairs} from '../../lib/v39-mount-rules.js';
 import {clearV39LegacyRecruitInstructors} from '../../lib/v39-recruit-instructor.js';
 import {findV39NewUnitDeaths,applyV39DeathPurification} from '../../lib/v39-death-purification.js';
 import {evaluateV39Victory} from '../../lib/v39-victory-rules.js';
@@ -170,7 +171,7 @@ function normalizeUnitArray(value) {
 }
 
 function normalizeFactionState(value = {}, ownerPlayerId = "", race = "只人") {
-  const source = releaseV39DestroyedGolemPilots(clearV39LegacyRecruitInstructors(value && typeof value === "object" ? value : {}));
+  const source = reconcileV39MountedPairs(releaseV39DestroyedGolemPilots(clearV39LegacyRecruitInstructors(value && typeof value === "object" ? value : {})));
   const base = createPlayerFactionState(source, ownerPlayerId);
   const settlementState = normalizeFactionSettlements(base, ownerPlayerId);
   const selectedSettlement = settlementState.settlements.find(row => row.settlementId === settlementState.selectedSettlementId) || null;

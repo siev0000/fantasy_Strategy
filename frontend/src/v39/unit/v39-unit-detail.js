@@ -146,6 +146,9 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   const spatialPercent=resolveV39SpatialDistortionPercent(unit,state);
   if(spatialPercent!==null)(spatialPercent>100?buffs:debuffs).push([`空間歪曲 ${spatialPercent}%`,`移動AP・射程 ${spatialPercent}%`]);
   if(unit?.knockedDown)debuffs.push(['転倒','起き上がり 20AP / 回避 -25%']);
+  if(Number(unit?.gachaChargeEvasion?.expiresAtTurn)>turn){
+    debuffs.push(['突撃後の回避低下',`回避 -${unit.gachaChargeEvasion.percent}% / 次ターン開始まで`]);
+  }
   if(unit?.staggeredTurn===turn&&Number(unit.ap??unit.currentAp)<=0)debuffs.push(['怯み','AP 0']);
   for(const kind of V39_NUMERIC_STATUSES){
     const value=readV39NumericStatus(unit,kind);

@@ -8,6 +8,7 @@ import { canUnitEnterV39Tile } from "./v39-terrain-traversal.js";
 import { resolveV39CaveFormation, advanceV39RelativeCaveFormation, assignV39CaveFormationStep } from "./v39-cave-formation-rules.js";
 import {v39SquadMoveMode} from './v39-squad-coordination.js';
 import {applyV39DisasterMovementDamage} from './v39-disaster-damage.js';
+import {resolveV39MountedPair,reconcileV39MountedPairs} from './v39-mount-rules.js';
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
 const integer = (value, fallback = 0) => Math.floor(number(value, fallback));
@@ -127,6 +128,16 @@ export function resolveV39SquadMovementGroup(faction = {}, selectedUnitId = "", 
   const selected = units.find(unit => unitId(unit) === selectedId) || null;
   if (!selected) return { ok:false, reason:"移動対象が見つかりません。" };
   if (!isLivingUnit(selected)) return { ok:false, reason:"死亡したユニットは移動できません。" };
+  const mounted=resolveV39MountedPair(faction,selectedId);
+  if(mounted){
+    const {rider,mount}=mounted;
+    const ap=unitCurrentAp(mount);
+    return {ok:true,squadId:`mount:${mount.id}`,squad:null,isSquad:false,selected,leader:mount,
+      followFormation:false,participants:[mount],participantIds:[mount.id],
+      occupancyParticipantIds:[mount.id,rider.id],mountedRiderId:rider.id,
+      positions:[{id:mount.id,x:mount.x,y:mount.y}],x:mount.x,y:mount.y,movement:unitMovement(mount),
+      moveApMax:unitMaxAp(mount),moveAp:ap,apLimitedBy:{unitId:mount.id,name:mount.name,ap}};
+  }
 
   const instructors=new Set([...Object.values(faction.recruitInstructorByTile || {}),...Object.values(faction.recruitInstructorTransfers || {})].map(row=>row.unitId));
   const automatic = unit => !!unit.transportAssignment || !!unit.tradeAssignment || !!unit.caveDuty || instructors.has(unitId(unit));
@@ -136,6 +147,7 @@ export function resolveV39SquadMovementGroup(faction = {}, selectedUnitId = "", 
   const participantSet = new Set(participantIds);
   const participants = units.filter(unit => participantSet.has(unitId(unit)) && isLivingUnit(unit)
     && (unit.worldId||"surface") === (selected.worldId||"surface")
+    && !resolveV39MountedPair(faction,unitId(unit))
     && (unitId(unit) === selectedId || !automatic(unit)&&v39SquadMoveMode(unit)==='follow'));
   if (!participants.length) return { ok:false, reason:"移動可能な部隊員がいません。" };
   const cargoSquad=squad||(faction.squads||[]).find(row=>row.unitIds?.includes(selectedId));
@@ -275,15 +287,23 @@ export function applyV39SquadMovement(faction = {}, group = {}, target = {}, mov
     return !position || position.x < 0 || position.y < 0;
   })) return { ok:false, faction, reason:"部隊員の移動先が不正です。" };
   const nextMoveAp = Math.max(0, group.moveAp-cost);
-  const units = (Array.isArray(faction?.units) ? faction.units : []).map(unit => {
+  let units = (Array.isArray(faction?.units) ? faction.units : []).map(unit => {
+    if(unit.id===group.mountedRiderId){
+      const position=targetPositionById.get(group.leader.id);
+      return {...unit,x:position.x,y:position.y,position:[position.x,position.y],lastMovedTurn:turn??unit.lastMovedTurn};
+    }
     if (!participantSet.has(unitId(unit))) return unit;
     const position = targetPositionById.get(unitId(unit));
     const ap = Math.max(0, unitCurrentAp(unit) - cost);
-    const moved={ ...unit, x:position.x, y:position.y, ap, currentAp:ap, actionPoint:ap };
+    const moved={ ...unit, x:position.x, y:position.y, position:[position.x,position.y], ap, currentAp:ap, actionPoint:ap };
     if(!state)return moved;
     const route=target.frames?target.frames.flatMap(frame=>frame.filter(row=>text(row.id)===unitId(unit))):[position];
     return applyV39DisasterMovementDamage({...moved,x:unit.x,y:unit.y},route,state).unit;
   });
+  if(group.mountedRiderId){
+    const horse=units.find(unit=>unit.id===group.leader.id);
+    units=units.map(unit=>unit.id===group.mountedRiderId?{...unit,x:horse.x,y:horse.y,position:[horse.x,horse.y]}:unit);
+  }
   let squadFound = false;
   const squads = (Array.isArray(faction?.squads) ? faction.squads : []).map(raw => {
     if (!group.isSquad || text(raw?.id || raw?.squadId) !== group.squadId) return raw;
@@ -299,7 +319,7 @@ export function applyV39SquadMovement(faction = {}, group = {}, target = {}, mov
       y
     }));
   }
-  return { ok:true, faction:{ ...faction, units, squads }, moveAp:nextMoveAp };
+  return { ok:true, faction:reconcileV39MountedPairs({ ...faction, units, squads }), moveAp:nextMoveAp };
 }
 
 export function restoreV39SquadMovementForTurn(faction = {}) {

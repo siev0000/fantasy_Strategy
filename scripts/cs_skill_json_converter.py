@@ -202,6 +202,18 @@ def attack_count_notation(detail: str) -> Optional[str]:
     return None
 
 
+def is_charge_effect(effect: str) -> bool:
+    if effect == "突撃":
+        return True
+    match = re.fullmatch(r"突撃_([1-9]\d*)_(\d+(?:\.\d+)?)_(\d+(?:\.\d+)?)", effect)
+    return bool(match and float(match.group(3)) <= 100)
+
+
+def is_relative_summon_effect(effect: str) -> bool:
+    match = re.fullmatch(r"召喚_[^_]+_Lv(\d+(?:\.\d+)?)%", effect)
+    return bool(match and float(match.group(1)) > 0)
+
+
 def parse_data_field(data: str) -> Tuple[Dict[str, Any], List[dict], List[str]]:
     parsed: Dict[str, Any] = {}
     duplicate_fields: List[dict] = []
@@ -677,6 +689,9 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
     for effect in effects:
         if breath and out.get("範囲") == "直線" and effect == "貫通":
             continue  # already included in the approved straight-breath design
+        # Charge power is calculated at runtime from the actual travel distance.
+        if is_charge_effect(effect):
+            continue
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
             warn("curve and accuracy penalty overlap; no extra curve modifier")
@@ -923,7 +938,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= effect_tokens - known_effects - {"結界"}
+        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界"}
+                        if not is_charge_effect(effect) and not is_relative_summon_effect(effect)}
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining
         # definition is an explicitly classified attack. Never drop a restriction or

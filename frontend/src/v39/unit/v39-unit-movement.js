@@ -178,7 +178,7 @@ export function buildReachablePlan(data, group, apBudget, options = {}) {
   const queue = [{ x:sx, y:sy, cost:0 }];
   const worldWrapEnabled = isWorldWrapEnabled(data);
   const movementState=options.state??window.getV39GameState?.({includeWorlds:false});
-  const {blocked:occupied,stopBlocked}=collectV39MovementOccupancy(movementState,group?.participantIds,data, {
+  const {blocked:occupied,stopBlocked}=collectV39MovementOccupancy(movementState,group?.occupancyParticipantIds??group?.participantIds,data, {
     isVisible:options.isVisible??(unit=>window.isV39TileInCurrentVision?.(unit.x,unit.y)===true
       &&window.isV39EntityDetected?.(unit)===true)
   });
@@ -560,7 +560,7 @@ async function applyMovement() {
 
   let path = pathTo(freshPlan, currentStart, session.target);
   const actualState=window.getV39GameState?.({includeWorlds:false});
-  const actualOccupancy=collectV39MovementOccupancy(actualState,currentGroup.participantIds,ctx.data);
+  const actualOccupancy=collectV39MovementOccupancy(actualState,currentGroup.occupancyParticipantIds??currentGroup.participantIds,ctx.data);
   let lastStop=0,contactUnits=[];
   for(let index=1;index<path.length;index++){
     const formation=freshPlan.formations.get(coordKey(path[index].x,path[index].y))||[];
@@ -629,7 +629,10 @@ async function applyMovement() {
       const dead=deadMembers.get(text(position.id));
       if(dead&&position.x===dead.x&&position.y===dead.y)stopped.add(text(position.id));
       return stopped.has(text(position.id))?{...position,x:dead.x,y:dead.y}:position;
-    }));
+    })).map(frame=>{
+      const horse=currentGroup.mountedRiderId?frame.find(position=>position.id===currentGroup.leader.id):null;
+      return horse?[...frame,{...horse,id:currentGroup.mountedRiderId}]:frame;
+    });
     await playV39UnitMovementPath(activeRuntime()?.scene, shownFrames, ctx.data);
     window.updateV39ActiveFactionState({
       units:movement.faction.units.map(member => currentGroup.participantIds.includes(unitId(member))

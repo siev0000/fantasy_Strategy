@@ -633,7 +633,9 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
   const passivePoison=inheritedAttack&&!Number(effectiveSkill.__intrinsicAttackPower?.毒);
   const poisonOnly=!passivePoison&&Number(adjusted.skillRow.毒)>0&&resolveSkillBasePower({...adjusted.skillRow,毒:0})<=0;
   const effectiveAttacker = adjusted.attacker;
-  const allPowerMultiplier=resolveSkillAllPowerMultiplier(effectiveSkill);
+  const standardPowerMultiplier=resolveSkillAllPowerMultiplier(effectiveSkill);
+  const chargePowerMultiplier=number(effectiveSkill.gachaChargePowerMultiplier,1);
+  const allPowerMultiplier=chargePowerMultiplier===1?standardPowerMultiplier:(standardPowerMultiplier??1)*chargePowerMultiplier;
   const pureGuardSkill = number(effectiveSkill?.ガード) > 0
     && resolveSkillBasePower(effectiveSkill) <= 0
     && resolveSkillBaseState(effectiveSkill) <= 0
@@ -846,7 +848,10 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const accuracyKey = spiritAccuracy ? "精神" : "命中";
   const weatherAccuracy=ranged?Math.min(getV39DisasterFieldAt(fieldMap,attacker?.x,attacker?.y).rangedAccuracyMultiplier,getV39DisasterFieldAt(fieldMap,target?.x,target?.y).rangedAccuracyMultiplier):1;
   const accuracy = Math.max(0, number(adjusted.attacker?.status?.[accuracyKey])-(spiritAccuracy?0:resolveV39PerceptionDamage(adjusted.attacker)))*weatherAccuracy*(spiritAccuracy?(adjusted.attacker.restraintAppliedMultiplier||1):1)*attackerDiseaseScale;
-  const evasion = Math.max(1, (number(target?.status?.速度, 1)+number(target?.status?.回避)) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale);
+  const chargeDebuff=target?.gachaChargeEvasion;
+  const chargeEvasionMultiplier=chargeDebuff&&number(chargeDebuff.expiresAtTurn)>number(state?.timeline?.turnNumber,0)
+    ?1-Math.max(0,Math.min(100,number(chargeDebuff.percent)))/100:1;
+  const evasion = Math.max(1, (number(target?.status?.速度, 1)+number(target?.status?.回避)) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale*chargeEvasionMultiplier);
   const guaranteedHit=hasV39SkillEffect(skillRow,"必中");
   const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75));
   const hits = [];

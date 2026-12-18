@@ -7,6 +7,7 @@ import {getSelectedSettlement,replaceFactionSettlement} from '../../lib/settleme
 import {getV39EquipmentCatalog,normalizeV39EquipmentInventory} from '../../lib/v39-equipment-rules.js';
 import {MATERIAL_RESOURCE_KEYS} from '../../lib/v39-economy-rules.js';
 import {getHexNeighborCoords} from '../../lib/hex-grid.js';
+import {mountV39Unit} from '../../lib/v39-mount-rules.js';
 
 function createTestMap({width,height}=fixture.mapSize){
   const grid=value=>Array.from({length:height},()=>Array(width).fill(value));
@@ -24,9 +25,13 @@ export function createV39SkillTriggerFieldFixture(player,{craftEquipment=false}=
       hp:fixture.hp,currentHp:fixture.hp,maxHp:fixture.hp,ap:100,currentAp:100,
       testSkillNames:[...skillNames,...(passiveSkillNames||[])]
     }));
+    let prepared={units};
+    for(const member of [sample,...(sample.companions||[])]){
+      if(member.testMountId)prepared=mountV39Unit(prepared,member.id,member.testMountId)??prepared;
+    }
     return {...player,id:index?'trigger-test-opponent':player.id,name:index?'検証B・天使':'検証A・人族',race:sample.race,
       isPlayer:true,isNpc:false,ready:true,factionState:{...player.factionState,
-      units,settlements:[],village:null,selectedSettlementId:null,
+      units:prepared.units,settlements:[],village:null,selectedSettlementId:null,
       squads:[{id:'solo',name:'単独',unitIds:units.map(unit=>unit.id)}],selectedSquadId:'solo',selectedUnitId:units[0].id,combatRuntime:{}}};
   });
   const {unit,targets,equipmentNames,startingQualities,weaponCraftSpecialist,skillGrantTestUnit,skillGrantThief,skillGrantStock}=fixture.equipmentTest;

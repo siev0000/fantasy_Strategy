@@ -8,6 +8,9 @@ import {getGameAudioController} from "../../lib/audio-player.js";
 import {V39_GACHA_FIELD_TILES,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
 import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
+import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
+import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
+import {resolveV39ChargeSpec} from "../../lib/v39-charge-rules.js";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
@@ -233,7 +236,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const nextBattle=panel.querySelector("[data-v39-battle-next]");
   const back=panel.querySelector("[data-v39-gacha-back]");
   const chargeEnabled=()=>chargeUnits.has(match.active(selected).id);
-  const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row);
+  const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row);
+  const usesCharge=row=>!!row&&!usesDirectSelection(row)&&(chargeEnabled()||!!resolveV39ChargeSpec(row));
   const canControl=side=>duel?side===own&&myTurn():!enemyAi||side===0;
   const attackActions=()=>canControl(selected)
     ? (chargeEnabled()?[...match.chargeActions(selected),...match.actions(selected).filter(usesDirectSelection)]:match.actions(selected)).filter(row=>match.canAim(selected,row))
@@ -547,7 +551,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       return {unit,imageSize,...fighterFootprint(unit)};
     });
     const movement=moveMode?match.movement(selected):null;
-    const range=attackRow?(chargeEnabled()&&!usesDirectSelection(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
+    const range=attackRow?(usesCharge(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
     const cameraSubjects=[...fighters];
     if(movingPath){
       const fighter=fighters[movingPath.side];
@@ -589,7 +593,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const kind=tile===moveTile?"目的地":movePath.has(tile)?"移動経路":targetable?moveMode?"移動可能":"攻撃可能":occupied>=0?fighters[occupied].unit.name:"";
       const delta=(route.at(-1)-route[0])*(own===1?-1:1);
       button.dataset.marker=tile===moveTile?"◎":movePath.has(tile)?delta>0?"→":"←":targetable?moveMode?"◇":"⌖":"";
-      button.setAttribute("aria-label",(kind?kind+"・":"")+number+"マス目");
+      const plan=range?.get(tile+",0");
+      const chargePlan=plan?.charge;
+      const chargeInfo=chargePlan?` 移動${chargePlan.distance}マス・威力${plan.attackPower}（+${chargePlan.powerPercent}%）・回避-${chargePlan.evasionPercent}%`:"";
+      button.title=chargeInfo;
+      button.setAttribute("aria-label",(kind?kind+"・":"")+number+"マス目"+chargeInfo);
       button.disabled=selectingTarget?!targetable:occupied<0;
     }
   }
@@ -604,14 +612,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(reserve){
       const reason=finished()?"戦闘終了":!living(reserve)?"戦闘不能":!myTurn()?"自分の手番を待っています":match.swapPosition(own,reserve)===null?"交代に必要なAPまたは配置先がありません":"";
       const unavailable=!!reason;
-      const cost="AP "+match.swapCost(own);
-      return '<div class="v39-gacha-basic-actions">'+actionRow('swap','交代',cost,{disabled:unavailable})+reason+'</div>';
+      const pair=resolveV39MountedPair(match.faction(own),match.active(own).id);
+      const ridingPartner=pair&&[pair.rider.id,pair.mount.id].includes(reserve.id);
+      const cost="AP "+(ridingPartner?0:match.swapCost(own));
+      return '<div class="v39-gacha-basic-actions">'+actionRow('swap',ridingPartner?'行動者切替':'交代',cost,{disabled:unavailable})+reason+'</div>';
     }
     if(!moveMode){
       const disabled=finished()||!living(unit)||!canControl(selected);
       return '<div class="v39-gacha-basic-actions">'+(disabled?(finished()?'戦闘終了':!living(unit)?'戦闘不能':selected!==own?'敵の情報を閲覧中':'手番・通信を待っています'):'')
         +actionRow('move','移動','',{disabled})
         +actionRow('charge','突撃',chargeEnabled()?'ON':'OFF',{disabled,pressed:chargeEnabled()})
+        +(resolveV39MountedPair(match.faction(selected),unit.id)?actionRow('dismount','降車','AP 0',{disabled}):'')
         +'</div>';
     }
     const move=moveTile!==null?match.movement(selected):null;
@@ -755,12 +766,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }}))cancel();
       return;
     }
-    const charge=chargeEnabled()&&!usesDirectSelection(attackRow);
+    const charge=usesCharge(attackRow);
     if(duel){
       sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId});
       return;
     }
-    const success=charge?match.charge(selected,attackRow,tile):match.attack(selected,attackRow,tile,shares,targetUnitId);
+    const success=charge?match.charge(selected,attackRow,tile,shares,targetUnitId):match.attack(selected,attackRow,tile,shares,targetUnitId);
     if(success){clearAction();saveCheckpoint();}
     else if(charge)report('突撃できません。経路・射程・APを確認してください。');
     else if(!log.textContent)report('そのマスには攻撃できません。');
@@ -807,12 +818,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(attackName&&!wasSelected&&!finished()&&!reserveUnit()){
         attackRow=attackActions().find(row=>row.名前===attackName)||null;
         if(isV39ExplicitSelfTarget(attackRow)||isV39SlimeFusion(attackRow))return useSelectedSkill(match.active(selected).x);
-        if(attackRow&&chargeEnabled()){
-          if(!match.chargeTargets(selected,attackRow).size){
+        if(usesCharge(attackRow)){
+          const targets=match.chargeTargets(selected,attackRow);
+          if(!targets.size){
             attackRow=null;
             report('突撃できません。経路・射程・APを確認してください。');
           }else{
-            report(attackRow.名前+' / 移動AP＋攻撃AP');
+            const plan=targets.values().next().value;
+            report(`${attackRow.名前} / 移動AP ${plan.step?.cost??0}＋攻撃AP ${plan.attackAp} / 威力 ${plan.attackPower}（+${plan.charge.powerPercent}%）`);
           }
         }else if(attackRow)report(`${attackRow.名前} / AP ${resolveAttackApCost(attackRow,match.active(selected))}`);
       }
@@ -824,6 +837,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       detail.querySelector(".squad-detail-tab-panel").scrollTop=scroll;
     }
     const action=event.target.closest("[data-basic-action-option]")?.dataset.basicActionOption;
+    if(action==="dismount"){
+      if(duel){sendAction({type:"dismount"});return;}
+      if(match.dismount(selected)){clearAction();saveCheckpoint();render();}
+      return;
+    }
     if(action==="swap"){
       const reserve=reserveUnit();
       if(duel&&reserve){sendAction({type:"swap",id:reserve.id});return;}

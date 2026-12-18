@@ -18,20 +18,31 @@ import {advanceV39FacilitySummonUpkeep} from './v39-facility-summon-costs.js';
 import {resolveV39FacilitySummonCosts} from './v39-facility-summon-costs.js';
 import {getFactionSettlementById,getSelectedSettlement,replaceFactionSettlement} from './settlement-state.js';
 import {resolveV39SummonMaterials,scaleV39SummonMaterials,inspectV39SummonMaterialPayment,payV39SummonMaterials} from './v39-summon-materials.js';
+import {mountV39Unit,resolveV39MountedPair} from './v39-mount-rules.js';
+import {getV39UnitFootprint,isV39FootprintOnMap,v39FootprintKey} from './v39-unit-footprint.js';
 const n=value=>Math.max(0,Number(value)||0),key=unit=>`${unit.x},${unit.y}`;
 export function parseV39SummonEffect(row) {
   const effect=String(row?.効果 || '');
   if(!effect.startsWith('召喚_'))return null;
-  const tokens=effect.split('_'),target=tokens[1];let level=null,members=0,count=1;
+  const tokens=effect.split('_'),target=tokens[1];let level=null,levelPercent=null,members=0,count=1;
   const seen=new Set();
   for(const token of tokens.slice(2)) {
+    const relative=token.match(/^Lv(\d+(?:\.\d+)?)%$/);
+    if(relative){
+      if(seen.has('Lv')||Number(relative[1])<=0)return null;
+      seen.add('Lv');levelPercent=Number(relative[1]);continue;
+    }
     const match=token.match(/^(Lv|軍隊|数)(\d+)$/);
     if(!match||seen.has(match[1])||!Number.isSafeInteger(Number(match[2]))||Number(match[2])<1)return null;
     seen.add(match[1]);const value=Number(match[2]);
     if(match[1]==='Lv')level=value;else if(match[1]==='軍隊')members=value;else count=value;
   }
-  if(!target||level===null||level>V39_SUMMON_BALANCE.maximumLevel)return null;
-  return {target,level,members,count};
+  if(!target||level===null&&levelPercent===null||level>V39_SUMMON_BALANCE.maximumLevel)return null;
+  if(levelPercent!==null&&(members||count!==1))return null;
+  return {target,level,members,count,...(levelPercent===null?{}:{levelPercent})};
+}
+export function isV39MountedSummonSkill(row){
+  return !!parseV39SummonEffect(row)&&(row?.召喚時騎乗===true||String(row?.効果).startsWith('召喚_首無し馬_'));
 }
 export function getV39SummonEntries(unit) {
   const rows=[...(unit?.techniques || []),...getV39UnitTestTechniques(unit)].map(item=>item.source || item);
@@ -41,6 +52,13 @@ export function getV39SummonEntries(unit) {
   const groups=new Set(catalog.map(item=>item.分類));
   return [...unique.values()].flatMap(row=>{
     const spec=parseV39SummonEffect(row);
+    if(spec?.levelPercent!==undefined){
+      const entry=catalog.find(item=>item.名称===spec.target);
+      const race=entry?.種族??entry?.基礎種族??(row.テスト専用===true?row.召喚種族:null);
+      const level=Math.max(1,Math.round(n(unit.level)*spec.levelPercent/100));
+      return [{row,sourceSkillName:row.名前,catalog:entry,skillMaximumLevel:V39_SUMMON_BALANCE.maximumLevel,
+        spec:{...spec,level,race}}];
+    }
     if(!spec||!groups.has(spec.target))return [{row,spec,sourceSkillName:row.名前,skillMaximumLevel:spec?.level}];
     return catalog.filter(item=>item.分類===spec.target&&Number(item.総Lv)>0&&Number(item.総Lv)<=spec.level)
       .map(item=>({row:{...row,名前:`${row.名前} / ${item.名称}`},sourceSkillName:row.名前,catalog:item,skillMaximumLevel:spec.level,
@@ -111,6 +129,16 @@ function summonEquipment(entry,row,random=null) {
 export function buildV39SummonPreview(entry,bonusLevel=0) {
   if(!entry?.spec)return null;
   const {target,members}=entry.spec,level=entry.spec.level+bonusLevel;
+  if(entry.spec.levelPercent!==undefined){
+    const race=entry.spec.race;
+    if(!race||entry.spec.level>V39_SUMMON_BALANCE.maximumLevel)return null;
+    const raceRow=getGameDataRows('クラス').find(row=>row.名前===race);
+    if(!raceRow||!Number.isFinite(Number(raceRow.HP)))return null;
+    const unit=buildV39UnitEntity({id:'summon-preview',name:target,race,className:race,level:entry.spec.level,
+      raceOnly:true,unitType:'召喚ユニット',isNamed:false,equipment:[]});
+    const derived=applyV39DerivedCharacterData({...unit,summonGrowth:{catalogName:target,levelsByClass:{[race]:entry.spec.level},hpMultiplier:1/3}});
+    return derived.derivedCharacter?.ok?{...derived,hp:derived.maxHp,currentHp:derived.maxHp}:null;
+  }
   if(entry.catalog){
     const composition=resolveV39SummonCatalogComposition(entry.catalog,entry.spec.level,bonusLevel);
     if(!composition)return null;
@@ -146,6 +174,7 @@ export function buildV39SummonEquipment(target,row,random=null) {
 }
 
 export function createV39SummonedUnit(entry,preview,random=Math.random) {
+  if(entry.spec.levelPercent!==undefined)return structuredClone(preview);
   const row=getGameDataRows('クラス').find(item=>item.名前===preview.className);
   const derived=applyV39DerivedCharacterData({...structuredClone(preview),equipment:summonEquipment(entry,row,random)});
   const maxHp=Math.max(1,Math.round(derived.maxHp));
@@ -172,18 +201,21 @@ export function inspectV39Summon(state,playerId,unitId,skillName,map) {
   const entry=getV39SummonEntries(caster).find(entry=>entry.row.名前===skillName),reasons=[];
   const paymentBase=getFactionSettlementById(player?.factionState,caster?.settlementId)||getSelectedSettlement(player?.factionState);
   const facility=resolveV39RitualSummonEffects(player,entry?.spec?.target,entry?.catalog,{baseLevel:entry?.spec?.level,settlement:paymentBase});
-  facility.maximumLevel=entry?.catalog?Math.min(n(entry.skillMaximumLevel),V39_SUMMON_BALANCE.normalMaximumLevel):n(entry?.skillMaximumLevel);
-  const preview=buildV39SummonPreview(entry,facility.bonusLevel);
+  const relative=entry?.spec?.levelPercent!==undefined;
+  facility.maximumLevel=entry?.catalog&&!relative?Math.min(n(entry.skillMaximumLevel),V39_SUMMON_BALANCE.normalMaximumLevel):n(entry?.skillMaximumLevel);
+  const preview=buildV39SummonPreview(entry,relative?0:facility.bonusLevel);
   const materials=resolveV39SummonMaterials(entry?.catalog,paymentBase);
   const initialPayment=scaleV39SummonMaterials(materials.initialMaterials,entry?.spec?.count||1);
   reasons.push(...materials.materialErrors,...inspectV39SummonMaterialPayment(paymentBase,initialPayment).reasons);
   const turn=n(state.timeline?.turnNumber),cost=n(entry?.row.AP消費),hpCost=n(entry?.row.HP消費),duration=parseV39TurnCount(entry?.row.効果時間);
+  const autoMount=isV39MountedSummonSkill(entry?.row);
+  if(autoMount&&resolveV39MountedPair(player?.factionState,caster?.id))reasons.push('既に騎乗しています');
   if(!caster||playerId!==state.activePlayerId||state.timeline.phase!=='player'||n(caster.hp ?? caster.currentHp)<=0
     ||(caster.worldId || 'surface')!==(state.activeWorldId || 'surface'))reasons.push('操作中の生存ユニットが必要');
   if(caster?.waitTurnNumber===turn)reasons.push('待機済みです');
   if(!entry?.spec||!preview)reasons.push('召喚対象または書式が不正');
   if(entry?.spec?.level>facility.maximumLevel)reasons.push(`スキルの召喚上限Lv${facility.maximumLevel}です`);
-  if(entry?.catalog&&entry.spec.level>V39_SUMMON_BALANCE.normalMaximumLevel)reasons.push('通常上限を超える候補です。特殊召喚の解禁条件は未設定です');
+  if(entry?.catalog&&!relative&&entry.spec.level>V39_SUMMON_BALANCE.normalMaximumLevel)reasons.push('通常上限を超える候補です。特殊召喚の解禁条件は未設定です');
   if(entry?.catalog&&!preview) {
     const classes=new Set(getGameDataRows('クラス').map(row=>row.名前));
     const missing=String(entry.catalog.クラス構成||'').split(/\s+/).map(s=>s.replace(/_\d+$/,'')).filter(name=>!classes.has(name));
@@ -195,10 +227,19 @@ export function inspectV39Summon(state,playerId,unitId,skillName,map) {
   const runtime=player?.factionState.combatRuntime || {};
   if(runtime.pendingActionsByUnitId?.[unitId]&&!runtime.pendingActionsByUnitId[unitId].aimAfterCast)reasons.push('別の行動を発動待機中');
   if(n(runtime.cooldownsByUnitId?.[unitId]?.[entry?.sourceSkillName||skillName])>turn)reasons.push('使用済みまたはCT中');
-  const tiles=map&&caster&&preview?resolveV39SummonPlacements(state,map,caster,preview):[];
+  let tiles=map&&caster&&preview?resolveV39SummonPlacements(state,map,caster,preview):[];
+  if(autoMount&&map&&caster&&preview){
+    const footprint=getV39UnitFootprint(preview,map,state,caster);
+    const occupied=new Set([...state.players.flatMap(owner=>owner.factionState.units),...(state.enemies??[]),
+      ...(state.neutralVillages??[]).flatMap(village=>village.defenseUnits??[])]
+      .filter(unit=>unit.id!==caster.id&&n(unit.hp??unit.currentHp)>0&&(unit.worldId||'surface')===(caster.worldId||'surface'))
+      .flatMap(unit=>getV39UnitFootprint(unit,map,state).map(v39FootprintKey)));
+    tiles=isV39FootprintOnMap(footprint,map)&&footprint.every(tile=>!occupied.has(v39FootprintKey(tile))&&canUnitEnterV39Tile(map,tile.x,tile.y,preview))
+      ?[{x:caster.x,y:caster.y}]:[];
+  }
   if(entry?.spec&&tiles.length<entry.spec.count)reasons.push(`隣接する配置可能マスが${entry.spec.count}マス必要`);
   const eligible=!!entry?.spec&&!!preview&&duration>0&&entry.spec.level<=facility.maximumLevel
-    &&(!entry.catalog||entry.spec.level<=V39_SUMMON_BALANCE.normalMaximumLevel);
+    &&(!entry.catalog||relative||entry.spec.level<=V39_SUMMON_BALANCE.normalMaximumLevel);
   return {available:!reasons.length,eligible,reasons,caster,entry,preview,cost,hpCost,duration,tiles,facility,paymentBase,initialPayment,...materials};
 }
 export function summonV39Units(state,playerId,unitId,skillName,map) {
@@ -220,6 +261,7 @@ export function summonV39Units(state,playerId,unitId,skillName,map) {
     created.push({...derived,maxHp,hp:maxHp,currentHp:maxHp,id,name:`${check.entry.spec.target}${check.entry.spec.members?'軍':''}`,
       x:tile.x,y:tile.y,position:[tile.x,tile.y],worldId:state.activeWorldId || 'surface',squadId,...movement,
       summon:{casterId:unitId,casterName:check.caster.name,skillName:check.entry.sourceSkillName||skillName,catalogName:check.entry.catalog?.名称,
+        ...(isV39MountedSummonSkill(check.entry.row)?{riding:true}:{}),
         upkeepMaterials:check.upkeepMaterials,paymentSettlementId:check.paymentBase?.settlementId||check.paymentBase?.id,
         nextUpkeepTurn:turn+resolveV39FacilitySummonCosts(derived).upkeepIntervalTurns,
         baseLevel:check.entry.spec.level,bonusLevel:check.facility.bonusLevel,createdTurn:turn,expiresAtTurn:turn+check.duration}});
@@ -235,8 +277,13 @@ export function summonV39Units(state,playerId,unitId,skillName,map) {
     unitIds:[unitId,...created.map(unit=>unit.id)],movementLeaderId:unitId,formationType:'column',
     cargo:mergeV39Cargo({},rows.find(row=>row.unitIds.includes(unitId))?.cargoByUnitId?.[unitId])});
   const paid=Object.keys(check.initialPayment).length?replaceFactionSettlement(faction,payV39SummonMaterials(check.paymentBase,check.initialPayment),{ownerPlayerId:playerId,select:false}):faction;
-  const next={...paid,summonSerial:serial,squads,units:[...faction.units.map(unit=>unit.id===unitId?{...unit,...(!existing?movement:{}),squadId,hp,currentHp:hp,ap,currentAp:ap,actionPoint:ap,lastActionTurn:turn,lastUsedAttack:skillName}:unit),...created],
+  let next={...paid,summonSerial:serial,squads,units:[...faction.units.map(unit=>unit.id===unitId?{...unit,...(!existing?movement:{}),squadId,hp,currentHp:hp,ap,currentAp:ap,actionPoint:ap,lastActionTurn:turn,lastUsedAttack:skillName}:unit),...created],
     combatRuntime:{...runtime,cooldownsByUnitId:{...runtime.cooldownsByUnitId,[unitId]:{...runtime.cooldownsByUnitId?.[unitId],[check.entry.sourceSkillName||skillName]:turn+resolveV39SkillCooldownTurns(check.entry.row)}}}};
+  if(isV39MountedSummonSkill(check.entry.row)){
+    const mounted=mountV39Unit(next,unitId,created[0].id);
+    if(!mounted)return {ok:false,state,reason:'騎乗条件を満たしていません'};
+    next=mounted;
+  }
   return {ok:true,state:{...state,players:state.players.map(row=>row.id===playerId?{...row,factionState:next}:row)},created,
     message:`${check.entry.spec.target}を${created.length}ユニット召喚しました`};
 }
