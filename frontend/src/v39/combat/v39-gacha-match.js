@@ -4,7 +4,7 @@ import {getV39NewSkillNames,grantV39UnitExperience,resolveV39TargetFullExpReward
 
 import {getV39UnitFootprint,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
-import {applyV39GuardToDamage,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,
+import {applyV39GuardToDamage,applyV39PassiveCombatSkills,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,
   resolveAttackApCost,resolveAttackRows,resolveSkillGuard,resolveSkillHealing,resolveSkillTimedModifiers,
   resolveV39StateInfliction} from '../../lib/v39-combat-engine.js';
 import {describeV39Cast,isV39CastAttackLocked,isV39CastingMagic} from '../../lib/v39-casting-rules.js';
@@ -423,8 +423,9 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const hp=target.hp??target.currentHp;
     const expected=damage.total*hitRate;
     const absorbed=damage.guardAbsorbed+damage.shieldAbsorbed+damage.barrierAbsorbed;
-    const status=SKILL_STATE_KEYS.reduce((sum,key)=>sum+(Number(row[key])>0
-      ?resolveV39StateInfliction(attacker,target,row,key,{state:position,mapData:map}):0),0);
+    const adjusted=applyV39PassiveCombatSkills(attacker,row,{mapData:map});
+    const status=SKILL_STATE_KEYS.reduce((sum,key)=>sum+(Number(adjusted.skillRow[key])>0
+      ?resolveV39StateInfliction(adjusted.attacker,target,adjusted.skillRow,key,{state:position,mapData:map}):0),0);
     const value=Math.min(hp,expected)+(damage.total>=hp?hp*.5*hitRate:0)
       +Math.min(hp,absorbed)*.2*hitRate+Math.min(hp*.35,status*.2)*hitRate;
     return isV39CastingMagic(row)?value*.65:value;

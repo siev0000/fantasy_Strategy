@@ -778,6 +778,18 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  const capped=m.applyV39SkillTriggerCombat(before,lowAp,actor,row,entries,{random:()=>1});
  assert.equal(capped.state.enemies[1].ap,0);
  assert.equal(capped.events.some(event=>['怯ませ','被怯み'].includes(event.name)),false);
+ // A normal claw has no authored stagger, but the matching P must trigger it once.
+ const passive={名前:'検証熊爪',行動:'P',条件:'爪',怯み:40};
+ const claw={名前:'爪',行動:'A',攻撃手段:'爪',判定:'攻撃',身体武器:true,装備攻撃:true,物理:10};
+ const source={...actor,techniques:[passive]};
+ const fromPassive=m.applyV39SkillTriggerCombat(before,after,source,claw,entries,{random:()=>1});
+ const explicit=m.applyV39SkillTriggerCombat(before,after,actor,{...claw,怯み:40},entries,{random:()=>1});
+ assert.equal(fromPassive.state.enemies[1].ap,explicit.state.enemies[1].ap);
+ assert.deepEqual(fromPassive.logs.filter(log=>log.kind==='stagger').map(log=>log.amount),explicit.logs.filter(log=>log.kind==='stagger').map(log=>log.amount));
+ assert.ok(fromPassive.logs.some(log=>log.kind==='stagger'));
+ const miss=m.applyV39SkillTriggerCombat(before,before,source,claw,[{targetId:target.id,beforeHp:100,afterHp:100,hitResults:[{hit:false,damage:0}]}],{random:()=>1});
+ assert.equal(miss.state.enemies[1].ap,target.ap);
+ assert.equal(miss.logs.some(log=>log.kind==='stagger'),false);
  console.log('PASS: stagger uses post-hit HP, applies resistance and penetration, and checks the actual AP loss per hit.');
 }
 

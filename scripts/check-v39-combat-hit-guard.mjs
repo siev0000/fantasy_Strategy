@@ -16,7 +16,7 @@ assert.equal(count({攻撃回数:2,__resolvedSkillAttackCount:true,詳細:'攻�
 assert.equal(resolveV39EquipmentAttackCount({source:{攻撃回数:3},enchantAttackCount:2}),5);
 const vite=await createServer({root:'frontend',configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}});
 try{
-  const {buildWeaponAttackRow,resolveAttackPower,resolveSkillGuard,computeAttackDamage,applyV39GuardToDamage}=await vite.ssrLoadModule('/src/lib/v39-combat-engine.js');
+  const {buildWeaponAttackRow,resolveAttackPower,resolveSkillGuard,resolveAttackRows,resolveV39SkillStatePower,computeAttackDamage,applyV39GuardToDamage}=await vite.ssrLoadModule('/src/lib/v39-combat-engine.js');
   const weapon={name:'テスト剣',slot:'武器1',rarityMultiplier:1.5,power:45,guard:35,enchantAttackCount:1,
     source:{装備名:'テスト剣',武器分類:'近接',威力:30,ガード:20,攻撃回数:3,攻撃AP:25}};
   const a={id:'atk',equipment:[weapon],techniques:[],level:1,status:{攻撃:0,防御:100,魔力:0,命中:100,精神:100}};
@@ -55,6 +55,25 @@ try{
   const bodyBuff={...body,timedWeaponEnhancements:[{skillRow:{行動:'A',対象:'自身',攻撃手段:'爪',効果時間:'1t',攻撃回数:'2倍'}}]};
   assert.equal(damage(claw,bodyBuff).hits.length,8);
   assert.equal(damage(claw,{...body,timedWeaponEnhancements:timed.timedWeaponEnhancements}).hits.length,4);
+  // P and timed body power must not be divided with the authored additive technique.
+  const bear={...a,equipment:[],bodyWeaponLevels:{爪:13},status:{攻撃:247,防御:174,命中:100},
+    techniques:[{名前:'熊爪',行動:'P',条件:'爪',打撃:2,怯み:10}]};
+  const bearClaw=resolveAttackRows(bear).find(row=>row.名前==='爪');
+  const bearStrong={名前:'熊の強打',行動:'A',攻撃タイプ:'加算',攻撃手段:'爪',怯み:20,判定:'攻撃',効果:'必中'};
+  assert.equal(resolveAttackPower(bearClaw,bear),101);
+  assert.equal(resolveAttackPower(bearStrong,bear),101);
+  assert.equal(resolveV39SkillStatePower(bearClaw,bear),35);
+  assert.equal(resolveV39SkillStatePower(bearStrong,bear),104);
+  near(damage(bearStrong,bear).detail.power,resolveAttackPower(bearStrong,bear,{unrounded:true}));
+  const weaponPassive={...a,techniques:[{名前:'検証武器P',行動:'P',攻撃手段:'武器',威力:2}]};
+  for(const n of [1,2,4]){
+    const row={...skill,攻撃回数:n};
+    near(resolveAttackPower(row,weaponPassive,{unrounded:true}),47+60/n);
+    near(damage(row,weaponPassive).detail.power,47+60/n);
+  }
+  const boostedBody={...body,timedWeaponEnhancements:[{skillRow:{行動:'A',対象:'自身',攻撃手段:'爪',効果時間:'1t',威力:10}}]};
+  near(resolveAttackPower(claw,boostedBody,{unrounded:true}),resolveAttackPower(claw,body,{unrounded:true})+10);
+  near(damage(claw,boostedBody).detail.power,resolveAttackPower(claw,boostedBody,{unrounded:true}));
   const independent={名前:'独立テスト',行動:'A',攻撃タイプ:'独立',攻撃手段:'念動',対象:'敵',判定:'攻撃',物理:100,攻撃回数:2,効果:'必中'};
   const baseline=damage(independent);assert.equal(baseline.hits.length,2);near(baseline.detail.power,100);
   const shielded={...target,guard:120,barrier:{remaining:10},shield:{remaining:4}};

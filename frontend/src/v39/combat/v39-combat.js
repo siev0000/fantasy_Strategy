@@ -3,7 +3,7 @@ import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
 import {selectV39BaseGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
-import {isBodyEnhancement,enhanceBodyAttack} from '../../lib/v39-body-enhancements.js';
+import {isBodyEnhancement} from '../../lib/v39-body-enhancements.js';
 import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget,isV39SelfTargetSkill,resolveV39GuardAssignments} from '../../lib/v39-unit-guarding.js';
 import {playV39TriggerEffect} from './v39-trigger-presentation.js';
 import {applyV39SkillTriggerCombat,advanceV39SkillTriggerTurn,formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
@@ -165,8 +165,7 @@ function withSkillForcedMovement(state,patch,map,attacker,skillRow,combatLog,ach
   const result=applyV39SkillForcedMovement({...state,...patch},map,attacker,skillRow,combatLog);
   for(const entry of result.damageEntries)combatLog.push({...entry,targetId:entry.unitId,targetName:entry.name,hitCount:1,hitResults:[{hit:true,damage:entry.damage}],friendly:false,forcedMovementCollision:true});
   for(const entry of result.entries)window.appendV39ActivityLog?.([state.activePlayerId],'戦闘',`${entry.name}: ${entry.source}で${entry.distance}マス移動 (${entry.to.x},${entry.to.y})`,entry);
-  const triggerRow=achievementInfo.support?skillRow:enhanceBodyAttack(attacker,skillRow,state).action;
-  const triggered=applyV39SkillTriggerCombat(state,{...state,...patch,players:result.players,enemies:result.enemies,neutralVillages:result.neutralVillages},attacker,triggerRow,combatLog,{map,allowCounters:!achievementInfo.isCounter,supportTargetIds:achievementInfo.supportTargetIds||[]});
+  const triggered=applyV39SkillTriggerCombat(state,{...state,...patch,players:result.players,enemies:result.enemies,neutralVillages:result.neutralVillages},attacker,skillRow,combatLog,{map,isCounter:!!achievementInfo.isCounter,allowCounters:!achievementInfo.isCounter,supportTargetIds:achievementInfo.supportTargetIds||[]});
   attachV39HitStatusPopups(combatLog,triggered.logs.filter(log=>!log.reactionHit));
   for(const entry of combatLog)if(entry.guardProtectedIds?.length)window.appendV39ActivityLog?.([state.activePlayerId],'戦闘',entry.targetName+'が守護で攻撃を肩代わり', {targetId:entry.targetId,protectedIds:entry.guardProtectedIds});
   for(const log of triggered.logs){

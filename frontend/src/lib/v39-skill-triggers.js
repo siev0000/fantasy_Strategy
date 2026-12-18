@@ -15,7 +15,7 @@ import {DAMAGE_TYPE_FIELDS} from '../constants/unitCommon.js';
 import {getV39UnitTestTechniques} from './v39-test-skill-rules.js';
 import config from '../../../config/v39-skill-triggers.json';
 import { addV39Bleeding, reduceV39Bleeding, tickV39Bleeding } from './v39-bleeding.js';
-import { computeAttackDamage, resolveV39HarmfulEffectPower, resolveV39StateInfliction, resolveV39StaggerDamage, resolvesV39Knockdown, resolveAttackPower, resolveAttackRange, resolveSkillHealing, isV39FireSkill, isV39SupportSkill } from './v39-combat-engine.js';
+import { applyV39PassiveCombatSkills, computeAttackDamage, resolveV39HarmfulEffectPower, resolveV39StateInfliction, resolveV39StaggerDamage, resolvesV39Knockdown, resolveAttackPower, resolveAttackRange, resolveSkillHealing, isV39FireSkill, isV39SupportSkill } from './v39-combat-engine.js';
 import { resolveSkillBasePower } from './skill-power.js';
 import {getV39UnitFootprintDistance} from './v39-unit-footprint.js';
 import { resolveV39CorpseLifetimeTurns } from './v39-corpse-lifetime.js';
@@ -216,11 +216,13 @@ function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
           for(const move of moved.entries)ctx.logs.push({kind:'movement',skill:row.名前,targetId:move.unitId,distance:move.distance});
           for(const hit of moved.damageEntries)ctx.logs.push({kind:'collision',skill:row.名前,targetId:hit.unitId,damage:hit.damage});
         }
-        if(Number(action.怯み)>0 || knockdown){
+        const impact=applyV39PassiveCombatSkills(actor,action,{isCounter:true,mapData:map});
+        const impactRow={...impact.skillRow,__resolvedTriggerContext:true};
+        if(Number(impactRow.怯み)>0 || knockdown){
           const after=ctx.finish(), firstLog=ctx.logs.length;
           let receiver=ctx.units.get(text(target.id));
           if(alive(receiver))for(const hit of expandV39SkillHitEntries([entry])){
-            if(hit.hitCount>0 && hit.afterHp>0)receiver=applyImpactHit(ctx,after,actor,receiver,action,hit,knockdown,random,
+            if(hit.hitCount>0 && hit.afterHp>0)receiver=applyImpactHit(ctx,after,impact.attacker,receiver,impactRow,hit,knockdown,random,
               (name,ownerId,sourceId,amount)=>impactEvents.push({name,ownerId,sourceId,amount,cause:'攻撃',attackerId:actor.id}));
           }
           ctx.units.set(text(target.id),receiver);
@@ -238,7 +240,14 @@ function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
   }
 }
 
-export function applyV39SkillTriggerCombat(before, after, attacker, row, entries, {random=Math.random,supportTargetIds=[],map,allowCounters=true}={}){
+export function applyV39SkillTriggerCombat(before, after, attacker, row, entries, {random=Math.random,supportTargetIds=[],map,allowCounters=true,isCounter=false}={}){
+  // Resolve the offensive context once, before checking whether any status can be applied.
+  // Use the same actor and row for gates, scaling and effects; do not apply P twice.
+  if(entries.length&&!["自身","自分","味方"].includes(text(row.対象))){
+    const adjusted=applyV39PassiveCombatSkills(attacker,row,{isCounter,mapData:map});
+    attacker=adjusted.attacker;
+    row={...adjusted.skillRow,__resolvedTriggerContext:true};
+  }
   const effects=text(row.効果).split(/[\s/／,:：|]+/);
   const knockdown=effects.includes('転倒')||effects.includes('打ち倒し');
   const controlPowers=Object.keys(V39_CONTROL_STATUS_FIELDS)
@@ -391,7 +400,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     const otherHold=[...ctx.units.values()].some(unit=>unit.id!==id&&unit.restraint?.grapplerId===attacker.id&&inspectV39Restraint(unit).stage);
     const occupied=target.restraint?.grapplerId&&target.restraint.grapplerId!==attacker.id;
     if(Number(row.拘束)>0&&(!grapple||(!otherHold&&!occupied&&getV39UnitFootprintDistance(attacker,target,map,after)===1))){
-      const source=resolveV39CurrentUnitAbilities(attacker,{state:after,mapData:ctx.map});
+      const source=row.__resolvedTriggerContext?attacker:resolveV39CurrentUnitAbilities(attacker,{state:after,mapData:ctx.map});
       const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
       const resistance={...receiver,status:{...receiver.status,防御:Math.max(Number(receiver.status?.攻撃)||0,Number(receiver.status?.防御)||0)}};
       const power=resolveV39StateInfliction(source,resistance,row,'拘束',{judgement:'最大_攻撃_防御'});

@@ -202,6 +202,8 @@ export function resolveV39CounterPassives(unit, skillRow, isCounter = false) {
 }
 
 export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
+  // Only transient callers that already resolved both actor and action set this flag.
+  if(skillRow.__resolvedTriggerContext)return {attacker,skillRow,appliedPassiveSkillNames:[],passiveDiagnostics:[]};
   if(canUseUnarmed(skillRow)&&!equippedWeaponForMethod(attacker,skillRow.攻撃手段)&&getV39PassiveRows(attacker).some(p=>p.名前==="無刀")){
     skillRow=unarmedVariant(skillRow);
   }
@@ -212,9 +214,12 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
     const baseCount=isAdditiveAttack(skillRow,base)?(base.row?.攻撃回数??base.bodyCount??1):1;
     skillRow={...skillRow,攻撃回数:resolveV39SkillAttackCount(skillRow,baseCount),__resolvedSkillAttackCount:true};
   }
+  // Preserve the authored damage components before P and body enhancements merge into the action.
+  const intrinsicPower=Object.fromEntries([...DAMAGE_SUM_KEYS,"威力","全威力"].map(key=>[key,skillRow[key]]));
+  const additive=isAdditiveAttack(skillRow,resolveAttackBase(skillRow,attacker));
   const result=resolveV39PassiveContext(attacker,passiveActionContext(attacker,skillRow),options);
   const enhanced=enhanceBodyAttack(result.unit,result.action);
-  let action=enhanced.action;
+  let action=additive?{...enhanced.action,__intrinsicAttackPower:intrinsicPower}:enhanced.action;
   // A timed weapon count enhancement affects the already resolved skill count:
   // even a fixed 4-hit technique becomes 8 under a 2x effect.
   const actualWeapon=skillWeaponRow(action,attacker)?.装備元;
@@ -619,17 +624,21 @@ function strongestDamageType(skillRow) {
 
 export function resolveAttackPower(skillRow, attacker, options = {}) {
   if (isV39WeaponGeneration(skillRow)||isBodyEnhancement(skillRow)||isV39TimedWeaponEnhancement(skillRow)) return 0;
-  const adjusted = applyV39PassiveCombatSkills(attacker, skillRow, options);
+  const adjusted = options.resolvedContext?{attacker,skillRow}:applyV39PassiveCombatSkills(attacker, skillRow, options);
   const onlyDamageType = options.onlyDamageType;
   const effectiveSkill = Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType?{...adjusted.skillRow,毒:0}:adjusted.skillRow;
-  const poisonOnly=Number(adjusted.skillRow.毒)>0&&resolveSkillBasePower({...adjusted.skillRow,毒:0})<=0;
+  // An inherited weapon attack does not become poison-only just because a P adds poison.
+  const inheritedBase=resolveAttackBase(effectiveSkill,adjusted.attacker);
+  const inheritedAttack=isAdditiveAttack(effectiveSkill,inheritedBase)&&!!(inheritedBase.row||inheritedBase.bodyPower);
+  const passivePoison=inheritedAttack&&!Number(effectiveSkill.__intrinsicAttackPower?.毒);
+  const poisonOnly=!passivePoison&&Number(adjusted.skillRow.毒)>0&&resolveSkillBasePower({...adjusted.skillRow,毒:0})<=0;
   const effectiveAttacker = adjusted.attacker;
   const allPowerMultiplier=resolveSkillAllPowerMultiplier(effectiveSkill);
   const pureGuardSkill = number(effectiveSkill?.ガード) > 0
     && resolveSkillBasePower(effectiveSkill) <= 0
     && resolveSkillBaseState(effectiveSkill) <= 0
     && number(effectiveSkill?.回復) <= 0;
-  const base = !pureGuardSkill && !poisonOnly ? resolveAttackBase(effectiveSkill,effectiveAttacker) : {};
+  const base = !pureGuardSkill && !poisonOnly ? inheritedBase : {};
   const additive=isAdditiveAttack(effectiveSkill,base);
   const scaledPower=row=>{
     const powerRow = onlyDamageType ? {...row, 全威力:number(row?.[onlyDamageType])} : row;
@@ -640,12 +649,17 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
   if(additive&&!pureGuardSkill&&!poisonOnly){
     const basePower=base.row?scaledPower(effectiveSkill.念動武装?{...base.row,判定:effectiveSkill.判定}:base.row)
       :bodyPower>0?scaledPower({物理:bodyPower,判定:effectiveSkill.判定,追加威力:effectiveSkill.追加威力}):0;
-    const skillPower=scaledPower(effectiveSkill);
+    const intrinsic=effectiveSkill.__intrinsicAttackPower;
+    const intrinsicRow=intrinsic?{...effectiveSkill,...intrinsic}:effectiveSkill;
+    if(intrinsic&&Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType)intrinsicRow.毒=0;
+    const skillPower=scaledPower(intrinsicRow);
+    // Normal P/body enhancements are per-hit bonuses, not authored technique power.
+    const contextPower=scaledPower(effectiveSkill)-skillPower;
     const hits=Math.max(1,Math.floor(number(effectiveSkill.攻撃回数,1)));
-    let power=resolveV39AdditiveHitPower(basePower,skillPower,hits);
+    let power=resolveV39AdditiveHitPower(basePower+contextPower,skillPower,hits);
     if(!onlyDamageType)power+=number(effectiveSkill.__timedWeaponFlatPower);
     power*=allPowerMultiplier??1;
-    return options.unrounded?power:Math.round(power);
+    return options.unrounded?Math.max(0,power):Math.max(0,Math.round(power));
   }
   const explicitPower = toSafeNumber(effectiveSkill.全威力);
   let power = scaledPower(bodyPower > 0 ? {
@@ -805,7 +819,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const ranged=attackType==='射撃'||['弓','銃'].includes(text(adjusted.skillRow?.攻撃手段))||number(adjusted.skillRow?.射撃)>0;
   const stormShotPowerLoss=ranged?resolveV39StormShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const coldWaveShotPowerLoss=ranged?resolveV39ColdWaveShotPowerLoss(fieldMap,adjusted.attacker,target):0;
-  const basePower=(!onlyDamageType && abilityDamageTarget(adjusted.skillRow))||periodicOnly?0:resolveAttackPower(adjusted.skillRow, { ...adjusted.attacker, techniques:[],timedWeaponEnhancements:[] },{damageType,onlyDamageType,unrounded:true})*areaScale*powerScale;
+  const basePower=(!onlyDamageType && abilityDamageTarget(adjusted.skillRow))||periodicOnly?0:resolveAttackPower(adjusted.skillRow,adjusted.attacker,{damageType,onlyDamageType,unrounded:true,resolvedContext:true})*areaScale*powerScale;
   const power=landedAttack?.detail.power??Math.max(0,basePower-stormShotPowerLoss-coldWaveShotPowerLoss)*attackerDiseaseScale;
   const magicalJudge = text(adjusted.skillRow?.判定).includes("魔");
   const defenseKey = magicalJudge || forceField ? "精神" : "防御";
