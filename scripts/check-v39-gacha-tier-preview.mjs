@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import {createServer} from "vite";
 globalThis.HTMLElement=class {};
 globalThis.window={addEventListener(){},dispatchEvent(){},setTimeout(){}};
@@ -22,10 +23,18 @@ try {
   assert.equal(resolve("standard",2).tier,1);
   assert.match(html,/v39-two-panes/);
   assert.match(html,/v39-gacha-banner/);
-  assert.match(html,/召喚候補と提供割合（開発用）/);
+  assert.match(html,/召喚候補と提供割合/);
   assert.match(html,/<button type="button"[^>]*disabled>1体召喚<\/button>/);
   assert.doesNotMatch(html,/data-v39-gacha-(ticket|draw|save)|\d+枚|\d+%/);
-  console.log("Ticket tier preview: 10 groups, 24 draft slots, valid tier fallback and draw controls disabled before selection.");
+  const screen=await readFile(new URL("../frontend/src/v39/ui/v39-gacha-screen.js",import.meta.url),"utf8");
+  assert.match(screen,/v39-gacha-box-screen" data-v39-gacha-page="starter ticket"/);
+  assert.match(screen,/v39-gacha-box-panes/);
+  for(const control of ["box","tier","banner","pool-dialog","ticket","ticket-batch","batch-dialog"])
+    assert.ok(screen.includes(`data-v39-gacha-${control}`),`missing ${control} on the original summon page`);
+  assert.match(screen,/showGachaPage\("ticket"\)/);
+  assert.match(screen,/drawV39GachaTierTickets\(getTicketBox\(\),exploration,units,\{count,testMode\}\)/);
+  assert.doesNotMatch(screen,/openV39GachaTierPreview|drawV39GachaTicketUnits|getV39GachaPoolEntries/);
+  console.log("Ticket gacha: old two-pane screen and controls connected to the new data-driven draws.");
 } finally {
   await vite.close();
 }

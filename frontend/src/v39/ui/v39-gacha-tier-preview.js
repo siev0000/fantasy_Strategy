@@ -4,7 +4,7 @@ import {getV39GachaTierTicketBox,getV39GachaTierTicketLineup} from "../../lib/v3
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 
 // A listed slot may still lack an eligible normal candidate.
-const groups=[
+export const v39GachaTicketGroups=[
   {id:"standard",label:"通常"},
   {id:"animals",label:"動物（古代種含む）"},
   {id:"insects",label:"蟲"},
@@ -19,13 +19,13 @@ const groups=[
   .filter(group=>group.tiers.length);
 
 export function resolveV39GachaTierPreview(groupId,tier){
-  const group=groups.find(row=>row.id===groupId)??groups[0];
+  const group=v39GachaTicketGroups.find(row=>row.id===groupId)??v39GachaTicketGroups[0];
   return {group,tier:group.tiers.includes(tier)?tier:group.tiers[0]};
 }
 
 export function renderV39GachaTierPreview({testMode=false}={}){
   const esc=escapeHtml;
-  const groupButtons=groups.map(({id,label})=>
+  const groupButtons=v39GachaTicketGroups.map(({id,label})=>
     `<button type="button" class="v39-choice" data-preview-group="${esc(id)}" aria-pressed="false"><b>${esc(label)}</b></button>`
   ).join("");
   const tierButtons=[1,2,3].map(tier=>
