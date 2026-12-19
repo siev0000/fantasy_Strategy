@@ -1,7 +1,11 @@
 {
   "mode": "preview",
   "sheets": [
+    "CS",
+    "クラス",
+    "モンスター合成",
+    "召喚モンスターリスト",
     "出現敵"
   ],
-  "request_id": "20261219-enemy-unified-validation-preview"
+  "request_id": "20261220-all-supported-preview"
 }
