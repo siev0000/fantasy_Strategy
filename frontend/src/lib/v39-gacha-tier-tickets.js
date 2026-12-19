@@ -9,11 +9,9 @@ import {buildV39GachaFusionPreview,projectV39GachaFusionBands,pickV39GachaFusion
 import {resolveV39UnitExpNeed,resolveV39UnitRaceCategory} from "./v39-unit-experience.js";
 
 const costByTier=new Map([[1,1],[2,10],[3,30]]);
-// Keep explicit eligibility rules here, not the old gacha's weighted roster.
-const excludedBaseNames=new Set(["オウル","ゴート","モンキー"]);
 const familyBoxOnly=new Set(["angels","demons"]);
 const className=row=>row?.名前?.trim();
-function deriveBaseCandidates(classRows,recipeNames){
+function deriveBaseCandidates(classRows,recipeNames,enemyNames){
   const races=new Map(getV39PlayableRaceDefinitions().map(row=>[row.className,row]));
   const jobs=getV39InitialJobClasses().filter(row=>Number(row.Tire)===1&&Number(row.HP)>0);
   const duplicateNames=new Map();
@@ -24,10 +22,12 @@ function deriveBaseCandidates(classRows,recipeNames){
   return classRows.flatMap(row=>{
     const name=className(row);
     if(!name||duplicateNames.get(name)!==1||Number(row.Tire)!==1||!(Number(row.HP)>0)
-      ||recipeNames.has(name)||excludedBaseNames.has(name)||parseV39ClassCondition(row.条件クラス)?.token
+      ||recipeNames.has(name)||parseV39ClassCondition(row.条件クラス)?.token
       ||/ゴーレム|^(ショゴスタイプ|ショゴス|ニョグタ|ウボ・サスラ|ドレイク|ワイバーン)$/.test(name))return [];
     const groups=resolveV39GachaCandidateGroups(row.種類,[name]);
     if(!groups.length)return [];
+    // Animal base entries are opt-in through the encounter catalog, not the class catalog alone.
+    if(groups.includes("animals")&&!enemyNames.has(name.normalize("NFC")))return [];
     const race=races.get(name);
     const jobChoices=race?jobs.filter(job=>canV39GachaRaceUseJob(name,job.名前)):[];
     const displayName=resolveV39RaceDefinition(name)?.name??name;
@@ -65,15 +65,16 @@ function spiritEvolutions(classRows,bases,recipeNames){
   return candidates;
 }
 
-export function getV39GachaTierTicketLineup(){
+export function getV39GachaTierTicketLineup({enemyRows=getGameDataRows("出現敵")}={}){
   const recipeRows=getGameDataRows("モンスター合成"),classRows=getGameDataRows("クラス");
   const recipeNames=new Set(recipeRows.map(row=>row.合成結果?.trim()).filter(Boolean));
   const directSpeciesRows=classRows.filter(row=>row.種類==="粘体"&&Number(row.Tire)>=2&&
     row.名前!=="ジャイアントウーズ"&&row.名前!=="タイタンウーズ");
   const snapshot=buildV39GachaFusionPreview({
-    recipeRows,enemyRows:getGameDataRows("出現敵"),classRows,directSpeciesRows
+    recipeRows,enemyRows,classRows,directSpeciesRows
   });
-  const bases=deriveBaseCandidates(classRows,recipeNames);
+  const enemyNames=new Set(enemyRows.map(row=>String(row.種族名??"").trim().normalize("NFC")).filter(Boolean));
+  const bases=deriveBaseCandidates(classRows,recipeNames,enemyNames);
   const candidates=[
     ...snapshot.candidates.filter(row=>!["ジャイアントウーズ","タイタンウーズ"].includes(row.name)),
     ...bases,

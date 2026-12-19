@@ -104,6 +104,24 @@ try{
   assert.ok(demihumans.normal.candidates.some(row=>row.variants.length>1));
   const animals=box(data,"animals",1);
   assert.ok(animals.normal.candidates.some(row=>row.name==="タイガー"));
+  const {getGameDataRows}=await vite.ssrLoadModule("/src/lib/game-data-registry.js");
+  const enemies=getGameDataRows("出現敵");
+  const enemyNames=new Set(enemies.map(row=>row.種族名?.trim().normalize("NFC")));
+  const animalBases=data.candidates.filter(row=>row.base&&row.groups.includes("animals"));
+  assert.ok(animalBases.length>0);
+  assert.ok(animalBases.every(row=>enemyNames.has(row.sourceClass.normalize("NFC"))));
+  const otherEnemies=enemies.filter(row=>!["タイガー","キャット","オウル"].includes(row.種族名?.trim()));
+  // Merely holding a class (even as an ingredient of another encounter) does not qualify its base unit.
+  const notRegistered=lineup({enemyRows:otherEnemies});
+  const registered=lineup({enemyRows:[...otherEnemies,
+    {種族名:"キャット",種族:"キャット_1"}, {種族名:"キャット",種族:"キャット_2"},
+    {種族名:"オウル",種族:"オウル_1"}]});
+  for(const project of [data=>box(data,"animals",1),data=>box(data,"standard",1),starterBox]){
+    const before=project(notRegistered).normal.candidates.map(row=>row.name);
+    const after=project(registered).normal.candidates.map(row=>row.name);
+    for(const name of ["タイガー","キャット","オウル"])assert.ok(!before.includes(name));
+    for(const name of ["キャット","オウル"])assert.equal(after.filter(candidate=>candidate===name).length,1);
+  }
   const slimes=box(data,"slimes",2);
   assert.equal(slimes.status,"normal-and-hit");
   assert.ok(slimes.normal.candidates.some(row=>row.name==="ポイズンスライム"));
