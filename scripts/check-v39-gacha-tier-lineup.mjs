@@ -128,6 +128,11 @@ try {
     classRows:getGameDataRows("クラス"),summonRows:getGameDataRows("召喚モンスターリスト")
   });
   assert.ok(snapshot.candidates.length+snapshot.held.length>0);
+  const mammoth=snapshot.candidates.find(row=>row.name==="インペリアルマンモス");
+  assert.equal(mammoth?.group,"animals");
+  assert.equal(mammoth?.resultTier,3);
+  assert.ok(project(snapshot,"animals",2).hit.candidates.some(row=>row.name===mammoth.name));
+  assert.ok(!project(snapshot,"mythic",3).normal.candidates.some(row=>row.name===mammoth.name));
   assert.ok(!snapshot.candidates.some(row=>/ゴーレム/.test(row.name)));
   assert.ok(!snapshot.candidates.some(row=>["ショゴス","ニョグタ","ウボ・サスラ"].includes(row.name)));
   console.log("Gacha preview: data-driven deduplication, independent recipe status, separate equal shares, empty-band guard and fixed levels OK.");
