@@ -82,9 +82,10 @@ function assignLevels(candidate,totalLevel){
   for(let tier=1;tier<=candidate.resultTier;tier++){
     const members=candidate.members.filter(row=>row.tier===tier);
     const budget=tier===candidate.resultTier?totalLevel-10*(tier-1):10;
-    // The order for assigning a remainder (including Lv0) is still undecided.
-    if(!members.length||budget<0||budget%members.length!==0)return null;
-    for(const {name} of members)levels.push({name,level:budget/members.length});
+    if(!members.length||!Number.isInteger(budget)||budget<0)return null;
+    const baseLevel=Math.floor(budget/members.length),remainder=budget%members.length;
+    // Keep composition order within each Tier and retain classes at Lv0.
+    members.forEach(({name},index)=>levels.push({name,level:baseLevel+Number(index<remainder)}));
   }
   return levels;
 }

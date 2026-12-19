@@ -24,16 +24,22 @@ try {
   const data={recipeRows,enemyRows,classRows};
   const original=build(data);
   const bands=project(original,"slimes",2);
-  assert.deepEqual(bands.normal.candidates.map(row=>row.name),["通常A","通常B"]);
+  assert.deepEqual(bands.normal.candidates.map(row=>row.name),["通常A","通常B","端数あり"]);
   assert.deepEqual(bands.normal.candidates[0].levels,[{name:"スライム",level:10},{name:"試験上位",level:5}]);
-  assert.equal(bands.normal.perCandidateProbability,47.5);
+  assert.equal(bands.normal.perCandidateProbability,95/3);
   assert.deepEqual(bands.hit.candidates.map(v=>v.name),["当たりA","当たりB"]);
   assert.equal(bands.hit.perCandidateProbability,2.5);
   assert.deepEqual(bands.hit.candidates[0].levels.map(x=>x.level),[10,10,1]);
   assert.equal(pick(bands,0.94999).band,"normal");
   assert.equal(pick(bands,0.95).candidate.name,"当たりA");
   assert.equal(pick(bands,0.999999).candidate.name,"当たりB");
-  assert.equal(bands.normal.held.find(x=>x.name==="端数あり").reason,"allocation-order-unresolved");
+  assert.deepEqual(bands.normal.candidates.find(x=>x.name==="端数あり").levels,
+    [{name:"スライム",level:10},{name:"試験上位",level:3},{name:"もう一体",level:2}]);
+  const smallBudget=build({...data,recipeRows:[recipe("通常A",2),recipe("先頭優先",3)],
+    enemyRows:[...enemyRows,enemy("先頭優先","スライム_10","試験上位_10,後ろの最上位_10,試験最上位_10")],
+    classRows:[...classRows,row("後ろの最上位",3)]});
+  assert.deepEqual(project(smallBudget,"slimes",2).hit.candidates[0].levels,
+    [{name:"スライム",level:10},{name:"試験上位",level:10},{name:"後ろの最上位",level:1},{name:"試験最上位",level:0}]);
   for(const [name,reason] of [
     ["同名矛盾","ambiguous-result-composition"],["ショゴス","excluded"],
     ["試験ゴーレム","excluded"],
@@ -52,8 +58,8 @@ try {
     recipeRows:[...recipeRows,{合成結果:"通常C",Tier:2}],
     enemyRows:[...enemyRows,enemy("通常C","スライム_10","試験上位_70")]
   });
-  assert.equal(project(next,"slimes",2).normal.perCandidateProbability,95/3);
-  assert.equal(bands.normal.perCandidateProbability,47.5);
+  assert.equal(project(next,"slimes",2).normal.perCandidateProbability,95/4);
+  assert.equal(bands.normal.perCandidateProbability,95/3);
   const noHit=project(original,"slimes",3);
   assert.equal(noHit.status,"normal-only");
   assert.equal(noHit.normal.probability,100);
