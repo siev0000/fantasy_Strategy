@@ -1,15 +1,42 @@
 import config from "../../../config/v39-gacha-exploration.json";
 import {parseV39ClassCondition} from "./v39-class-rules.js";
 import {getGameDataRows} from "./game-data-registry.js";
-import {buildV39GachaCandidateUnit,getV39GachaTierOneBaseCandidates} from "./v39-gacha-rules.js";
-import {buildV39GachaFusionPreview,projectV39GachaFusionBands,pickV39GachaFusionPreviewCandidate} from "./v39-gacha-tier-lineup.js";
+import {buildV39GachaCandidateUnit} from "./v39-gacha-rules.js";
+import {getV39InitialJobClasses} from "./v39-unit-creation-rules.js";
+import {canV39GachaRaceUseJob} from "./v39-gacha-job-rules.js";
+import {getV39PlayableRaceDefinitions,resolveV39RaceDefinition} from "./v39-race-definitions.js";
+import {buildV39GachaFusionPreview,projectV39GachaFusionBands,pickV39GachaFusionPreviewCandidate,resolveV39GachaCandidateGroups} from "./v39-gacha-tier-lineup.js";
 import {resolveV39UnitExpNeed,resolveV39UnitRaceCategory} from "./v39-unit-experience.js";
 
 const costByTier=new Map([[1,1],[2,10],[3,30]]);
-const legacyBaseBoxes=new Map([
-  ["standard","standard"],["animals","beasts"],["insects","insects"],["spirits","spirits"],
-  ["undead","undead"],["demihumans","demihumans"]
-]);
+// Keep explicit eligibility rules here, not the old gacha's weighted roster.
+const excludedBaseNames=new Set(["オウル","ゴート","モンキー"]);
+const familyBoxOnly=new Set(["angels","demons"]);
+const className=row=>row?.名前?.trim();
+function deriveBaseCandidates(classRows,recipeNames){
+  const races=new Map(getV39PlayableRaceDefinitions().map(row=>[row.className,row]));
+  const jobs=getV39InitialJobClasses().filter(row=>Number(row.Tire)===1&&Number(row.HP)>0);
+  const duplicateNames=new Map();
+  for(const row of classRows){
+    const name=className(row);
+    if(name)duplicateNames.set(name,(duplicateNames.get(name)??0)+1);
+  }
+  return classRows.flatMap(row=>{
+    const name=className(row);
+    if(!name||duplicateNames.get(name)!==1||Number(row.Tire)!==1||!(Number(row.HP)>0)
+      ||recipeNames.has(name)||excludedBaseNames.has(name)||parseV39ClassCondition(row.条件クラス)?.token
+      ||/ゴーレム|^(ショゴスタイプ|ショゴス|ニョグタ|ウボ・サスラ|ドレイク|ワイバーン)$/.test(name))return [];
+    const groups=resolveV39GachaCandidateGroups(row.種類,[name]);
+    if(!groups.length)return [];
+    const race=races.get(name);
+    const jobChoices=race?jobs.filter(job=>canV39GachaRaceUseJob(name,job.名前)):[];
+    const displayName=resolveV39RaceDefinition(name)?.name??name;
+    const base=jobChoices.length?{name:displayName,race:race.key,jobChoices}
+      :{name:displayName,race:name,className:name,raceOnly:true};
+    return [{name:displayName,group:groups[0],groups,resultTier:Number(row.Tire),base,
+      sourceClass:name,standard:!groups.some(group=>familyBoxOnly.has(group))}];
+  });
+}
 
 // A spirit's established evolution path is an independent source. Follow
 // only unique single-parent links, one Tier at a time from the known base pool.
@@ -38,31 +65,20 @@ function spiritEvolutions(classRows,bases,recipeNames){
   return candidates;
 }
 
-// Reuse approved base pools, not the legacy weights or advanced roster lists.
 export function getV39GachaTierTicketLineup(){
   const recipeRows=getGameDataRows("モンスター合成"),classRows=getGameDataRows("クラス");
+  const recipeNames=new Set(recipeRows.map(row=>row.合成結果?.trim()).filter(Boolean));
   const directSpeciesRows=classRows.filter(row=>row.種類==="粘体"&&Number(row.Tire)>=2&&
     row.名前!=="ジャイアントウーズ"&&row.名前!=="タイタンウーズ");
   const snapshot=buildV39GachaFusionPreview({
-    recipeRows,enemyRows:getGameDataRows("出現敵"),classRows,
-    directSpeciesRows
+    recipeRows,enemyRows:getGameDataRows("出現敵"),classRows,directSpeciesRows
   });
-  const candidates=[...snapshot.candidates.filter(row=>!["ジャイアントウーズ","タイタンウーズ"].includes(row.name))];
-  for(const [box,legacy] of legacyBaseBoxes){
-    const configBox=config.drawBoxes.find(row=>row.id===legacy);
-    // Query only the existing base route: advancedRate is not part of the base pool.
-    for(const base of getV39GachaTierOneBaseCandidates({...configBox,advancedRate:0})){
-      if(/ゴーレム|^(ショゴスタイプ|ショゴス|ニョグタ|ウボ・サスラ)$/.test(base.name))continue;
-      candidates.push({name:base.name,box,resultTier:1,base});
-    }
-  }
-  // Keep the base devil's existing job/equipment path, but use its class Tier
-  // (not the legacy catalog's level-based rarity). Do not widen the standard pool.
-  const devilBase={classDraw:{names:["デヴィル"],ratesByTier:{1:100},withJobs:true}};
-  for(const base of getV39GachaTierOneBaseCandidates(devilBase))
-    candidates.push({name:base.name,box:"demons",resultTier:1,base});
-  candidates.push(...spiritEvolutions(classRows,candidates.filter(row=>row.box==="spirits"),
-    new Set(recipeRows.map(row=>row.合成結果?.trim()))));
+  const bases=deriveBaseCandidates(classRows,recipeNames);
+  const candidates=[
+    ...snapshot.candidates.filter(row=>!["ジャイアントウーズ","タイタンウーズ"].includes(row.name)),
+    ...bases,
+    ...spiritEvolutions(classRows,bases.filter(row=>row.groups.includes("spirits")).map(row=>({name:row.sourceClass})),recipeNames)
+  ];
   return {...snapshot,candidates};
 }
 
@@ -83,14 +99,24 @@ function prepareCandidate(candidate,levels,{tier,totalLevel}){
   return variants.length?{name,levels,variants}:null;
 }
 
-export function getV39GachaTierTicketBox(lineup,group,tier){
+export function getV39GachaTierTicketBox(lineup,group,tier,{includeHit=true}={}){
   const ticketCost=costByTier.get(tier);
   if(!ticketCost)return null;
   // When both routes identify the same species in a Tier 1 box, keep the established base route.
-  const baseNames=new Set(lineup.candidates.filter(row=>row.box===group&&row.resultTier===tier).map(row=>row.name));
+  const baseNames=new Set(lineup.candidates.filter(row=>row.base&&row.resultTier===tier&&
+    (group==="standard"?row.standard!==false:row.groups?.includes(group))).map(row=>row.name));
   const candidates=lineup.candidates.filter(row=>row.base||row.resultTier!==tier||!baseNames.has(row.name));
-  const bands=projectV39GachaFusionBands({candidates},group,tier,{prepare:prepareCandidate});
+  const bands=projectV39GachaFusionBands({candidates},group,tier,{prepare:prepareCandidate,includeHit});
   return bands?{...bands,ticketCost}:null;
+}
+
+export function getV39GachaStarterBox(lineup=getV39GachaTierTicketLineup()){
+  return getV39GachaTierTicketBox(lineup,"standard",1,{includeHit:false});
+}
+
+export function drawV39GachaStarterUnits(box,count,{random=Math.random}={}){
+  if(box?.normal?.tier!==1||box.hit.candidates.length)return [];
+  return drawV39GachaTierTickets(box,{tickets:0},[],{count,random,testMode:true})?.drawn??[];
 }
 
 function canDraw(box){

@@ -8,7 +8,7 @@ const vite=await createServer({configFile:false,root:"frontend",server:{middlewa
 try{
   const load=name=>vite.ssrLoadModule(`/src/lib/v39-gacha-${name}.js`);
   const {getV39GachaTierTicketLineup:lineup,getV39GachaTierTicketBox:box,getV39GachaTierTicketLimit:limit,
-    drawV39GachaTierTickets:draw}=await load("tier-tickets");
+    drawV39GachaTierTickets:draw,getV39GachaStarterBox:starterBox,drawV39GachaStarterUnits:drawStarter}=await load("tier-tickets");
   const {serializeV39GachaSave,parseV39GachaSave}=await load("save");
   const {drawV39GachaUnits}=await load("rules");
   const data=lineup();
@@ -68,8 +68,26 @@ try{
   assert.equal(devilDraw.tickets,99);
   assert.equal(devilDraw.drawn[0].name,"悪魔");
   assert.equal(devilDraw.drawn[0].gachaRarity,1);
-  const withoutDemonBox={candidates:data.candidates.filter(row=>row.box!=="demons")};
-  assert.deepEqual(box(data,"standard",1),box(withoutDemonBox,"standard",1));
+  const angelBox=box(data,"angels",1);
+  const angelBase=data.candidates.find(row=>row.sourceClass==="エンジェル");
+  assert.equal(angelBase?.resultTier,1);
+  const angelDraw=draw(angelBox,wallet,roster,{count:1,random:()=>0});
+  assert.equal(angelDraw.drawn[0].name,angelBase.name);
+  assert.equal(angelDraw.drawn[0].gachaRarity,1);
+  assert.equal(angelDraw.drawn[0].level,10);
+  assert.equal(angelDraw.tickets,99);
+  const premiumNames=new Set([angelBase.name,devil.name]);
+  assert.ok(!box(data,"standard",1).normal.candidates.some(row=>premiumNames.has(row.name)));
+  const initial=starterBox(data);
+  assert.equal(initial.normal.probability,100);
+  assert.equal(initial.hit.probability,0);
+  assert.equal(initial.hit.candidates.length,0);
+  assert.equal(initial.normal.candidates.find(row=>row.name==="スライム")?.probability,5);
+  const starter=drawStarter(initial,20,{random:()=>0.999999});
+  assert.equal(starter.length,20);
+  assert.equal(new Set(starter.map(unit=>unit.id)).size,20);
+  assert.ok(starter.every(unit=>unit.gachaRarity===1&&unit.level===10));
+  assert.equal(drawStarter(box(data,"standard",1),20).length,0);
   const legacyDemon=drawV39GachaUnits({catalogDraw:true,forcedRarity:2,count:1,random:()=>0});
   assert.equal(legacyDemon[0].gachaRarity,2);
   const standard=box(data,"standard",1);

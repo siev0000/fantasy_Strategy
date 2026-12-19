@@ -23,7 +23,7 @@ export function resolveV39GachaTierPreview(groupId,tier){
   return {group,tier:group.tiers.includes(tier)?tier:group.tiers[0]};
 }
 
-export function renderV39GachaTierPreview(){
+export function renderV39GachaTierPreview({testMode=false}={}){
   const esc=escapeHtml;
   const groupButtons=groups.map(({id,label})=>
     `<button type="button" class="v39-choice" data-preview-group="${esc(id)}" aria-pressed="false"><b>${esc(label)}</b></button>`
@@ -32,7 +32,7 @@ export function renderV39GachaTierPreview(){
     `<button type="button" class="v39-choice" data-preview-tier="${tier}" aria-pressed="false" hidden><b>★${tier}</b></button>`
   ).join("");
   return `
-    ${renderV39CompactHeader({title:"券ガチャ（開発用）",titleId:"v39-gacha-tier-preview-title"})}
+    ${renderV39CompactHeader({title:testMode?"券ガチャ（テスト）":"券ガチャ",titleId:"v39-gacha-tier-preview-title"})}
     ${renderV39TwoPanes(
       `<section class="v39-gacha-box-choices" tabindex="0" aria-label="系統と星ランク">
         <h3>1. 系統</h3>
@@ -43,7 +43,7 @@ export function renderV39GachaTierPreview(){
       `<section class="v39-gacha-banner" tabindex="0" aria-label="選択した券ガチャ">
         <h3 data-preview-selection role="status"></h3>
         <div class="v39-gacha-tier-preview-placeholder">
-          <strong>召喚候補と提供割合（開発用）</strong>
+          <strong>召喚候補と提供割合</strong>
           <p data-preview-bands aria-live="polite"></p>
           <p data-preview-cost></p>
           <details><summary>候補一覧</summary><div data-preview-candidates></div></details>
@@ -54,7 +54,7 @@ export function renderV39GachaTierPreview(){
       <button type="button" class="v39-gacha-primary" data-preview-draw disabled>1体召喚</button>
       <label>回数 <input type="number" data-preview-count value="2" min="2" step="1" disabled></label>
       <button type="button" data-preview-batch disabled>まとめて召喚</button>
-      <button type="submit">現行の券ガチャに戻る</button>
+      <button type="submit">拠点に戻る</button>
     </form>`;
 }
 
@@ -65,7 +65,7 @@ export function openV39GachaTierPreview(screen,trigger,{getLimit,draw,testMode=f
     dialog.className="v39-gacha-reward-choice v39-gacha-tier-preview";
     dialog.dataset.v39GachaTierPreview="";
     dialog.setAttribute("aria-labelledby","v39-gacha-tier-preview-title");
-    dialog.innerHTML=renderV39GachaTierPreview();
+    dialog.innerHTML=renderV39GachaTierPreview({testMode});
     const groupButtons=[...dialog.querySelectorAll("[data-preview-group]")];
     const tierButtons=[...dialog.querySelectorAll("[data-preview-tier]")];
     let selection=resolveV39GachaTierPreview();

@@ -36,6 +36,10 @@ function getClassFamily(name){
   return null;
 }
 const mythicMarkers=new Set(["マジックビースト","マジックインセクト","ホーリービースト","ホーリーインセクト","ミシカルビースト","ディヴァインビースト"]);
+export function resolveV39GachaCandidateGroups(speciesType,classNames){
+  return classNames.some(name=>mythicMarkers.has(name))?["mythic"]
+    :[...new Set([speciesGroups.get(text(speciesType)),...classNames.map(getClassFamily)].filter(Boolean))];
+}
 const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ"]);
 const standardSlimeRate=5; // Absolute percent per paid draw, not a weight within the normal band.
 function add(map,key,row){
@@ -69,8 +73,7 @@ export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows
       hold(name,"class-not-usable");continue;
     }
     const resultTier=Math.max(...members.map(row=>row.tier));
-    const groups=members.some(row=>mythicMarkers.has(row.name))?["mythic"]
-      :[...new Set([speciesGroups.get(text(race?.種類)),...members.map(row=>getClassFamily(row.name))].filter(Boolean))];
+    const groups=resolveV39GachaCandidateGroups(race?.種類,members.map(row=>row.name));
     if(!groups.length){hold(name,"family-unresolved");continue;}
     candidates.push({name,resultTier,group:groups[0],groups,race:composition.race,className:composition.className,members});
   }
@@ -107,14 +110,14 @@ function makeBand(candidates,{tier,totalLevel,prepare}){
   return {tier,totalLevel,candidates:eligible,held,status:eligible.length?"ready":"empty"};
 }
 
-export function projectV39GachaFusionBands(snapshot,group,tier,{prepare,boxes}={}){
+export function projectV39GachaFusionBands(snapshot,group,tier,{prepare,boxes,includeHit=true}={}){
   if(!Number.isInteger(tier))return null;
   const rule=RULES[tier];
   if(!rule||!getV39GachaEnabledBoxTiers(group,boxes).includes(tier))return null;
-  const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"||(row.groups??[row.group]).includes(group));
+  const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"?row.standard!==false:(row.groups??[row.group]).includes(group));
   const normal=makeBand(pool,{tier,totalLevel:rule.level,prepare});
   // Both bands use the same eligible family pool; the next Tier alone selects the bonus.
-  const hit=makeBand(pool,{tier:tier+1,totalLevel:rule.hitLevel,prepare});
+  const hit=makeBand(includeHit?pool:[],{tier:tier+1,totalLevel:rule.hitLevel,prepare});
   const fixedSlime=group==="standard"&&tier===1?normal.candidates.find(row=>row.name==="スライム"):null;
   const status=normal.status==="empty"?"normal-empty"
     :fixedSlime&&normal.candidates.length===1?"distribution-unavailable"
