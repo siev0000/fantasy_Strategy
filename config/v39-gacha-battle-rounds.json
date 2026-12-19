@@ -12,7 +12,7 @@
   "clearRewardChoices": [
     { "id": "acid", "species": "ブラックプディング", "level": 10 },
     { "id": "blood", "species": "ヴァンパイア", "level": 10 },
-    { "id": "mental", "species": "フェイ", "level": 10 },
+    { "id": "mental", "species": "フェイソウル", "level": 10 },
     { "id": "chaos", "species": "ショゴスタイプ", "level": 10, "count": 2, "mixedSpeciesRequired": 4 }
   ],
   "rounds": [

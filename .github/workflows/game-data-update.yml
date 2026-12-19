@@ -93,7 +93,7 @@ jobs:
                           errors = {s['sheet']: dict(Counter(e['type'] for e in s['errors'])) for s in data['sheets'] if s['errors']}
                           print('Conversion error types:', json.dumps(errors, ensure_ascii=False))
                   raise SystemExit(f'Converter failed: {args[0]} (exit {result.returncode}). Inspect the converter locally.')
-          if '出現敵' in sheets:
+          if {'出現敵', 'モンスター合成'}.intersection(sheets):
               run('-m', 'unittest', 'discover', '-s', 'scripts', '-p', 'test_monster_fusion_converter.py')
               print('Monster export regression tests passed.')
           if 'CS' in sheets:
@@ -114,7 +114,10 @@ jobs:
               if a['summary'] != b['summary'] or a['sheets'] != b['sheets'] or b['summary']['errors']:
                   raise SystemExit('Normal conversion preview/publish mismatch or error.')
               print('Normal conversion totals:', json.dumps(b['summary'], ensure_ascii=False))
-          expected = sorted(name for sheet in sheets for name in allowed[sheet])
+          outputs = {name for sheet in sheets for name in allowed[sheet]}
+          if normal and b['source_sheets'].get('モンスター合成') == '出現敵':
+              outputs.update(('出現敵.json', 'モンスター合成.json'))
+          expected = sorted(outputs)
           if sorted(p.name for p in publish.glob('*.json') if not p.name.endswith('.report.json')) != expected:
               raise SystemExit('Unexpected output file set.')
           digest = hashlib.sha256()

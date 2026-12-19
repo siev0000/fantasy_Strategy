@@ -60,8 +60,8 @@ export function allocateV39ResolvedRecipeFusion({composition,materialLevels,clas
   return {...allocated,race:composition.race,className:composition.className,inheritedClassNames:[...selectedNames]};
 }
 
-/** Test-mode resolver: never use encounter Lv bounds as acquisition bounds. */
-export function resolveV39RecipeFusionTrialPlan({composition,materialLevels,classRows,totalLevel,requiredBonusNames=[],classCap,canUseUndead=()=>false}={}){
+/** Encounter Lv ranges are independent of the level earned by fusion. */
+export function resolveV39RecipeFusionPlan({composition,materialLevels,classRows,totalLevel,requiredBonusNames=[],classCap,canUseUndead=()=>false}={}){
   const pool=resolveV39RecipeFusionInheritanceCandidates({composition,materialLevels,classRows});
   if(!pool.ok)return pool;
   const rows=new Map(classRows.map(row=>[row.名前,row]));
@@ -95,7 +95,7 @@ export function resolveV39RecipeFusionTrialPlan({composition,materialLevels,clas
   let checked=bounds(base);
   if(!checked.ok)return checked;
   if(Object.values(checked.boundsByClass).reduce((sum,row)=>sum+row.min,0)>totalLevel)return fail('insufficient-level-budget');
-  // Trial only: stable material/class order wins a conflict; never remove base classes.
+  // Stable material/class order wins a conflict; never remove base classes.
   for(const candidate of pool.candidates){
     const name=candidate.name;
     if(['ゾンビ','スケルトン','ゴースト'].includes(name)&&!canUseUndead(name))continue;
@@ -107,3 +107,5 @@ export function resolveV39RecipeFusionTrialPlan({composition,materialLevels,clas
   }
   return {ok:true,composition,selectedNames,boundsByClass:checked.boundsByClass};
 }
+
+export {resolveV39RecipeFusionPlan as resolveV39RecipeFusionTrialPlan};

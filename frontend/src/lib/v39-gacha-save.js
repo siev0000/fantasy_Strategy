@@ -1,3 +1,4 @@
+import {resolveSoulClass} from "./game-data-registry.js";
 import {getV39UnitMonsterSkills} from './v39-monster-skills.js';
 import {normalizeV39AccessoryReward} from "./v39-equipment-rules.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
@@ -167,7 +168,7 @@ export function parseV39GachaSave(text,{throwOnError=false}={}){
     catch{throw new Error("セーブJSONを読み取れませんでした。");}
     const progress=normalizeV39GachaSave(data);
     if(!progress)throw new Error("無効または非対応の召喚バトルのセーブです。");
-    const migrated=migrateV39LegacyGiantFormSave(normalizeV39LegacyCombatSave(progress,"召喚バトル"),applyV39DerivedCharacterData);
+    const migrated=migrateV39LegacyGiantFormSave(normalizeV39LegacyCombatSave(progress,"召喚バトル"),applyV39DerivedCharacterData,resolveSoulClass);
     return refreshSavedAbilities(migrated);
   }catch(error){
     if(throwOnError)throw error;

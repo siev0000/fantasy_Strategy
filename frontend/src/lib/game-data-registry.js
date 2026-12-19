@@ -1,3 +1,5 @@
+import {expandV39FusionRoutes} from "./v39-fusion-material-types.js";
+import {createSoulResolver} from "./v39-soul-classes.js";
 import {normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import {parseV39EnemyClassColumn,parseV39EnemyClassComposition} from './v39-enemy-class-composition.js';
 import expeditionDefaults from "../../../config/v39-expedition-defaults.json";
@@ -95,7 +97,7 @@ const REQUIRED_FIELDS = Object.freeze({
 export const GAME_DATA_TABLE_METADATA = Object.freeze({
   画像反転:{purpose:"画像単位・枠単位の左右反転表示",status:"connected"},
   召喚モンスターリスト:{purpose:"系統召喚の候補・総合Lv・クラス配分・装備。対応施設で召喚可能上限と生成Lvを補正",status:"connected"},
-  モンスター合成:{purpose:"左側の確定レシピ。専用モーダルで素材確認・一括消費・生成・半減/20%共有/端数EXP成長。未登録ボーナスクラスは付与せず実行",status:"connected"},
+  モンスター合成:{purpose:"出現敵の素材指定を経路ごとに展開したレシピ",status:"connected"},
   イベント会話:{purpose:"イベントシートの有効行。一般村の旧保存互換と守護者の試練を接続。村計画・支援/定期契約のひな型は同じシートから生成",status:"connected"},
   道具:{purpose:"携帯消耗品、素材、製造施設、回復・浄化・霧",status:"connected"},
   特産品:{ purpose:"マップ特産品・特殊資源の配置地形、採取周期、研究速度補正", status:"connected" },
@@ -173,6 +175,31 @@ sourcePathMap.set("地形グループ", "../../../config/v39-terrain-groups.json
 
 // 未定義の試作職だけ補充する。原本に同名が追加されたら自動的に正式行を使う。
 const prototypeClasses = tableMap.get("クラス") || [];
+export const resolveSoulClass = createSoulResolver(prototypeClasses);
+export const resolveSoulTokens = value => value.replace(/(^|[,、，\s])([^,、，\s_]+)(?=_|[,、，\s]|$)/gu,
+  (_,separator,name)=>separator+resolveSoulClass(name));
+for (const [table,fields] of [
+  ["出現敵",["種族","サブクラス"]], ["召喚モンスターリスト",["クラス構成"]]
+]) {
+  const rows = tableMap.get(table);
+  if (!Array.isArray(rows)) continue;
+  tableMap.set(table,rows.map(row=>{
+    let result=row;
+    for (const field of fields) {
+      if (typeof row[field]!=="string") continue;
+      const value=resolveSoulTokens(row[field]);
+      if (value!==row[field]) result={...result,[field]:value};
+    }
+    return result;
+  }));
+}
+// The converter normally supplies one row per route. Normalize grouped rows
+// here too so the picker, boss lookup and execution always see the same slots.
+const fusionRows=tableMap.get("モンスター合成");
+if(Array.isArray(fusionRows)){
+  tableMap.set("モンスター合成",fusionRows.flatMap(row=>
+    expandV39FusionRoutes(row.素材).map(route=>({...row,素材:route}))));
+}
 tableMap.set("クラス", [...prototypeClasses, ...expeditionDefaults.supportClasses
   .filter(row => !prototypeClasses.some(source => source.名前 === row.名前))
   .map(row => ({...prototypeClasses.find(source => source.名前 === row.基本クラス), ...row}))]);

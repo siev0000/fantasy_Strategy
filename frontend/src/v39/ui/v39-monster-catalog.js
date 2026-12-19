@@ -1,3 +1,4 @@
+import {soulClassName} from "../../lib/v39-soul-classes.js";
 import {lookupKey, text} from "../../lib/artwork-path.js";
 import {compareV39MonsterOrder, displayNumber} from "./v39-monster-order.js";
 import {escapeHtml} from "../../lib/escape-html.js";
@@ -23,7 +24,7 @@ function classify(kind, names) {
   if (!names.length) return "―";
   const families = resolveV39GachaCandidateGroups(kind, names);
   if (families.includes("mythic")) {
-    const holy = names.some(n=>["ホーリービースト","ホーリーインセクト","ディヴァインビースト"].includes(n));
+    const holy = names.some(n=>["ホーリーソウル","ディヴァインソウル"].includes(soulClassName(n)));
     const insect = kind==="蟲" || names.some(n=>n.endsWith("インセクト"));
     return (holy?"聖":"魔") + (insect?"蟲":"獣");
   }

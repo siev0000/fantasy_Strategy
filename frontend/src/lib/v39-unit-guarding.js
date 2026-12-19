@@ -1,6 +1,7 @@
+import {isV39SquadAction} from './v39-squad-passive-context.js';
 import {getV39UnitFootprintDistance,v39FootprintAreaScale} from './v39-unit-footprint.js';
 const alive=unit=>unit&&Number(unit.hp??unit.currentHp)>0&&unit.state!=='死亡';
-export const isV39ExplicitSelfTarget=row=>['自身','自分'].includes(String(row?.対象??'').trim())&&!row?.検証分身;
+export const isV39ExplicitSelfTarget=row=>(isV39SquadAction(row)||['自身','自分'].includes(String(row?.対象??'').trim()))&&!row?.検証分身;
 export const isV39CorpseTargetSkill=row=>String(row?.対象??'').trim()==='死体';
 export const isV39SelfTargetSkill=row=>!row?.検証分身&&(!String(row?.対象||'').trim()||isV39ExplicitSelfTarget(row));
 export function createV39GuardLink(guardian,row,turn,duration){

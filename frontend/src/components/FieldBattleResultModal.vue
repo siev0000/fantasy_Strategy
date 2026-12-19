@@ -1,4 +1,16 @@
 <script setup>
+import {computed} from "vue";
+import {resolveV39IconSpriteStyle} from "../lib/v39-icon-assignment.js";
+
+const enemyFrameStyle = computed(() => {
+  const art = props.state?.enemyArtwork;
+  const frame = art?.sheetFrame;
+  if (!frame) return null;
+  return {
+    ...resolveV39IconSpriteStyle({...frame, src:art.src}, frame.row * frame.columns + frame.column + 1),
+    transform: art.flipX ? "scaleX(-1)" : undefined
+  };
+});
 const props = defineProps({
   show: { type: Boolean, default: false },
   state: { type: Object, default: null }
@@ -16,7 +28,9 @@ function resolveBattle(result) {
     <div class="field-battle-result-modal">
       <h3>{{ props.state?.surveyContext ? "敵を発見" : "戦闘結果" }}</h3>
       <div v-if="props.state?.enemyImageSrc" class="field-battle-result-enemy-visual">
-        <img :src="props.state.enemyImageSrc" :alt="props.state?.enemyLabel || '敵'" />
+        <span v-if="enemyFrameStyle" class="field-battle-enemy-frame" :style="enemyFrameStyle"
+          role="img" :aria-label="props.state?.enemyLabel || '敵'" />
+        <img v-else :src="props.state.enemyImageSrc" :alt="props.state?.enemyLabel || '敵'" />
       </div>
       <div class="small">{{ props.state?.message || "戦闘結果を選択してください。" }}</div>
       <div class="small">戦闘参加: {{ props.state?.attackerLabel || "-" }}</div>
@@ -76,6 +90,12 @@ function resolveBattle(result) {
   display: grid;
   place-items: center;
   overflow: hidden;
+}
+
+.field-battle-enemy-frame {
+  width: 100px;
+  height: 100px;
+  background-repeat: no-repeat;
 }
 
 .field-battle-result-enemy-visual img {

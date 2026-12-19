@@ -99,7 +99,16 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     tier = parsed.get("Tier")
     if type(tier) is not int or not 1 <= tier <= 4:
         raise ValueError(f"P Tier must be an integer 1..4: {tier!r}")
-    if parsed.get("対象") not in (None, "", "自身"):
+    squad = parsed.get("効果") == "部隊支援"
+    squad_weapon = squad and parsed.get("攻撃手段") == "武器"
+    target_rate = Decimal(1)
+    if squad:
+        rates = {"自身": Decimal(1), "他部隊員": Decimal("0.5"), "部隊全員": Decimal("0.4")}
+        if parsed.get("対象") not in rates:
+            raise ValueError("部隊支援の対象は自身・他部隊員・部隊全員")
+        target_rate = rates[parsed["対象"]]
+        meta = meta | {"効果", "判定", "追加威力"}
+    elif parsed.get("対象") not in (None, "", "自身"):
         raise ValueError("P配分: 自身以外の対象は個別設計")
     parts = {}
     canonical = set()
@@ -118,7 +127,11 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         if raw in meta:
             continue
         field = ALIASES.get(raw, raw)
-        if field == fixed_power_field:
+        if squad_weapon and field in GRANT_FIELDS:
+            grant_scope = "body"
+        elif squad_weapon and field == "威力":
+            pass
+        elif field == fixed_power_field:
             pass  # Valid numeric attack-power allocation; retain the original attribute key.
         elif field in GRANT_FIELDS:
             method = parsed.get("攻撃手段")
@@ -150,7 +163,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if penalties and drawback != 1:
         raise ValueError("負の配分とデメリット倍率の併用は個別確認（二重計上防止）")
     bonus = 1 + BONUS_PER_EXTRA * max(0, count - 1)
-    if count > 1 and any(Decimal(value) * bonus > Decimal(positive_budget) * Decimal("0.75") for value in positive.values()):
+    if count > 1 and any(Decimal(value) * bonus * target_rate > Decimal(positive_budget) * Decimal("0.75") for value in positive.values()):
         raise ValueError("A/P複数配分: 特化型の75%を超える配分")
     out = dict(parsed)
     unrounded = {}
@@ -166,9 +179,10 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         base = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
         single = Decimal(base[tier - 1]) * multiplier * duration * drawback
         value = single * Decimal(allocation) / 100 * (bonus if allocation > 0 else 1)
+        value *= target_rate
         unrounded[raw] = str(value)
         # Preserve exact unmodified single-stat specialization (e.g. Tier1 150 -> 15).
-        unmodified = multiplier == duration == drawback == 1
+        unmodified = multiplier == duration == drawback == target_rate == 1
         rounded = int(value) if allocation > 0 and count == 1 and unmodified and value == value.to_integral_value() else round_passive(value, calculation_field)
         if count > 1 and allocation > 0:
             specialized = single * Decimal(positive_budget) / 100
@@ -199,6 +213,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,
         "positive_budget": positive_budget, "penalty_allocation": penalties, "penalty_total": penalty_total,
         "grant_scope": grant_scope,
+        **({"target_multiplier": str(target_rate)} if squad else {}),
         "condition_multiplier": str(condition), "multi_effect_multiplier": str(bonus),
         "unrounded": unrounded, "values": {raw: out[raw] for raw in parts},
     }

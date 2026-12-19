@@ -69,8 +69,8 @@ try {
     Write-Host "入力 $($inputFile.FullName)"
     Write-Host "更新日時 $($inputFile.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))"
     Write-Host "対象 $($sheetNames -join '、')"
-    if ($normalSheets -contains '出現敵') {
-        Write-Host '出現敵のIDは自動生成します。出現地形が空欄の行は画像・構成参照用です。'
+    if ($normalSheets -contains '出現敵' -or $normalSheets -contains 'モンスター合成') {
+        Write-Host '出現敵のIDは自動生成します。素材列がある場合は地形なしの行も含め、モンスター合成JSONを同時更新します。'
     }
     $previewReport = Join-Path ([IO.Path]::GetTempPath()) ("fantasy-strategy-data-check-" + [Guid]::NewGuid() + ".json")
     if ($hasCS) {

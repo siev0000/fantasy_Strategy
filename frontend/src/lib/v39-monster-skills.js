@@ -6,8 +6,10 @@ export function getV39MonsterSkills(resultName){
   if(!resultName)return [];
   if(!skillsByResult){
     skillsByResult=new Map();
-    for(const row of getGameDataRows('モンスター合成')){
-      const result=row.合成結果?.trim();
+    const enemies=getGameDataRows('出現敵');
+    const fromEnemies=enemies.some(row=>Object.hasOwn(row,'素材')||Object.hasOwn(row,'獲得スキル'));
+    for(const row of fromEnemies?enemies:getGameDataRows('モンスター合成')){
+      const result=(fromEnemies?row.種族名:row.合成結果)?.trim();
       if(!result||!row.獲得スキル)continue;
       const skills=skillsByResult.get(result)??new Set();
       for(const name of String(row.獲得スキル).split(/[,、\n]/).map(value=>value.trim())){

@@ -20,6 +20,8 @@ import {pruneV39DefenseStructures} from '../../lib/v39-wall-edges.js';
 import {advanceV39Fog} from '../../lib/v39-fog-rules.js';
 import {canUnitEnterV39Tile,resolveV39UnitMovementValue} from '../../lib/v39-terrain-traversal.js';
 import {formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
+import {getV39SquadTargets,isV39SquadAction,scaleV39SquadSupport} from '../../lib/v39-squad-passive-context.js';
+import {resolveSkillBasePower} from '../../lib/skill-power.js';
 import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {cancelV39SustainedEffect} from '../../lib/v39-sustained-effects.js';
 import {resolveV39SquadMovementGroup,applyV39SquadMovement,unitCurrentAp} from '../../lib/v39-squad-movement-rules.js';
@@ -69,6 +71,7 @@ function makePlayer(id,units,selectedId,start){
 export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:V39_GACHA_FIELD_TILES,h:1,worldWrapEnabled:false,defenseStructures:[],
+    getGachaSquadState:()=>state,
     attackRangeMultiplier:V39_CAVE_BALANCE.attackRangeMultiplier,attackFromAnchor:true,
     resolveUnitSiz(unit,snapshot=state){
       // Common combat callers can supply an attacker whose bonuses were already applied.
@@ -91,6 +94,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     enemies:[],neutralVillages:[],settlements:[],gameSettings:{...gameSettings},worldEnvironment:{activeDisasters:[]},
     players:[makePlayer(playerKeys[0],roster,selectedId,unit=>1+gachaFootprintLeftOffset(startWidth(unit))),
       makePlayer(playerKeys[1],opponents,opponents[0].id,unit=>V39_GACHA_FIELD_TILES-1-startWidth(unit)+gachaFootprintLeftOffset(startWidth(unit)))]};
+  // Old saves also use team support. Movement squads stay independent of reserves.
+  state={...state,gachaTeamSupport:true};
   const runtime={mapData:map};
   const initialIds=new Set(roster.map(unit=>unit.id));
   const originalOpponents=new Map(opponents.map(unit=>[unit.id,unit]));
@@ -239,6 +244,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const fusionTargets=(side,row)=>combat.fusionTargets(state,map,active(side),row);
   function canAim(side,row,snapshot=state){
     const owner=faction(side,snapshot),unit=active(side,snapshot);
+    if(isV39SquadAction(row)&&!getV39SquadTargets(unit,row,snapshot).length)return false;
     if(isV39MountedSummonSkill(row)){
       return inspectV39Summon({...snapshot,activePlayerId:playerKeys[side]},playerKeys[side],unit.id,row.名前,map).available;
     }
@@ -543,7 +549,18 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         const guard=Math.max(0,resolveSkillGuard(row,attacker)-(enemy.guard??0));
         const modifiers=effects.some(effect=>effect.skillName===row.名前||effect.name===row.名前)
           ?{}:resolveSkillTimedModifiers(row,attacker);
-        const buff=opponentBuffStats.reduce((sum,key)=>sum+Math.max(0,modifiers[key]??0),0);
+        let buff=opponentBuffStats.reduce((sum,key)=>sum+Math.max(0,modifiers[key]??0),0);
+        if(isV39SquadAction(row)){
+          const activeById=owner.combatRuntime.activeEffectsByUnitId||{};
+          const targets=getV39SquadTargets(enemy,row,position).filter(member=>
+            !(activeById[member.id]||[]).some(effect=>effect.skillName===row.名前&&effect.expiresAtTurn>turn()));
+          if(!targets.length)continue;
+          if(row.攻撃手段==="武器"){
+            const grant=scaleV39SquadSupport(row,attacker);
+            buff=resolveSkillBasePower(grant)+(Number(grant.威力)||0);
+          }
+          buff*=targets.length;
+        }
         choices.push({row,tile:enemy.x,cost,support,value:heal*(missing>enemy.hp?1.1:.65)+guard*.3+Math.min(buff*.2,(enemy.maxHp??enemy.hp)*.2)});
         continue;
       }

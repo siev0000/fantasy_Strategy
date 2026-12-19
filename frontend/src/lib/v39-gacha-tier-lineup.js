@@ -1,3 +1,4 @@
+import {soulClassName} from "./v39-soul-classes.js";
 import {resolveV39EnemyResultComposition} from "./v39-enemy-class-composition.js";
 
 const RULES=Object.freeze({
@@ -34,9 +35,9 @@ function getClassFamily(name){
   if(name.endsWith("エレメンタル"))return "spirits";
   return null;
 }
-const mythicMarkers=new Set(["マジックビースト","マジックインセクト","ホーリービースト","ホーリーインセクト","ミシカルビースト","ディヴァインビースト"]);
+const mythicMarkers=new Set(["マジックソウル","ホーリーソウル","ミシカルソウル","ディヴァインソウル"]);
 export function resolveV39GachaCandidateGroups(speciesType,classNames){
-  const mythic=classNames.some(name=>mythicMarkers.has(name));
+  const mythic=classNames.some(name=>mythicMarkers.has(soulClassName(name)));
   return [...new Set([mythic&&"mythic",speciesGroups.get(text(speciesType)),...classNames.map(getClassFamily)].filter(Boolean))];
 }
 const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ","ドレイク","ワイバーン"]);

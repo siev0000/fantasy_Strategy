@@ -4,6 +4,7 @@ import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
 import {selectV39BaseGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {isBodyEnhancement} from '../../lib/v39-body-enhancements.js';
+import {getV39SquadTargets,isV39SquadAction,scaleV39SquadSupport} from '../../lib/v39-squad-passive-context.js';
 import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget,isV39SelfTargetSkill,resolveV39GuardAssignments} from '../../lib/v39-unit-guarding.js';
 import {playV39TriggerEffect} from './v39-trigger-presentation.js';
 import {applyV39SkillTriggerCombat,advanceV39SkillTriggerTurn,formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
@@ -2100,13 +2101,14 @@ function performAttack(target, session = attackSession, options = {}) {
     const cell=ctx.data.terrainDamage?.fireForestByTile?.[key];
     return cell&&cell.hp<cell.maxHp;
   });
-  const supportTargets = supportSkill&&!forestRestoration
+  const squadAction=isV39SquadAction(session.skillRow);
+  const supportTargets = squadAction?getV39SquadTargets(attacker,session.skillRow,state):supportSkill&&!forestRestoration
     ? corpseTargetSkill&&resolveSkillHealing(session.skillRow,adjustedAttacker)>0?[attacker]
       :player.factionState.units.filter(unit => (!isV39ExplicitSelfTarget(session.skillRow)||unit.id===attacker.id)
         && isV39UnitInWorld(unit,state.activeWorldId) && number(unit?.hp, unit?.currentHp) > 0 && areaScale.footprintScale(unit)!==undefined)
     : [];
   if (supportSkill && !supportTargets.length && !forestRestorationTarget && !["壁", "結界"].includes(defenseKind)) {
-    showToast(forestRestoration?"対象位置に回復可能な森がありません":"対象位置に生存中の味方がいません");
+    showToast(squadAction?"支援対象の部隊員がいません":forestRestoration?"対象位置に回復可能な森がありません":"対象位置に生存中の味方がいません");
     return false;
   }
   const transformation = resolveV39TransformationSpec(session.skillRow);
@@ -2259,6 +2261,9 @@ function performAttack(target, session = attackSession, options = {}) {
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
     const baseMaxHp=number(previousTransformation?.baseMaxHp,targetUnit?.maxHp);
     const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:Number(adjustedAttacker?.status?.HP)||0,additionalPowerValue:resolveScaleStatValue(session.skillRow.追加威力,{...adjustedAttacker?.skillLevels,...adjustedAttacker?.status})}:{}) };
+    if(squadAction&&session.skillRow.攻撃手段==="武器"){
+      nextEffect.skillRow=scaleV39SquadSupport(session.skillRow,adjustedAttacker);
+    }
     if(transformation?.bodyType)nextEffect.bodyType=transformation.bodyType;
     activeEffectsByUnitId[unitId] = transformation?replaceV39TransformationEffect(active,nextEffect):[...active.filter(effect=>text(effect?.skillName)!==nextEffect.skillName),nextEffect];
   }

@@ -1,3 +1,4 @@
+import {resolveSoulClass} from "../../lib/game-data-registry.js";
 import {normalizeV39LegacyCombatSave} from '../../lib/v39-legacy-combat-save.js';
 import {migrateV39LegacyGiantFormSave} from '../../lib/v39-legacy-giant-form-save.js';
 import {isV39AutoFoodResupplyEnabled} from '../../lib/v39-carried-food.js';
@@ -267,7 +268,7 @@ export function importV39SaveJson(jsonText) {
   validateSaveData(save);
   const migration = migrateSaveData(save);
   save = validateSaveData(migration.save);
-  save = {...save,gameState:migrateV39LegacyGiantFormSave(normalizeV39LegacyCombatSave(save.gameState))};
+  save = {...save,gameState:migrateV39LegacyGiantFormSave(normalizeV39LegacyCombatSave(save.gameState),undefined,resolveSoulClass)};
   const recovery=window.recoverV39MissingCaves?.(hydrateRuntimeDefinitions(save.gameState),save.field?.mapData);
   if(recovery){
     save.gameState=recovery.state;

@@ -13,6 +13,8 @@ import ClassSelectModal from "./ClassSelectModal.vue";
 import OwnFactionNavigatorModal from "./OwnFactionNavigatorModal.vue";
 import EquipmentInventoryModal from "./EquipmentInventoryModal.vue";
 import VillageBuildModal from "./VillageBuildModal.vue";
+import {resolveEnemyArtwork} from "../lib/map-entity-artwork.js";
+import {ensureArtworkSheetFrame} from "../lib/artwork-sheet-frame.js";
 import FieldBattleResultModal from "./FieldBattleResultModal.vue";
 import FieldFooterTabsOverlay from "./FieldFooterTabsOverlay.vue";
 import SkillAcquiredTable from "./SkillAcquiredTable.vue";
@@ -2917,7 +2919,7 @@ const enemySpawnRows = computed(() => {
       terrainKey,
       raceName,
       className: className && className !== "0" ? className : "",
-      imageName: nonEmptyText(raw?.画像 || raw?.image || raw?.Image),
+      sourceDefinitionId: nonEmptyText(raw?.ID),
       nestName: nonEmptyText(raw?.巣 || raw?.nest || raw?.Nest),
       displayName: nonEmptyText(raw?.種族名) || raceName,
       lvMin,
@@ -2940,24 +2942,6 @@ const enemySpawnRulesByTerrain = computed(() => {
   for (const row of enemySpawnRows.value) {
     if (!map.has(row.terrainKey)) map.set(row.terrainKey, []);
     map.get(row.terrainKey).push(row);
-  }
-  return map;
-});
-
-const enemyImageNameByLabel = computed(() => {
-  const map = new Map();
-  for (const row of enemySpawnRows.value) {
-    const imageName = nonEmptyText(row?.imageName);
-    if (!imageName) continue;
-    const labels = [
-      nonEmptyText(row?.displayName),
-      nonEmptyText(row?.raceName)
-    ].filter(Boolean);
-    for (const label of labels) {
-      if (!map.has(label)) {
-        map.set(label, imageName);
-      }
-    }
   }
   return map;
 });
@@ -4339,13 +4323,7 @@ function resolveEnemyIllustrationNameForMap(enemy, enemyList = []) {
     ...((Array.isArray(enemyList) ? enemyList : [])
       .flatMap(entry => [nonEmptyText(entry?.name), nonEmptyText(entry?.race), nonEmptyText(entry?.className)]))
   ].filter(Boolean);
-  const mappedImageNames = labels
-    .map(label => nonEmptyText(enemyImageNameByLabel.value.get(label)))
-    .filter(Boolean);
   const candidates = [
-    nonEmptyText(leadEnemy?.imageName),
-    nonEmptyText(leadEnemy?.image),
-    ...mappedImageNames,
     ...labels,
     "default"
   ].filter((name, index, list) => name && list.indexOf(name) === index);
@@ -5739,7 +5717,8 @@ function buildSurveyEncounterEntry(leader, task, tileEnemies) {
       topLevel: Math.max(1, Math.floor(toSafeNumber(topEnemy?.level, 1))),
       topRaceName: nonEmptyText(topEnemy?.race) || nonEmptyText(topEnemy?.name),
       topRaceCategory: resolveExpRaceCategoryFromName(nonEmptyText(topEnemy?.race) || nonEmptyText(topEnemy?.name)),
-      imageName: nonEmptyText(topEnemy?.imageName),
+      imageName: nonEmptyText(topEnemy?.name),
+      sourceDefinitionId: topEnemy?.sourceDefinitionId,
       names: list.map(enemy => nonEmptyText(enemy?.name) || nonEmptyText(enemy?.race) || "敵")
     },
     playerGroup: {
@@ -8752,7 +8731,7 @@ function buildEnemySpawnDataForMap(data) {
         tileEnemies.push({
           id: `enemy-${x}-${y}-${index}`,
           name: picked.displayName || picked.raceName,
-          imageName: nonEmptyText(picked?.imageName),
+          sourceDefinitionId: picked.sourceDefinitionId,
           nestName: nonEmptyText(picked?.nestName),
           race: nonEmptyText(raceRow?.名前) || picked.raceName,
           className: classRow ? nonEmptyText(classRow?.名前) : "",
@@ -12866,10 +12845,10 @@ function ensureUnitIllustrationTexture(imageName, options = {}) {
 function ensureEnemyIllustrationTexture(imageName, options = {}) {
   const name = nonEmptyText(imageName);
   if (!name || !scene?.textures) return "";
-  const src = resolveEnemyIllustrationSrc(name);
+  const src = options.artwork?.src || resolveEnemyIllustrationSrc(name);
   if (!src) return "";
   const variant = options?.removeWhiteBg ? "chroma" : "default";
-  const textureKey = enemyIllustrationTextureKey(name, variant);
+  const textureKey = options.artwork?.textureKey || enemyIllustrationTextureKey(name, variant);
   if (!textureKey) return "";
   if (scene.textures.exists(textureKey)) return textureKey;
   const pendingKey = `${variant}:${normalizeEnemyImageLookupKey(name)}`;
@@ -13087,7 +13066,7 @@ function buildEnemyEncounterGroups(data = currentData.value) {
         return lv > bestLv ? enemy : best;
       }, first);
       const topRaceName = nonEmptyText(topEnemy?.race) || nonEmptyText(topEnemy?.name) || nonEmptyText(first?.race) || "";
-      const imageName = nonEmptyText(first?.imageName) || resolveEnemyIconName(first);
+      const imageName = nonEmptyText(first?.name) || resolveEnemyIconName(first);
       groups.push({
         id: `enemy-${x}-${y}`,
         x,
@@ -13099,6 +13078,7 @@ function buildEnemyEncounterGroups(data = currentData.value) {
         count: enemies.length,
         strong: enemies.some(enemy => !!enemy?.strong),
         imageName,
+        sourceDefinitionId: first?.sourceDefinitionId,
         names: enemies.map(enemy => nonEmptyText(enemy?.name) || nonEmptyText(enemy?.race) || "敵")
           .filter(Boolean),
         topLevel: enemies.reduce((maxLv, enemy) => Math.max(maxLv, Math.max(1, Math.floor(toSafeNumber(enemy?.level, 1)))), 1),
@@ -13611,6 +13591,7 @@ function runEnemyEncounterCheck(options = {}) {
           terrain: enemy.terrain,
           strong: enemy.strong,
           imageName: nonEmptyText(enemy?.imageName),
+          sourceDefinitionId: enemy?.sourceDefinitionId,
           names: enemy.names,
           factionLabel: nonEmptyText(enemy?.factionLabel)
         },
@@ -15972,7 +15953,13 @@ function renderMapWithPhaser() {
             let drawnEnemyMarkerHeight = MAP_ENEMY_MARKER_CONFIG.iconSize;
             let enemyMarkerTextureKey = "";
             let useIllustTexture = false;
-            if (useEnemyIllustrationOnMap) {
+            const artwork = resolveEnemyArtwork(leadEnemy);
+            const sheetKey = artwork?.sheetFrame ? ensureEnemyIllustrationTexture(artwork.textureKey, {artwork}) : "";
+            const frame = sheetKey && ensureArtworkSheetFrame(scene, artwork);
+            if (frame) {
+              enemyMarkerTextureKey = sheetKey;
+              useIllustTexture = useEnemyIllustrationOnMap;
+            } else if (useEnemyIllustrationOnMap) {
               const imageName = resolveEnemyIllustrationNameForMap(leadEnemy, tileEnemyList);
               enemyMarkerTextureKey = ensureEnemyIllustrationTexture(imageName, { removeWhiteBg: true });
               useIllustTexture = !!enemyMarkerTextureKey;
@@ -15982,7 +15969,7 @@ function renderMapWithPhaser() {
               enemyMarkerTextureKey = ensureRaceMarkerTexture(enemyMarkerIconName, { removeWhiteBg: true });
             }
             if (enemyMarkerTextureKey && scene.textures.exists(enemyMarkerTextureKey)) {
-              const enemyIconSprite = scene.add.image(enemyMx, enemyMy, enemyMarkerTextureKey);
+              const enemyIconSprite = scene.add.image(enemyMx, enemyMy, enemyMarkerTextureKey, frame || undefined);
               const markerHeight = useIllustTexture
                 ? MAP_ENEMY_ILLUST_MARKER_SIZE_PX
                 : MAP_ENEMY_MARKER_CONFIG.iconSize;
@@ -15991,7 +15978,12 @@ function renderMapWithPhaser() {
                 : markerHeight;
               drawnEnemyMarkerWidth = markerWidth;
               drawnEnemyMarkerHeight = markerHeight;
-              enemyIconSprite.setDisplaySize(markerWidth, markerHeight);
+              if (frame) {
+                const scale = Math.min(markerWidth / enemyIconSprite.width, markerHeight / enemyIconSprite.height);
+                enemyIconSprite.setScale(scale).setFlipX(artwork.flipX === true);
+              } else {
+                enemyIconSprite.setDisplaySize(markerWidth, markerHeight);
+              }
               enemyIconSprite.setOrigin(0.5);
               enemyIconSprite.setAlpha(enemyMarkerAlpha);
               pushLabelWithDepth(enemyIconSprite, fieldVisualDepth.monster);
@@ -19658,15 +19650,10 @@ function resolveFieldBattleEnemyImageSrc(payload = {}) {
   const entryEnemyNames = Array.isArray(payload?.entry?.enemyGroup?.names)
     ? payload.entry.enemyGroup.names.map(name => nonEmptyText(name)).filter(Boolean)
     : [];
-  const mappedLabelImageName = enemyLabel ? nonEmptyText(enemyImageNameByLabel.value.get(enemyLabel)) : "";
-  const mappedEntryImageNames = entryEnemyNames
-    .map(name => nonEmptyText(enemyImageNameByLabel.value.get(name)))
-    .filter(Boolean);
   const imageCandidates = [
+    ...entryEnemyNames,
     nonEmptyText(payload?.enemyImageName),
-    nonEmptyText(payload?.entry?.enemyGroup?.imageName),
-    mappedLabelImageName,
-    ...mappedEntryImageNames
+    enemyLabel
   ].filter((name, index, list) => name && list.indexOf(name) === index);
 
   for (const imageName of imageCandidates) {
@@ -19743,7 +19730,13 @@ function openFieldBattleResultSelection(payload = {}) {
   const enemyRaceCategory = nonEmptyText(payload?.enemyRaceCategory)
     || nonEmptyText(payload?.entry?.enemyGroup?.topRaceCategory)
     || resolveExpRaceCategoryFromName(enemyRaceName);
-  const enemyImageSrc = resolveFieldBattleEnemyImageSrc(payload);
+  const enemyArtwork = payload.sourceDefinitionId || payload.enemyImageName ? resolveEnemyArtwork({
+    sourceDefinitionId: payload.sourceDefinitionId,
+    name: payload.enemyImageName || enemyLabel,
+    race: enemyRaceName,
+    level: payload.enemyLevel
+  }) : null;
+  const enemyImageSrc = enemyArtwork?.src || resolveFieldBattleEnemyImageSrc(payload);
   const message = nonEmptyText(payload?.message)
     || `${enemyLabel}と戦闘`;
   const summary = nonEmptyText(payload?.summary)
@@ -19767,6 +19760,7 @@ function openFieldBattleResultSelection(payload = {}) {
     enemyRaceName,
     enemyRaceCategory,
     enemyImageSrc,
+    enemyArtwork,
     surveyContext,
     allowRetreat: payload?.allowRetreat === true || surveyContext,
     surveyDangerBonusPercent,
@@ -20030,7 +20024,8 @@ function resolveAttackTargetAtTile(x, y, options = {}) {
     x,
     y,
     factionIds: hasFaction ? Array.from(bucket?.factionIds || []) : [],
-    enemyImageName: hasSpawn ? (nonEmptyText(tileEnemies?.[0]?.imageName) || resolveEnemyIconName(tileEnemies?.[0])) : "",
+    enemyImageName: hasSpawn ? nonEmptyText(tileEnemies?.[0]?.name) : "",
+    sourceDefinitionId: tileEnemies?.[0]?.sourceDefinitionId,
     enemyLevel: hasSpawn
       ? Math.max(1, Math.floor(toSafeNumber(topSpawnEnemy?.level, 1)))
       : Math.max(1, Math.floor(toSafeNumber(topFactionEnemy?.level, 1))),
@@ -21611,7 +21606,8 @@ function startFieldBattleFromEncounter(payload = {}) {
     x,
     y,
     enemyLabel,
-    enemyImageName: nonEmptyText(entry?.enemyGroup?.imageName),
+    enemyImageName: nonEmptyText(entry?.enemyGroup?.imageName || entry?.enemyGroup?.names?.[0]),
+    sourceDefinitionId: entry?.enemyGroup?.sourceDefinitionId,
     enemyLevel: Math.max(1, Math.floor(toSafeNumber(entry?.enemyGroup?.topLevel, 1))),
     enemyCount: Math.max(1, Math.floor(toSafeNumber(entry?.enemyGroup?.count, 1))),
     enemyRaceName: nonEmptyText(entry?.enemyGroup?.topRaceName) || nonEmptyText(entry?.enemyGroup?.names?.[0]),
@@ -21824,6 +21820,7 @@ function handleTileAttackSelectionClick(picked) {
     y: picked.y,
     enemyLabel: target.label,
     enemyImageName: nonEmptyText(target?.enemyImageName),
+    sourceDefinitionId: target?.sourceDefinitionId,
     enemyLevel: Math.max(1, Math.floor(toSafeNumber(target?.enemyLevel, 1))),
     enemyCount: Math.max(1, Math.floor(toSafeNumber(target?.enemyCount, 1))),
     enemyRaceName: nonEmptyText(target?.enemyRaceName),

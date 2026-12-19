@@ -52,7 +52,7 @@ export function getV39GachaDedicatedRecipes(sheetRows){
     const recipe={id:`gacha:${id}`,合成結果:result.name,requirements:materials,bonuses:[],acquiredSkills:[]};
     if(result.type==='fusionRecipe'){
       const source=sheetRows.find(row=>row.合成結果===result.name);
-      return source?[{...source,...recipe,ボーナスクラス:source.ボーナスクラス,獲得スキル:source.獲得スキル}]:[];
+      return source?[{...source,...recipe,獲得スキル:source.獲得スキル}]:[];
     }
     if(result.type!=='summonCatalog')return [];
     const catalog=summonRows.get(result.name);

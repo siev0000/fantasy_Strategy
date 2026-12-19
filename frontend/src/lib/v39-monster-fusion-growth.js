@@ -11,7 +11,7 @@ import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-ru
 import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
 import {parseV39ClassCondition} from './v39-class-rules.js';
 import {isV39OrdinaryAnimal,resolveV39AnimalFusionClassCap} from './v39-animal-army-profile.js';
-import {allocateV39ResolvedRecipeFusion,resolveV39RecipeFusionTrialPlan} from './v39-recipe-fusion-composition.mjs';
+import {allocateV39ResolvedRecipeFusion,resolveV39RecipeFusionPlan} from './v39-recipe-fusion-composition.mjs';
 
 const text=value=>String(value??'').trim();
 const fail=reason=>({ok:false,reason});
@@ -404,9 +404,9 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
     const classRows=getGameDataRows('クラス');
     const totalLevel=Math.floor(targetValue);
     let plan=recipeAllocation;
-    if(recipeAllocation.trial===true){
+    if(recipeAllocation.auto===true||recipeAllocation.trial===true){
       const composition=recipeAllocation.composition;
-      plan=resolveV39RecipeFusionTrialPlan({
+      plan=resolveV39RecipeFusionPlan({
         composition,materialLevels,classRows,totalLevel,requiredBonusNames:acquired,
         classCap:(name,row)=>['動物','蟲','動物/蟲'].includes(row.種類)
           ?resolveV39AnimalFusionClassCap(name):V39_CLASS_PROGRESSION_BALANCE.classLevelLimit,

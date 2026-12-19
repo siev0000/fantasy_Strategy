@@ -9,10 +9,9 @@ export function getV39BossFusionCandidates(race, className, recipes, classNames,
   for (const row of recipes) {
     if (!['確定', '候補'].includes(row?.状態) || !String(row.合成結果 || '').trim()) continue;
     // A listed fusion is not automatically eligible for natural boss evolution.
-    if(excludedNames.has(String(row.合成結果).trim())||Object.hasOwn(defaults.sheetMaterialRules,row.合成結果)
-      ||String(row.ボーナスクラス||'').split(/[,、\n]/).some(name=>name.trim()==='神獣'))continue;
+    if(excludedNames.has(String(row.合成結果).trim())||Object.hasOwn(defaults.sheetMaterialRules,row.合成結果))continue;
     const materials = parseV39FusionMaterials(row.素材);
-    if (materials.length !== 2 || materials.some(material=>material?.count!==1||material.category||material.minLevel)) continue;
+    if (materials.length !== 2 || materials.some(material=>material?.count!==1||material.category||material.minLevel||material.condition||material.minClassLevel||material.minTier)) continue;
     const names = materials.map(material=>material.name);
     if (names[0] === names[1]) continue;
     const expanded=names.map(name=>groups[name] || [name]);

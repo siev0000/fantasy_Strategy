@@ -1,3 +1,4 @@
+import {resolveSoulTokens} from "./game-data-registry.js";
 import config from "../../../config/v39-gacha-exploration.json";
 import {settleV39BattleSplits} from "./v39-slime-split.js";
 import {getV39FusionRecipes,matchesV39EncounterFusionMaterials,matchesV39FusionRecipeEnemyMaterial} from "./v39-monster-fusion.js";
@@ -121,7 +122,7 @@ export function drawV39GachaTicketUnit(progress,units,random=Math.random,{forced
 }
 
 function guardianUnit(definition,level) {
-  const [main,...sub]=definition.classes;
+  const [main,...sub]=definition.classes.map(resolveSoulTokens);
   const composition=parseV39EnemyClassComposition({種族:main,サブクラス:sub.join(",")});
   const growth=resolveV39EnemyClassGrowth(composition,level);
   if(!growth||!composition)return null;

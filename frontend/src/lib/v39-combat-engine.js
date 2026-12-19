@@ -7,6 +7,7 @@ import {applyV39RestraintPenalties} from './v39-restraint.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
 import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
+import {isV39SquadAction,scaleV39SquadSupport} from "./v39-squad-passive-context.js";
 import {hasV39CityAuraSources} from './v39-city-aura.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import { computeSkillScaledTriplet, resolveSkillAllPowerMultiplier, resolveSkillBasePower, resolveSkillBaseState, resolveStatusValue, resolveScaleStatValue, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
@@ -202,6 +203,7 @@ export function resolveV39CounterPassives(unit, skillRow, isCounter = false) {
 }
 
 export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
+  if(isV39SquadAction(skillRow))return {attacker,skillRow,appliedPassiveSkillNames:[],passiveDiagnostics:[]};
   // Only transient callers that already resolved both actor and action set this flag.
   if(skillRow.__resolvedTriggerContext)return {attacker,skillRow,appliedPassiveSkillNames:[],passiveDiagnostics:[]};
   if(canUseUnarmed(skillRow)&&!equippedWeaponForMethod(attacker,skillRow.攻撃手段)&&getV39PassiveRows(attacker).some(p=>p.名前==="無刀")){
@@ -223,6 +225,26 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
   // A timed weapon count enhancement affects the already resolved skill count:
   // even a fixed 4-hit technique becomes 8 under a 2x effect.
   const actualWeapon=skillWeaponRow(action,attacker)?.装備元;
+  if(actualWeapon&&!action.__squadWeaponApplied&&!action.身体武器&&!action.無刀元
+    &&!isV39SquadAction(action)&&!["自身","自分","味方"].includes(text(action.対象))){
+    const grants=new Map();
+    for(const row of attacker.squadWeaponSupport||[])grants.set(row.名前,row);
+    for(const effect of attacker.timedWeaponEnhancements||[]){
+      const row=effect.skillRow;
+      if(isV39SquadAction(row)&&row.攻撃手段==="武器")grants.set(row.名前,row);
+    }
+    if(grants.size){
+      action={...action,__squadWeaponApplied:true};
+      for(const row of grants.values()){
+        for(const key of DAMAGE_SUM_KEYS){
+          if(!number(row[key]))continue;
+          action[key]=number(action[key])+number(row[key]);
+          if(toSafeNumber(action.全威力,null)!==null)action.全威力=number(action.全威力)+number(row[key]);
+        }
+        action.__timedWeaponFlatPower=number(action.__timedWeaponFlatPower)+number(row.威力);
+      }
+    }
+  }
   if(!action.__timedWeaponCountApplied&&actualWeapon&&["武器1","武器2"].includes(actualWeapon.slot)
     &&!action.身体武器&&!action.無刀元&&!["自身","自分","味方"].includes(text(action.対象))){
     for(const effect of attacker?.timedWeaponEnhancements||[]){
@@ -420,6 +442,7 @@ export function resolveSkillGuard(skillRow, attacker, options = {}) {
 }
 
 export function resolveSkillTimedModifiers(skillRow,unit) {
+  if(isV39SquadAction(skillRow))skillRow=scaleV39SquadSupport(skillRow,unit);
   skillRow=normalizeV39ReductionFields(skillRow);
   const fields=[...TIMED_EFFECT_FIELDS,'回避','装甲'];
   if(skillRow?.条件==='搭乗')fields.push('攻撃回数');
@@ -430,6 +453,7 @@ export function resolveSkillTimedModifiers(skillRow,unit) {
 }
 
 export function isV39TimedWeaponEnhancement(skillRow) {
+  if(isV39SquadAction(skillRow))return skillRow.攻撃手段==="武器";
   return text(skillRow?.攻撃手段)==='武器' && (number(skillRow?.物理)>0
     || ["add","fixed","multiply"].includes(resolveV39AttackCountSpec(skillRow).kind))
     && /\d+t/i.test(text(skillRow?.効果時間)) && ['自身','自分','味方'].includes(text(skillRow?.対象));
@@ -475,6 +499,7 @@ export function applyV39ActiveCombatEffects(unit, effects) {
 }
 
 export function isV39SupportSkill(skillRow, attacker) {
+  if(isV39SquadAction(skillRow))return true;
   return isBodyEnhancement(skillRow) || isV39WeaponGeneration(skillRow) || isV39TimedWeaponEnhancement(skillRow) || !!resolveV39TransformationSpec(skillRow) || (hasV39SkillEffect(skillRow,"魂回収") && resolveAttackPower(skillRow,attacker)<=0) || hasV39SkillEffect(skillRow,"アンデッド化") || hasV39SkillEffect(skillRow,"遮断") || hasV39SkillEffect(skillRow,"守護") || !!resolveV39DefenseKind(skillRow) || !!resolveV39RevivalSpec(skillRow)
     || resolveSkillHealing(skillRow, attacker) > 0
     || (resolveAttackPower(skillRow, attacker) <= 0
@@ -623,6 +648,7 @@ function strongestDamageType(skillRow) {
 }
 
 export function resolveAttackPower(skillRow, attacker, options = {}) {
+  if(isV39SquadAction(skillRow))return 0;
   if (isV39WeaponGeneration(skillRow)||isBodyEnhancement(skillRow)||isV39TimedWeaponEnhancement(skillRow)) return 0;
   const adjusted = options.resolvedContext?{attacker,skillRow}:applyV39PassiveCombatSkills(attacker, skillRow, options);
   const onlyDamageType = options.onlyDamageType;

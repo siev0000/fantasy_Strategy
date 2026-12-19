@@ -1,12 +1,12 @@
 import { escapeHtml as esc } from "../../lib/escape-html.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
-import {getV39FusionRecipes,getV39FusionSkills,inspectV39MonsterFusion,inspectV39FusionMaterial,executeV39MonsterFusion,isV39FusionTerritoryScope,resolveV39FusionMaterialRadius,getV39FusionMaterials} from '../../lib/v39-monster-fusion.js';
+import {assignV39RecipeMaterials,checkV39DistinctFusionMaterials,isV39CorpseRecipe,getV39FusionRecipes,getV39FusionSkills,inspectV39MonsterFusion,inspectV39FusionMaterial,executeV39MonsterFusion,isV39FusionTerritoryScope,resolveV39FusionMaterialRadius,getV39FusionMaterials} from '../../lib/v39-monster-fusion.js';
 import {getV39AvailableGachaFusionRecipes,getV39AvailableGachaMutationTargets,getV39FusionMainClassFailure,getV39GachaFusionRecipeList,matchV39SharedFusionClasses,matchesV39FusionRecipeSlot,V39_GACHA_EXP_FUSION_ID,V39_GACHA_MUTATION_FUSION_ID} from '../../lib/v39-monster-fusion.js';
 import {describeV39FusionMaterial} from '../../lib/v39-fusion-material-types.js';
 import {getV39EvolutionFusionOutcomes,hasV39DiscoveredFusion,v39FusionResultKey,V39_EVOLUTION_FUSION_ID,withV39FusionPickerData} from '../../lib/v39-monster-fusion.js';
 import {collectV39FusionClassLevels} from '../../lib/v39-monster-fusion-growth.js';
 import {getV39NewSkillNames} from '../../lib/v39-unit-experience.js';
-import {findV39FusionMaterialAssignment,getV39FusionLevelFailure} from '../../lib/v39-fusion-level-requirements.js';
+import {getV39FusionLevelFailure} from '../../lib/v39-fusion-level-requirements.js';
 import {resolveUnitArtwork} from '../../lib/map-entity-artwork.js';
 import {resolveMonsterSheetArtwork} from '../../lib/monster-sheet-artwork.js';
 import {renderV39AuraPortrait} from './v39-attribute-aura-view.js';
@@ -90,9 +90,13 @@ function renderFusionVortex(materials){
   </div>`;
 }
 function candidateReasons(state,check,unit){
-  const reasons=inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode);
+  const corpse=isV39CorpseRecipe(check.recipe);
+  const reasons=inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode,{corpse});
+  const selection=[...(check.materials??[])];
+  selection[session.activeSlot]=unit;
+  if(!checkV39DistinctFusionMaterials(check.recipe,selection))reasons.push('別の種類を選んでください');
   if(session.activeSlot===Math.max(0,check.levelRequirement?.mainSlot??0)){
-    if(state.gachaExploration&&unit.state==='死亡')reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
+    if(!corpse&&state.gachaExploration&&unit.state==='死亡')reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
     const failure=getV39FusionMainClassFailure(check.mainClassRequirement,unit);
     if(failure)reasons.push(failure);
   }
@@ -179,7 +183,7 @@ function recipeReadiness(state,recipe,units){
   }
   const candidates=slots.map((name,index)=>units.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,index,name)
     &&(index!==mainSlot||!getV39FusionMainClassFailure(mainClassRequirement,unit))));
-  const match=findV39FusionMaterialAssignment(candidates,levelRequirement);
+  const match=assignV39RecipeMaterials(recipe,candidates,levelRequirement);
   if(!match){
     if(!candidates[mainSlot].length&&mainClassHint)return mainClassHint;
     const levelHint=getV39FusionLevelFailure(levelRequirement);
@@ -192,9 +196,11 @@ function recipeReadiness(state,recipe,units){
 
 function renderRecipePicker(host,state,recipes,check){
   const testMaterials=session.source?.testMaterials;
-  const materials=getV39FusionMaterials(check.faction).filter(unit=>
-    !inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode).length);
+  const pool=getV39FusionMaterials(check.faction);
+  const regular=pool.filter(unit=>!inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode).length);
   const rows=recipes.map(recipe=>{
+    const materials=isV39CorpseRecipe(recipe)?pool.filter(unit=>
+      !inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode,{corpse:true}).length):regular;
     const requirements=recipe.sharedClasses?.length
       ? 'メイン '+recipe.requirements[0].name+' · 2体で '+recipe.sharedClasses.join('、')
       : recipe.requirements.filter(Boolean).map((requirement,index)=>{

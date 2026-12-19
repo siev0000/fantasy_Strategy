@@ -198,9 +198,9 @@ def logical_table_rows(reader, table_name):
         terrain_cols = [col for col, cell in header.items() if header_text(cell.value) == "出現地形"]
         if len(terrain_cols) != 1:
             raise ValueError("出現敵の「出現地形」列が見つからないか重複しています")
-        included = {"No", "種族名", "種族", "サブクラス", "画像ファイル", "画像番号", "画像形式", "画像サイズ連動", "反転表示"}
+        included = {"No", "種族名", "種族", "サブクラス", "素材", "獲得スキル", "画像ファイル", "画像番号", "画像形式", "画像サイズ連動", "反転表示"}
         projected = {col: cell for col, cell in header.items()
-                     if header_text(cell.value) not in {"ID", "Lv", "Lv_Min", "Lv_Max"}}
+                     if header_text(cell.value) not in {"ID", "Lv", "Lv_Min", "Lv_Max", "画像"}}
         catalog_cols = {col for col, cell in projected.items() if header_text(cell.value) in included}
         yield header_row_no, projected
         file_cols = [col for col, cell in header.items() if header_text(cell.value) == "画像ファイル"]
@@ -309,6 +309,7 @@ class SheetResult:
     skipped_repeated_header_rows: int = 0
     skipped_missing_key_rows: int = 0
     skipped_partial_rows: int = 0
+    source_columns: dict[str, int] = field(default_factory=dict)
     source_rows: dict[int, int] = field(default_factory=dict)
 
 
@@ -689,6 +690,54 @@ NAMED_TABLES = {
 MISSING_ENEMY_LEVEL = "通常出現の種族・サブクラスには各クラスのLvを指定してください"
 
 
+def source_cell(result, header, row):
+    index = result.source_columns.get(header, -1) + 1
+    label = ""
+    while index:
+        index, digit = divmod(index - 1, 26)
+        label = chr(65 + digit) + label
+    return f"{label}{row}" if label else header
+
+
+def enemy_omission(result, record, row, header, reason):
+    result.warnings.append({"type": "partial_field_omitted", "row": row, "name": record.get("種族名"),
+                            "header": header, "cell": source_cell(result, header, row), "reasons": [reason]})
+
+
+def clean_enemy_classes(result, record, row, *, complete=None):
+    seen = set()
+    for header in ("種族", "サブクラス"):
+        if header not in record:
+            continue
+        kept = []
+        tokens = re.split(r"[,、，]", str(record[header]))
+        for raw in tokens:
+            token = raw.strip()
+            name = re.sub(r"\s*_\d+(?:\s*[~〜～]\s*\d+)?$", "", token).strip()
+            reason = None
+            if name and name in seen:
+                reason = "重複"
+            elif header == "サブクラス":
+                if complete is not None:
+                    if name not in complete:
+                        reason = "未登録・未完成"
+                else:
+                    match = re.fullmatch(r"([^_]+?)\s*_(\d+)(?:\s*[~〜～]\s*(\d+))?", token)
+                    if not name or name.startswith("#") or (not match and ("_" in token or record.get("出現地形"))):
+                        reason = "クラス表記不正"
+                    elif match and not int(match[2]) <= int(match[3] or match[2]) < 2**53:
+                        reason = "Lv範囲不正"
+            if reason:
+                enemy_omission(result, record, row, header, f"{token or '空欄'} を除外（{reason}）")
+            else:
+                seen.add(name)
+                kept.append(token)
+        if not kept:
+            record.pop(header)
+        elif len(kept) != len(tokens):
+            record[header] = ",".join(kept)
+
+
 def enemy_class_composition_error(record):
     columns = [str(record.get(field, "") or "").strip() for field in ("種族", "サブクラス")]
     if not columns[0]:
@@ -772,6 +821,8 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
         headers = {col: "Lv" if header == "最低ユニットLv" else header for col, header in headers.items()}
     partial = partial and sheet_name in PARTIAL_TABLES
     enemy_partial = partial and sheet_name == "出現敵"
+    result.source_columns = {h: col for col, h in headers.items()}
+    skipped_spawn = False
     if sheet_name == "出現敵":
         existing_ids = previous_enemy_ids(reference_dir)
         reserved_ids = set(existing_ids.values())
@@ -971,6 +1022,16 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 result.errors.append({"type": "invalid_name_gender", "row": row_no, "value": record.get("性別傾向")})
             if not isinstance(record.get("語"), str) or not re.fullmatch(r"[ァ-ヴー・]+", record["語"]):
                 result.errors.append({"type": "invalid_name_katakana", "row": row_no, "value": record.get("語")})
+        if enemy_partial:
+            for issue in result.errors[row_error_start:]:
+                header = issue.get("header")
+                if issue["type"] in ("xlsx_formula_error", "formula_without_cached_value") and header in (
+                        "サブクラス", "画像番号", "画像ファイル", "画像形式", "反転表示", "素材"):
+                    result.errors.remove(issue)
+                    record.pop(header, None)
+                    enemy_omission(result, record, row_no, header, "数式エラーのため除外")
+            clean_enemy_classes(result, record, row_no)
+        art_start = len(result.errors)
         if sheet_name == "出現敵" and "反転表示" in record:
             if type(record["反転表示"]) is not bool:
                 result.errors.append({"type": "invalid_artwork_flip", "row": row_no,
@@ -980,7 +1041,8 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
             if image_format and image_format not in ("3×3", "4×3"):
                 result.errors.append({"type": "invalid_monster_grid", "row": row_no,
                                       "message": "画像形式は3×3、4×3、または空欄で指定してください"})
-                continue
+                if not enemy_partial:
+                    continue
             if image_format:
                 record["画像形式"] = image_format
             file_name = str(record.get("画像ファイル") or "")
@@ -992,7 +1054,22 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 if not isinstance(record.get("画像ファイル"), str) or type(slot) is not int or not 1 <= slot <= max_slot:
                     result.errors.append({"type": "invalid_monster_artwork", "row": row_no,
                                           "message": f"画像ファイルと1〜{max_slot}の画像番号を指定してください"})
-                    continue
+                    if not enemy_partial:
+                        continue
+            if enemy_partial and len(result.errors) > art_start:
+                for issue in result.errors[art_start:]:
+                    header = {"invalid_artwork_flip": "反転表示", "invalid_monster_grid": "画像形式",
+                              "invalid_monster_artwork": "画像番号" if file_name else "画像ファイル"}[issue["type"]]
+                    enemy_omission(result, record, row_no, header, "画像指定を除外 " + issue["message"])
+                del result.errors[art_start:]
+                for header in ("画像ファイル", "画像番号", "画像形式", "反転表示", "画像サイズ連動"):
+                    record.pop(header, None)
+                has_artwork = False
+            if enemy_partial and not record.get("種族") and (not catalog_only or not has_artwork or record.get("サブクラス") or record.get("素材")):
+                skipped_spawn |= not catalog_only
+                result.source_rows[id(record)] = row_no
+                partial_skip(result, record, ["主種族未入力"])
+                continue
         if catalog_only and not has_artwork:
             if not isinstance(record.get("種族"), str) or not record["種族"].strip():
                 result.errors.append({"type": "invalid_monster_composition", "row": row_no,
@@ -1015,9 +1092,11 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                     continue
         if sheet_name == "出現敵" and not catalog_only:
             composition_error = enemy_class_composition_error(record)
-            if composition_error == MISSING_ENEMY_LEVEL and enemy_partial:
+            if composition_error and enemy_partial:
+                skipped_spawn = True
                 result.source_rows[id(record)] = row_no
                 partial_skip(result, record, [composition_error])
+                result.warnings[-1]["columns"] = [h for h in headers.values() if h in ("種族", "サブクラス")]
                 continue
             if composition_error:
                 result.errors.append({"type": "invalid_enemy_class_composition", "row": row_no,
@@ -1051,9 +1130,11 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 result.errors.append({"type": "invalid_enchantment_stage", "row": row_no, "message": str(error)})
         else:
             result.records.append(record)
-            if partial:
+            if partial or sheet_name == "出現敵":
                 result.source_rows[id(record)] = row_no
 
+    if skipped_spawn and not any(row.get("出現地形") for row in result.records):
+        result.errors.append({"type": "partial_no_spawn_records", "message": "通常出現の全行保留。上書きを中止"})
     key_fields = UNIQUE_KEYS.get(sheet_name)
     if sheet_name == "クラス" and key_fields:
         # Class duplicates are intentional during editing: keep the first row.
@@ -1148,6 +1229,11 @@ def partial_skip(result, record, reasons):
                             "name": record.get("名称", record.get("合成結果", record.get("名前", record.get("ID") or record.get("種族名")))), "reasons": reasons})
 
 
+    if result.sheet == "出現敵":
+        issue = result.warnings[-1]
+        issue.update(name=record.get("種族名"), header="種族", cell=source_cell(result, "種族", issue["row"]))
+
+
 def load_reference_json(path):
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
@@ -1211,7 +1297,173 @@ def summon_partial_reasons(record, classes):
     return reasons
 
 
-def fusion_partial_reasons(record, classes, defaults):
+def expand_fusion_routes(value):
+    """Expand alternative sets, leaving (A/B)_1 and (A&B)_1 as one slot."""
+    def split(text, separators):
+        start = depth = 0
+        parts = []
+        for i, char in enumerate(text):
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            elif not depth and char in separators:
+                parts.append(text[start:i].strip())
+                start = i + 1
+            if depth < 0 or depth > 12:
+                raise ValueError("素材の括弧が不正です")
+        if depth:
+            raise ValueError("素材の括弧が不正です")
+        parts.append(text[start:].strip())
+        if not all(parts):
+            raise ValueError("素材条件が空です")
+        return parts
+
+    def expand(text):
+        choices = split(text, "/")
+        if len(choices) > 1:
+            routes = []
+            for choice in choices:
+                routes.extend(expand(choice))
+                if len(routes) > 128:
+                    raise ValueError("合成経路が128件を超えています")
+            return routes
+        slots = split(text, ",、，\n")
+        if len(slots) > 1:
+            routes = [""]
+            for slot in slots:
+                variants = expand(slot)
+                if len(routes) * len(variants) > 128:
+                    raise ValueError("合成経路が128件を超えています")
+                routes = [prefix + ("," if prefix else "") + item for prefix in routes for item in variants]
+            return routes
+        if text.startswith("(") and text.endswith(")"):
+            return expand(text[1:-1].strip())
+        return [text]
+
+    source = re.sub(r"<br\s*/?>\s*$", "", str(value).strip(), flags=re.I)
+    return list(dict.fromkeys(expand(source)))
+
+
+def encounter_recipes(enemies, class_rows, defaults, partial):
+    result = SheetResult("モンスター合成", SHEET_TO_JSON["モンスター合成"])
+    tiers = {row["名前"]: row.get("Tier") or row.get("Tire") for row in class_rows}
+    seen = set()
+    for enemy in enemies.records:
+        if is_blank(enemy.get("素材")):
+            continue
+        result.input_rows += 1
+        name = enemy["種族名"]
+        line = enemies.source_rows.get(id(enemy))
+        try:
+            routes = expand_fusion_routes(enemy["素材"])
+            held = enemy_referenced_classes(enemy)
+            missing = sorted(key for key in held if not isinstance(tiers.get(key), (int, float)) or tiers[key] < 1)
+            if missing or not held:
+                raise ValueError("構成クラスのTier未登録: " + "、".join(missing))
+            tier = max(tiers[key] for key in held)
+        except ValueError as error:
+            if not partial:
+                result.errors.append({"type": "invalid_encounter_recipe", "row": line, "message": str(error)})
+            else:
+                partial_skip(result, enemy, [str(error)])
+                result.warnings[-1].update(row=line, name=name)
+            continue
+        for route in routes:
+            key = (name, route)
+            if key in seen:
+                continue
+            seen.add(key)
+            recipe = {"合成結果": name, "素材": route, "Tier": tier,
+                      "状態": "確定" if name in defaults["confirmedResults"] else "候補"}
+            minimum = defaults["minimumByResult"].get(name)
+            if minimum:
+                recipe["Lv"] = minimum
+            if enemy.get("獲得スキル"):
+                recipe["獲得スキル"] = enemy["獲得スキル"]
+            result.records.append(recipe)
+            result.source_rows[id(recipe)] = line
+    if not result.records:
+        result.errors.append({"type": "no_encounter_recipes", "message": "出現敵の素材が全件空欄または保留です"})
+    return result
+
+
+def fusion_material_errors(token, classes, groups, results, aptitudes, professions):
+    # Keep the original expression in JSON. Match v39-fusion-material-types.js.
+    match = re.fullmatch(r"([^\[\]]+?)_([1-9]\d*)((?:\[[^\[\]]+\])*)", token)
+    if not match:
+        return 0, ["未対応の素材書式: " + token]
+    expression, count, suffix = match[1].strip(), int(match[2]), match[3]
+    conditions = set()
+    for clause in re.findall(r"\[([^\]]+)\]", suffix):
+        limit = re.fullmatch(r"(総合Lv|クラスLv|Tier)\s*>=\s*([1-9]\d*)", clause)
+        key = limit[1] if limit else clause
+        if (not limit and clause != "異種") or key in conditions:
+            return count, ["不正な素材条件: " + clause]
+        conditions.add(key)
+    def terms(value, depth=0):
+        value = value.strip()
+        if depth > 12 or not value:
+            raise ValueError
+        if not value.startswith("("):
+            if re.search(r"[()/&]", value):
+                raise ValueError
+            yield value
+            return
+        if not value.endswith(")"):
+            raise ValueError
+        body = value[1:-1]
+        start = balance = 0
+        operator = None
+        for index, char in enumerate(body):
+            if char == "(":
+                balance += 1
+            elif char == ")":
+                balance -= 1
+            elif not balance and char in "/&":
+                if operator and operator != char:
+                    raise ValueError
+                operator = char
+                yield from terms(body[start:index], depth + 1)
+                start = index + 1
+            if balance < 0:
+                raise ValueError
+        if balance or not operator or (depth == 0 and "異種" in conditions and operator != "/"):
+            raise ValueError
+        yield from terms(body[start:], depth + 1)
+
+    try:
+        if "異種" in conditions and (count < 2 or not expression.startswith("(")):
+            raise ValueError
+        atoms = list(terms(expression))
+    except ValueError:
+        return count, ["不正な複合素材: " + expression]
+    reasons = []
+    for term in atoms:
+        prefix, sep, name = term.strip().replace("：", ":").rpartition(":")
+        name = name.strip()
+        if not name or (sep and not prefix):
+            reasons.append("素材名未指定")
+        elif prefix == "分類":
+            if name not in ("動物", "蟲", "魔獣", "魔蟲", "傀儡", "生物"):
+                reasons.append("未対応素材分類: " + name)
+        elif prefix == "素養":
+            if name not in aptitudes:
+                reasons.append("未登録素養: " + name)
+        elif prefix == "職業系統":
+            if name not in professions:
+                reasons.append("未登録職業系統: " + name)
+        elif prefix == "結果名":
+            if name not in results:
+                reasons.append("未登録結果名: " + name)
+        elif prefix:
+            reasons.append("未対応の素材指定: " + prefix)
+        elif name != "死体" and name not in results and not any(c in classes for c in groups.get(name, [name])):
+            reasons.append("未定義・未完成素材クラス: " + name)
+    return count, reasons
+
+
+def fusion_partial_reasons(record, classes, defaults, results=(), aptitudes=(), professions=()):
     reasons = []
     status = record.get("状態")
     name = record.get("合成結果")
@@ -1220,30 +1472,42 @@ def fusion_partial_reasons(record, classes, defaults):
     tier = record.get("Tier")
     if type(tier) not in (int, float) or not math.isfinite(tier) or tier < 1 or int(tier) != tier:
         reasons.append("Tier不正")
-    # The special recipes have their own authoritative material definition.
     if name not in {r.get("合成結果") for r in defaults.get("specialRecipes", [])}:
         material = re.sub(r"<br\s*/?>(?:\s*)$", "", str(record.get("素材", "")), flags=re.I)
         tokens = [t.strip() for t in re.split(r"[,、\n]", material) if t.strip()]
-        parsed = [re.fullmatch(r"(分類[:：])?([^\[\]]+?)_([1-9]\d*)(?:\[総合Lv\s*>=\s*([1-9]\d*)\])?", t) for t in tokens]
-        if not parsed or not all(parsed):
-            reasons.append("未対応の素材書式")
-        else:
-            slots = sum(int(m[3]) for m in parsed)
-            if not 2 <= slots <= 12:
-                reasons.append("素材数は2〜12体")
-            groups = defaults.get("materialGroups", {})
-            for m in parsed:
-                prefix, material_name = m[1], m[2].strip()
-                if prefix:
-                    if material_name not in ("動物", "蟲", "魔獣", "魔蟲"):
-                        reasons.append("未対応素材分類: " + material_name)
-                elif not any(c in classes for c in groups.get(material_name, [material_name])):
-                    reasons.append("未定義・未完成素材クラス: " + material_name)
+        slots = 0
+        for token in tokens:
+            count, issues = fusion_material_errors(token, classes, defaults.get("materialGroups", {}),
+                                                   results, aptitudes, professions)
+            slots += count
+            reasons.extend(issues)
+        if not 2 <= slots <= 12:
+            reasons.append("素材数は2〜12体")
     bonuses = [part.strip() for part in re.split(r"[,、\n]", str(record.get("ボーナスクラス", ""))) if part.strip()]
     missing = sorted(set(bonuses) - classes)
     if missing:
         reasons.append("未定義・未完成ボーナスクラス: " + "、".join(missing))
     return reasons
+
+
+def filter_fusion_recipes(result, class_rows, defaults, partial):
+    classes = {r["名前"] for r in class_rows if class_has_base_stats(r)}
+    results_by_name = {r.get("合成結果") for r in result.records if r.get("状態") in ("確定", "候補")}
+    aptitudes = {v for row in class_rows for v in row.get("素養", [])}
+    professions = {v.strip() for row in class_rows for v in str(row.get("種類", "")).split("/") if v.strip().endswith("系")}
+    kept = []
+    for record in result.records:
+        reasons = fusion_partial_reasons(record, classes, defaults, results_by_name, aptitudes, professions)
+        if not reasons:
+            kept.append(record)
+        elif partial:
+            partial_skip(result, record, reasons)
+        else:
+            result.errors.append({"type": "invalid_fusion_recipe", "row": result.source_rows.get(id(record)),
+                                  "name": record["合成結果"], "reasons": reasons})
+    result.records = kept
+    if not kept:
+        result.errors.append({"type": "partial_no_valid_records", "message": "全行保留。空のJSONへの上書きを中止"})
 
 
 def enemy_referenced_classes(record):
@@ -1257,6 +1521,7 @@ def filter_partial_enemies(result, class_names, complete_classes):
     # Existing incomplete class definitions remain governed by the existing runtime.
     kept = []
     for record in result.records:
+        clean_enemy_classes(result, record, result.source_rows[id(record)], complete=complete_classes)
         spawn = bool(record.get("出現地形"))
         # Artwork remains available even when a non-spawn composition is unfinished.
         missing = (enemy_referenced_classes(record) - (class_names if spawn else complete_classes)
@@ -1320,9 +1585,11 @@ def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion
             defaults = json.loads((fusion_config or Path(__file__).resolve().parents[1] / "config/v39-fusion-defaults.json").read_text(encoding="utf-8-sig"))
             if not isinstance(defaults, dict) or not isinstance(defaults.get("materialGroups"), dict) or not isinstance(defaults.get("specialRecipes"), list):
                 raise ValueError("合成設定ファイルが不正です")
+            filter_fusion_recipes(result, class_rows, defaults, True)
+            continue
         kept = []
         for record in result.records:
-            reasons = summon_partial_reasons(record, classes) if sheet == "召喚モンスターリスト" else fusion_partial_reasons(record, classes, defaults)
+            reasons = summon_partial_reasons(record, classes)
             if reasons:
                 partial_skip(result, record, reasons)
             else:
@@ -1687,6 +1954,14 @@ def main():
             if has_unified_race_table(reader) and any(name in selected for name in ("種族","勢力")):
                 selected = list(dict.fromkeys([*selected,"種族","勢力"]))
                 validate_unified_race_table(reader)
+            encounter_source = False
+            if "出現敵" in workbook_sheets and {"出現敵", "モンスター合成"}.intersection(selected):
+                header = next(iter(reader.sheet_rows("出現敵")), (0, {}))[1]
+                encounter_source = any(header_text(cell.value) == "素材" for cell in header.values())
+                if encounter_source:
+                    selected = [s for s in selected if s != "モンスター合成"]
+                    if "出現敵" not in selected:
+                        selected.append("出現敵")
             unknown = [s for s in selected if s not in SHEET_TO_JSON]
             if unknown:
                 raise ValueError(f"変換対象に定義されていないシート: {', '.join(unknown)}")
@@ -1704,6 +1979,21 @@ def main():
 
         if args.partial:
             apply_partial_publication(results, args.reference_dir, args.skill_catalog, args.fusion_config)
+        if encounter_source:
+            staged = {r.sheet: r for r in results}
+            classes = staged.get("クラス")
+            class_rows = classes.records if classes else load_reference_json(args.reference_dir / "クラス.json")
+            config_path = Path(__file__).resolve().parents[1] / "config/v39-fusion-defaults.json"
+            defaults = json.loads(config_path.read_text(encoding="utf-8-sig"))
+            recipes = encounter_recipes(staged["出現敵"], class_rows, defaults, args.partial)
+            if not recipes.errors:
+                filter_fusion_recipes(recipes, class_rows, defaults, args.partial)
+            for warning in recipes.warnings:
+                if warning.get("row"):
+                    warning["cell"] = source_cell(staged["出現敵"], "素材", warning["row"])
+            selected.append(recipes.sheet)
+            source_sheets[recipes.sheet] = "出現敵"
+            results.append(recipes)
 
         report = {
             "version": VERSION,
@@ -1741,6 +2031,19 @@ def main():
 
         args.report.parent.mkdir(parents=True, exist_ok=True)
         atomic_write_json(args.report, report)
+        if not os.environ.get("GITHUB_ACTIONS"):
+            for result in results:
+                skipped = [w for w in result.warnings if w["type"] in ("partial_record_skipped", "partial_field_omitted")]
+                for issue in result.errors + skipped:
+                    row = issue.get("row")
+                    location = issue.get("cell") or (f"{row}行目" if row else "")
+                    columns = "・".join(issue.get("columns", [])) or issue.get("header", "")
+                    reason = "、".join(map(str, issue.get("reasons", []))) or issue.get("message", issue["type"])
+                    label = {"partial_record_skipped": "保留", "partial_field_omitted": "部分除外"}.get(issue["type"], "エラー")
+                    source = source_sheets.get(result.sheet, result.sheet)
+                    if result.sheet == "モンスター合成" and source == "出現敵":
+                        columns = "素材"
+                    print(f"{label} {source} {location} {columns} {issue.get('name', '')} {reason}")
 
         if report["summary"]["errors"]:
             print(

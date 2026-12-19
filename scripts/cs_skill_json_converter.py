@@ -753,6 +753,22 @@ def row_to_skill(
 
     detail = _clean_text(row.get(8))
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    if parsed.get("効果") == "部隊支援":
+        if action not in ("A", "P") or parsed.get("対象") not in ("自身", "他部隊員", "部隊全員"):
+            raise ValueError("部隊支援はA/P、対象は自身・他部隊員・部隊全員")
+        if action == "A" and not re.fullmatch(r"[1-9]\d*[tT]", str(parsed.get("効果時間", ""))):
+            raise ValueError("部隊支援Aには効果時間:3tなどのターン数が必要")
+        if any(parsed.get(key) not in (None, "指揮") for key in ("判定", "追加威力")):
+            raise ValueError("部隊支援の判定・追加威力は指揮のみ対応")
+        if parsed.get("攻撃手段") not in (None, "武器") or "攻撃タイプ" in parsed:
+            raise ValueError("部隊支援は能力強化または武器強化のみ対応")
+        weapon_fields = set(ATTACK_POWER_FIELDS) | {"威力"}
+        if parsed.get("攻撃手段") == "武器":
+            if not weapon_fields.intersection(parsed) or set(parsed) - weapon_fields - {
+                    "効果", "対象", "攻撃手段", "Tier", "判定", "追加威力", "効果時間", "CT", "条件"}:
+                raise ValueError("部隊支援の武器強化には属性威力・威力を指定してください")
+        elif weapon_fields.intersection(parsed):
+            raise ValueError("部隊支援の属性威力・威力には攻撃手段:武器が必要")
     numeric_buff = "Tier" in parsed and (
         (passive_design_preview and action == "P") or
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
@@ -938,7 +954,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界"}
+        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援"}
                         if not is_charge_effect(effect) and not is_relative_summon_effect(effect)}
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining
@@ -962,7 +978,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         # An unchanged, previously published fixed A/P definition can retain its legacy
         # source notation until its individual migration is complete. Never apply this
         # exception to explicit attack allocations, changed inputs or held effects.
-        if ("Tier" in parsed and "攻撃タイプ" not in parsed and action in ("A", "P")
+        if ("Tier" in parsed and "攻撃タイプ" not in parsed and action in ("A", "P") and parsed.get("効果") != "部隊支援"
                 and not unsupported and not trigger and not duplicates and not unparsed
                 and legacy_details is not None and (name, action, detail) in legacy_details):
             record, info = row_to_skill(row_no, row, effects, design_effects, power_table)

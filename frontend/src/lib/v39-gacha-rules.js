@@ -6,7 +6,7 @@ import drawConfig from "../../../config/v39-gacha-draw.json";
 import {parseV39ClassCondition} from './v39-class-rules.js';
 import {evolveV39SpeciesLevels,V39_GACHA_FUSION_LEVEL_GAIN} from './v39-monster-fusion-growth.js';
 import {canV39GachaRaceUseJob} from './v39-gacha-job-rules.js';
-import {classData,getGameDataRows} from "./game-data-registry.js";
+import {classData,getGameDataRows,resolveSoulTokens} from "./game-data-registry.js";
 import {parseV39EnemyClassColumn,parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {getV39PlayableRaceDefinitions,normalizeV39RaceName} from "./v39-race-definitions.js";
 import {resolveV39SummonCatalogComposition} from "./v39-summon-rules.js";
@@ -55,7 +55,8 @@ function getCelestialDemonCandidates() {
     return composition&&composition.race!==secondaryRace&&composition.entries?.some(entry=>entry.name===secondaryRace)
       ?[enemyCatalogRow(row,composition)]:[];
   });
-  const rows=new Map([...secondaryRaceEnemies,...getGameDataRows("召喚モンスターリスト"),...additionalEntries].map(row=>[row.名称,row]));
+  const extras=additionalEntries.map(row=>({...row,クラス構成:resolveSoulTokens(row.クラス構成)}));
+  const rows=new Map([...secondaryRaceEnemies,...getGameDataRows("召喚モンスターリスト"),...extras].map(row=>[row.名称,row]));
   return [...rows.values()].flatMap(row=>{
     const name=row.名称;
     if(excludedNames.includes(name))return [];
@@ -330,7 +331,10 @@ function resolveStreakRewardDefinition(choice,useSummonCatalog=choice.sourceDefi
     const row=registered.find(row=>row.definitionId===sourceDefinitionId);
     if(row)return row;
   }
-  const named=findStreakDefinition(species,level,useSummonCatalog);
+  // Reward species is an encounter name, which can lag behind the class rename.
+  const named=findStreakDefinition(species,level,useSummonCatalog)
+    ?? (species==="フェイソウル" ? findStreakDefinition("フェイ",level,useSummonCatalog)
+      : species==="フェイ" ? findStreakDefinition("フェイソウル",level,useSummonCatalog) : undefined);
   if(!rarity)return named;
   if(named&&streakDefinitionRarity(named)===rarity)return named;
   const pool=streakRewardPool(rarity,useSummonCatalog);
