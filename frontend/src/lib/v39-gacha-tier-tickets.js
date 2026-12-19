@@ -1,6 +1,7 @@
 import config from "../../../config/v39-gacha-exploration.json";
 import {parseV39ClassCondition} from "./v39-class-rules.js";
 import {getGameDataRows} from "./game-data-registry.js";
+import {parseV39EnemyClassColumn} from "./v39-enemy-class-composition.js";
 import {buildV39GachaCandidateUnit} from "./v39-gacha-rules.js";
 import {getV39InitialJobClasses} from "./v39-unit-creation-rules.js";
 import {canV39GachaRaceUseJob} from "./v39-gacha-job-rules.js";
@@ -11,7 +12,7 @@ import {resolveV39UnitExpNeed,resolveV39UnitRaceCategory} from "./v39-unit-exper
 const costByTier=new Map([[1,1],[2,10],[3,30]]);
 const familyBoxOnly=new Set(["angels","demons"]);
 const className=row=>row?.名前?.trim();
-function deriveBaseCandidates(classRows,recipeNames,enemyNames){
+function deriveBaseCandidates(classRows,recipeNames){
   const races=new Map(getV39PlayableRaceDefinitions().map(row=>[row.className,row]));
   const jobs=getV39InitialJobClasses().filter(row=>Number(row.Tire)===1&&Number(row.HP)>0);
   const duplicateNames=new Map();
@@ -25,9 +26,7 @@ function deriveBaseCandidates(classRows,recipeNames,enemyNames){
       ||recipeNames.has(name)||parseV39ClassCondition(row.条件クラス)?.token
       ||/ゴーレム|^(ショゴスタイプ|ショゴス|ニョグタ|ウボ・サスラ|ドレイク|ワイバーン)$/.test(name))return [];
     const groups=resolveV39GachaCandidateGroups(row.種類,[name]);
-    if(!groups.length)return [];
-    // Animal base entries are opt-in through the encounter catalog, not the class catalog alone.
-    if(groups.includes("animals")&&!enemyNames.has(name.normalize("NFC")))return [];
+    if(!groups.length||groups.includes("animals"))return [];
     const race=races.get(name);
     const jobChoices=race?jobs.filter(job=>canV39GachaRaceUseJob(name,job.名前)):[];
     const displayName=resolveV39RaceDefinition(name)?.name??name;
@@ -70,13 +69,22 @@ export function getV39GachaTierTicketLineup({enemyRows=getGameDataRows("出現�
   const recipeNames=new Set(recipeRows.map(row=>row.合成結果?.trim()).filter(Boolean));
   const directSpeciesRows=classRows.filter(row=>row.種類==="粘体"&&Number(row.Tire)>=2&&
     row.名前!=="ジャイアントウーズ"&&row.名前!=="タイタンウーズ");
+  const animalClasses=new Set(classRows.filter(row=>row.種類==="動物").map(className));
+  const directEncounterNames=enemyRows.filter(row=>{
+    const name=String(row.種族名??"").trim();
+    const primary=parseV39EnemyClassColumn(row.種族)[0]?.name;
+    return animalClasses.has(primary)&&!/^(ドレイク|ワイバーン)$/.test(name);
+  }).map(row=>row.種族名);
   const snapshot=buildV39GachaFusionPreview({
-    recipeRows,enemyRows,classRows,directSpeciesRows
+    recipeRows,enemyRows,classRows,directSpeciesRows,directEncounterNames
   });
-  const enemyNames=new Set(enemyRows.map(row=>String(row.種族名??"").trim().normalize("NFC")).filter(Boolean));
-  const bases=deriveBaseCandidates(classRows,recipeNames,enemyNames);
+  const bases=deriveBaseCandidates(classRows,recipeNames);
   const candidates=[
-    ...snapshot.candidates.filter(row=>!["ジャイアントウーズ","タイタンウーズ"].includes(row.name)),
+    ...snapshot.candidates.filter(row=>!["ジャイアントウーズ","タイタンウーズ"].includes(row.name)).map(row=>{
+      // Ordinary single-class animals retain the original unit construction and progression.
+      if(!row.groups.includes("animals")||row.resultTier!==1||row.members.length!==1||row.name!==row.race)return row;
+      return {...row,sourceClass:row.race,base:{name:row.name,race:row.race,className:row.race,raceOnly:true}};
+    }),
     ...bases,
     ...spiritEvolutions(classRows,bases.filter(row=>row.groups.includes("spirits")).map(row=>({name:row.sourceClass})),recipeNames)
   ];

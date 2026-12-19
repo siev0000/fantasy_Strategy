@@ -64,14 +64,20 @@ try{
   assert.equal(demons.ticketCost,1);
   assert.equal(demons.normal.tier,1);
   assert.equal(demons.hit.tier,2);
-  const devilDraw=draw(demons,wallet,roster,{count:1,random:()=>0});
+  const rollFor=(pool,name)=>{
+    const index=pool.normal.candidates.findIndex(row=>row.name===name);
+    assert.ok(index>=0);
+    return (pool.normal.candidates.slice(0,index).reduce((sum,row)=>sum+row.probability,0)
+      +pool.normal.candidates[index].probability/2)/100;
+  };
+  const devilDraw=draw(demons,wallet,roster,{count:1,random:()=>rollFor(demons,devil.name)});
   assert.equal(devilDraw.tickets,99);
   assert.equal(devilDraw.drawn[0].name,"悪魔");
   assert.equal(devilDraw.drawn[0].gachaRarity,1);
   const angelBox=box(data,"angels",1);
   const angelBase=data.candidates.find(row=>row.sourceClass==="エンジェル");
   assert.equal(angelBase?.resultTier,1);
-  const angelDraw=draw(angelBox,wallet,roster,{count:1,random:()=>0});
+  const angelDraw=draw(angelBox,wallet,roster,{count:1,random:()=>rollFor(angelBox,angelBase.name)});
   assert.equal(angelDraw.drawn[0].name,angelBase.name);
   assert.equal(angelDraw.drawn[0].gachaRarity,1);
   assert.equal(angelDraw.drawn[0].level,10);
@@ -110,18 +116,27 @@ try{
   const animalBases=data.candidates.filter(row=>row.base&&row.groups.includes("animals"));
   assert.ok(animalBases.length>0);
   assert.ok(animalBases.every(row=>enemyNames.has(row.sourceClass.normalize("NFC"))));
-  const otherEnemies=enemies.filter(row=>!["タイガー","キャット","オウル"].includes(row.種族名?.trim()));
+  const otherEnemies=enemies.filter(row=>!["タイガー","キャット","オウル","試験雷キャット"].includes(row.種族名?.trim()));
   // Merely holding a class (even as an ingredient of another encounter) does not qualify its base unit.
   const notRegistered=lineup({enemyRows:otherEnemies});
   const registered=lineup({enemyRows:[...otherEnemies,
     {種族名:"キャット",種族:"キャット_1"}, {種族名:"キャット",種族:"キャット_2"},
-    {種族名:"オウル",種族:"オウル_1"}]});
+    {種族名:"オウル",種族:"オウル_1"},
+    {種族名:"試験雷キャット",種族:"キャット_1",サブクラス:"スパークアニマル_1"}]});
   for(const project of [data=>box(data,"animals",1),data=>box(data,"standard",1),starterBox]){
     const before=project(notRegistered).normal.candidates.map(row=>row.name);
     const after=project(registered).normal.candidates.map(row=>row.name);
     for(const name of ["タイガー","キャット","オウル"])assert.ok(!before.includes(name));
     for(const name of ["キャット","オウル"])assert.equal(after.filter(candidate=>candidate===name).length,1);
   }
+  const promoted=registered.candidates.find(row=>row.name==="試験雷キャット");
+  assert.equal(promoted?.resultTier,2);
+  assert.deepEqual(promoted.members.map(row=>[row.name,row.tier]),[["キャット",1],["スパークアニマル",2]]);
+  assert.ok(!box(registered,"animals",1).normal.candidates.some(row=>row.name===promoted.name));
+  assert.ok(box(registered,"animals",1).hit.candidates.some(row=>row.name===promoted.name));
+  assert.deepEqual(box(registered,"animals",2).normal.candidates.find(row=>row.name===promoted.name)?.levels,
+    [{name:"キャット",level:10},{name:"スパークアニマル",level:5}]);
+  assert.ok(!starterBox(registered).normal.candidates.some(row=>row.name===promoted.name));
   const slimes=box(data,"slimes",2);
   assert.equal(slimes.status,"normal-and-hit");
   assert.ok(slimes.normal.candidates.some(row=>row.name==="ポイズンスライム"));

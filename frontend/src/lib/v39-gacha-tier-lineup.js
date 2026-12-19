@@ -49,9 +49,9 @@ function add(map,key,row){
   map.set(key,rows);
 }
 
-export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows=[],directSpeciesRows=[]}={}){
-  // Recipe and direct-species rows identify candidates; only held classes set Tier.
-  const names=new Set([...recipeRows.map(row=>text(row.合成結果)),...directSpeciesRows.map(row=>text(row.名前))].filter(Boolean));
+export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows=[],directSpeciesRows=[],directEncounterNames=[]}={}){
+  // These sources identify names. Only the resolved encounter composition determines Tier.
+  const names=new Set([...recipeRows.map(row=>row.合成結果),...directSpeciesRows.map(row=>row.名前),...directEncounterNames].map(text).filter(Boolean));
   const classes=new Map(),enemies=new Map();
   for(const row of classRows)add(classes,text(row.名前),row);
   for(const row of enemyRows)add(enemies,text(row.種族名),row);
