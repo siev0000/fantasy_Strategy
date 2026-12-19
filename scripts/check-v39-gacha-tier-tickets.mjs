@@ -50,7 +50,13 @@ try{
       assert.equal(high.drawn[0].name,(pool.hit.candidates.length?pool.hit:pool.normal).candidates.at(-1).name);
     }else assert.equal(draw(pool,wallet,roster,{count:1,random:()=>0}),null);
   }
-  assert.equal(results.filter(([, , status])=>status.startsWith("normal-")&&status!=="normal-empty").length,12);
+  for(const group of ["animals","insects"]){
+    const pool=box(data,group,2);
+    assert.ok(pool.normal.candidates.length>0);
+    assert.equal(pool.hit.probability,pool.hit.candidates.length?5:0);
+    assert.equal(pool.normal.probability,pool.hit.candidates.length?95:100);
+    assert.equal(draw(pool,wallet,roster,{count:1,random:()=>0}).tickets,90);
+  }
   const demons=box(data,"demons",1);
   const devil=demons.normal.candidates.find(row=>row.name==="悪魔");
   assert.ok(devil?.variants.length>0);

@@ -66,12 +66,24 @@ try {
   assert.equal(noNormal.hit.probability,0);
   assert.equal(pick(noNormal,0.9),null);
   assert.equal(pick(project({candidates:[]},"slimes",2),0),null);
-  // Use explicit pending in a structurally valid pool; this is not the empty-band fallback.
-  const scope=project({candidates:[{...original.candidates[0],group:"animals"}]},"animals",2);
-  assert.equal(scope.status,"scope-pending");
-  assert.equal(scope.normal.probability,null);
-  assert.equal(scope.hit.probability,null);
-  assert.equal(pick(scope,0.2),null);
+  // Families that used to be blocked now follow the same data-driven rule.
+  for(const group of ["animals","insects","mythic","angels","demons"]){
+    const normal={...original.candidates[0],group};
+    const otherFamily={...original.candidates[2],group:"slimes"};
+    const only=project({candidates:[normal,otherFamily]},group,2);
+    assert.equal(only.status,"normal-only");
+    assert.equal(only.normal.probability,100);
+    assert.equal(only.hit.probability,0);
+    assert.equal(pick(only,0.99).candidate.name,normal.name);
+    const hit={...original.candidates[2],group};
+    const added=project({candidates:[normal,otherFamily,hit]},group,2);
+    assert.equal(added.status,"normal-and-hit");
+    assert.equal(added.normal.probability,95);
+    assert.equal(added.hit.probability,5);
+    assert.deepEqual(added.hit.candidates.map(row=>row.name),[hit.name]);
+    assert.equal(pick(added,0.95).candidate.name,hit.name);
+    assert.equal(project({candidates:[hit]},group,2).status,"normal-empty");
+  }
   const demonTest={candidates:[{name:"悪魔",group:"demons",resultTier:1,base:true},
     {...original.candidates[0],group:"demons"}]};
   const demonBands=project(demonTest,"demons",1);
@@ -79,7 +91,7 @@ try {
   assert.equal(demonBands.hit.probability,5);
   assert.equal(demonBands.hit.totalLevel,11);
   assert.equal(project({candidates:demonTest.candidates.slice(0,1)},"demons",1).normal.probability,100);
-  assert.equal(project(demonTest,"demons",2).status,"scope-pending");
+  assert.equal(project(demonTest,"demons",2).status,"normal-only");
   const slime={name:"スライム",box:"standard",base:true,resultTier:1};
   const other={name:"基本種",box:"standard",base:true,resultTier:1};
   const g=project({candidates:[other,slime,...original.candidates]},"standard",1);

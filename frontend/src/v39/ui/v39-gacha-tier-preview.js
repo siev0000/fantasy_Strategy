@@ -2,7 +2,7 @@ import {escapeHtml} from "../../lib/escape-html.js";
 import {getV39GachaTierTicketBox,getV39GachaTierTicketLineup} from "../../lib/v39-gacha-tier-tickets.js";
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 
-// A listed slot may still lack eligible candidates or a confirmed scope.
+// A listed slot may still lack an eligible normal candidate.
 const groups=[
   {id:"standard",label:"通常",tiers:[1]},
   {id:"animals",label:"動物（古代種含む）",tiers:[1,2]},
@@ -93,7 +93,6 @@ export function openV39GachaTierPreview(screen,trigger,{getLimit,draw,testMode=f
     batchButton.addEventListener("click",()=>submit(countInput.valueAsNumber));
     const formatRate=new Intl.NumberFormat("ja-JP",{maximumSignificantDigits:5});
     function bandSummary(label,band,canEstimate){
-      if(band.status==="scope-pending")return label+"：候補範囲が未確定";
       if(band.status==="empty")return label+"：0種"+(band.probability===0?"（0%）":"");
       const scope=band.fixedProbability===null?"1種あたり":`スライム${formatRate.format(band.fixedProbability)}%、ほか1種あたり`;
       return label+"："+band.candidates.length+"種"+
@@ -127,7 +126,7 @@ export function openV39GachaTierPreview(screen,trigger,{getLimit,draw,testMode=f
         }
       }
       dialog.querySelector("[data-preview-cost]").textContent=!canEstimate
-        ?(status==="distribution-unavailable"?"スライム以外の通常候補がないため召喚できません。":hit.status==="scope-pending"?"当たり枠の範囲が未確定のため召喚できません。":"通常候補がないため召喚できません。")
+        ?(status==="distribution-unavailable"?"スライム以外の通常候補がないため召喚できません。":"通常候補がないため召喚できません。")
         :testMode?"テストモードでは券を消費しません。":`1回 ${box.ticketCost}枚 ／ 所持 ${wallet?.()??0}枚`;
       countInput.value="2";
       refreshControls();

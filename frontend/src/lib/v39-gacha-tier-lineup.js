@@ -13,9 +13,6 @@ const mythicMarkers=new Set(["マジックビースト","マジックインセ�
 const mythicExceptions=new Set(["インペリアルマンモス","フェニックス"]);
 const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ"]);
 const standardSlimeRate=5; // Absolute percent per paid draw, not a weight within the normal band.
-const scopePending=(group,tier)=>group==="angels"||(group==="demons"&&tier>1)||
-  group==="mythic"||((group==="animals"||group==="insects")&&tier===2);
-
 function add(map,key,row){
   if(!key)return;
   const rows=map.get(key)??[];
@@ -80,8 +77,7 @@ function assignLevels(candidate,totalLevel){
   return levels;
 }
 
-function makeBand(candidates,{tier,totalLevel,pending,prepare}){
-  if(pending)return {tier,totalLevel,candidates:[],held:[],status:"scope-pending"};
+function makeBand(candidates,{tier,totalLevel,prepare}){
   const eligible=[],held=[];
   for(const candidate of candidates.filter(row=>row.resultTier===tier)){
     const levels=candidate.base?[]:assignLevels(candidate,totalLevel);
@@ -99,12 +95,11 @@ export function projectV39GachaFusionBands(snapshot,group,tier,{prepare}={}){
   if(!rule||(group==="standard"&&tier!==1))return null;
   const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"||row.group===group);
   const normal=makeBand(pool,{tier,totalLevel:rule.level,prepare});
-  const hit=makeBand(pool,{tier:tier+1,totalLevel:rule.hitLevel,pending:scopePending(group,tier),prepare});
-  // A known, empty bonus band can fall back to normal. An unconfirmed scope can't.
+  // Both bands use the same eligible family pool; the next Tier alone selects the bonus.
+  const hit=makeBand(pool,{tier:tier+1,totalLevel:rule.hitLevel,prepare});
   const fixedSlime=group==="standard"&&tier===1?normal.candidates.find(row=>row.name==="スライム"):null;
   const status=normal.status==="empty"?"normal-empty"
     :fixedSlime&&normal.candidates.length===1?"distribution-unavailable"
-    :hit.status==="scope-pending"?"scope-pending"
     :hit.status==="empty"?"normal-only":"normal-and-hit";
   function effective(band,probability,fixed=null){
     const others=band.candidates.filter(row=>row!==fixed);
