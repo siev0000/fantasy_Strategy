@@ -23,8 +23,8 @@ const text=value=>String(value??"").trim().normalize("NFC");
 const speciesGroups=new Map([["動物","animals"],["蟲","insects"],["粘体","slimes"],["亜人","demihumans"]]);
 const catalogGroups=new Map([["アンデッド","undead"],["デヴィル","demons"],["セレスチャル","angels"],["エレメンタル","spirits"]]);
 const mythicMarkers=new Set(["マジックビースト","マジックインセクト","ホーリービースト","ホーリーインセクト","ミシカルビースト","ディヴァインビースト"]);
-// Documented exceptions, not a hand-maintained lineup.
-const mythicExceptions=new Set(["インペリアルマンモス","フェニックス"]);
+// Preserve the existing combined ★3 box placement until its classification is revisited.
+const mythicExceptions=new Set(["インペリアルマンモス"]);
 const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ"]);
 const standardSlimeRate=5; // Absolute percent per paid draw, not a weight within the normal band.
 function add(map,key,row){
