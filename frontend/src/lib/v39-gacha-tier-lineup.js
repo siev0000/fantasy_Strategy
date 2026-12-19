@@ -5,6 +5,20 @@ const RULES=Object.freeze({
   2:{normal:95,hit:5,level:15,hitLevel:21},
   3:{normal:97,hit:3,level:25,hitLevel:31}
 });
+// These switches control dedicated ticket boxes only, never candidate eligibility
+// or which Tier can appear as the next-Tier prize in another box.
+const enabledBoxes=Object.freeze({
+  animals:Object.freeze({1:true,2:true,3:false}),
+  insects:Object.freeze({1:true,2:true,3:false}),
+  demons:Object.freeze({1:true,2:true,3:true}),
+  angels:Object.freeze({1:true,2:true,3:true})
+});
+
+export function getV39GachaEnabledBoxTiers(group,fallback=[],boxes=enabledBoxes){
+  const options=Object.hasOwn(boxes,group)?boxes[group]:null;
+  return options?[1,2,3].filter(tier=>options[tier]===true):fallback;
+}
+
 const text=value=>String(value??"").trim().normalize("NFC");
 const speciesGroups=new Map([["動物","animals"],["蟲","insects"],["粘体","slimes"],["亜人","demihumans"]]);
 const catalogGroups=new Map([["アンデッド","undead"],["デヴィル","demons"],["セレスチャル","angels"],["エレメンタル","spirits"]]);
@@ -89,10 +103,10 @@ function makeBand(candidates,{tier,totalLevel,prepare}){
   return {tier,totalLevel,candidates:eligible,held,status:eligible.length?"ready":"empty"};
 }
 
-export function projectV39GachaFusionBands(snapshot,group,tier,{prepare}={}){
+export function projectV39GachaFusionBands(snapshot,group,tier,{prepare,boxes}={}){
   if(!Number.isInteger(tier))return null;
   const rule=RULES[tier];
-  if(!rule||(group==="standard"&&tier!==1))return null;
+  if(!rule||!getV39GachaEnabledBoxTiers(group,group==="standard"?[1]:[1,2,3],boxes).includes(tier))return null;
   const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"||row.group===group);
   const normal=makeBand(pool,{tier,totalLevel:rule.level,prepare});
   // Both bands use the same eligible family pool; the next Tier alone selects the bonus.

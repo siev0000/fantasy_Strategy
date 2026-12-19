@@ -1,3 +1,4 @@
+import {getV39GachaEnabledBoxTiers} from "../../lib/v39-gacha-tier-lineup.js";
 import {escapeHtml} from "../../lib/escape-html.js";
 import {getV39GachaTierTicketBox,getV39GachaTierTicketLineup} from "../../lib/v39-gacha-tier-tickets.js";
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
@@ -5,16 +6,17 @@ import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 // A listed slot may still lack an eligible normal candidate.
 const groups=[
   {id:"standard",label:"通常",tiers:[1]},
-  {id:"animals",label:"動物（古代種含む）",tiers:[1,2]},
-  {id:"insects",label:"蟲",tiers:[1,2]},
+  {id:"animals",label:"動物（古代種含む）"},
+  {id:"insects",label:"蟲"},
   {id:"mythic",label:"魔獣・魔蟲・聖獣・聖蟲",tiers:[2,3]},
   {id:"spirits",label:"精霊",tiers:[1,2,3]},
-  {id:"angels",label:"天使",tiers:[1,2,3]},
-  {id:"demons",label:"悪魔",tiers:[1,2,3]},
+  {id:"angels",label:"天使"},
+  {id:"demons",label:"悪魔"},
   {id:"slimes",label:"スライム系",tiers:[2,3]},
   {id:"undead",label:"不死者",tiers:[1,2,3]},
   {id:"demihumans",label:"亜人",tiers:[1,2,3]}
-];
+].map(group=>({...group,tiers:getV39GachaEnabledBoxTiers(group.id,group.tiers)}))
+  .filter(group=>group.tiers.length);
 
 export function resolveV39GachaTierPreview(groupId,tier){
   const group=groups.find(row=>row.id===groupId)??groups[0];

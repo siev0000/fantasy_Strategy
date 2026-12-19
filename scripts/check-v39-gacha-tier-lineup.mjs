@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {createServer} from "vite";
 const vite=await createServer({configFile:false,root:"frontend",server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:"custom"});
 try {
-  const {buildV39GachaFusionPreview:build,projectV39GachaFusionBands:project,pickV39GachaFusionPreviewCandidate:pick}=await vite.ssrLoadModule("/src/lib/v39-gacha-tier-lineup.js");
+  const {buildV39GachaFusionPreview:build,projectV39GachaFusionBands:project,pickV39GachaFusionPreviewCandidate:pick,getV39GachaEnabledBoxTiers:boxTiers}=await vite.ssrLoadModule("/src/lib/v39-gacha-tier-lineup.js");
   const row=(名前,Tire,種類="粘体")=>({名前,Tire,種類,HP:50});
   const base=row("スライム",1), t2=row("試験上位",2), t3=row("試験最上位",3);
   const enemy=(種族名,種族,サブクラス)=>({種族名,種族,サブクラス,Lv_Min:70,Lv_Max:90});
@@ -92,6 +92,18 @@ try {
   assert.equal(demonBands.hit.totalLevel,11);
   assert.equal(project({candidates:demonTest.candidates.slice(0,1)},"demons",1).normal.probability,100);
   assert.equal(project(demonTest,"demons",2).status,"normal-only");
+  for(const group of ["animals","insects"]){
+    assert.deepEqual(boxTiers(group),[1,2]);
+    const data={candidates:original.candidates.map(row=>({...row,group}))};
+    assert.equal(project(data,group,3),null);
+    assert.equal(project(data,group,2).hit.probability,5);
+    const boxes={[group]:{1:true,2:true,3:true}};
+    assert.deepEqual(boxTiers(group,[],boxes),[1,2,3]);
+    assert.equal(project(data,group,3,{boxes}).normal.probability,100);
+    assert.deepEqual(project(data,group,2,{boxes}),project(data,group,2));
+  }
+  assert.deepEqual(boxTiers("angels"),[1,2,3]);
+  assert.deepEqual(boxTiers("demons"),[1,2,3]);
   const slime={name:"スライム",box:"standard",base:true,resultTier:1};
   const other={name:"基本種",box:"standard",base:true,resultTier:1};
   const g=project({candidates:[other,slime,...original.candidates]},"standard",1);
