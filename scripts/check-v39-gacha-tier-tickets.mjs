@@ -57,33 +57,22 @@ try{
     assert.equal(pool.normal.probability,pool.hit.candidates.length?95:100);
     assert.equal(draw(pool,wallet,roster,{count:1,random:()=>0}).tickets,90);
   }
-  const demons=box(data,"demons",1);
-  const devil=demons.normal.candidates.find(row=>row.name==="悪魔");
-  assert.ok(devil?.variants.length>0);
-  assert.ok(devil.variants.every(unit=>unit.gachaRarity===1&&unit.level===10));
-  assert.equal(demons.ticketCost,1);
-  assert.equal(demons.normal.tier,1);
-  assert.equal(demons.hit.tier,2);
-  const rollFor=(pool,name)=>{
-    const index=pool.normal.candidates.findIndex(row=>row.name===name);
-    assert.ok(index>=0);
-    return (pool.normal.candidates.slice(0,index).reduce((sum,row)=>sum+row.probability,0)
-      +pool.normal.candidates[index].probability/2)/100;
-  };
-  const devilDraw=draw(demons,wallet,roster,{count:1,random:()=>rollFor(demons,devil.name)});
-  assert.equal(devilDraw.tickets,99);
-  assert.equal(devilDraw.drawn[0].name,"悪魔");
-  assert.equal(devilDraw.drawn[0].gachaRarity,1);
-  const angelBox=box(data,"angels",1);
-  const angelBase=data.candidates.find(row=>row.sourceClass==="エンジェル");
-  assert.equal(angelBase?.resultTier,1);
-  const angelDraw=draw(angelBox,wallet,roster,{count:1,random:()=>rollFor(angelBox,angelBase.name)});
-  assert.equal(angelDraw.drawn[0].name,angelBase.name);
-  assert.equal(angelDraw.drawn[0].gachaRarity,1);
-  assert.equal(angelDraw.drawn[0].level,10);
-  assert.equal(angelDraw.tickets,99);
-  const premiumNames=new Set([angelBase.name,devil.name]);
-  assert.ok(!box(data,"standard",1).normal.candidates.some(row=>premiumNames.has(row.name)));
+  // Angel and devil classes contribute only when encountered in a valid composition.
+  const basicFixtures=lineup({enemyRows:[
+    {種族名:"試験悪魔",種族:"デヴィル_1"},
+    {種族名:"試験天使",種族:"エンジェル_1"},
+    {種族名:"試験スライム",種族:"スライム_1"}
+  ]});
+  for(const [group,name] of [["demons","試験悪魔"],["angels","試験天使"]]){
+    const boxWithBase=box(basicFixtures,group,1);
+    assert.equal(boxWithBase.status,"normal-only");
+    const result=draw(boxWithBase,wallet,roster,{count:1,random:()=>0});
+    assert.equal(result.tickets,99);
+    assert.equal(result.drawn[0].name,name);
+    assert.equal(result.drawn[0].gachaRarity,1);
+    assert.equal(result.drawn[0].level,10);
+    assert.ok(!box(basicFixtures,"standard",1).normal.candidates.some(row=>row.name===name));
+  }
   const initial=starterBox(data);
   assert.equal(initial.normal.probability,100);
   assert.equal(initial.hit.probability,0);
@@ -101,33 +90,34 @@ try{
   assert.equal(standard.normal.candidates[0].probability,5);
   assert.equal(standard.hit.probability,5);
   assert.ok(standard.hit.candidates.some(row=>row.name==="ポイズンスライム"));
-  assert.ok(standard.hit.candidates.some(row=>row.name==="アークフレイムエレメンタル"));
   assert.equal(draw(standard,wallet,roster,{count:1,random:()=>0.049999}).drawn[0].name,"スライム");
   assert.notEqual(draw(standard,wallet,roster,{count:1,random:()=>0.05}).drawn[0].name,"スライム");
   assert.equal(draw(standard,wallet,roster,{count:1,random:()=>0.95}).drawn[0].gachaRarity,2);
   assert.equal(draw(standard,wallet,roster,{count:3,random:()=>0}).tickets,97);
-  const demihumans=box(data,"demihumans",1);
-  assert.ok(demihumans.normal.candidates.some(row=>row.variants.length>1));
   const animals=box(data,"animals",1);
   assert.ok(animals.normal.candidates.some(row=>row.name==="タイガー"));
   const {getGameDataRows}=await vite.ssrLoadModule("/src/lib/game-data-registry.js");
   const enemies=getGameDataRows("出現敵");
-  const enemyNames=new Set(enemies.map(row=>row.種族名?.trim().normalize("NFC")));
-  const animalBases=data.candidates.filter(row=>row.base&&row.groups.includes("animals"));
-  assert.ok(animalBases.length>0);
-  assert.ok(animalBases.every(row=>enemyNames.has(row.sourceClass.normalize("NFC"))));
-  const otherEnemies=enemies.filter(row=>!["タイガー","キャット","オウル","試験雷キャット"].includes(row.種族名?.trim()));
-  // Merely holding a class (even as an ingredient of another encounter) does not qualify its base unit.
+  const encounterName=row=>String(row.種族名??"").trim().normalize("NFC");
+  const enemyNames=new Set(enemies.map(encounterName));
+  assert.ok(data.candidates.every(row=>enemyNames.has(row.name)));
+  const previouslyLeaked=[
+    ["クラブ","insects"],["ドラゴンフライ","insects"],["アラクノイド","insects"],["アアシマール","demihumans"]
+  ];
+  const fixtureNames=new Set(["タイガー","キャット","オウル","試験雷キャット",...previouslyLeaked.map(([name])=>name)]);
+  const otherEnemies=enemies.filter(row=>!fixtureNames.has(encounterName(row)));
   const notRegistered=lineup({enemyRows:otherEnemies});
+  assert.equal(lineup({enemyRows:[]}).candidates.length,0);
   const registered=lineup({enemyRows:[...otherEnemies,
     {種族名:"キャット",種族:"キャット_1"}, {種族名:"キャット",種族:"キャット_2"},
     {種族名:"オウル",種族:"オウル_1"},
-    {種族名:"試験雷キャット",種族:"キャット_1",サブクラス:"スパークアニマル_1"}]});
-  for(const project of [data=>box(data,"animals",1),data=>box(data,"standard",1),starterBox]){
-    const before=project(notRegistered).normal.candidates.map(row=>row.name);
-    const after=project(registered).normal.candidates.map(row=>row.name);
-    for(const name of ["タイガー","キャット","オウル"])assert.ok(!before.includes(name));
-    for(const name of ["キャット","オウル"])assert.equal(after.filter(candidate=>candidate===name).length,1);
+    {種族名:"試験雷キャット",種族:"キャット_1",サブクラス:"スパークアニマル_1"},
+    ...previouslyLeaked.map(([name])=>({種族名:name,種族:name+"_1"}))]});
+  for(const [name,group] of [...previouslyLeaked,["キャット","animals"],["オウル","animals"]]){
+    for(const project of [data=>box(data,group,1),data=>box(data,"standard",1),starterBox]){
+      assert.ok(!project(notRegistered).normal.candidates.some(row=>row.name===name));
+      assert.equal(project(registered).normal.candidates.filter(row=>row.name===name).length,1);
+    }
   }
   const promoted=registered.candidates.find(row=>row.name==="試験雷キャット");
   assert.equal(promoted?.resultTier,2);
@@ -145,7 +135,14 @@ try{
   assert.equal(topSlimes.normal.probability,100);
   assert.equal(topSlimes.hit.probability,0);
   assert.equal(box(data,"spirits",3).hit.totalLevel,31);
-  assert.ok(box(data,"spirits",3).hit.candidates.length>0);
+  const spiritFixtures=lineup({enemyRows:[
+    {種族名:"試験精霊三",種族:"フレイムエレメンタル_1",サブクラス:"グレーターフレイムエレメンタル_1"},
+    {種族名:"試験精霊四",種族:"フレイムエレメンタル_1",サブクラス:"エルダーフレイムエレメンタル_1"}
+  ]});
+  const spiritBox=box(spiritFixtures,"spirits",3);
+  assert.equal(spiritBox.status,"normal-and-hit");
+  assert.equal(draw(spiritBox,wallet,roster,{count:1,random:()=>0.99}).drawn[0].level,31);
+  assert.deepEqual(data.candidates.find(row=>row.name==="カズメ")?.groups.slice().sort(),["demons","insects"]);
   const batch=draw(slimes,wallet,roster,{count:3,random:()=>0});
   assert.equal(batch.tickets,70);
   assert.deepEqual(batch.drawn.map(row=>row.id),["gacha-ticket-unit-2","gacha-ticket-unit-3","gacha-ticket-unit-4"]);
@@ -171,7 +168,7 @@ try{
   assert.deepEqual(saved.units.slice(1).map(row=>row.fusionGrowth),batch.drawn.map(row=>row.fusionGrowth));
   assert.equal(drawV39GachaUnits({random:()=>0}).length,20);
   console.log(JSON.stringify(results));
-  console.log("Tier ticket transactions, base/job and fusion candidates, tier costs, save round-trip and starter separation OK.");
+  console.log("Tier ticket transactions, encounter-only candidates, tier costs, save round-trip and starter separation OK.");
 }finally{
   await vite.close();
 }
