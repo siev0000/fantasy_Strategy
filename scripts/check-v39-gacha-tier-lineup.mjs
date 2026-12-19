@@ -68,14 +68,14 @@ try {
   assert.equal(pick(project({candidates:[]},"slimes",2),0),null);
   // Families that used to be blocked now follow the same data-driven rule.
   for(const group of ["animals","insects","mythic","angels","demons"]){
-    const normal={...original.candidates[0],group};
-    const otherFamily={...original.candidates[2],group:"slimes"};
+    const normal={...original.candidates[0],groups:[group]};
+    const otherFamily={...original.candidates[2],groups:["slimes"]};
     const only=project({candidates:[normal,otherFamily]},group,2);
     assert.equal(only.status,"normal-only");
     assert.equal(only.normal.probability,100);
     assert.equal(only.hit.probability,0);
     assert.equal(pick(only,0.99).candidate.name,normal.name);
-    const hit={...original.candidates[2],group};
+    const hit={...original.candidates[2],groups:[group]};
     const added=project({candidates:[normal,otherFamily,hit]},group,2);
     assert.equal(added.status,"normal-and-hit");
     assert.equal(added.normal.probability,95);
@@ -85,7 +85,7 @@ try {
     assert.equal(project({candidates:[hit]},group,2).status,"normal-empty");
   }
   const demonTest={candidates:[{name:"悪魔",group:"demons",resultTier:1,base:true},
-    {...original.candidates[0],group:"demons"}]};
+    {...original.candidates[0],groups:["demons"]}]};
   const demonBands=project(demonTest,"demons",1);
   assert.equal(demonBands.normal.probability,95);
   assert.equal(demonBands.hit.probability,5);
@@ -94,7 +94,7 @@ try {
   assert.equal(project(demonTest,"demons",2).status,"normal-only");
   for(const group of ["animals","insects"]){
     assert.deepEqual(boxTiers(group),[1,2]);
-    const data={candidates:original.candidates.map(row=>({...row,group}))};
+    const data={candidates:original.candidates.map(row=>({...row,groups:[group]}))};
     assert.equal(project(data,group,3),null);
     assert.equal(project(data,group,2).hit.probability,5);
     const boxes={[group]:{1:true,2:true,3:true}};
@@ -137,9 +137,30 @@ try {
   const {getGameDataRows}=await vite.ssrLoadModule("/src/lib/game-data-registry.js");
   const snapshot=build({
     recipeRows:getGameDataRows("モンスター合成"),enemyRows:getGameDataRows("出現敵"),
-    classRows:getGameDataRows("クラス"),summonRows:getGameDataRows("召喚モンスターリスト")
+    classRows:getGameDataRows("クラス")
   });
   assert.ok(snapshot.candidates.length+snapshot.held.length>0);
+  const expectedFamilies={
+    "ビホルダー":["demons","undead"],"フェイズスパイダー":["insects","undead"],
+    "サラマンダー":["animals","spirits"],"カズメ":["demons","insects"],
+    "ベビリス":["mythic"],"応龍":["mythic"]
+  };
+  for(const [name,groups] of Object.entries(expectedFamilies)){
+    const row=snapshot.candidates.find(row=>row.name===name);
+    assert.deepEqual([...row.groups].sort(),groups);
+  }
+  const classifiedBase=build({
+    recipeRows:[recipe("試験天使",1),recipe("試験吸血鬼",1),recipe("試験精霊",1)],
+    enemyRows:[enemy("試験天使","エンジェル_10",""),enemy("試験吸血鬼","ヴァンパイア_10",""),enemy("試験精霊","ライトエレメンタル_10","")],
+    classRows:[row("エンジェル",1,"魔族"),row("ヴァンパイア",1,"魔族"),row("ライトエレメンタル",1,"魔族")]
+  });
+  assert.deepEqual(classifiedBase.candidates.map(row=>row.groups),[["angels"],["undead"],["spirits"]]);
+  const beholder=snapshot.candidates.find(row=>row.name==="ビホルダー");
+  for(const group of ["undead","demons"]){
+    assert.equal(project({candidates:[beholder]},group,2).normal.candidates[0]?.name,beholder.name);
+  }
+  const mixed={name:"試験複合種",resultTier:2,groups:["animals","spirits"],base:true};
+  assert.equal(project({candidates:[mixed]},"standard",1).hit.candidates.length,1);
   const mammoth=snapshot.candidates.find(row=>row.name==="インペリアルマンモス");
   assert.equal(mammoth?.group,"animals");
   assert.equal(mammoth?.resultTier,3);

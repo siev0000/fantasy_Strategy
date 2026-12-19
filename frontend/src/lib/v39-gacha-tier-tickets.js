@@ -45,7 +45,7 @@ export function getV39GachaTierTicketLineup(){
     row.名前!=="ジャイアントウーズ"&&row.名前!=="タイタンウーズ");
   const snapshot=buildV39GachaFusionPreview({
     recipeRows,enemyRows:getGameDataRows("出現敵"),classRows,
-    summonRows:getGameDataRows("召喚モンスターリスト"),directSpeciesRows
+    directSpeciesRows
   });
   const candidates=[...snapshot.candidates.filter(row=>!["ジャイアントウーズ","タイタンウーズ"].includes(row.name))];
   for(const [box,legacy] of legacyBaseBoxes){

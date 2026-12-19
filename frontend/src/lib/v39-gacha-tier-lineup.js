@@ -27,7 +27,14 @@ export function getV39GachaEnabledBoxTiers(group,boxes=enabledBoxes){
 
 const text=value=>String(value??"").trim().normalize("NFC");
 const speciesGroups=new Map([["動物","animals"],["蟲","insects"],["粘体","slimes"],["亜人","demihumans"]]);
-const catalogGroups=new Map([["アンデッド","undead"],["デヴィル","demons"],["セレスチャル","angels"],["エレメンタル","spirits"]]);
+const undeadClasses=new Set(["ヴァンパイア","ゾンビ","スケルトン","ゴースト"]);
+function getClassFamily(name){
+  if(name==="デヴィル")return "demons";
+  if(name==="エンジェル")return "angels";
+  if(undeadClasses.has(name))return "undead";
+  if(name.endsWith("エレメンタル"))return "spirits";
+  return null;
+}
 const mythicMarkers=new Set(["マジックビースト","マジックインセクト","ホーリービースト","ホーリーインセクト","ミシカルビースト","ディヴァインビースト"]);
 const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ"]);
 const standardSlimeRate=5; // Absolute percent per paid draw, not a weight within the normal band.
@@ -38,8 +45,8 @@ function add(map,key,row){
   map.set(key,rows);
 }
 
-export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows=[],summonRows=[],directSpeciesRows=[]}={}){
-  const recipes=new Map(),classes=new Map(),enemies=new Map(),families=new Map();
+export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows=[],directSpeciesRows=[]}={}){
+  const recipes=new Map(),classes=new Map(),enemies=new Map();
   for(const row of recipeRows)add(recipes,text(row.合成結果),row);
   // Established direct species can also come from the class table. Recipe
   // entries, including conflicting or incomplete ones, are never overridden.
@@ -47,7 +54,6 @@ export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows
     add(recipes,text(row.名前),{Tier:row.Tire});
   for(const row of classRows)add(classes,text(row.名前),row);
   for(const row of enemyRows)add(enemies,text(row.種族名),row);
-  for(const row of summonRows)add(families,text(row.名称),catalogGroups.get(text(row.分類)));
   const candidates=[],held=[];
   const hold=(name,reason,detail=[])=>held.push({name,reason,detail});
   for(const [name,rows] of recipes){
@@ -72,13 +78,10 @@ export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows
     if(Math.max(...members.map(row=>row.tier))!==resultTier){hold(name,"class-tier-mismatch");continue;}
     const missing=Array.from({length:resultTier},(_,i)=>i+1).filter(tier=>!members.some(row=>row.tier===tier));
     if(missing.length){hold(name,"missing-lower-tier",missing);continue;}
-    const familyNames=families.get(name)??[];
-    const baseFamilies=familyNames.length?[]:(families.get(composition.race)??[]).filter(family=>family==="undead"||family==="spirits");
-    const explicitFamily=[...new Set([...familyNames,...baseFamilies].filter(Boolean))];
-    const group=members.some(row=>mythicMarkers.has(row.name))
-      ?"mythic":explicitFamily.length===1?explicitFamily[0]:explicitFamily.length===0?speciesGroups.get(text(race?.種類)):null;
-    if(!group){hold(name,"family-unresolved");continue;}
-    candidates.push({name,resultTier,group,race:composition.race,className:composition.className,members});
+    const groups=members.some(row=>mythicMarkers.has(row.name))?["mythic"]
+      :[...new Set([speciesGroups.get(text(race?.種類)),...members.map(row=>getClassFamily(row.name))].filter(Boolean))];
+    if(!groups.length){hold(name,"family-unresolved");continue;}
+    candidates.push({name,resultTier,group:groups[0],groups,race:composition.race,className:composition.className,members});
   }
   return {candidates,held};
 }
@@ -111,7 +114,7 @@ export function projectV39GachaFusionBands(snapshot,group,tier,{prepare,boxes}={
   if(!Number.isInteger(tier))return null;
   const rule=RULES[tier];
   if(!rule||!getV39GachaEnabledBoxTiers(group,boxes).includes(tier))return null;
-  const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"||row.group===group);
+  const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"||(row.groups??[row.group]).includes(group));
   const normal=makeBand(pool,{tier,totalLevel:rule.level,prepare});
   // Both bands use the same eligible family pool; the next Tier alone selects the bonus.
   const hit=makeBand(pool,{tier:tier+1,totalLevel:rule.hitLevel,prepare});
