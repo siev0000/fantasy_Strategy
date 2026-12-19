@@ -355,9 +355,7 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
     // Existing gacha test mode only: normal and special recipes are unchanged.
     const trial=gacha&&state.gachaTestMode===true&&!recipe.composition&&!speciesEvolution&&!recipe.retainMainClassLevels
       &&!recipe.sharedClasses?.length&&recipe.状態!=='テスト専用';
-    const base=trial?resolveV39EnemyResultComposition(recipe.合成結果,[
-      ...getGameDataRows('出現敵'),...getGameDataRows('モンスター画像参照')
-    ],classRows):null;
+    const base=trial?resolveV39EnemyResultComposition(recipe.合成結果,getGameDataRows('出現敵'),classRows):null;
     const trialEligible=base?.ok&&['動物','蟲'].includes(classRows.find(row=>row.名前===base.race)?.種類)
       &&!skippedClasses.length;
     if(trial&&!trialEligible)warnings.push('基本構成の試験対象外：既存配分方式を使用');

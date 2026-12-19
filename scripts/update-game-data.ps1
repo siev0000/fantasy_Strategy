@@ -10,11 +10,20 @@ $env:PYTHONIOENCODING = 'utf-8'
 
 try {
     Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
-    if (-not $Workbook -and (Test-Path -LiteralPath 'game_data.xlsx' -PathType Leaf)) {
-        $Workbook = 'game_data.xlsx'
+    if (-not $Workbook) {
+        $latest = $null
+        foreach ($path in @('game_data.xlsx', '../game_data.xlsx')) {
+            if (Test-Path -LiteralPath $path -PathType Leaf) {
+                $candidate = Get-Item -LiteralPath $path
+                if (-not $latest -or $candidate.LastWriteTimeUtc -gt $latest.LastWriteTimeUtc) {
+                    $latest = $candidate
+                }
+            }
+        }
+        if ($latest) { $Workbook = $latest.FullName }
     }
     if (-not $Workbook) {
-        Write-Host 'リポジトリ直下に game_data.xlsx がありません。'
+        Write-Host 'リポジトリ直下と親フォルダに game_data.xlsx がありません。'
         Write-Host 'Google スプレッドシートの @game_data を「ファイル → ダウンロード → Microsoft Excel (.xlsx)」で保存し、選択してください。'
         $folderSettings = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue
         $downloadFolder = [Environment]::ExpandEnvironmentVariables([string]$folderSettings.'{374DE290-123F-4565-9164-39C4925E467B}')
@@ -58,6 +67,7 @@ try {
     foreach ($name in $normalSheets) { $converterArgs += @('--sheet', $name) }
 
     Write-Host "入力 $($inputFile.FullName)"
+    Write-Host "更新日時 $($inputFile.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))"
     Write-Host "対象 $($sheetNames -join '、')"
     if ($normalSheets -contains '出現敵') {
         Write-Host '出現敵のIDは自動生成します。出現地形が空欄の行は画像・構成参照用です。'

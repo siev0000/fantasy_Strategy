@@ -1,6 +1,6 @@
 import { text, pathFileName, pathStem, lookupKey } from "./artwork-path.js";
 import {withArtworkFlip, withMonsterArtworkFlip} from "./artwork-flip.js";
-import { enemySpawnData, getGameDataRows } from "./game-data-registry.js";
+import { enemyCatalogData as monsterArtworkRows, getGameDataRows } from "./game-data-registry.js";
 import { resolveAnimalArtworkReference, resolveV39AnimalMutationArtworkReference, getArtworkClassNames } from "./animal-artwork-config.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
 import {migrateRetiredMonsterArtwork} from './retired-monster-artwork.js';
@@ -84,7 +84,6 @@ const monsterSheetReferenceByRace = new Map();
 const canonicalRaceReferences = new Set();
 const monsterSheetReferenceByDefinitionId = new Map();
 
-const monsterArtworkRows = [...enemySpawnData, ...getGameDataRows("モンスター画像参照")];
 for (const row of monsterArtworkRows) {
   const name = text(row?.種族名);
   const definitionId = text(row?.ID);

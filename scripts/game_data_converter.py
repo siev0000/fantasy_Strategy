@@ -51,7 +51,6 @@ SHEET_TO_JSON = {
     "効果": "効果.json",
     "地形": "地形.json",
     "出現敵": "出現敵.json",
-    "モンスター画像参照": "モンスター画像参照.json",
     "災害": "災害.json",
     "都市基本データ": "都市基本データ.json",
     "都市": "都市.json",
@@ -182,8 +181,6 @@ def validate_unified_race_table(reader):
 
 
 def source_sheet_name(reader, table_name):
-    if table_name == "モンスター画像参照":
-        return "出現敵"
     if table_name == "勢力" and has_unified_race_table(reader):
         return "種族"
     merged = MERGED_SHEET_TABLES.get(table_name)
@@ -195,18 +192,16 @@ def logical_table_rows(reader, table_name):
         yield from projected_race_rows(reader,table_name)
         return
     source = source_sheet_name(reader, table_name)
-    if table_name in ("出現敵", "モンスター画像参照"):
+    if table_name == "出現敵":
         rows = iter(reader.sheet_rows(source))
         header_row_no, header = next(rows, (0, {}))
         terrain_cols = [col for col, cell in header.items() if header_text(cell.value) == "出現地形"]
         if len(terrain_cols) != 1:
             raise ValueError("出現敵の「出現地形」列が見つからないか重複しています")
         included = {"No", "種族名", "種族", "サブクラス", "画像ファイル", "画像番号", "画像形式", "画像サイズ連動", "反転表示"}
-        if table_name == "出現敵":
-            projected = {col: cell for col, cell in header.items()
-                         if header_text(cell.value) not in {"ID", "Lv", "Lv_Min", "Lv_Max"}}
-        else:
-            projected = {col: cell for col, cell in header.items() if header_text(cell.value) in included}
+        projected = {col: cell for col, cell in header.items()
+                     if header_text(cell.value) not in {"ID", "Lv", "Lv_Min", "Lv_Max"}}
+        catalog_cols = {col for col, cell in projected.items() if header_text(cell.value) in included}
         yield header_row_no, projected
         file_cols = [col for col, cell in header.items() if header_text(cell.value) == "画像ファイル"]
         class_cols = [col for col, cell in header.items() if header_text(cell.value) == "種族"]
@@ -221,10 +216,9 @@ def logical_table_rows(reader, table_name):
             if terrain.formula and not terrain.has_cached_value:
                 raise ValueError(f"出現敵 {row_no}行目の出現地形に数式の計算結果がありません")
             spawn = not is_blank(terrain.value)
-            if spawn != (table_name == "出現敵"):
-                continue
             if spawn or any(not is_blank(cells.get(col, CellValue()).value) for col in file_cols + class_cols):
-                yield row_no, {col: cell for col, cell in cells.items() if col in projected}
+                selected = projected if spawn else catalog_cols
+                yield row_no, {col: cell for col, cell in cells.items() if col in selected}
         return
     if source == table_name:
         yield from reader.sheet_rows(table_name)
@@ -257,8 +251,6 @@ def expand_selected_tables(names):
     selected = []
     for name in names:
         tables = [table for table, spec in MERGED_SHEET_TABLES.items() if spec[0] == name]
-        if name == "出現敵":
-            tables = ["出現敵", "モンスター画像参照"]
         for table in tables or [name]:
             if table not in selected:
                 selected.append(table)
@@ -284,7 +276,6 @@ UNIQUE_KEYS = {
     "効果": ("追加効果",),
     "地形": ("地形",),
     "出現敵": ("ID",),
-    "モンスター画像参照": ("種族名",),
     "災害": ("表示名",),
     "都市": ("項目名",),
     "外交姿勢": ("項目カテゴリ", "項目名"),
@@ -704,7 +695,7 @@ def enemy_class_composition_error(record):
         return MISSING_ENEMY_LEVEL
     tokens_by_column = [[part.strip() for part in re.split(r"[,、，]", column)] if column else [] for column in columns]
     ranges = []
-    for token in tokens_by_column[0] + tokens_by_column[1]:
+    for index, token in enumerate(tokens_by_column[0] + tokens_by_column[1]):
         match = re.fullmatch(r"(.*?)\s*_(\d+)(?:\s*[~〜～]\s*(\d+))?", token)
         if not match:
             if not token or "_" in token:
@@ -713,8 +704,9 @@ def enemy_class_composition_error(record):
             continue
         name, low, high = match.groups()
         minimum, maximum = int(low), int(high or low)
-        if not name.strip() or not 1 <= minimum <= maximum:
-            return "クラスLvは1以上で、下限は上限以下にしてください"
+        floor = 1 if index < len(tokens_by_column[0]) else 0
+        if not name.strip() or not floor <= minimum <= maximum:
+            return "種族Lvは1以上、サブクラスLvは0以上で、下限は上限以下にしてください"
         ranges.append((name.strip(), minimum, maximum))
     if len({name for name, _, _ in ranges}) != len(ranges):
         return "同じクラスを重複指定できません"
@@ -784,6 +776,7 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
         existing_ids = previous_enemy_ids(reference_dir)
         reserved_ids = set(existing_ids.values())
         spawn_rows = {}
+        catalog_rows = {}
     if partial or sheet_name == "出現敵":
         required = set(UNIQUE_KEYS[sheet_name]) | ({"クラス構成", "総Lv", "分類"} if sheet_name == "召喚モンスターリスト" else {"状態", "Tier"} if sheet_name == "モンスター合成" else set())
         if sheet_name == "出現敵":
@@ -908,7 +901,18 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                                       "message": "画像ファイル・画像番号0〜12・反転表示TRUE/FALSEを指定してください"})
                 continue
             record = {"画像ファイル": file_name, "画像番号": slot, "反転表示": flip is True}
-        if sheet_name == "出現敵":
+        catalog_only = sheet_name == "出現敵" and is_blank(record.get("出現地形"))
+        if catalog_only:
+            name = record.get("種族名")
+            if is_blank(name):
+                result.skipped_missing_key_rows += 1
+                continue
+            if name in catalog_rows:
+                result.errors.append({"type": "duplicate_key", "row": row_no,
+                                      "message": f"地形なしの種族名が{catalog_rows[name]}行目と重複しています: {name}"})
+                continue
+            catalog_rows[name] = row_no
+        elif sheet_name == "出現敵":
             terrain, name, count = enemy_spawn_key(record)
             if not name or not terrain:
                 result.errors.append({"type": "invalid_spawn_identity", "row": row_no,
@@ -938,7 +942,7 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                     serial += 1
                 record["ID"] = generated
                 reserved_ids.add(generated)
-        required_keys = UNIQUE_KEYS.get(sheet_name, ())
+        required_keys = ("種族名",) if catalog_only else UNIQUE_KEYS.get(sheet_name, ())
         if required_keys and not all(key in record and not is_blank(record[key]) for key in required_keys):
             if sheet_name in NAMED_TABLES:
                 result.errors.append({"type": "invalid_named_record", "row": row_no,
@@ -967,11 +971,11 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 result.errors.append({"type": "invalid_name_gender", "row": row_no, "value": record.get("性別傾向")})
             if not isinstance(record.get("語"), str) or not re.fullmatch(r"[ァ-ヴー・]+", record["語"]):
                 result.errors.append({"type": "invalid_name_katakana", "row": row_no, "value": record.get("語")})
-        if sheet_name in ("出現敵", "モンスター画像参照") and "反転表示" in record:
+        if sheet_name == "出現敵" and "反転表示" in record:
             if type(record["反転表示"]) is not bool:
                 result.errors.append({"type": "invalid_artwork_flip", "row": row_no,
                                       "message": "反転表示はTRUE/FALSEまたは空欄で指定してください"})
-        if sheet_name in ("出現敵", "モンスター画像参照"):
+        if sheet_name == "出現敵":
             image_format = re.sub(r"[xXｘＸ]", "×", str(record.get("画像形式") or "").strip()).translate(str.maketrans("３４", "34"))
             if image_format and image_format not in ("3×3", "4×3"):
                 result.errors.append({"type": "invalid_monster_grid", "row": row_no,
@@ -989,7 +993,7 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                     result.errors.append({"type": "invalid_monster_artwork", "row": row_no,
                                           "message": f"画像ファイルと1〜{max_slot}の画像番号を指定してください"})
                     continue
-        if sheet_name == "モンスター画像参照" and not has_artwork:
+        if catalog_only and not has_artwork:
             if not isinstance(record.get("種族"), str) or not record["種族"].strip():
                 result.errors.append({"type": "invalid_monster_composition", "row": row_no,
                                       "message": "画像がない行は基本種族が必要です"})
@@ -997,18 +1001,19 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
             else:
                 record.pop("画像サイズ連動", None)
                 record.pop("反転表示", None)
-                tokens = [token.strip() for field in ("種族", "サブクラス")
+                fields = [(field, token.strip()) for field in ("種族", "サブクラス")
                           for token in re.split(r"[,、，]", str(record.get(field, "") or "")) if token.strip()]
+                tokens = [token for field, token in fields]
                 parsed = [re.fullmatch(r"(.*?)\s*_(\d+)(?:\s*[~〜～]\s*(\d+))?", token) for token in tokens]
                 names = [match[1].strip() if match else token for token, match in zip(tokens, parsed)]
                 if (not tokens or len(set(names)) != len(names)
                         or any(not name or name.startswith("#") or (not match and "_" in token)
-                               or (match and not 1 <= int(match[2]) <= int(match[3] or match[2]))
-                               for token, match, name in zip(tokens, parsed, names))):
+                               or (match and not (0 if field == "サブクラス" else 1) <= int(match[2]) <= int(match[3] or match[2]))
+                               for (field, token), match, name in zip(fields, parsed, names))):
                     result.errors.append({"type": "invalid_monster_composition", "row": row_no,
                                           "message": "基本構成のクラス表記が不正です"})
                     continue
-        if sheet_name == "出現敵":
+        if sheet_name == "出現敵" and not catalog_only:
             composition_error = enemy_class_composition_error(record)
             if composition_error == MISSING_ENEMY_LEVEL and enemy_partial:
                 result.source_rows[id(record)] = row_no
@@ -1046,7 +1051,7 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                 result.errors.append({"type": "invalid_enchantment_stage", "row": row_no, "message": str(error)})
         else:
             result.records.append(record)
-            if partial or sheet_name == "モンスター画像参照":
+            if partial:
                 result.source_rows[id(record)] = row_no
 
     key_fields = UNIQUE_KEYS.get(sheet_name)
@@ -1140,7 +1145,7 @@ def class_has_base_stats(row):
 def partial_skip(result, record, reasons):
     result.skipped_partial_rows += 1
     result.warnings.append({"type": "partial_record_skipped", "row": result.source_rows.get(id(record)),
-                            "name": record.get("名称", record.get("合成結果", record.get("名前", record.get("ID")))), "reasons": reasons})
+                            "name": record.get("名称", record.get("合成結果", record.get("名前", record.get("ID") or record.get("種族名")))), "reasons": reasons})
 
 
 def load_reference_json(path):
@@ -1247,16 +1252,22 @@ def enemy_referenced_classes(record):
             for token in re.split(r"[,、，]", str(record.get(field, "") or "")) if token.strip()}
 
 
-def filter_partial_enemies(result, class_names):
+def filter_partial_enemies(result, class_names, complete_classes):
     # Do not guess replacement classes or redistribute the total level.
     # Existing incomplete class definitions remain governed by the existing runtime.
     kept = []
     for record in result.records:
-        missing = sorted(enemy_referenced_classes(record) - class_names)
+        spawn = bool(record.get("出現地形"))
+        # Artwork remains available even when a non-spawn composition is unfinished.
+        missing = (enemy_referenced_classes(record) - (class_names if spawn else complete_classes)
+                   if spawn or not record.get("画像ファイル") else set())
         if missing:
-            partial_skip(result, record, ["未登録クラス: " + "、".join(missing)])
+            reason = "未登録クラス: " if spawn else "未定義・未完成基本構成クラス: "
+            partial_skip(result, record, [reason + "、".join(sorted(missing))])
         else:
             kept.append(record)
+    if any(r.get("出現地形") for r in result.records) and kept and not any(r.get("出現地形") for r in kept):
+        result.errors.append({"type": "partial_no_spawn_records", "message": "通常出現の全行保留。上書きを中止"})
     result.records = kept
     if not kept and result.skipped_partial_rows:
         result.errors.append({"type": "partial_no_valid_records", "message": "全行保留。空のJSONへの上書きを中止"})
@@ -1265,7 +1276,7 @@ def filter_partial_enemies(result, class_names):
 def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion_config=None):
     by_sheet = {r.sheet: r for r in results}
     affected = PARTIAL_TABLES.intersection(by_sheet)
-    if not (affected or "モンスター画像参照" in by_sheet) or any(r.errors for r in results):
+    if not affected or any(r.errors for r in results):
         return
     previous_classes = load_reference_json(reference_dir / "クラス.json")
     if "クラス" in affected:
@@ -1280,20 +1291,7 @@ def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion
     class_rows = by_sheet["クラス"].records if "クラス" in by_sheet else previous_classes
     classes = {r["名前"] for r in class_rows if class_has_base_stats(r)}
     if "出現敵" in affected:
-        filter_partial_enemies(by_sheet["出現敵"], {r["名前"] for r in class_rows})
-    # New composition-only rows require complete classes; preserve legacy artwork.
-    if "モンスター画像参照" in by_sheet:
-        refs = by_sheet["モンスター画像参照"]
-        kept = []
-        for record in refs.records:
-            missing = sorted(enemy_referenced_classes(record) - classes) if not record.get("画像ファイル") else []
-            if missing:
-                partial_skip(refs, record, ["未定義・未完成基本構成クラス: " + "、".join(missing)])
-            else:
-                kept.append(record)
-        refs.records = kept
-        if not kept and refs.skipped_partial_rows:
-            refs.errors.append({"type": "partial_no_valid_records", "message": "全行保留。空のJSONへの上書きを中止"})
+        filter_partial_enemies(by_sheet["出現敵"], {r["名前"] for r in class_rows}, classes)
     if "クラス" in by_sheet:
         # Never publish a newly broken hard reference from an existing enemy or race.
         # Check the staged companion table when selected, otherwise the published one.
@@ -1305,6 +1303,8 @@ def apply_partial_publication(results, reference_dir, skill_catalog=None, fusion
             for table, fields, identity in dependencies:
                 source = by_sheet[table].records if table in by_sheet else load_reference_json(reference_dir / SHEET_TO_JSON[table])
                 for row in source:
+                    if table == "出現敵" and not row.get("出現地形") and row.get("画像ファイル"):
+                        continue
                     for field in fields:
                         value = row.get(field)
                         if not isinstance(value, str):
@@ -1668,8 +1668,6 @@ def main():
                     tables = [table for table, spec in MERGED_SHEET_TABLES.items() if spec[0] == name]
                     if name == "種族" and has_unified_race_table(reader):
                         tables = ["種族","勢力"]
-                    if name == "出現敵":
-                        tables = ["出現敵", "モンスター画像参照"]
                     if tables:
                         mark = "-> " + ", ".join(SHEET_TO_JSON[table] for table in tables)
                     else:

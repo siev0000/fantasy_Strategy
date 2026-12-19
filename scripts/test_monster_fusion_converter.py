@@ -52,21 +52,23 @@ class FusionConverterTests(unittest.TestCase):
         self.assertFalse(result.records)
         self.assertEqual(result.skipped_missing_key_rows, 1)
 
-    def test_existing_artwork_table_accepts_non_spawn_composition_without_image(self):
-        header = ["種族名","種族","サブクラス","ID","画像ファイル","画像番号","反転表示"]
-        rows = [[2,5,6,None,None,None,None],
+    def test_encounters_combine_spawns_compositions_and_artwork(self):
+        header = ["種族名","種族","サブクラス","出現地形","画像ファイル","画像番号","反転表示"]
+        rows = [[2,5,6,1,None,None,None],
                 ["A","B_1~10","C_1",None,None,None,False],
-                ["D","E_2",None,"spawn","image",1,True],
+                ["D","E_2",None,"森","image",1,True],
                 ["F",None,None,None,"image",2,False],
                 ["G",None,None,None,None,None,None]]
-        result = convert_sheet(Reader([header,*rows]),"モンスター画像参照","test.json")
+        result = convert_sheet(Reader([header,*rows]),"出現敵","test.json")
         self.assertFalse(result.errors)
         self.assertEqual(result.records,[{"種族名":"A","種族":"B_1~10","サブクラス":"C_1"},
+                                        {"種族名":"D","種族":"E_2","出現地形":"森","ID":"出現敵:森:D::",
+                                         "画像ファイル":"image","画像番号":1,"反転表示":True},
                                         {"種族名":"F","画像ファイル":"image","画像番号":2,"反転表示":False}])
 
     def test_composition_only_rows_still_reject_bad_levels(self):
-        result = convert_sheet(Reader([["種族名","種族","サブクラス","ID","画像ファイル","画像番号"],
-                                       ["A","B_0",None,None,None,None]]),"モンスター画像参照","test.json")
+        result = convert_sheet(Reader([["種族名","種族","サブクラス","出現地形","画像ファイル","画像番号"],
+                                       ["A","B_0",None,None,None,None]]),"出現敵","test.json")
         self.assertIn("invalid_monster_composition",[e["type"] for e in result.errors])
 
     def test_other_sheets_still_detect_conflicts(self):

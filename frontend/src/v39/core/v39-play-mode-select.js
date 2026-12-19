@@ -77,7 +77,7 @@ function createModal() {
           <button type="button" data-v39-play-mode="single-normal"><strong>${PLAY_MODE_OPTIONS["single-normal"].label}</strong><small>${PLAY_MODE_OPTIONS["single-normal"].description}</small></button>
           <button type="button" data-v39-play-mode="single-test"><strong>${PLAY_MODE_OPTIONS["single-test"].label}</strong><small>${PLAY_MODE_OPTIONS["single-test"].description}</small></button>
           <button type="button" data-v39-start-gacha><strong>召喚バトル</strong><small>ユニットを召喚し、編成して戦います。</small></button>
-          <button type="button" data-v39-start-monster-catalog><strong>モンスター図鑑</strong><small>モンスターとユニットの立ち絵を見ます。</small></button>
+          <button type="button" data-v39-start-monster-catalog><strong>モンスター図鑑</strong><small>出現地形や能力、スキルを確認します。</small></button>
         </div>
         <input id="v39-start-save-file" type="file" accept="application/json,.json" hidden>
         <output id="v39-start-save-status" class="v39-play-mode-reference-status" role="status"></output>

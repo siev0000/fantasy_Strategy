@@ -1,4 +1,4 @@
-export function parseV39EnemyClassColumn(value) {
+export function parseV39EnemyClassColumn(value, {allowZero = false} = {}) {
   const column = String(value ?? "").trim();
   if (!column) return [];
   return column.split(/[,、，]/).map(token => {
@@ -6,13 +6,13 @@ export function parseV39EnemyClassColumn(value) {
     const match = /^(.*?)\s*_(\d+)(?:\s*[~〜～]\s*(\d+))?$/.exec(value);
     if (!match) return {name:value,min:null,max:null,valid:!!value && !value.includes("_")};
     const name = match[1].trim(), min = Number(match[2]), max = Number(match[3] ?? match[2]);
-    return {name,min,max,valid:!!name && Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && min <= max};
+    return {name,min,max,valid:!!name && Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= (allowZero ? 0 : 1) && min <= max};
   });
 }
 
 export function parseV39EnemyClassComposition(row) {
   const main = parseV39EnemyClassColumn(row?.種族);
-  const sub = parseV39EnemyClassColumn(row?.サブクラス);
+  const sub = parseV39EnemyClassColumn(row?.サブクラス, {allowZero:true});
   const entries = [...main,...sub];
   const race = main[0]?.name;
   const className = sub[0]?.name ?? main[1]?.name ?? race;
@@ -26,7 +26,7 @@ export function parseV39EnemyClassComposition(row) {
 export function resolveV39EnemyClassGrowth(composition, level, random = Math.random) {
   if (!composition?.entries?.length) return {};
   if (!Number.isInteger(level) || level < composition.minLevel || level > composition.maxLevel) return null;
-  const {race,className,entries} = composition;
+  const {race,entries} = composition;
   let remainingMin = entries.reduce((sum,entry) => sum+(entry.min ?? 1),0);
   let remainingMax = entries.reduce((sum,entry) => sum+(entry.max ?? composition.maxLevel),0);
   let remaining = level;
@@ -38,10 +38,13 @@ export function resolveV39EnemyClassGrowth(composition, level, random = Math.ran
     const first = Math.max(lower,remaining-remainingMax), last = Math.min(upper,remaining-remainingMin);
     if (first > last) return null;
     const value = first === last ? first : first + Math.floor(random() * (last-first+1));
-    levels.set(name,value);
+    if (value > 0) levels.set(name,value);
     remaining -= value;
   }
+  const className = levels.has(composition.className) ? composition.className
+    : [...levels.keys()].find(name => name !== race) ?? race;
   return {
+    ...(className !== composition.className ? {className} : {}),
     raceOnly:race === className,
     enemyClassGrowthStart:{level,raceLevels:levels.get(race),classLevels:race === className ? 0 : levels.get(className)},
     prerequisiteClassLevels:Object.fromEntries([...levels].filter(([name]) => name !== race && name !== className))
@@ -62,7 +65,7 @@ export function resolveV39EnemyResultComposition(resultName,enemyRows,classRows)
   }
   for(const row of matches){
     // Image-only rows are not a composition. Encounter ID and Lv range are irrelevant.
-    const main=parseV39EnemyClassColumn(row.種族),sub=parseV39EnemyClassColumn(row.サブクラス);
+    const main=parseV39EnemyClassColumn(row.種族),sub=parseV39EnemyClassColumn(row.サブクラス, {allowZero:true});
     if(!main.length&&!sub.length)continue;
     const entries=[...main,...sub];
     if(!main.length||entries.some(entry=>!entry.valid))return fail('invalid-result-composition');

@@ -529,7 +529,7 @@ export function createV39EventEnemy({ id, name, race, className, level, x, y, me
     id:text(id) || `event-enemy-${Date.now()}`,
     name:text(name) || text(className) || "イベント敵",
     race:definition?.composition.entries?definition.race:text(race),
-    className:definition?.composition.entries?definition.className:text(className),
+    className:definition?.composition.entries?(growth.className ?? definition.className):text(className),
     level:Math.max(1, integer(level, 1)),
     x:integer(x),
     y:integer(y),

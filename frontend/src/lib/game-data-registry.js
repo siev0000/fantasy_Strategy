@@ -56,8 +56,7 @@ const TABLE_KEY_FIELDS = Object.freeze({
   クラス:["名前"], テストクラス:["名前"], スキル一覧:["名前"], テストスキル:["名前"], テストゲーム状態:["activePlayerId"],
   外交姿勢:["項目カテゴリ", "項目名"], 研究:["技術対象", "Lv", "項目名"], 効果:["追加効果"],
   災害:["表示名"], 施設:["施設名"], 種族:["key"], 種族分類:["種類"], 種族幸福度仮:["名前"],
-  モンスター画像参照:["種族名"],
-  出現敵:["出現地形", "種族名", "編成人数"], 消費量:["種別", "Lv"],
+  出現敵:["種族名"], 消費量:["種別", "Lv"],
   勢力:["種族"], 説明:["技能名"], 技能:["技能参照キー"], 組織:["項目名"], 装備:["装備名"],
   ネームド武器:["name"], ネームドユニット:["name"],
   体制:["項目カテゴリ", "項目名"], 地形:["地形"], 地形グループ:["グループ"], 都市:["項目名", "レア度"],
@@ -73,7 +72,7 @@ const RUNTIME_ROW_KEY_FIELDS = Object.freeze({
   特産品:["名前"],
   クラス:["名前"], テストクラス:["名前"], スキル一覧:["名前"], テストスキル:["名前"],
   種族:["key"], 勢力:["種族"], 説明:["技能名"], 技能:["技能参照キー"], 範囲:["範囲タイプ"], 効果:["追加効果"],
-  地形:["地形"], 出現敵:["ID"], モンスター画像参照:["種族名"], 災害:["表示名"], 都市:["項目名"], 外交姿勢:["項目カテゴリ", "項目名"],
+  地形:["地形"], 出現敵:["種族名"], 災害:["表示名"], 都市:["項目名"], 外交姿勢:["項目カテゴリ", "項目名"],
   組織:["項目名"], 体制:["項目カテゴリ", "項目名"], 施設:["施設名"], 研究:["ID"],
   付与:["付与能力", "Lv"], 消費量:["Lv", "種別"], 装備:["装備名"], 勝利対象土地:["ID"],
   ネームド武器:["name"], ネームドユニット:["name"]
@@ -85,7 +84,7 @@ const REQUIRED_FIELDS = Object.freeze({
   道具:["名前", "AP消費", "携帯上限"],
   特産品:["名前", "出現地形", "分類"],
   クラス:["名前", "種類"], テストクラス:["名前", "種類", "テスト専用"], スキル一覧:["名前", "行動"], テストスキル:["名前", "行動", "テスト専用"], 装備:["装備名", "装備箇所"],
-  地形:["地形"], 出現敵:["ID", "出現地形", "種族名"],
+  地形:["地形"], 出現敵:["ID", "種族名"],
   研究:["ID", "項目名", "技術対象", "Lv", "必要ユニットLv"], 災害:["表示名", "効果"],
   命名辞書:["種族", "語", "意味", "区分", "性別傾向"],
   種族:["key", "name", "className"], 種族分類:["種類", "説明"], 勢力:["種族", "カナ", "マーカー文字", "マーカー色"], 範囲:["範囲タイプ", "処理タイプ"],
@@ -243,6 +242,7 @@ export function validateGameDataRegistry() {
       else if (seen.has(id)) issues.push({ level:"error", type:"duplicate-id", table:table.name, recordId:id });
       else { seen.add(id); idsByTable[table.name].push(id); }
       for (const field of REQUIRED_FIELDS[table.name] || []) {
+        if (table.name === "出現敵" && !asText(row.出現地形) && field !== "種族名") continue;
         if(table.name==="召喚モンスターリスト"&&(row.種族||row.基礎種族)&&!row.クラス構成&&!row.総Lv&&field!=="名称")continue;
         if (!asText(row?.[field])) issues.push({ level:"warning", type:"missing-required", table:table.name, recordId:id, field });
       }
@@ -255,7 +255,7 @@ export function validateGameDataRegistry() {
             validateReference(issues, table.name, id, field, "クラス", "名前", name);
           }
         }
-        if (row.種族 && !parseV39EnemyClassComposition(row)) {
+        if (asText(row.出現地形) && row.種族 && !parseV39EnemyClassComposition(row)) {
           issues.push({level:"error",type:"invalid-enemy-class-composition",table:table.name,recordId:id,field:"種族/サブクラス"});
         }
         for (const field of ["武器", "副武器", "胴", "頭", "足", "装飾1", "装飾2"]) validateReference(issues, table.name, id, field, "装備", "装備名", row?.[field]);
@@ -327,7 +327,8 @@ export const disasterData = getGameDataRows("災害");
 export const facilityData = getGameDataRows("施設");
 export const raceData = getGameDataRows("種族");
 export const raceCategoryData = getGameDataRows("種族分類");
-export const enemySpawnData = getGameDataRows("出現敵");
+export const enemyCatalogData = getGameDataRows("出現敵");
+export const enemySpawnData = enemyCatalogData.filter(row=>asText(row.出現地形)&&asText(row.ID));
 export const consumptionData = getGameDataRows("消費量");
 export const factionData = getGameDataRows("勢力");
 export const descriptionData = getGameDataRows("説明");

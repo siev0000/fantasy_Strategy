@@ -70,7 +70,7 @@ jobs:
           from collections import Counter
           root = pathlib.Path('data/source/export/json')
           request = json.loads(pathlib.Path('config/game-data-update-request.json').read_text(encoding='utf-8'))
-          allowed = {'CS': ('スキル一覧.json', 'ゴーレム追加スキル.json'), 'モンスター合成': ('モンスター合成.json',), '召喚モンスターリスト': ('召喚モンスターリスト.json',), 'クラス': ('クラス.json',), '出現敵': ('出現敵.json', 'モンスター画像参照.json')}
+          allowed = {'CS': ('スキル一覧.json', 'ゴーレム追加スキル.json'), 'モンスター合成': ('モンスター合成.json',), '召喚モンスターリスト': ('召喚モンスターリスト.json',), 'クラス': ('クラス.json',), '出現敵': ('出現敵.json',)}
           sheets = request.get('sheets')
           mode = request.get('mode')
           if not isinstance(sheets, list) or not sheets or any(not isinstance(s, str) or s not in allowed for s in sheets) or len(set(sheets)) != len(sheets):

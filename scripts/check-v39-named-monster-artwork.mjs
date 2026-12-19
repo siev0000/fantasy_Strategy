@@ -7,10 +7,10 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const json=n=>JSON.parse(read('data/source/export/json/'+n+'.json'));
 const modules=["artwork-path","artwork-flip","v39-enemy-class-composition","retired-monster-artwork","yokai-artwork-config","beast-artwork-config","insect-artwork-config","animal-artwork-config","undead-artwork-config","monster-sheet-artwork"];
-const data=Object.fromEntries(['出現敵','モンスター画像参照','種族','説明','画像反転','召喚モンスターリスト'].map(n=>[n,json(n)]));
+const data=Object.fromEntries(['出現敵','種族','説明','画像反転','召喚モンスターリスト'].map(n=>[n,json(n)]));
 const directory='assets/images/units/1ファイルまとめ';
 const files=readdirSync(resolve(root,directory)).filter(n=>/\.(png|jpg|jpeg|webp|avif|gif)$/i.test(n)).map(n=>directory+'/'+n);
-const deps={console,enemySpawnData:data['出現敵'],getGameDataRows:n=>data[n]??[],raceData:data['種族'],descriptionData:data['説明'],__glob:Object.fromEntries(files.map(p=>['../../../'+p,'/'+p]))};
+const deps={console,monsterArtworkRows:data['出現敵'],getGameDataRows:n=>data[n]??[],raceData:data['種族'],descriptionData:data['説明'],__glob:Object.fromEntries(files.map(p=>['../../../'+p,'/'+p]))};
 function load(source,base){
  const keys=[...source.matchAll(/^export (?:const|function|class|let|var)\s+([\p{L}\p{N}_$]+)/gmu)].map(m=>m[1]);
  const body=source.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"]\s*;?\s*$/gm,'').replace(/^export /gm,'').replace(/import\.meta\.glob\([\s\S]*?\n\);/,'__glob;');
@@ -20,7 +20,7 @@ Object.assign(deps,load(read('frontend/src/constants/unitCommon.js'),deps));
 for(const n of modules)Object.assign(deps,load(read('frontend/src/lib/'+n+'.js'),deps));
 const art=deps.resolveMonsterSheetArtwork;
 const frame=u=>{const f=art(u)?.sheetFrame;return f&&f.fileName+':'+f.slotNumber};
-const targets=data['モンスター画像参照'].filter(r=>/^(魔獣_ユニット集5|エンジェル_ユニット集2|デヴィル_ユニット集[23]|アンデッド・霊体系_ユニット集[234])\.webp$/.test(r.画像ファイル??''));
+const targets=data['出現敵'].filter(r=>!r.出現地形&&/^(魔獣_ユニット集5|エンジェル_ユニット集2|デヴィル_ユニット集[23]|アンデッド・霊体系_ユニット集[234])\.webp$/.test(r.画像ファイル??''));
 assert(targets.length>=71,'confirmed named image rows must be present');
 let checks=0;
 function check(unit,expected){assert.equal(frame(unit),expected,JSON.stringify(unit));checks++;}

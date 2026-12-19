@@ -28,8 +28,9 @@ try {
     ...Object.entries(INSECT_ARTWORK).map(([name,[fileName,slotNumber]])=>({name,fileName,slotNumber}))
   ];
   const registered=[];
-  for(const source of ["出現敵","モンスター画像参照"]){
-    for(const row of getGameDataRows(source)){
+  {
+    for(const row of getGameDataRows("出現敵")){
+      const source=row.出現地形?"出現敵・地形あり":"出現敵・地形なし";
       const name=String(row.種族名??"").trim().normalize("NFC");
       if(name)registered.push({name,source,composition:!!row.種族,fileName:row.画像ファイル,
         columns:monsterSheetColumns(row.画像ファイル,row.画像形式),slotNumber:row.画像番号,byLevel:row.画像サイズ連動===true});

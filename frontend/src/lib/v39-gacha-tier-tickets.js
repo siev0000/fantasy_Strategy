@@ -7,11 +7,7 @@ import {resolveV39UnitExpNeed,resolveV39UnitRaceCategory} from "./v39-unit-exper
 const costByTier=new Map([[1,1],[2,10],[3,30]]);
 const exclusiveBaseGroups=new Set(["angels","demons"]);
 
-export function getV39GachaTierTicketLineup({enemyRows=[
-  ...getGameDataRows("出現敵"),
-  // The converter places ID-less rows from the same 出現敵 sheet here.
-  ...getGameDataRows("モンスター画像参照")
-]}={}){
+export function getV39GachaTierTicketLineup({enemyRows=getGameDataRows("出現敵")}={}){
   const classRows=getGameDataRows("クラス");
   const snapshot=buildV39GachaFusionPreview({enemyRows,classRows});
   return {...snapshot,candidates:snapshot.candidates.map(row=>{

@@ -1,204 +1,199 @@
-import {FACTION_UNIT_ARTWORK_SLOTS} from "../../constants/factionUnitArtwork.js";
-import {lookupKey, pathStem, text} from "../../lib/artwork-path.js";
-import {compareV39MonsterOrder} from "./v39-monster-order.js";
-import {resolveBeastArtworkReference} from "../../lib/beast-artwork-config.js";
-import {resolveAnimalArtworkReference, 動物属性クラス対応, 属性ホース名称} from "../../lib/animal-artwork-config.js";
-import {getInsectEvolutionParts, INSECT_EVOLUTION_CLASSES} from "../../lib/insect-artwork-config.js";
-import {hasV39MonsterSheetFrame} from "../../lib/monster-sheet-artwork.js";
+import {lookupKey, text} from "../../lib/artwork-path.js";
+import {compareV39MonsterOrder, displayNumber} from "./v39-monster-order.js";
 import {escapeHtml} from "../../lib/escape-html.js";
-import {classData, enemySpawnData, getGameDataRows, raceData} from "../../lib/game-data-registry.js";
-import {resolveEnemyArtwork, resolveUnitArtwork, resolveUnitImageArtwork} from "../../lib/map-entity-artwork.js";
-import {getV39GachaAdditionalFusionRecipes, getV39GachaTargetCatalog} from "../../lib/v39-gacha-fusion-recipes.js";
-import {isV39InvalidDataToken, V39_BASE_CLASS_NAMES} from "../../lib/v39-class-rules.js";
-import {resolveV39NamedUnitArtwork} from "../../lib/v39-named-unit-artwork.js";
-import {resolveV39SummonCatalogComposition} from "../../lib/v39-summon-rules.js";
-import {parseV39EnemyClassColumn} from "../../lib/v39-enemy-class-composition.js";
+import {classData, enemyCatalogData} from "../../lib/game-data-registry.js";
+import {resolveEnemyArtwork, resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
+import {isV39InvalidDataToken} from "../../lib/v39-class-rules.js";
+import {parseV39EnemyClassColumn, parseV39EnemyClassComposition, resolveV39EnemyClassGrowth} from "../../lib/v39-enemy-class-composition.js";
+import {resolveV39EnemyCombatProfile} from "../../lib/v39-enemy-formation.js";
+import {parseV39SpawnTerrains} from "../../lib/v39-spawn-terrain-list.js";
+import {resolveV39GachaCandidateGroups} from "../../lib/v39-gacha-tier-lineup.js";
+import {applyV39DerivedCharacterData} from "../unit/v39-character-derived-rules.js";
+import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
 import {createV39TitleDialog, showV39TitleDialog} from "./v39-title-dialog.js";
 import "./v39-monster-catalog.css";
 
-const sourceLabels = {fusion:"合成", summon:"召喚"};
-const monsterFamilies = ["精霊", "天使", "悪魔", "粘体", "不死者", "魔蟲", "魔獣", "動物", "虫", "傀儡", "その他"];
-const families = ["主要種族", ...monsterFamilies, "動物進化", "蟲進化"];
-const monsterKinds = new Set([...monsterFamilies, "恐竜", "蟲", "魔族", "亜人", "機械"]);
-const summonFamilies = new Map([["エレメンタル","精霊"], ["セレスチャル","天使"], ["デヴィル","悪魔"], ["アンデッド","不死者"]]);
-const dinosaurSheets = new Set(["アンキロサウルス・ステゴサウルス", "スピノサウルス・プテラノドン",
-  "ティラノサウルス・ディノサウルス", "トリケラトプス・ブラキオサウルス_", "パキケファロサウルス・ケツァルコアトルス"]);
 const pageSize = 48;
+const groups = {animals:"動物", insects:"蟲", spirits:"精霊", angels:"天使", demons:"悪魔",
+  slimes:"粘体", undead:"不死者", demihumans:"亜人"};
+const tones = {動物:"earth", 蟲:"leaf", 魔獣:"violet", 魔蟲:"violet", 聖獣:"gold", 聖蟲:"gold",
+  天使:"gold", 悪魔:"red", 不死者:"violet", 精霊:"blue", 粘体:"blue", 亜人:"earth"};
 
-function classifyMonster(entry, classRow, summonFamily, recipeFamily) {
-  const kind = text(classRow?.種類);
-  const explicitFamily = kind === "恐竜" ? "動物" : monsterFamilies.find(family => family === kind && family !== "その他");
-  if (explicitFamily || summonFamily) return explicitFamily || summonFamily;
-  for (const row of entry.artworkUnits) {
-    const sheet = pathStem(row.画像ファイル);
-    if (dinosaurSheets.has(sheet) || row.name === "モササウルス") return "動物";
-    if (sheet.startsWith("粘体_")) return "粘体";
-    if (sheet.startsWith("エレメンタル_") || sheet.startsWith("精霊_")) return "精霊";
-    if (sheet.startsWith("アンデッド")) return "不死者";
-    if (sheet === "魔獣_ユニット集3" || sheet === "魔獣_ユニット集4") return "魔蟲";
-    if (sheet === "ゴーレム_ユニット集") return "傀儡";
+function classify(kind, names) {
+  if (!names.length) return "―";
+  const families = resolveV39GachaCandidateGroups(kind, names);
+  if (families.includes("mythic")) {
+    const holy = names.some(n=>["ホーリービースト","ホーリーインセクト","ディヴァインビースト"].includes(n));
+    const insect = kind==="蟲" || names.some(n=>n.endsWith("インセクト"));
+    return (holy?"聖":"魔") + (insect?"蟲":"獣");
   }
-  if (kind === "蟲") return "虫";
-  if (recipeFamily) return recipeFamily;
-  if (classRow?.体分類 === "精霊体") return "精霊";
-  if (classRow?.体分類 === "人造" || kind === "機械" || entry.name.endsWith("ゴーレム")) return "傀儡";
-  if (entry.name === "エンジェル") return "天使";
-  if (entry.name === "デヴィル") return "悪魔";
-  if (resolveBeastArtworkReference({name:entry.name})) return "魔獣";
-  return "その他";
+  return groups[families.find(k=>groups[k])] || (kind==="恐竜"?"動物":kind) || "その他";
+}
+
+function range(low, high) {
+  return low == null ? "―" : low === high ? String(low) : `${low}～${high}`;
 }
 
 export function buildV39MonsterCatalog() {
-  const monsters = new Map();
-  const classRows = new Map(classData.map(row => [lookupKey(row.名前),row]));
-  const summonFamilyByName = new Map();
-  const recipeFamilyByName = new Map();
-  function addMonster(name, unit, source) {
-    if (isV39InvalidDataToken(name)) return;
-    const key = lookupKey(name);
-    const entry = monsters.get(key) ?? {name:text(name), kind:"monster", sources:new Set(), artworkUnits:[], terms:new Set()};
-    if (source) entry.sources.add(source);
-    entry.artworkUnits.push(unit);
-    for (const term of [unit.race, unit.className, unit.ルビ]) if (term) entry.terms.add(term);
-    monsters.set(key, entry);
+  const classes = new Map(classData.map(row=>[text(row.名前),row]));
+  const entries = new Map();
+  for (const row of enemyCatalogData) {
+    const name = text(row.種族名).normalize("NFC");
+    if (!name || isV39InvalidDataToken(name)) continue;
+    if (!entries.has(name)) entries.set(name,{name, kind:"monster", forms:[]});
+    const main = parseV39EnemyClassColumn(row.種族);
+    const sub = parseV39EnemyClassColumn(row.サブクラス, {allowZero:true});
+    const composition = parseV39EnemyClassComposition(row);
+    const members = [...main,...sub].map(x=>x.name);
+    const race = main[0]?.name;
+    const tiers = members.map(n=>Number(classes.get(n)?.Tire));
+    const tier = tiers.length && tiers.every(t=>Number.isInteger(t)&&t>0) ? Math.max(...tiers) : null;
+    const family = classify(classes.get(race)?.種類,members);
+    const form = {row,main,sub,composition,race,family,tier,terrains:parseV39SpawnTerrains(row.出現地形)};
+    const entry = entries.get(name);
+    const same = entry.forms.find(f=>["種族","サブクラス","好戦的","編成人数"].every(k=>f.row[k]===row[k]));
+    if (same) same.terrains = [...new Set([...same.terrains,...form.terrains])];
+    else entry.forms.push(form);
   }
-
-  for (const row of [...getGameDataRows("モンスター画像参照"), ...enemySpawnData]) {
-    const [base,extra] = parseV39EnemyClassColumn(row.種族);
-    const sub = parseV39EnemyClassColumn(row.サブクラス)[0];
-    const name = text(row.種族名 || base?.name), race = base?.name || name;
-    const {画像:_legacyImage,...artwork}=row;
-    addMonster(name, {...artwork, name, race, className:sub?.name || extra?.name || race});
+  for (const entry of entries.values()) {
+    const {forms,name} = entry;
+    forms.sort((a,b)=>(a.composition?.minLevel??Infinity)-(b.composition?.minLevel??Infinity)
+      || b.main.length-a.main.length || (a.row.編成人数??1)-(b.row.編成人数??1));
+    const valid = forms.filter(f=>f.composition);
+    const first = forms[0];
+    // The gacha roster also reads the possible race/class pairs from catalog entries.
+    entry.artworkUnits = forms.map(({row,race,main,sub})=>({
+      name, race:race||name, className:sub[0]?.name??main[1]?.name??race??name, sourceDefinitionId:row.ID
+    }));
+    entry.family = first.family;
+    entry.tier = first.tier;
+    entry.level = valid.length ? range(first.composition.minLevel,Math.max(...valid.map(f=>f.composition.maxLevel))) : "―";
+    entry.search = lookupKey([name,...forms.flatMap(f=>[f.row.種族,f.row.サブクラス])].join(" "));
   }
-  for (const row of classData) {
-    const creatureType = String(row.種類 || "").split("/").some(kind => monsterKinds.has(kind.trim()));
-    if (Number(row.HP) > 0 && (creatureType || row.体分類 === "人造" || row.体分類 === "精霊体")) {
-      addMonster(row.名前, {...row, name:row.名前, race:row.名前});
-    }
-  }
-  for (const row of getGameDataRows("モンスター合成")) {
-    if (row.状態 === "未定") continue;
-    const name = row.合成結果;
-    addMonster(name, {name,race:name,fusionGrowth:{recipeName:name}}, "fusion");
-    const mainClass = text(row.素材).split(/[,、\n]/,1)[0].trim().replace(/_\d+$/, "");
-    if (classRows.get(lookupKey(mainClass))?.種類 === "蟲") recipeFamilyByName.set(lookupKey(name), "魔蟲");
-    else if (text(row.ボーナスクラス).split(/[,、\n]/).some(value => text(value) === "ミシカルビースト")) {
-      recipeFamilyByName.set(lookupKey(name), "魔獣");
-    }
-  }
-  for (const recipe of [...getV39GachaAdditionalFusionRecipes(), ...getV39GachaTargetCatalog()]) {
-    const name = recipe.result.name;
-    addMonster(name, {name,race:name,fusionGrowth:{recipeName:name}}, "fusion");
-    if (recipe.group === "golem") recipeFamilyByName.set(lookupKey(name), "傀儡");
-    if (recipe.group === "slime") recipeFamilyByName.set(lookupKey(name), "粘体");
-  }
-  for (const row of getGameDataRows("召喚モンスターリスト")) {
-    const name = row.名称;
-    const composition = resolveV39SummonCatalogComposition(row);
-    addMonster(name, {name,race:composition?.race || name,className:composition?.className,level:Number(row.総Lv),
-      summon:{catalogName:name}}, "summon");
-    const family = summonFamilies.get(text(row.分類));
-    if (family) summonFamilyByName.set(lookupKey(name), family);
-  }
-  for (const [key, entry] of monsters) {
-    entry.family = classifyMonster(entry, classRows.get(key), summonFamilyByName.get(key), recipeFamilyByName.get(key));
-  }
-
-  const classes = new Set(classData.map(row => row.名前));
-  const occupations = [...new Set([...V39_BASE_CLASS_NAMES,
-    ...FACTION_UNIT_ARTWORK_SLOTS.map(slot => slot.aliases.find(name => classes.has(name)) || slot.artworkName)])];
-  const units = raceData.filter(race => race.key).flatMap(race => occupations.map(className => ({
-    name:`${race.name || race.key}・${className}`,
-    kind:"unit", family:"主要種族", terms:[race.className,race.key === "只人" ? "人間" : race.name], unit:{race:race.key,className}
-  })));
-  const named = getGameDataRows("ネームドユニット").filter(row => !isV39InvalidDataToken(row.name)).map(row => ({
-    name:row.name, kind:"unit", terms:["ネームド",row.requiredRace], named:true, unit:{namedUnit:{name:row.name}}
-  }));
-  const variants = [...monsters.values()].flatMap(entry => {
-    const race = entry.name;
-    const base = resolveAnimalArtworkReference({race});
-    if (!base) return [];
-    const insect = entry.family === "虫";
-    if (!insect && entry.family !== "動物") return [];
-    const classes = insect
-      ? getInsectEvolutionParts({race}).map(part => INSECT_EVOLUTION_CLASSES[part]).filter(Boolean)
-      : [...Object.keys(動物属性クラス対応), ...(race === "ホース" ? Object.keys(属性ホース名称) : [])];
-    return classes.flatMap(className => {
-      const unit = {race, className, fusionAppearanceClass:className, fusionGrowth:{gachaAppearance:className}};
-      const art = resolveAnimalArtworkReference(unit);
-      if (!art || (art.fileName === base.fileName && art.slotNumber === base.slotNumber) || !hasV39MonsterSheetFrame(art)) return [];
-      const name = race === "ホース" && 属性ホース名称[className] ? 属性ホース名称[className] : `${race}（${className}）`;
-      return [{name,kind:"monster",family:insect?"蟲進化":"動物進化",
-        terms:[race,className],unit,sources:new Set(["fusion"]),artworkUnits:[],variant:true}];
-    });
-  });
-  return [...monsters.values(), ...variants, ...units, ...named].sort(compareV39MonsterOrder);
-}
-
-function resolveMonsterPortrait(entry) {
-  for (const unit of entry.artworkUnits) {
-    const art = resolveEnemyArtwork(unit);
-    if (art && art.type !== "icon") return art;
-  }
-  return resolveUnitImageArtwork({imageName:entry.name});
+  return [...entries.values()].sort(compareV39MonsterOrder);
 }
 
 function portrait(entry) {
-  const artwork = entry.named ? resolveV39NamedUnitArtwork(entry.unit, {normal:true})
-    : entry.unit ? resolveUnitArtwork(entry.unit)
-      : resolveMonsterPortrait(entry);
-  if (!artwork || artwork.type === "icon") return '<div class="v39-catalog-portrait v39-catalog-missing">画像未登録</div>';
+  const {main,sub,composition} = entry.forms[0];
+  const unit = {...entry.artworkUnits[0], 種族名:entry.name, level:composition?.minLevel,
+    fusionGrowth:{recipeName:entry.name,gachaCatalogName:entry.name,
+      levelsByClass:Object.fromEntries([...main,...sub].map(x=>[x.name,x.min??1]))}};
+  const primary = resolveUnitArtwork(unit);
+  const artwork = primary?.src && primary.type!=="icon" ? primary : resolveEnemyArtwork(unit)||primary;
+  if (!artwork || artwork.type === "icon") return '<span class="v39-catalog-portrait v39-catalog-missing">画像未登録</span>';
   const src = escapeHtml(artwork.src);
   const frame = artwork.sheetFrame;
   const flip = artwork.flipX === true ? ' data-v39-artwork-flip="true"' : "";
   if (!frame) return `<img class="v39-catalog-portrait"${flip} src="${src}" alt="" loading="lazy" decoding="async">`;
   const x = frame.column / Math.max(1, frame.columns - 1) * 100;
   const y = frame.row / Math.max(1, frame.rows - 1) * 100;
-  return `<div class="v39-catalog-portrait"${flip} aria-hidden="true" style="background-image:url(&quot;${src}&quot;);background-size:${frame.columns * 100}% ${frame.rows * 100}%;background-position:${x}% ${y}%"></div>`;
+  return `<span class="v39-catalog-portrait"${flip} aria-hidden="true" style="background-image:url(&quot;${src}&quot;);background-size:${frame.columns * 100}% ${frame.rows * 100}%;background-position:${x}% ${y}%"></span>`;
+}
+
+
+function card(entry) {
+  return `<span class="catalog-card" data-tier="${entry.tier??0}" data-tone="${tones[entry.family]||"teal"}">
+    <span class="catalog-heading"><strong>${escapeHtml(entry.name)}</strong><small>Lv${entry.level}</small></span>
+    <span class="catalog-picture">${portrait(entry)}</span>
+    <span class="catalog-family">${escapeHtml(entry.family)}</span>
+  </span>`;
+}
+
+function describeClasses(entries) {
+  return entries.map(x=>escapeHtml(x.name)+(x.min==null?"":" Lv"+range(x.min,x.max))).join("、") || "―";
+}
+
+function describeForm({row,main,sub,terrains,composition}) {
+  const level = range(composition?.minLevel,composition?.maxLevel);
+  const behavior = row.好戦的===true?"好戦的":row.好戦的===false?"非好戦的":"―";
+  return `<dl class="catalog-facts">
+    <dt>出現地形</dt><dd>${escapeHtml(terrains.join("・")||"―")}</dd>
+    <dt>総合Lv</dt><dd>${level}</dd>
+    <dt>種族</dt><dd>${describeClasses(main)}</dd>
+    <dt>サブクラス</dt><dd>${describeClasses(sub)}</dd>
+    <dt>行動</dt><dd>${behavior}</dd>
+    <dt>編成人数</dt><dd>${terrains.length?escapeHtml(row.編成人数??1)+"体":"―"}</dd>
+  </dl>`;
+}
+
+function previewUnit(entry) {
+  const {composition,row} = entry.forms[0];
+  if (!composition) return null;
+  const {race,className,minLevel:level} = composition;
+  const growth = resolveV39EnemyClassGrowth(composition,level,()=>0);
+  if (!growth) return null;
+  const combatProfile = resolveV39EnemyCombatProfile(row);
+  const unit = applyV39DerivedCharacterData({id:"catalog-preview",name:entry.name,race,className,level,
+    ...growth,combatProfile,unitType:combatProfile?"軍隊":"通常ユニット",isMob:true,isNamed:false,
+    role:"敵",sourceDefinitionId:row.ID,strongFusionResultName:entry.name});
+  return unit?.derivedCharacter?.ok ? {...unit,hp:unit.maxHp,ap:unit.maxAp,state:"生存"} : null;
+}
+
+function openDetail(entry, trigger) {
+  const dialog = createV39TitleDialog("v39-catalog-detail","catalog-detail-name");
+  if (!dialog) return;
+  const no = displayNumber(entry);
+  const unit = previewUnit(entry);
+  dialog.innerHTML = `<header><h2 id="catalog-detail-name">${escapeHtml(entry.name)}</h2>
+    <button type="button" data-back autofocus>一覧に戻る</button></header>
+    <div class="catalog-detail-body">
+      <section class="catalog-summary">${card(entry)}
+        <div class="catalog-index">No.${Number.isFinite(no)?no:"―"}　Tier ${entry.tier??"―"}</div>
+        ${entry.forms.map(describeForm).join("")}
+      </section>
+      ${unit?`<section class="catalog-stats"><p>最低Lv${unit.level} 時点の能力</p>
+        <div class="squad-detail-pane v39-party-detail"></div></section>`:"<p>能力・スキル　―</p>"}
+    </div>`;
+  if (unit) {
+    const pane = dialog.querySelector(".v39-party-detail");
+    let tab="status", skillName="";
+    function renderDetail() {
+      pane.innerHTML = renderV39GachaUnitDetail(unit,{tab,skillName,tabAttribute:"data-catalog-tab"});
+    }
+    pane.addEventListener("click",event=>{
+      const button = event.target.closest("button");
+      if (!button) return;
+      const {catalogTab,v39CharacterSkill} = button.dataset;
+      if (catalogTab) { tab=catalogTab; skillName=""; }
+      else if (v39CharacterSkill) skillName=skillName===v39CharacterSkill?"":v39CharacterSkill;
+      else return;
+      const scroll = pane.querySelector(".v39-char-detail-scroll")?.scrollTop;
+      renderDetail();
+      if (v39CharacterSkill && scroll) pane.querySelector(".v39-char-detail-scroll").scrollTop=scroll;
+    });
+    renderDetail();
+  }
+  showV39TitleDialog(dialog,dialog.querySelector("[data-back]"),trigger);
 }
 
 export function openV39MonsterCatalog() {
   const dialog = createV39TitleDialog("v39-monster-catalog", "v39-monster-catalog-title");
   if (!dialog) return;
+  const entries = buildV39MonsterCatalog();
+  const families = [...new Set(entries.map(entry=>entry.family))].sort((a,b)=>a.localeCompare(b,"ja"));
   dialog.innerHTML = `
     <header><h2 id="v39-monster-catalog-title">モンスター図鑑</h2><button type="button" data-catalog-close autofocus>タイトルに戻る</button></header>
     <div class="v39-catalog-controls">
-      <div class="v39-catalog-filters" role="group" aria-label="種類">
-        <button type="button" data-kind="all" aria-pressed="true">すべて</button>
-        <button type="button" data-kind="monster" aria-pressed="false">モンスター</button>
-        <button type="button" data-kind="unit" aria-pressed="false">ユニット</button>
-      </div>
-      <label>系統<select data-catalog-family><option value="">すべて</option>
-        ${families.map(family => `<option>${family}</option>`).join("")}</select></label>
-      <label>入手経路<select data-catalog-source><option value="">すべて</option><option value="fusion">合成</option><option value="summon">召喚</option></select></label>
       <input type="search" aria-label="名前で検索" placeholder="名前で検索">
+      <select aria-label="分類"><option value="">すべての分類</option>
+        ${families.map(f=>`<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("")}</select>
     </div>
-    <div class="v39-catalog-scroll"><ul class="v39-catalog-grid"></ul><p data-catalog-empty hidden>該当するユニットがありません。</p></div>
+    <div class="v39-catalog-scroll"><ul class="v39-catalog-grid"></ul><p data-catalog-empty hidden>該当するモンスターがいません。</p></div>
     <footer><button type="button" data-catalog-prev>前へ</button><output role="status"></output><button type="button" data-catalog-next>次へ</button></footer>`;
-  const entries = buildV39MonsterCatalog().map(entry => ({
-    ...entry, search:lookupKey([entry.name,...entry.terms].join(" "))
-  }));
-  const filters = dialog.querySelector(".v39-catalog-filters");
-  const family = dialog.querySelector("[data-catalog-family]");
-  const source = dialog.querySelector("[data-catalog-source]");
+  const family = dialog.querySelector("select");
   const search = dialog.querySelector('input[type="search"]');
   const scroll = dialog.querySelector(".v39-catalog-scroll");
   const grid = dialog.querySelector("ul");
   const previous = dialog.querySelector("[data-catalog-prev]");
   const next = dialog.querySelector("[data-catalog-next]");
-  let kind = "all", page = 0;
+  let page = 0, pageEntries = [];
   function render() {
     const query = lookupKey(search.value);
-    const matches = entries.filter(entry => (kind === "all" || entry.kind === kind)
-      && (!family.value || entry.family === family.value)
-      && (!source.value || entry.sources?.has(source.value)) && (!query || entry.search.includes(query)));
+    const matches = entries.filter(entry => (!family.value || entry.family === family.value) && entry.search.includes(query));
     const start = page * pageSize;
-    const pageEntries = matches.slice(start, start + pageSize);
-    grid.innerHTML = pageEntries.map(entry => {
-      const labels = [entry.family,...[...(entry.sources || [])].map(key => sourceLabels[key])].filter(Boolean);
-      return `<li>${portrait(entry)}<strong>${escapeHtml(entry.name)}</strong>
-        ${labels.length ? `<small>${labels.join(" · ")}</small>` : ""}</li>`;
-    }).join("");
+    pageEntries = matches.slice(start, start + pageSize);
+    grid.innerHTML = pageEntries.map((entry,index) =>
+      `<li><button type="button" data-entry="${index}" aria-haspopup="dialog">${card(entry)}</button></li>`).join("");
     dialog.querySelector("[data-catalog-empty]").hidden = matches.length > 0;
     dialog.querySelector("output").textContent = matches.length
       ? `${start + 1}–${start + pageEntries.length} / ${matches.length}件` : "0件";
@@ -206,19 +201,11 @@ export function openV39MonsterCatalog() {
     next.disabled = start + pageSize >= matches.length;
     scroll.scrollTop = 0;
   }
-  function resetPage() { page = 0; render(); }
-  filters.addEventListener("click", event => {
-    const button = event.target.closest("[data-kind]");
-    if (!button) return;
-    kind = button.dataset.kind;
-    filters.querySelectorAll("[data-kind]").forEach(option => option.setAttribute("aria-pressed", String(option === button)));
-    source.disabled = kind === "unit";
-    if (source.disabled) source.value = "";
-    if (kind === "unit" && family.value !== "主要種族") family.value = "";
-    if (kind === "monster" && family.value === "主要種族") family.value = "";
-    resetPage();
+  grid.addEventListener("click", event=>{
+    const button = event.target.closest("[data-entry]");
+    if (button) openDetail(pageEntries[Number(button.dataset.entry)],button);
   });
-  source.addEventListener("change", resetPage);
+  function resetPage() { page = 0; render(); }
   family.addEventListener("change", resetPage);
   search.addEventListener("input", resetPage);
   previous.addEventListener("click", () => { page--; render(); });

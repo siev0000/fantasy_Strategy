@@ -29,7 +29,7 @@ assert.equal(withMonsterArtworkFlip(art(2), [row("例.webp",0,false)], [row("例
 assert.equal(withMonsterArtworkFlip(null, [], []),null);
 assert.equal(withMonsterArtworkFlip(art(2), [], [row("例.webp",3,true)]).flipX,false);
 const read = name => JSON.parse(readFileSync(new URL("../data/source/export/json/"+name+".json",import.meta.url),"utf8"));
-const primary = [...read("出現敵"),...read("モンスター画像参照")];
+const primary = read("出現敵");
 const fallback = read("画像反転");
 const makeArt = (file,slot) => ({type:"enemy-sheet",sourcePath:"../../../assets/images/units/1ファイルまとめ/"+file,sheetFrame:{fileName:file,slotNumber:slot,column:(slot-1)%4,row:Math.floor((slot-1)/4),columns:4,rows:3}});
 const checked = new Set();
