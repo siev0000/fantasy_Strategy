@@ -46,22 +46,15 @@ function add(map,key,row){
 }
 
 export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows=[],directSpeciesRows=[]}={}){
-  const recipes=new Map(),classes=new Map(),enemies=new Map();
-  for(const row of recipeRows)add(recipes,text(row.合成結果),row);
-  // Established direct species can also come from the class table. Recipe
-  // entries, including conflicting or incomplete ones, are never overridden.
-  for(const row of directSpeciesRows)if(!recipes.has(text(row.名前)))
-    add(recipes,text(row.名前),{Tier:row.Tire});
+  // Recipe and direct-species rows identify candidates; only held classes set Tier.
+  const names=new Set([...recipeRows.map(row=>text(row.合成結果)),...directSpeciesRows.map(row=>text(row.名前))].filter(Boolean));
+  const classes=new Map(),enemies=new Map();
   for(const row of classRows)add(classes,text(row.名前),row);
   for(const row of enemyRows)add(enemies,text(row.種族名),row);
   const candidates=[],held=[];
   const hold=(name,reason,detail=[])=>held.push({name,reason,detail});
-  for(const [name,rows] of recipes){
+  for(const name of names){
     if(fusionOnly.has(name)||/ゴーレム/.test(name)){hold(name,"excluded");continue;}
-    // Recipe status governs fusion, not gacha eligibility; require exported unit data and a valid composition below.
-    const tiers=[...new Set(rows.map(row=>Number(row.Tier)))];
-    if(tiers.length!==1||!Number.isInteger(tiers[0])||tiers[0]<1||tiers[0]>4){hold(name,"result-tier-unresolved");continue;}
-    const resultTier=tiers[0];
     const enemyMatches=enemies.get(name)??[];
     // Keep the shared result-composition rules and ignore wild encounter Lv/ranges.
     const composition=resolveV39EnemyResultComposition(name,enemyMatches,classRows);
@@ -75,9 +68,7 @@ export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows
     if(members.some(row=>!Number.isFinite(row.hp)||row.hp<=0||!Number.isInteger(row.tier)||row.tier<1)){
       hold(name,"class-not-usable");continue;
     }
-    if(Math.max(...members.map(row=>row.tier))!==resultTier){hold(name,"class-tier-mismatch");continue;}
-    const missing=Array.from({length:resultTier},(_,i)=>i+1).filter(tier=>!members.some(row=>row.tier===tier));
-    if(missing.length){hold(name,"missing-lower-tier",missing);continue;}
+    const resultTier=Math.max(...members.map(row=>row.tier));
     const groups=members.some(row=>mythicMarkers.has(row.name))?["mythic"]
       :[...new Set([speciesGroups.get(text(race?.種類)),...members.map(row=>getClassFamily(row.name))].filter(Boolean))];
     if(!groups.length){hold(name,"family-unresolved");continue;}
@@ -101,6 +92,11 @@ function assignLevels(candidate,totalLevel){
 function makeBand(candidates,{tier,totalLevel,prepare}){
   const eligible=[],held=[];
   for(const candidate of candidates.filter(row=>row.resultTier===tier)){
+    if(!candidate.base){
+      const missing=Array.from({length:candidate.resultTier},(_,i)=>i+1)
+        .filter(required=>!candidate.members.some(row=>row.tier===required));
+      if(missing.length){held.push({name:candidate.name,reason:"missing-lower-tier",detail:missing});continue;}
+    }
     const levels=candidate.base?[]:assignLevels(candidate,totalLevel);
     if(!levels){held.push({name:candidate.name,reason:"allocation-order-unresolved"});continue;}
     const projected=prepare?prepare(candidate,levels,{tier,totalLevel}):{name:candidate.name,levels};

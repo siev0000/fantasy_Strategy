@@ -10,7 +10,7 @@ try {
   const recipeRows=[
     recipe("通常A",2),recipe("通常A",2),recipe("通常B",2,"候補"),recipe("当たりA",3,"未定"),recipe("当たりB",3),
     recipe("欠けあり",3),recipe("同名矛盾",2),recipe("端数あり",2),recipe("ショゴス",2),recipe("試験ゴーレム",2),
-    recipe("Tier不一致",3),recipe("未決異Tier",2),recipe("未決異Tier",3,"候補"),recipe("構成未登録",2)
+    recipe("構成未登録",2)
   ];
   const enemyRows=[
     enemy("通常A","スライム_10","試験上位_70"),enemy("通常A","スライム_20","試験上位_80"),
@@ -18,8 +18,7 @@ try {
     enemy("当たりB","スライム_10","試験上位_20,試験最上位_40"),
     enemy("欠けあり","スライム_10","試験最上位_60"),
     enemy("同名矛盾","スライム_10","試験上位_70"),enemy("同名矛盾","スライム_10","試験上位_60,もう一体_10"),
-    enemy("端数あり","スライム_10","試験上位_60,もう一体_10"),
-    enemy("Tier不一致","スライム_10","試験上位_70")
+    enemy("端数あり","スライム_10","試験上位_60,もう一体_10")
   ];
   const classRows=[base,t2,t3,row("もう一体",2)];
   const data={recipeRows,enemyRows,classRows};
@@ -36,12 +35,18 @@ try {
   assert.equal(pick(bands,0.999999).candidate.name,"当たりB");
   assert.equal(bands.normal.held.find(x=>x.name==="端数あり").reason,"allocation-order-unresolved");
   for(const [name,reason] of [
-    ["欠けあり","missing-lower-tier"],["同名矛盾","ambiguous-result-composition"],["ショゴス","excluded"],
-    ["試験ゴーレム","excluded"],["Tier不一致","class-tier-mismatch"],["未決異Tier","result-tier-unresolved"],
+    ["同名矛盾","ambiguous-result-composition"],["ショゴス","excluded"],
+    ["試験ゴーレム","excluded"],
     ["構成未登録","missing-result"]
   ])assert.equal(original.held.find(x=>x.name===name).reason,reason);
 
-  const same=build({...data,recipeRows:recipeRows.map(row=>({...row,状態:"未定"}))});
+  assert.equal(original.candidates.find(x=>x.name==="欠けあり")?.resultTier,3);
+  assert.equal(bands.hit.held.find(x=>x.name==="欠けあり")?.reason,"missing-lower-tier");
+  const mismatch=build({
+    ...data,recipeRows:[recipe("通常A",1),recipe("通常A",4),{合成結果:"当たりA"}]
+  });
+  assert.deepEqual(mismatch.candidates.map(x=>[x.name,x.resultTier]),[["通常A",2],["当たりA",3]]);
+  const same=build({...data,recipeRows:recipeRows.map(row=>({...row,状態:"未定",Tier:"任意"}))});
   assert.deepEqual(same,original);
   const next=build({...data,
     recipeRows:[...recipeRows,{合成結果:"通常C",Tier:2}],
