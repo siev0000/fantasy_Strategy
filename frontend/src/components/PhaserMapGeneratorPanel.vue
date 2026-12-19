@@ -1,6 +1,7 @@
 <script setup>
 import {normalizeV39ReductionKey,isV39FlatReduction,readV39ReductionField} from "../lib/v39-reduction-keys.js";
 import {resolveV39EnemyMemberCount,resolveV39EnemyCombatProfile} from '../lib/v39-enemy-formation.js';
+import {parseV39EnemyClassComposition} from '../lib/v39-enemy-class-composition.js';
 import { resolveV39UnitMovementStepCost } from '../lib/v39-terrain-traversal.js';
 import { addV39FieldVisionRangeKeys } from "../lib/v39-field-visibility.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -2900,15 +2901,11 @@ const enemySpawnRows = computed(() => {
   const rows = [];
   for (const raw of enemySpawnDb) {
     const terrainKey = nonEmptyText(raw?.出現地形);
-    const raceName = nonEmptyText(raw?.種族);
     const check = nonEmptyText(raw?.チェック用);
-    if (!terrainKey || !raceName || !check.includes("○")) continue;
-    const lvMinRaw = Number(raw?.Lv_Min);
-    const lvMaxRaw = Number(raw?.Lv_Max);
-    if (!Number.isFinite(lvMinRaw) || !Number.isFinite(lvMaxRaw)) continue;
-    const lvMin = Math.max(1, Math.floor(Math.min(lvMinRaw, lvMaxRaw)));
-    const lvMax = Math.max(lvMin, Math.floor(Math.max(lvMinRaw, lvMaxRaw)));
-    const className = nonEmptyText(raw?.サブクラス);
+    const composition = parseV39EnemyClassComposition(raw);
+    if (!terrainKey || !composition || !check.includes("○")) continue;
+    const {race:raceName,minLevel:lvMin,maxLevel:lvMax} = composition;
+    const className = composition.entries[1]?.name ?? "";
     const memberCount=resolveV39EnemyMemberCount(raw);
     if(memberCount===null)continue;
     const spawnCount = parseEnemySpawnCountRange(raw?.出現数);

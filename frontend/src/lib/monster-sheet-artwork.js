@@ -10,8 +10,19 @@ import {parseV39EnemyClassColumn} from './v39-enemy-class-composition.js';
 
 const MONSTER_SHEET_COLUMNS = 4;
 const MONSTER_SHEET_ROWS = 3;
-const MONSTER_SHEET_SLOT_COUNT = MONSTER_SHEET_COLUMNS * MONSTER_SHEET_ROWS;
 const NIGHTSHADE_ARTWORK = {fileName:'ナイトシェイド.webp',slotNumber:1,grid:{columns:3,rows:3}};
+export function monsterSheetColumns(fileName,format) {
+  const value=text(format).normalize("NFKC").replace(/[xX]/g,"×");
+  if(value==="3×3")return 3;
+  if(value==="4×3")return 4;
+  return pathStem(text(fileName))==="ナイトシェイド"?3:MONSTER_SHEET_COLUMNS;
+}
+export const NIGHTSHADE_ARTWORK_ENTRIES = [
+  "ナイトウォーカー","ナイトクロウラー","ナイトウィング",
+  "ナイトウェーヴ","ナイトスキッター","ナイトホーント",
+  "ナイトスイマー","アンブラエクス","ナイトドラゴン"
+].map((name,index)=>({...NIGHTSHADE_ARTWORK,name,slotNumber:index+1}));
+const nightshadeByName = new Map(NIGHTSHADE_ARTWORK_ENTRIES.map(row=>[row.name,row]));
 const MONSTER_ARTWORK_LEVEL_SIZE_THRESHOLDS = Object.freeze({
   medium:15,
   large:30,
@@ -82,11 +93,13 @@ for (const row of monsterArtworkRows) {
   const sizeByLevel = row?.画像サイズ連動 === true;
 
   if (!fileName || slotNumber === null) continue;
-  if (slotNumber < 1 || slotNumber > MONSTER_SHEET_SLOT_COUNT) continue;
+  const columns=monsterSheetColumns(fileName,row.画像形式);
+  if (slotNumber < 1 || slotNumber > columns*MONSTER_SHEET_ROWS) continue;
 
   const [base,extra] = parseV39EnemyClassColumn(row.種族);
   const sub = parseV39EnemyClassColumn(row.サブクラス)[0];
-  const reference = { fileName, slotNumber, sizeByLevel, race:base?.name || "", className:sub?.name || extra?.name || "" };
+  const reference = { fileName, slotNumber, sizeByLevel, race:base?.name || "", className:sub?.name || extra?.name || "",
+    grid:{columns,rows:MONSTER_SHEET_ROWS} };
   // Canonical race can differ from the spawn display name (fire/flame elemental).
   // Variant rows must not replace the race's ordinary appearance.
   const canonical=name===reference.race;
@@ -200,7 +213,40 @@ function resolveRecipeMutationReference(enemy){
     .find(ref=>ref&&hasV39MonsterSheetFrame(ref))||null;
 }
 
+// Ticket units retain the encounter identity even after the player renames them.
+function resolveTicketReference(name) {
+  const exact=monsterSheetReferenceByName.get(name)||resolveBeastArtworkReference({name});
+  if(exact&&hasV39MonsterSheetFrame(exact))return exact;
+  const elemental=/^(?:アーク|グレーター|エルダー)(.+エレメンタル)$/.exec(name);
+  if(!elemental)return null;
+  // Sand and magma have their own names. Flame is registered as ファイア.
+  const base=monsterSheetReferenceByName.get(elemental[1])||monsterSheetReferenceByRace.get(elemental[1]);
+  return base&&hasV39MonsterSheetFrame(base)?base:null;
+}
+
+// Both maps come from 出現敵. Prefer the result's identity over a material's saved ID.
+export function resolveEncounterArtwork(enemy) {
+  const result=text(enemy?.strongFusionResultName)||text(enemy?.fusionGrowth?.recipeName)
+    ||text(enemy?.fusionGrowth?.gachaCatalogName)||text(enemy?.summon?.catalogName);
+  const byId=getDefinitionIds(enemy).map(id=>monsterSheetReferenceByDefinitionId.get(id)).find(Boolean);
+  const name=result||text(enemy?.種族名)||text(enemy?.speciesName)||text(enemy?.enemyName)
+    ||text(enemy?.name)||text(enemy?.displayName);
+  const reference=(!result&&byId)||namedMonsterArtworkReferences.get(name)||monsterSheetReferenceByName.get(name);
+  return reference?resolveReferenceArtwork(reference,enemy):null;
+}
+
 function resolveReferenceFromEnemy(enemy) {
+  // These results share one class, but each has a distinct frame independent of its material.
+  if(!enemy?.undeadOrigin&&!enemy?.fusionGrowth?.gachaAppearance){
+    const identity=text(enemy?.strongFusionResultName)||text(enemy?.fusionGrowth?.recipeName)
+      ||text(enemy?.fusionGrowth?.gachaCatalogName)||text(enemy?.summon?.catalogName)
+      ||text(enemy?.種族名)||text(enemy?.speciesName)||text(enemy?.enemyName)
+      ||text(enemy?.name)||text(enemy?.displayName);
+    const nightshade=nightshadeByName.get(identity);
+    if(nightshade&&hasV39MonsterSheetFrame(nightshade)){
+      return resolveDirectMonsterReference(enemy,isV39SpawnArtworkSource(enemy))||nightshade;
+    }
+  }
   const recipeMutation=resolveRecipeMutationReference(enemy);
   if(recipeMutation){
     const fromSpawn=isV39SpawnArtworkSource(enemy);
@@ -210,13 +256,10 @@ function resolveReferenceFromEnemy(enemy) {
   // Catalog/result identity is independent of the unit's editable display name.
   // A real undead conversion or an explicit appearance change keeps its existing route.
   if(!enemy?.undeadOrigin&&!enemy?.fusionGrowth?.gachaAppearance){
-    const identities=[enemy?.fusionGrowth?.recipeName,enemy?.strongFusionResultName,summonName,
-      enemy?.種族名,enemy?.speciesName,enemy?.enemyName].map(text).filter(Boolean);
-    const dedicated=identities.map(name=>namedMonsterArtworkReferences.get(name))
-      .find(reference=>reference&&hasV39MonsterSheetFrame(reference));
-    if(dedicated){
-      const fromSpawn=isV39SpawnArtworkSource(enemy);
-      return (!fromSpawn&&resolveDirectMonsterReference(enemy,false))||dedicated;
+    const ticketName=text(enemy?.fusionGrowth?.gachaCatalogName);
+    if(ticketName&&ticketName===text(enemy.fusionGrowth.recipeName)){
+      const ticket=resolveTicketReference(ticketName);
+      if(ticket)return resolveDirectMonsterReference(enemy,false)||ticket;
     }
   }
   if(summonName==='ヘルハウンド')return resolveBeastArtworkReference({name:summonName});
@@ -329,7 +372,7 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
   reference = migrateRetiredMonsterArtwork(reference);
   if (!reference) return null;
   const baseSlotNumber = integer(reference.slotNumber);
-  const layout = grid ?? reference.grid;
+  const layout = grid ?? reference.grid ?? (monsterSheetColumns(reference.fileName)===3?NIGHTSHADE_ARTWORK.grid:null);
   const columns = layout?.columns ?? MONSTER_SHEET_COLUMNS;
   const rows = layout?.rows ?? MONSTER_SHEET_ROWS;
   const slotCount = columns * rows;
@@ -374,13 +417,14 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
 }
 
 export function resolveMonsterSheetArtwork(enemy = {}) {
-  return resolveReferenceArtwork(resolveReferenceFromEnemy(enemy), enemy);
+  return resolveEncounterArtwork(enemy)||resolveReferenceArtwork(resolveReferenceFromEnemy(enemy), enemy);
 }
 
 export function hasV39MonsterSheetFrame(reference) {
   const resolved=migrateRetiredMonsterArtwork(reference);
   const slot=integer(resolved?.slotNumber);
-  return !!resolved&&slot!==null&&slot>=1&&slot<=MONSTER_SHEET_SLOT_COUNT&&!!findSheet(resolved.fileName);
+  const columns=resolved?.grid?.columns??monsterSheetColumns(resolved?.fileName);
+  return !!resolved&&slot!==null&&slot>=1&&slot<=columns*MONSTER_SHEET_ROWS&&!!findSheet(resolved.fileName);
 }
 
 export function resolveMonsterSheetFrame(fileNameOrSheetNumber, slotNumberValue) {

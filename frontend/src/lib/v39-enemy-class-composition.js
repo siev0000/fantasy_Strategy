@@ -16,15 +16,11 @@ export function parseV39EnemyClassComposition(row) {
   const entries = [...main,...sub];
   const race = main[0]?.name;
   const className = sub[0]?.name ?? main[1]?.name ?? race;
-  const explicit = entries.some(entry => entry.min !== null) || main.length > 1 || sub.length > 1;
-  if (!race || entries.some(entry => !entry.valid)) return null;
-  if (!explicit) return {race,className,entries:null};
+  if (!race || entries.some(entry => !entry.valid || entry.min === null)) return null;
   if (new Set(entries.map(entry => entry.name)).size !== entries.length) return null;
-  const rowMin = Number(row.Lv_Min), rowMax = Number(row.Lv_Max);
-  if (!Number.isSafeInteger(rowMin) || !Number.isSafeInteger(rowMax) || rowMin < 1 || rowMax < rowMin) return null;
-  const minLevel = Math.max(rowMin,entries.reduce((sum,entry) => sum+(entry.min ?? 1),0));
-  const maxLevel = Math.min(rowMax,entries.reduce((sum,entry) => sum+(entry.max ?? rowMax),0));
-  return minLevel <= maxLevel ? {race,className,entries,minLevel,maxLevel} : null;
+  const minLevel = entries.reduce((sum,entry) => sum+entry.min,0);
+  const maxLevel = entries.reduce((sum,entry) => sum+entry.max,0);
+  return Number.isSafeInteger(maxLevel) ? {race,className,entries,minLevel,maxLevel} : null;
 }
 
 export function resolveV39EnemyClassGrowth(composition, level, random = Math.random) {
@@ -53,7 +49,7 @@ export function resolveV39EnemyClassGrowth(composition, level, random = Math.ran
 }
 
 // Shared composition lookup for recipe fusion and future catalog consumers.
-// Do not use encounter Lv_Min/Lv_Max as the new unit's Lv allocation.
+// Encounter level ranges do not determine the new unit's Lv allocation.
 export function resolveV39EnemyResultComposition(resultName,enemyRows,classRows){
   const fail=(reason,detail=[])=>({ok:false,reason,detail});
   if(typeof resultName!=='string'||!resultName.trim()||!Array.isArray(enemyRows)||!Array.isArray(classRows))return fail('invalid-input');

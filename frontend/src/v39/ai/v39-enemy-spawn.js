@@ -146,8 +146,7 @@ function validDefinition(row) {
   const {race,className,entries}=composition;
   const terrains=parseV39SpawnTerrains(row?.出現地形);
   const terrain=terrains.join('/');
-  const minLevel = composition.minLevel ?? integer(row?.Lv_Min, 0);
-  const maxLevel = composition.maxLevel ?? integer(row?.Lv_Max, 0);
+  const {minLevel,maxLevel} = composition;
   const memberCount=resolveV39EnemyMemberCount(row);
   if(memberCount===null)return null;
   if (!definitionId || !name || !terrain || minLevel <= 0 || maxLevel < minLevel) return null;

@@ -28,6 +28,7 @@ import {renderV39ScreenHelp} from "./v39-screen-help.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import {drawV39GachaStarterUnits,drawV39GachaTierTickets,getV39GachaStarterBox,getV39GachaTierTicketBox,getV39GachaTierTicketLimit,getV39GachaTierTicketLineup} from "../../lib/v39-gacha-tier-tickets.js";
 import {resolveV39GachaTierPreview,v39GachaTicketGroups} from "./v39-gacha-tier-preview.js";
+import {compareV39MonsterOrder} from "./v39-monster-order.js";
 import fieldConfig from "../../../../config/v39-gacha-field.json";
 
 const revealEffects = {
@@ -115,7 +116,7 @@ function renderSummonPool(box,label,key){
       `<div class="v39-banner-portrait" title="${escapeHtml(unit.name)}">${renderUnitPortrait(unit)}</div>`
     ).join("")}</div>`:"<p>召喚できるユニットがありません。</p>"}`;
   const list=screen.querySelector("[data-v39-gacha-pool-list]");
-  list.innerHTML=entries.length?entries.map(row=>
+  list.innerHTML=entries.length?entries.sort(compareV39MonsterOrder).map(row=>
     `<li><span aria-label="レア度${row.tier}">★${row.tier}</span> ${escapeHtml(row.name)} <small data-rate>${Number.isFinite(row.probability)?row.probability.toLocaleString("ja-JP",{maximumSignificantDigits:4})+"%":"確率未設定"}</small></li>`
   ).join(""):"<li>召喚できるユニットがありません。</li>";
   screen.querySelector("[data-v39-gacha-pool-title]").textContent=label;

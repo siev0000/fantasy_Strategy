@@ -1,4 +1,5 @@
 import {getV39GachaEnabledBoxTiers} from "../../lib/v39-gacha-tier-lineup.js";
+import {compareV39MonsterOrder} from "./v39-monster-order.js";
 import {escapeHtml} from "../../lib/escape-html.js";
 import {getV39GachaTierTicketBox,getV39GachaTierTicketLineup} from "../../lib/v39-gacha-tier-tickets.js";
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
@@ -119,13 +120,13 @@ export function openV39GachaTierPreview(screen,trigger,{getLimit,draw,testMode=f
         bandSummary("通常",normal,canEstimate)+" ／ "+bandSummary("当たり",hit,canEstimate);
       const holder=dialog.querySelector("[data-preview-candidates]");
       holder.replaceChildren();
-      for(const [label,band] of [["通常",normal],["当たり",hit]]){
-        for(const {name,probability:rate} of band.candidates){
-          const row=document.createElement("p");
-          const probability=canEstimate?` · 約${formatRate.format(rate)}%`:"";
-          row.textContent=`${label} · ${name} Lv${band.totalLevel}${probability}`;
-          holder.append(row);
-        }
+      const entries=[["通常",normal],["当たり",hit]].flatMap(([label,band])=>
+        band.candidates.map(({name,probability})=>({name,probability,label,level:band.totalLevel})));
+      for(const {name,probability:rate,label,level} of entries.sort(compareV39MonsterOrder)){
+        const row=document.createElement("p");
+        const probability=canEstimate?` · 約${formatRate.format(rate)}%`:"";
+        row.textContent=`${label} · ${name} Lv${level}${probability}`;
+        holder.append(row);
       }
       dialog.querySelector("[data-preview-cost]").textContent=!canEstimate
         ?(status==="distribution-unavailable"?"スライム以外の通常候補がないため召喚できません。":"通常候補がないため召喚できません。")

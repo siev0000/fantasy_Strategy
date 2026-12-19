@@ -10,7 +10,7 @@ import {
 import { MAP_SETTLEMENT_MARKER_CONFIG } from "./phaser-map-panel-config.js";
 import { resolveVillageScaleDefinition } from "../composables/villageCoreUtils.js";
 import { resolveFactionUnitArtworkName } from "../constants/factionUnitArtwork.js";
-import { isV39SpawnArtworkSource, resolveMonsterSheetArtwork } from "./monster-sheet-artwork.js";
+import { isV39SpawnArtworkSource, resolveEncounterArtwork, resolveMonsterSheetArtwork } from "./monster-sheet-artwork.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
 import { resolveFactionUnitSheetFrame, resolveUnitBaseArtworkClass } from "./unit-sheet-artwork.js";
 
@@ -148,10 +148,19 @@ export function resolveUnitImageArtwork(unit) {
   const row = raceName
     ? findUnitByRaceAndName(raceName, [...explicitNames, ...generatedNames])
     : (findByStem(unitArtworkRows, explicitNames) || findByStem(unitArtworkRows, generatedNames));
+  // Some ticket portraits are filed by family rather than by race.
+  const catalogName=text(unit?.fusionGrowth?.gachaCatalogName);
+  if(!row&&catalogName&&catalogName===raceName&&!unit.undeadOrigin&&!unit.fusionGrowth.gachaAppearance){
+    const key=lookupKey(catalogName);
+    const matches=unitArtworkRows.filter(entry=>entry.stemKey===key);
+    if(matches.length===1)return result(matches[0],"unit");
+  }
   return result(row, "unit");
 }
 
 export function resolveUnitArtwork(unit) {
+  const encounter=resolveEncounterArtwork(unit);
+  if(encounter)return encounter;
   const raceName = text(unit?.race || unit?.raceName || unit?.種族);
   const className = text(unit?.className || unit?.class || unit?.クラス);
   if(unit?.reincarnationGrowthStart||unit?.reincarnationHistory?.length){

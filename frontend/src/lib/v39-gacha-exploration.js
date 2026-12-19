@@ -122,7 +122,7 @@ export function drawV39GachaTicketUnit(progress,units,random=Math.random,{forced
 
 function guardianUnit(definition,level) {
   const [main,...sub]=definition.classes;
-  const composition=parseV39EnemyClassComposition({種族:main,サブクラス:sub.join(","),Lv_Min:level,Lv_Max:level});
+  const composition=parseV39EnemyClassComposition({種族:main,サブクラス:sub.join(",")});
   const growth=resolveV39EnemyClassGrowth(composition,level);
   if(!growth||!composition)return null;
   const unit=applyV39DerivedCharacterData({id:"gacha-exploration-guardian",name:definition.guardian,

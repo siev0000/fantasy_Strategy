@@ -195,27 +195,36 @@ def logical_table_rows(reader, table_name):
         yield from projected_race_rows(reader,table_name)
         return
     source = source_sheet_name(reader, table_name)
-    if table_name == "モンスター画像参照":
+    if table_name in ("出現敵", "モンスター画像参照"):
         rows = iter(reader.sheet_rows(source))
-        row_no, header = next(rows, (0, {}))
-        included = {"種族名", "種族", "サブクラス", "画像ファイル", "画像番号", "画像サイズ連動", "反転表示"}
-        image_header = {col: cell for col, cell in header.items() if cell.value in included}
-        if not image_header:
-            return
-        yield row_no, image_header
-        id_cols = [col for col, cell in header.items() if cell.value == "ID"]
-        file_cols = [col for col, cell in header.items() if cell.value == "画像ファイル"]
-        class_cols = [col for col, cell in header.items() if cell.value == "種族"]
-        name_cols = [col for col, cell in header.items() if cell.value == "種族名"]
+        header_row_no, header = next(rows, (0, {}))
+        terrain_cols = [col for col, cell in header.items() if header_text(cell.value) == "出現地形"]
+        if len(terrain_cols) != 1:
+            raise ValueError("出現敵の「出現地形」列が見つからないか重複しています")
+        included = {"No", "種族名", "種族", "サブクラス", "画像ファイル", "画像番号", "画像形式", "画像サイズ連動", "反転表示"}
+        if table_name == "出現敵":
+            projected = {col: cell for col, cell in header.items()
+                         if header_text(cell.value) not in {"ID", "Lv", "Lv_Min", "Lv_Max"}}
+        else:
+            projected = {col: cell for col, cell in header.items() if header_text(cell.value) in included}
+        yield header_row_no, projected
+        file_cols = [col for col, cell in header.items() if header_text(cell.value) == "画像ファイル"]
+        class_cols = [col for col, cell in header.items() if header_text(cell.value) == "種族"]
+        name_cols = [col for col, cell in header.items() if header_text(cell.value) == "種族名"]
+        guide_cols = terrain_cols + name_cols + class_cols
         for row_no, cells in rows:
-            # The source has a numeric column-guide row immediately after the header.
-            if row_no == 2 and any(cells.get(col, CellValue()).value == 2 for col in name_cols) and any(cells.get(col, CellValue()).value == 5 for col in class_cols):
+            # These fields contain names in data rows, column numbers in the optional guide.
+            if row_no == header_row_no + 1 and len(guide_cols) >= 3 and all(
+                    str(cells.get(col, CellValue()).value).strip().isdecimal() for col in guide_cols):
                 continue
-            if any(not is_blank(cells.get(col, CellValue()).value) for col in id_cols):
+            terrain = cells.get(terrain_cols[0], CellValue())
+            if terrain.formula and not terrain.has_cached_value:
+                raise ValueError(f"出現敵 {row_no}行目の出現地形に数式の計算結果がありません")
+            spawn = not is_blank(terrain.value)
+            if spawn != (table_name == "出現敵"):
                 continue
-            # Keep the existing non-spawn output; composition does not require artwork.
-            if any(not is_blank(cells.get(col, CellValue()).value) for col in file_cols + class_cols):
-                yield row_no, {col: cell for col, cell in cells.items() if col in image_header}
+            if spawn or any(not is_blank(cells.get(col, CellValue()).value) for col in file_cols + class_cols):
+                yield row_no, {col: cell for col, cell in cells.items() if col in projected}
         return
     if source == table_name:
         yield from reader.sheet_rows(table_name)
@@ -686,10 +695,13 @@ NAMED_TABLES = {
 }
 
 
+MISSING_ENEMY_LEVEL = "通常出現の種族・サブクラスには各クラスのLvを指定してください"
+
+
 def enemy_class_composition_error(record):
     columns = [str(record.get(field, "") or "").strip() for field in ("種族", "サブクラス")]
     if not columns[0]:
-        return None
+        return MISSING_ENEMY_LEVEL
     tokens_by_column = [[part.strip() for part in re.split(r"[,、，]", column)] if column else [] for column in columns]
     ranges = []
     for token in tokens_by_column[0] + tokens_by_column[1]:
@@ -704,15 +716,12 @@ def enemy_class_composition_error(record):
         if not name.strip() or not 1 <= minimum <= maximum:
             return "クラスLvは1以上で、下限は上限以下にしてください"
         ranges.append((name.strip(), minimum, maximum))
-    if not any(low is not None for _, low, _ in ranges) and all(len(tokens) <= 1 for tokens in tokens_by_column):
-        return None
     if len({name for name, _, _ in ranges}) != len(ranges):
         return "同じクラスを重複指定できません"
-    low, high = record.get("Lv_Min"), record.get("Lv_Max")
-    if not all(type(value) in (int, float) and math.isfinite(value) and int(value) == value for value in (low, high)) or not 1 <= low <= high:
-        return "総合Lvの有効な下限・上限を指定してください"
-    if max(low, sum(a if a is not None else 1 for _, a, _ in ranges)) > min(high, sum(b if b is not None else high for _, _, b in ranges)):
-        return "個別クラスLvの合計が総合Lv範囲に収まりません"
+    if any(low is None for _, low, _ in ranges):
+        return MISSING_ENEMY_LEVEL
+    if sum(high for _, _, high in ranges) > 2**53 - 1:
+        return "総合Lvがゲームで扱える整数の範囲を超えています"
     return None
 
 
@@ -721,7 +730,26 @@ CLASS_SKILL_FIELD = re.compile(r"(?:Skill|スキル)[1-9]\d*$")
 PARTIAL_ROW_ERRORS = {"formula_without_cached_value", "xlsx_formula_error", "invalid_class_aptitudes"}
 
 
-def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=False, *, partial=False):
+def enemy_spawn_key(record):
+    return (str(record.get("出現地形", "")).strip(), str(record.get("種族名", "")).strip(),
+            record.get("編成人数", 1))
+
+
+def previous_enemy_ids(reference_dir):
+    path = reference_dir / SHEET_TO_JSON["出現敵"]
+    ids = {}
+    for row in load_reference_json(path) if path.exists() else ():
+        if not row.get("ID"):
+            continue
+        key = enemy_spawn_key(row)
+        if key in ids:
+            raise ValueError(f"出現敵の既存IDを一意に特定できません: {key}")
+        ids[key] = row["ID"]
+    return ids
+
+
+def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=False, *, partial=False,
+                  reference_dir=DEFAULT_OUTPUT_DIR):
     result = SheetResult(sheet_name, output_name)
     rows = list(logical_table_rows(reader, sheet_name))
     if not rows:
@@ -752,8 +780,14 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
         headers = {col: "Lv" if header == "最低ユニットLv" else header for col, header in headers.items()}
     partial = partial and sheet_name in PARTIAL_TABLES
     enemy_partial = partial and sheet_name == "出現敵"
-    if partial:
+    if sheet_name == "出現敵":
+        existing_ids = previous_enemy_ids(reference_dir)
+        reserved_ids = set(existing_ids.values())
+        spawn_rows = {}
+    if partial or sheet_name == "出現敵":
         required = set(UNIQUE_KEYS[sheet_name]) | ({"クラス構成", "総Lv", "分類"} if sheet_name == "召喚モンスターリスト" else {"状態", "Tier"} if sheet_name == "モンスター合成" else set())
+        if sheet_name == "出現敵":
+            required = {"出現地形", "種族名"}
         missing = sorted(required - set(headers.values()))
         if missing:
             result.errors.append({"type": "missing_required_headers", "headers": missing})
@@ -874,6 +908,36 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                                       "message": "画像ファイル・画像番号0〜12・反転表示TRUE/FALSEを指定してください"})
                 continue
             record = {"画像ファイル": file_name, "画像番号": slot, "反転表示": flip is True}
+        if sheet_name == "出現敵":
+            terrain, name, count = enemy_spawn_key(record)
+            if not name or not terrain:
+                result.errors.append({"type": "invalid_spawn_identity", "row": row_no,
+                                      "message": "出現地形と種族名を入力してください"})
+                continue
+            if isinstance(count, bool) or not isinstance(count, (int, float)) or not float(count).is_integer() or not 1 <= count <= 99:
+                result.errors.append({"type": "invalid_member_count", "row": row_no,
+                                      "header": "編成人数", "value": count,
+                                      "message": "編成人数は1〜99の整数で指定してください"})
+                continue
+            key = (terrain, name, int(count))
+            if key in spawn_rows:
+                result.errors.append({"type": "duplicate_spawn_identity", "row": row_no,
+                                      "message": f"{spawn_rows[key]}行目と出現地形・種族名・編成人数が重複しています: {key}"})
+                continue
+            spawn_rows[key] = row_no
+            # Historical IDs contain stale levels. Preserve them verbatim, and keep new IDs independent of Lv.
+            if key in existing_ids:
+                record["ID"] = existing_ids[key]
+            else:
+                suffix = f":軍隊{int(count)}" if count > 1 else ""
+                base = f"出現敵:{terrain}:{name}::{suffix}"
+                generated = base
+                serial = 2
+                while generated in reserved_ids:
+                    generated = f"{base}:{serial}"
+                    serial += 1
+                record["ID"] = generated
+                reserved_ids.add(generated)
         required_keys = UNIQUE_KEYS.get(sheet_name, ())
         if required_keys and not all(key in record and not is_blank(record[key]) for key in required_keys):
             if sheet_name in NAMED_TABLES:
@@ -907,15 +971,26 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
             if type(record["反転表示"]) is not bool:
                 result.errors.append({"type": "invalid_artwork_flip", "row": row_no,
                                       "message": "反転表示はTRUE/FALSEまたは空欄で指定してください"})
-        if sheet_name == "モンスター画像参照":
+        if sheet_name in ("出現敵", "モンスター画像参照"):
+            image_format = re.sub(r"[xXｘＸ]", "×", str(record.get("画像形式") or "").strip()).translate(str.maketrans("３４", "34"))
+            if image_format and image_format not in ("3×3", "4×3"):
+                result.errors.append({"type": "invalid_monster_grid", "row": row_no,
+                                      "message": "画像形式は3×3、4×3、または空欄で指定してください"})
+                continue
+            if image_format:
+                record["画像形式"] = image_format
+            file_name = str(record.get("画像ファイル") or "")
+            three_columns = image_format == "3×3" or (not image_format and Path(file_name).stem == "ナイトシェイド")
+            max_slot = 9 if three_columns else 12
             slot = record.get("画像番号")
             has_artwork = "画像ファイル" in record or "画像番号" in record
             if has_artwork:
-                if not isinstance(record.get("画像ファイル"), str) or type(slot) is not int or not 1 <= slot <= 12:
+                if not isinstance(record.get("画像ファイル"), str) or type(slot) is not int or not 1 <= slot <= max_slot:
                     result.errors.append({"type": "invalid_monster_artwork", "row": row_no,
-                                          "message": "画像ファイルと1〜12の画像番号を指定してください"})
+                                          "message": f"画像ファイルと1〜{max_slot}の画像番号を指定してください"})
                     continue
-            elif not isinstance(record.get("種族"), str) or not record["種族"].strip():
+        if sheet_name == "モンスター画像参照" and not has_artwork:
+            if not isinstance(record.get("種族"), str) or not record["種族"].strip():
                 result.errors.append({"type": "invalid_monster_composition", "row": row_no,
                                       "message": "画像がない行は基本種族が必要です"})
                 continue
@@ -933,14 +1008,12 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                     result.errors.append({"type": "invalid_monster_composition", "row": row_no,
                                           "message": "基本構成のクラス表記が不正です"})
                     continue
-        if sheet_name == "出現敵" and "編成人数" in record:
-            count = record["編成人数"]
-            if isinstance(count, bool) or not isinstance(count, (int, float)) or not float(count).is_integer() or not 1 <= count <= 99:
-                result.errors.append({"type": "invalid_member_count", "row": row_no,
-                                      "header": "編成人数", "value": count,
-                                      "message": "編成人数は1〜99の整数で指定してください"})
         if sheet_name == "出現敵":
             composition_error = enemy_class_composition_error(record)
+            if composition_error == MISSING_ENEMY_LEVEL and enemy_partial:
+                result.source_rows[id(record)] = row_no
+                partial_skip(result, record, [composition_error])
+                continue
             if composition_error:
                 result.errors.append({"type": "invalid_enemy_class_composition", "row": row_no,
                                       "message": composition_error})
@@ -1624,7 +1697,8 @@ def main():
                 raise ValueError(f"XLSXに存在しないシート: {', '.join(missing)}")
 
             results = [
-                convert_sheet(reader, s, SHEET_TO_JSON[s], args.allow_missing_formula_cache, partial=args.partial)
+                convert_sheet(reader, s, SHEET_TO_JSON[s], args.allow_missing_formula_cache, partial=args.partial,
+                              reference_dir=args.reference_dir)
                 for s in selected
             ]
             source_sheets = {s: source_sheet_name(reader, s) for s in selected}

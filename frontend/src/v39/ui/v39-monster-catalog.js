@@ -1,5 +1,6 @@
 import {FACTION_UNIT_ARTWORK_SLOTS} from "../../constants/factionUnitArtwork.js";
 import {lookupKey, pathStem, text} from "../../lib/artwork-path.js";
+import {compareV39MonsterOrder} from "./v39-monster-order.js";
 import {resolveBeastArtworkReference} from "../../lib/beast-artwork-config.js";
 import {resolveAnimalArtworkReference, 動物属性クラス対応, 属性ホース名称} from "../../lib/animal-artwork-config.js";
 import {getInsectEvolutionParts, INSECT_EVOLUTION_CLASSES} from "../../lib/insect-artwork-config.js";
@@ -131,7 +132,7 @@ export function buildV39MonsterCatalog() {
         terms:[race,className],unit,sources:new Set(["fusion"]),artworkUnits:[],variant:true}];
     });
   });
-  return [...monsters.values(), ...variants, ...units, ...named].sort((a,b) => a.name.localeCompare(b.name, "ja"));
+  return [...monsters.values(), ...variants, ...units, ...named].sort(compareV39MonsterOrder);
 }
 
 function resolveMonsterPortrait(entry) {

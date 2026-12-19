@@ -59,6 +59,9 @@ try {
 
     Write-Host "入力 $($inputFile.FullName)"
     Write-Host "対象 $($sheetNames -join '、')"
+    if ($normalSheets -contains '出現敵') {
+        Write-Host '出現敵のIDは自動生成します。出現地形が空欄の行は画像・構成参照用です。'
+    }
     $previewReport = Join-Path ([IO.Path]::GetTempPath()) ("fantasy-strategy-data-check-" + [Guid]::NewGuid() + ".json")
     if ($hasCS) {
         $csStage = Join-Path ([IO.Path]::GetTempPath()) ("fantasy-strategy-cs-" + [Guid]::NewGuid())

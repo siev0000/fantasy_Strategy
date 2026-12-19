@@ -112,7 +112,9 @@ export function resolveAnimalArtworkReference(enemy = {}, hasFrame=()=>true) {
   const species = names.find(name => 対象別画像.has(`通常${name}`));
   if (!species) return null;
   if (species === "ホース" && !undeadClass) {
-    const target = classes.map(name => 属性ホース名称[name]).find(Boolean);
+    const catalogName=enemy.fusionGrowth?.gachaCatalogName;
+    const target = !enemy.fusionGrowth?.gachaAppearance && Object.values(属性ホース名称).includes(catalogName)
+      ? catalogName : classes.map(name => 属性ホース名称[name]).find(Boolean);
     const horse = 対象別画像.get(target);
     if (horse) { const ref={fileName:horse.ファイル,slotNumber:horse.番号,sizeByLevel:false}; if(hasFrame(ref))return ref; }
   }
