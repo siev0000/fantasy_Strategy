@@ -27,12 +27,12 @@ try {
   assert.deepEqual(bands.normal.candidates.map(row=>row.name),["通常A","通常B","端数あり"]);
   assert.deepEqual(bands.normal.candidates[0].levels,[{name:"スライム",level:10},{name:"試験上位",level:5}]);
   assert.equal(bands.normal.perCandidateProbability,95/3);
-  assert.deepEqual(bands.hit.candidates.map(v=>v.name),["当たりA","当たりB"]);
-  assert.equal(bands.hit.perCandidateProbability,2.5);
+  assert.deepEqual(bands.hit.candidates.map(v=>v.name),["当たりA","当たりB","欠けあり"]);
+  assert.equal(bands.hit.perCandidateProbability,5/3);
   assert.deepEqual(bands.hit.candidates[0].levels.map(x=>x.level),[10,10,1]);
   assert.equal(pick(bands,0.94999).band,"normal");
   assert.equal(pick(bands,0.95).candidate.name,"当たりA");
-  assert.equal(pick(bands,0.999999).candidate.name,"当たりB");
+  assert.equal(pick(bands,0.999999).candidate.name,"欠けあり");
   assert.deepEqual(bands.normal.candidates.find(x=>x.name==="端数あり").levels,
     [{name:"スライム",level:10},{name:"試験上位",level:3},{name:"もう一体",level:2}]);
   const smallBudget=build({...data,recipeRows:[recipe("通常A",2),recipe("先頭優先",3)],
@@ -47,7 +47,14 @@ try {
   ])assert.equal(original.held.find(x=>x.name===name).reason,reason);
 
   assert.equal(original.candidates.find(x=>x.name==="欠けあり")?.resultTier,3);
-  assert.equal(bands.hit.held.find(x=>x.name==="欠けあり")?.reason,"missing-lower-tier");
+  assert.deepEqual(bands.hit.candidates.find(x=>x.name==="欠けあり").levels,
+    [{name:"スライム",level:10},{name:"試験最上位",level:11}]);
+  const gapAtTier2={name:"次のTierを優先",groups:["slimes"],resultTier:4,members:[
+    {name:"試験Tier1",tier:1},{name:"試験Tier3先頭",tier:3},{name:"試験Tier3次",tier:3},{name:"試験Tier4",tier:4}
+  ]};
+  const gapAtStart={name:"連続した欠け",groups:["slimes"],resultTier:4,members:[{name:"試験Tier4",tier:4}]};
+  const gapBands=project({candidates:[...original.candidates,gapAtTier2,gapAtStart]},"slimes",3);
+  assert.deepEqual(gapBands.hit.candidates.map(x=>x.levels.map(x=>x.level)),[[10,10,10,1],[31]]);
   const mismatch=build({
     ...data,recipeRows:[recipe("通常A",1),recipe("通常A",4),{合成結果:"当たりA"}]
   });
@@ -63,7 +70,7 @@ try {
   const noHit=project(original,"slimes",3);
   assert.equal(noHit.status,"normal-only");
   assert.equal(noHit.normal.probability,100);
-  assert.equal(noHit.normal.perCandidateProbability,50);
+  assert.equal(noHit.normal.perCandidateProbability,100/3);
   assert.equal(noHit.hit.probability,0);
   assert.equal(noHit.hit.perCandidateProbability,null);
   assert.equal(noHit.hit.status,"empty");

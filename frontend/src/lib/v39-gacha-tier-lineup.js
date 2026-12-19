@@ -79,25 +79,25 @@ export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows
 
 function assignLevels(candidate,totalLevel){
   const levels=[];
+  let carried=0;
   for(let tier=1;tier<=candidate.resultTier;tier++){
     const members=candidate.members.filter(row=>row.tier===tier);
-    const budget=tier===candidate.resultTier?totalLevel-10*(tier-1):10;
-    if(!members.length||!Number.isInteger(budget)||budget<0)return null;
+    const tierBudget=tier===candidate.resultTier?totalLevel-10*(tier-1):10;
+    if(!Number.isInteger(tierBudget)||tierBudget<0)return null;
+    carried+=tierBudget;
+    if(!members.length)continue;
+    const budget=carried;
+    carried=0;
     const baseLevel=Math.floor(budget/members.length),remainder=budget%members.length;
     // Keep composition order within each Tier and retain classes at Lv0.
     members.forEach(({name},index)=>levels.push({name,level:baseLevel+Number(index<remainder)}));
   }
-  return levels;
+  return carried===0&&levels.length?levels:null;
 }
 
 function makeBand(candidates,{tier,totalLevel,prepare}){
   const eligible=[],held=[];
   for(const candidate of candidates.filter(row=>row.resultTier===tier)){
-    if(!candidate.base){
-      const missing=Array.from({length:candidate.resultTier},(_,i)=>i+1)
-        .filter(required=>!candidate.members.some(row=>row.tier===required));
-      if(missing.length){held.push({name:candidate.name,reason:"missing-lower-tier",detail:missing});continue;}
-    }
     const levels=candidate.base?[]:assignLevels(candidate,totalLevel);
     if(!levels){held.push({name:candidate.name,reason:"allocation-order-unresolved"});continue;}
     const projected=prepare?prepare(candidate,levels,{tier,totalLevel}):{name:candidate.name,levels};
