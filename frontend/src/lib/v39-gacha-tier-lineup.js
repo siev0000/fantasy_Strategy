@@ -8,15 +8,21 @@ const RULES=Object.freeze({
 // These switches control dedicated ticket boxes only, never candidate eligibility
 // or which Tier can appear as the next-Tier prize in another box.
 const enabledBoxes=Object.freeze({
+  standard:Object.freeze({1:true,2:false,3:false}),
   animals:Object.freeze({1:true,2:true,3:false}),
   insects:Object.freeze({1:true,2:true,3:false}),
+  mythic:Object.freeze({1:false,2:true,3:true}),
+  spirits:Object.freeze({1:true,2:true,3:true}),
+  angels:Object.freeze({1:true,2:true,3:true}),
   demons:Object.freeze({1:true,2:true,3:true}),
-  angels:Object.freeze({1:true,2:true,3:true})
+  slimes:Object.freeze({1:false,2:true,3:true}),
+  undead:Object.freeze({1:true,2:true,3:true}),
+  demihumans:Object.freeze({1:true,2:true,3:true})
 });
 
-export function getV39GachaEnabledBoxTiers(group,fallback=[],boxes=enabledBoxes){
+export function getV39GachaEnabledBoxTiers(group,boxes=enabledBoxes){
   const options=Object.hasOwn(boxes,group)?boxes[group]:null;
-  return options?[1,2,3].filter(tier=>options[tier]===true):fallback;
+  return options?[1,2,3].filter(tier=>options[tier]===true):[];
 }
 
 const text=value=>String(value??"").trim().normalize("NFC");
@@ -104,7 +110,7 @@ function makeBand(candidates,{tier,totalLevel,prepare}){
 export function projectV39GachaFusionBands(snapshot,group,tier,{prepare,boxes}={}){
   if(!Number.isInteger(tier))return null;
   const rule=RULES[tier];
-  if(!rule||!getV39GachaEnabledBoxTiers(group,group==="standard"?[1]:[1,2,3],boxes).includes(tier))return null;
+  if(!rule||!getV39GachaEnabledBoxTiers(group,boxes).includes(tier))return null;
   const pool=snapshot.candidates.filter(row=>row.box?row.box===group:group==="standard"||row.group===group);
   const normal=makeBand(pool,{tier,totalLevel:rule.level,prepare});
   // Both bands use the same eligible family pool; the next Tier alone selects the bonus.

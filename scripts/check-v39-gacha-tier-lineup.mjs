@@ -98,10 +98,22 @@ try {
     assert.equal(project(data,group,3),null);
     assert.equal(project(data,group,2).hit.probability,5);
     const boxes={[group]:{1:true,2:true,3:true}};
-    assert.deepEqual(boxTiers(group,[],boxes),[1,2,3]);
+    assert.deepEqual(boxTiers(group,boxes),[1,2,3]);
     assert.equal(project(data,group,3,{boxes}).normal.probability,100);
     assert.deepEqual(project(data,group,2,{boxes}),project(data,group,2));
   }
+  const expectedTiers={
+    standard:[1],animals:[1,2],insects:[1,2],mythic:[2,3],spirits:[1,2,3],
+    angels:[1,2,3],demons:[1,2,3],slimes:[2,3],undead:[1,2,3],demihumans:[1,2,3]
+  };
+  for(const [group,tiers] of Object.entries(expectedTiers)){
+    assert.deepEqual(boxTiers(group),tiers);
+    for(const tier of [1,2,3]){
+      assert.equal(project({candidates:[]},group,tier)!==null,tiers.includes(tier));
+    }
+  }
+  assert.deepEqual(boxTiers("unknown"),[]);
+  assert.equal(project({candidates:[]},"unknown",1),null);
   assert.deepEqual(boxTiers("angels"),[1,2,3]);
   assert.deepEqual(boxTiers("demons"),[1,2,3]);
   const slime={name:"スライム",box:"standard",base:true,resultTier:1};

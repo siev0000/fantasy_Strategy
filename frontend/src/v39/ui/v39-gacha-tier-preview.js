@@ -5,17 +5,17 @@ import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 
 // A listed slot may still lack an eligible normal candidate.
 const groups=[
-  {id:"standard",label:"通常",tiers:[1]},
+  {id:"standard",label:"通常"},
   {id:"animals",label:"動物（古代種含む）"},
   {id:"insects",label:"蟲"},
-  {id:"mythic",label:"魔獣・魔蟲・聖獣・聖蟲",tiers:[2,3]},
-  {id:"spirits",label:"精霊",tiers:[1,2,3]},
+  {id:"mythic",label:"魔獣・魔蟲・聖獣・聖蟲"},
+  {id:"spirits",label:"精霊"},
   {id:"angels",label:"天使"},
   {id:"demons",label:"悪魔"},
-  {id:"slimes",label:"スライム系",tiers:[2,3]},
-  {id:"undead",label:"不死者",tiers:[1,2,3]},
-  {id:"demihumans",label:"亜人",tiers:[1,2,3]}
-].map(group=>({...group,tiers:getV39GachaEnabledBoxTiers(group.id,group.tiers)}))
+  {id:"slimes",label:"スライム系"},
+  {id:"undead",label:"不死者"},
+  {id:"demihumans",label:"亜人"}
+].map(group=>({...group,tiers:getV39GachaEnabledBoxTiers(group.id)}))
   .filter(group=>group.tiers.length);
 
 export function resolveV39GachaTierPreview(groupId,tier){
