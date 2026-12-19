@@ -16,8 +16,7 @@ const enabledBoxes=Object.freeze({
   angels:Object.freeze({1:true,2:true,3:true}),
   demons:Object.freeze({1:true,2:true,3:true}),
   slimes:Object.freeze({1:false,2:true,3:true}),
-  undead:Object.freeze({1:true,2:true,3:true}),
-  demihumans:Object.freeze({1:true,2:true,3:true})
+  undead:Object.freeze({1:true,2:true,3:true})
 });
 
 export function getV39GachaEnabledBoxTiers(group,boxes=enabledBoxes){
@@ -37,10 +36,10 @@ function getClassFamily(name){
 }
 const mythicMarkers=new Set(["マジックビースト","マジックインセクト","ホーリービースト","ホーリーインセクト","ミシカルビースト","ディヴァインビースト"]);
 export function resolveV39GachaCandidateGroups(speciesType,classNames){
-  return classNames.some(name=>mythicMarkers.has(name))?["mythic"]
-    :[...new Set([speciesGroups.get(text(speciesType)),...classNames.map(getClassFamily)].filter(Boolean))];
+  const mythic=classNames.some(name=>mythicMarkers.has(name));
+  return [...new Set([mythic&&"mythic",speciesGroups.get(text(speciesType)),...classNames.map(getClassFamily)].filter(Boolean))];
 }
-const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ"]);
+const fusionOnly=new Set(["ショゴスタイプ","ショゴス","ニョグタ","ウボ・サスラ","ドレイク","ワイバーン"]);
 const standardSlimeRate=5; // Absolute percent per paid draw, not a weight within the normal band.
 function add(map,key,row){
   if(!key)return;
@@ -49,22 +48,21 @@ function add(map,key,row){
   map.set(key,rows);
 }
 
-export function buildV39GachaFusionPreview({recipeRows=[],enemyRows=[],classRows=[],directSpeciesRows=[],directEncounterNames=[]}={}){
-  // These sources identify names. Only the resolved encounter composition determines Tier.
-  const names=new Set([...recipeRows.map(row=>row.合成結果),...directSpeciesRows.map(row=>row.名前),...directEncounterNames].map(text).filter(Boolean));
+export function buildV39GachaFusionPreview({enemyRows=[],classRows=[]}={}){
   const classes=new Map(),enemies=new Map();
   for(const row of classRows)add(classes,text(row.名前),row);
-  for(const row of enemyRows)add(enemies,text(row.種族名),row);
+  for(const row of enemyRows){
+    if(text(row.種族)||text(row.サブクラス))add(enemies,text(row.種族名),row);
+  }
   const candidates=[],held=[];
   const hold=(name,reason,detail=[])=>held.push({name,reason,detail});
-  for(const name of names){
-    if(fusionOnly.has(name)||/ゴーレム/.test(name)){hold(name,"excluded");continue;}
-    const enemyMatches=enemies.get(name)??[];
+  for(const [name,enemyMatches] of enemies){
+    if(fusionOnly.has(name)){hold(name,"fusion-only");continue;}
     // Keep the shared result-composition rules and ignore wild encounter Lv/ranges.
     const composition=resolveV39EnemyResultComposition(name,enemyMatches,classRows);
     if(!composition.ok){hold(name,composition.reason,composition.detail);continue;}
     const race=classes.get(composition.race)?.[0];
-    if(/ゴーレム/.test(composition.race)||text(race?.種類)==="傀儡"){hold(name,"excluded");continue;}
+    if(text(race?.種類)==="傀儡"){hold(name,"excluded");continue;}
     const members=composition.classNames.map(className=>{
       const row=classes.get(className)?.[0];
       return {name:className,tier:Number(row?.Tire),hp:Number(row?.HP)};

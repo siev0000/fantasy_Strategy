@@ -6,15 +6,14 @@ import {resolveV39UnitExpNeed,resolveV39UnitRaceCategory} from "./v39-unit-exper
 
 const costByTier=new Map([[1,1],[2,10],[3,30]]);
 const exclusiveBaseGroups=new Set(["angels","demons"]);
-const excludedEncounterNames=new Set(["ドレイク","ワイバーン","ジャイアントウーズ","タイタンウーズ"]);
 
-export function getV39GachaTierTicketLineup({enemyRows=getGameDataRows("出現敵")}={}){
+export function getV39GachaTierTicketLineup({enemyRows=[
+  ...getGameDataRows("出現敵"),
+  // The converter places ID-less rows from the same 出現敵 sheet here.
+  ...getGameDataRows("モンスター画像参照")
+]}={}){
   const classRows=getGameDataRows("クラス");
-  // Encounter species names are the only source of candidates. Class rows
-  // describe the held composition; they never add an individual to the pool.
-  const directEncounterNames=enemyRows.map(row=>String(row.種族名??"").trim())
-    .filter(name=>name&&!excludedEncounterNames.has(name));
-  const snapshot=buildV39GachaFusionPreview({enemyRows,classRows,directEncounterNames});
+  const snapshot=buildV39GachaFusionPreview({enemyRows,classRows});
   return {...snapshot,candidates:snapshot.candidates.map(row=>{
     if(row.resultTier!==1||row.members.length!==1)return row;
     return {...row,base:{name:row.name,race:row.race,className:row.race,raceOnly:true},
