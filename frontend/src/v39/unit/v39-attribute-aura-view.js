@@ -6,9 +6,9 @@ export function renderV39AuraLayers(aura,animated=false){
   const layer=(side,src)=>`<span aria-hidden="true" class="v39-attribute-aura-layer v39-aura-${side}${animated?' v39-aura-animated':''}" style="background-image:url(&quot;${escapeHtml(src)}&quot;);--v39-aura-columns:${V39_AURA_FRAMES*100}%;--v39-aura-duration:${V39_AURA_FRAMES/V39_AURA_FPS}s"></span>`;
   return {back:layer('back',aura.back),front:layer('front',aura.front)};
 }
-export function renderV39AuraPortrait(unit,art,bodyStyle,{animated=true}={}){
+export function renderV39AuraPortrait(unit,art,bodyStyle){
   const aura=resolveV39UnitAttributeAura(unit,art);
   if(!aura)return '';
-  const {back,front}=renderV39AuraLayers(aura,animated);
+  const {back,front}=renderV39AuraLayers(aura);
   return `${back}<span aria-hidden="true" class="v39-aura-body" style="${bodyStyle}"></span>${front}`;
 }

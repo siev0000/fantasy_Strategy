@@ -53,16 +53,16 @@ function legacyLayerImage(name,layer) {
   return formats.map(extension=>assetsByFilename.get(`${stem}.${extension}`)).find(Boolean);
 }
 
-function renderBattleUnit(host,unit) {
+function renderBattleUnit(host,unit,animateAura=false) {
   const art=resolveUnitArtwork(unit);
   const aura=resolveV39UnitAttributeAura(unit,art);
-  const key=aura?.attribute||'';
+  const key=aura?aura.attribute+(animateAura?':active':''):'';
   const missingLayer=aura&&(!host.querySelector('.v39-aura-body')||
     !host.querySelector('.v39-aura-back')||!host.querySelector('.v39-aura-front'));
   if(host.dataset.v39Aura!==key||missingLayer){
     host.dataset.v39Aura=key;
     host.classList.toggle('v39-aura-composite',!!aura);
-    const layers=renderV39AuraLayers(aura,true);
+    const layers=renderV39AuraLayers(aura,animateAura);
     host.innerHTML=aura?`${layers.back}<span class="v39-aura-body" aria-hidden="true"></span>${layers.front}`:'';
   }
   const body=aura?host.querySelector('.v39-aura-body'):host;
@@ -601,8 +601,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       sprites[index].setAttribute("aria-pressed",String(!selectedReserveId&&index===selected));
       sprites[index].disabled=!!attackRow||moveMode;
       sprites[index].classList.toggle("v39-gacha-defeated",!living(visualHp.visualUnit(fighter.unit)));
-      images[index].classList.toggle("v39-gacha-idle",living(fighter.unit)&&!finished());
-      renderBattleUnit(images[index],fighter.unit);
+      const fighting=living(fighter.unit)&&!finished();
+      images[index].classList.toggle("v39-gacha-idle",fighting);
+      renderBattleUnit(images[index],fighter.unit,fighting);
     }
     const selectingTarget=Boolean(attackRow||moveMode);
     stage.classList.toggle("v39-gacha-target-selection",selectingTarget);

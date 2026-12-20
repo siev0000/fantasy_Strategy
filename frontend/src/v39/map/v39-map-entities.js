@@ -38,7 +38,7 @@ import {resolveV39ActiveTransformationArtwork} from '../../lib/v39-transformatio
 import {resolveV39NamedUnitArtwork} from '../../lib/v39-named-unit-artwork.js';
 import {resolveV39TransformedUnitSiz} from '../../lib/v39-transformation.js';
 import {getV39UnitFootprint} from '../../lib/v39-unit-footprint.js';
-import {resolveV39UnitAttributeAura,V39_AURA_FRAMES,V39_AURA_FRAME_SIZE,v39AuraFrameAt} from "../../lib/v39-unit-attribute-aura.js";
+import {resolveV39UnitAttributeAura,V39_AURA_FRAMES,V39_AURA_FRAME_SIZE} from "../../lib/v39-unit-attribute-aura.js";
 
 const STRUCTURE_LAYER_DEPTH = 10;
 const UNIT_FRAME_LAYER_DEPTH = 19.5;
@@ -682,19 +682,15 @@ function addAttributeAura(scene,marker,unit,artwork,body){
   }
   const pair=specs.map(spec=>scene.add.sprite(0,0,spec.textureKey,'aura-15').setOrigin(.5));
   marker.add([pair[0],body,pair[1]]);
-  let last=-1;
-  const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const update=time=>{
-    const frame=reduce?.matches?15:v39AuraFrameAt(time);
+  // Keep the still frame attached to the moving map marker.
+  const update=()=>{
     for(const sprite of pair){
       sprite.setPosition(body.x,body.y).setAngle(body.angle).setFlipX(body.flipX);
       const size=Math.max(body.displayWidth,body.displayHeight);
       sprite.setDisplaySize(size,size).setAlpha(body.alpha).setVisible(body.visible);
-      if(last!==frame)sprite.setFrame('aura-'+frame);
     }
-    if(last!==frame){last=frame;scene.game.v39InvalidateRender?.();}
   };
-  update(scene.time.now);
+  update();
   scene.events.on('update',update);
   const cleanup=()=>{scene.events.off('update',update);scene.events.off('shutdown',cleanup);};
   marker.once('destroy',cleanup);

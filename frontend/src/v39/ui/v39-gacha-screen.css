@@ -224,6 +224,7 @@
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--font-secondary);
 }
 .v39-gacha-battle-hud-icon {
+  position:relative; overflow:hidden;
   display:grid; place-items:center; aspect-ratio:1; border:1px solid #4e8999; border-radius:5px;
   background:#142630 center/contain no-repeat;
 }
