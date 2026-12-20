@@ -180,6 +180,12 @@ export function resolveUnitArtwork(unit) {
     ]);
 }
 
+// Match the gacha portrait fallback, but never count a generic icon as a portrait.
+export function hasV39MonsterPortrait(unit,{enemyOnly=false}={}) {
+  const valid=art=>Boolean(art?.src&&art.type!=="icon");
+  return (!enemyOnly&&valid(resolveUnitArtwork(unit)))||valid(resolveEnemyArtwork(unit));
+}
+
 export function resolveEnemyArtwork(enemy) {
   const sheetArtwork = resolveMonsterSheetArtwork(enemy);
   if (sheetArtwork) return sheetArtwork;

@@ -8,6 +8,7 @@ import {normalizeV39EquipmentInventory,rollV39AccessoryReward} from "./v39-equip
 import {parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {resolveV39UnitExpDisplay,resolveV39UnitTotalExpForLevel} from "./v39-unit-experience.js";
 import {getV39EnemySpawnDefinitions,createV39EventEnemy} from "../v39/ai/v39-enemy-spawn.js";
+import {hasV39MonsterPortrait} from "./map-entity-artwork.js";
 import {applyV39DerivedCharacterData} from "../v39/unit/v39-character-derived-rules.js";
 
 export const V39_GACHA_EXPLORATION=config;
@@ -131,7 +132,7 @@ function guardianUnit(definition,level) {
   const unit=applyV39DerivedCharacterData({id:"gacha-exploration-guardian",name:definition.guardian,
     race:composition.race,className:composition.className,level,...growth,...definition.artwork,
     strongFusionResultName:definition.guardian});
-  if(!unit.derivedCharacter?.ok)return null;
+  if(!unit.derivedCharacter?.ok||!hasV39MonsterPortrait(unit))return null;
   return {...unit,hp:unit.maxHp,currentHp:unit.maxHp,ap:100,maxAp:100,state:"生存"};
 }
 

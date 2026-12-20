@@ -21,7 +21,7 @@ import {describeV39FusionMaterial,isV39ElementalMaterialFamily,matchesV39Element
 import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
 import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
-import {applyV39GachaEquipment,resolveV39GachaEquipment,retainV39GachaAccessories,getV39GachaAccessories} from './v39-gacha-equipment.js';
+import {applyV39GachaEquipment,resolveV39GachaFusionLoadout,retainV39GachaAccessories,getV39GachaAccessories} from './v39-gacha-equipment.js';
 import {getV39GachaDisallowedJobs} from './v39-gacha-job-rules.js';
 import {gachaAdaptiveSlimeRecipe,gachaClassReplacementRecipes,getV39GachaBaseClassOutcomes,getV39GachaDedicatedRecipes,getV39SlimeEvolutionOutcomes,hasV39GachaFusionReplacement} from './v39-gacha-fusion-recipes.js';
 import {findV39FusionMaterialAssignment,findV39PartialFusionMaterialAssignment,getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
@@ -526,12 +526,12 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
           reasons:[`合成後の種族の職業適正外: ${jobs.join('、')}`],available:false};
       }
       const main=materials[Math.max(0,levelRequirement?.mainSlot??0)]??materials[0];
-      const equipment=gacha?retainV39GachaAccessories({equipment:resolveV39GachaEquipment({name:recipe.合成結果,race,className},recipe.catalog)},main).equipment:
-        recipe.catalog?getV39SummonEquipmentGroups(
+      const loadout=gacha?resolveV39GachaFusionLoadout({name:recipe.合成結果,race,className},main,materials,recipe.catalog):
+        {equipment:recipe.catalog?getV39SummonEquipmentGroups(
         {catalog:recipe.catalog,spec:{target:recipe.合成結果}}, {className}
-      ).map(({items})=>items[0]):[];
+      ).map(({items})=>items[0]):[]};
       preview=applyV39DerivedCharacterData({id:'fusion-preview',name:recipe.合成結果,race,className,level:growth.level,
-        isNamed:false,isMob:false,unitType:'通常ユニット',state:'生存',equipment,...(gacha?{gachaAccessoryCustomized:true}:{}),squadId:'solo',worldId:world(access.actor),
+        isNamed:false,isMob:false,unitType:'通常ユニット',state:'生存',...loadout,squadId:'solo',worldId:world(access.actor),
         x:origin.x,y:origin.y,position:[origin.x,origin.y],
         fusionAppearanceClass:Object.keys(levels).find(name=>['デヴィル','エンジェル'].includes(name))||'',
         fusionGrowth:{levelsByClass:{...levels},
@@ -863,7 +863,8 @@ function inspectGachaExpFusion(state,playerId,materialIds,outcomeId,appearanceCl
   if(appearanceClass&&!appearanceClasses.includes(appearanceClass))reasons.push('この外見は合成結果に対応していません');
   const appearance=appearanceClass||defaultAppearance;
   const result=reasons.length?null:applyV39GachaFusionOutcome(main,subs,outcome,appearance);
-  const preview=result?applyV39GachaEquipment(retainV39GachaAccessories(result,main)):null;
+  const preview=!result?null:experienceOnly?applyV39GachaEquipment(retainV39GachaAccessories(result,main)):
+    applyV39DerivedCharacterData({...result,...resolveV39GachaFusionLoadout(result,main,materials)});
   if(!reasons.length&&!preview?.derivedCharacter?.ok)reasons.push('合成後の能力を計算できません');
   if(preview&&preview.level<=main.level)reasons.push('メインはLv上限です');
   return {...access,recipe:experienceOnly?gachaExpFusionRecipe:gachaMutationFusionRecipe,slots,materials,outcomes,outcome,appearanceClasses,appearance,

@@ -1,4 +1,5 @@
-import {normalizeV39EquipmentItem,normalizeV39EquipmentInventory,takeV39EquipmentInventoryItem,getV39EquipmentSlotCandidates} from './v39-equipment-rules.js';
+import {normalizeV39EquipmentItem,normalizeV39EquipmentInventory,takeV39EquipmentInventoryItem,getV39EquipmentSlotCandidates,
+  getV39EquipmentRarity} from './v39-equipment-rules.js';
 import {getGameDataRows} from './game-data-registry.js';
 import {normalizeV39RaceName,resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
@@ -36,6 +37,21 @@ export function getV39GachaAccessories(unit){
 export function retainV39GachaAccessories(unit,main){
   return {...unit,gachaAccessoryCustomized:true,equipment:[...(unit.equipment??[]).filter(item=>!V39_GACHA_ACCESSORY_SLOTS.includes(item.slot)),...getV39GachaAccessories(main)]};
 }
+
+export function resolveV39GachaFusionLoadout(unit,main,materials,catalog){
+  // Only replace occupied default slots. Ties keep the default, then main, then material order.
+  const best=new Map(resolveV39GachaEquipment(unit,catalog)
+    .filter(item=>!V39_GACHA_ACCESSORY_SLOTS.includes(item.slot)).map(item=>[item.slot,item]));
+  for(const material of [main,...materials.filter(unit=>unit!==main)]){
+    for(const raw of material.equipment??[]){
+      const current=best.get(raw.slot);
+      if(!current||getV39EquipmentRarity(raw.quality).level<=getV39EquipmentRarity(current.quality).level)continue;
+      const item=normalizeV39EquipmentItem(raw);
+      if(item?.slot===raw.slot)best.set(raw.slot,item);
+    }
+  }
+  return retainV39GachaAccessories({gachaFixedEquipmentInherited:true,equipment:[...best.values()]},main);
+}
 export function changeV39GachaAccessory(progress,units,{unitId,slot,inventoryKey='',battle=false}={}){
   const fail=reason=>({ok:false,reason});
   if(battle||progress?.expedition)return fail('探索・戦闘中は変更できません');
@@ -61,6 +77,8 @@ export function changeV39GachaAccessory(progress,units,{unitId,slot,inventoryKey
   return {ok:true,unit:updated,inventory};
 }
 export function applyV39GachaEquipment(unit){
+  // The saved loadout includes intentionally empty slots. Do not refill them on battle entry.
+  if(unit.gachaFixedEquipmentInherited&&!unit.splitBody?.generated)return unit;
   const fixed=resolveV39GachaEquipment(unit);
   const equipment=unit.gachaAccessoryCustomized&&!unit.splitBody?.generated
     ?retainV39GachaAccessories({...unit,equipment:fixed},unit).equipment:fixed;

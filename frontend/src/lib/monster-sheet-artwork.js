@@ -239,6 +239,16 @@ export function resolveEncounterArtwork(enemy) {
   const name=result||text(enemy?.種族名)||text(enemy?.speciesName)||text(enemy?.enemyName)
     ||text(enemy?.name)||text(enemy?.displayName);
   const reference=(!result&&byId)||namedMonsterArtworkReferences.get(name)||monsterSheetReferenceByName.get(name);
+  // A lookup by the base species name must not hide its dedicated mutation frame.
+  // Keep an explicit spawn frame and distinct named results ahead of the material race.
+  const race=text(enemy?.race||enemy?.種族||enemy?.raceName);
+  if(reference&&name===race&&!byId&&!enemy?.undeadOrigin&&!appearance){
+    const direct=resolveDirectMonsterReference(enemy,false);
+    const variant=direct||(enemy?.fusionGrowth?.recipeName
+      ?resolveRecipeMutationReference(enemy)
+      :resolveV39AnimalMutationArtworkReference(enemy,hasV39MonsterSheetFrame));
+    if(variant)return resolveReferenceArtwork(variant,enemy);
+  }
   return reference?resolveReferenceArtwork(reference,enemy):null;
 }
 

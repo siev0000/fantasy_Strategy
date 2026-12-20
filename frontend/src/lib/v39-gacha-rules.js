@@ -11,6 +11,7 @@ import {parseV39EnemyClassColumn,parseV39EnemyClassComposition,resolveV39EnemyCl
 import {getV39PlayableRaceDefinitions,normalizeV39RaceName} from "./v39-race-definitions.js";
 import {resolveV39SummonCatalogComposition} from "./v39-summon-rules.js";
 import {resolveV39GachaEquipment} from "./v39-gacha-equipment.js";
+import {hasV39MonsterPortrait} from "./map-entity-artwork.js";
 import {buildV39UnitEntity,getV39InitialJobClasses} from "./v39-unit-creation-rules.js";
 import {getV39RegisteredEnemyDefinitions} from "../v39/ai/v39-enemy-spawn.js";
 
@@ -107,7 +108,18 @@ function classDrawCandidate(name,tier,baseLevel=V39_GACHA_UNIT_LEVEL+V39_GACHA_F
   return {...candidate,fusionGrowth:{...evolution,baseLevel,baseNeed,baseExp:0,classExp:{},recipeName:name}};
 }
 
-function getV39GachaPool({rarities,speciesType,catalogDraw,advancedRate=0,classDraw}={}) {
+function getV39GachaPool(options) {
+  const pool=buildGachaPool(options);
+  const groups=pool.groups.map(group=>({...group,candidates:group.candidates.flatMap(candidate=>{
+    const visible=className=>hasV39MonsterPortrait({...candidate,className,sourceDefinitionId:candidate.catalog?.sourceDefinitionId});
+    if(!candidate.jobChoices)return visible(candidate.className)?[candidate]:[];
+    const jobChoices=candidate.jobChoices.filter(job=>visible(job.名前));
+    return jobChoices.length?[{...candidate,jobChoices}]:[];
+  })})).filter(group=>group.candidates.length);
+  return {...pool,groups};
+}
+
+function buildGachaPool({rarities,speciesType,catalogDraw,advancedRate=0,classDraw}={}) {
   const tierOne = row => Number(row.Tire)===1 && Number(row.HP)>0;
   const tierOneSpecies = new Map(classData.filter(tierOne).map(row=>[row.名前,row]));
   if(catalogDraw){
@@ -228,6 +240,7 @@ function streakDefinitions({useSummonCatalog=false,includeExplicit=false}={}){
   return getGameDataRows('召喚モンスターリスト').flatMap(catalog=>{
     const composition=resolveV39SummonCatalogComposition(catalog);
     if(!composition||!catalog.名称)return [];
+    if(!hasV39MonsterPortrait(buildCatalogCandidate(catalog,composition)))return [];
     const level=Number(catalog.総Lv);
     return [{catalog,composition,name:catalog.名称,race:composition.race,className:composition.className,
       minLevel:level,maxLevel:level,definitionId:`summon:${catalog.名称}`}];

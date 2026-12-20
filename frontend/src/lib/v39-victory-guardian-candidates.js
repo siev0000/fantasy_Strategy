@@ -25,11 +25,11 @@ const text=value=>String(value??'').trim();
 const identityNames=unit=>[unit.guardianSpeciesName,unit.strongFusionResultName,unit.fusionGrowth?.recipeName,
   unit.race,unit.className,unit.name,unit.speciesName].map(text);
 
-export function chooseV39VictoryGuardian(landmark,state,classNames,seed=''){
+export function chooseV39VictoryGuardian(landmark,state,classNames,seed='',eligible=()=>true){
   const units=[...(state.enemies||[]),...Object.values(state.explorationWorlds||{}).flatMap(world=>world.spatial?.enemies||[]),...(state.players||[]).flatMap(player=>player.factionState?.units||[])];
   const used=new Set(units.filter(unit=>Number(unit.hp??unit.currentHp)>0&&unit.state!=='死亡').flatMap(identityNames));
   const rows=(config.landmarks[landmark.landmarkId]||[]).filter(row=>
-    (!row.unique||!used.has(row.name))&&classNames.has(row.race)&&classNames.has(row.className));
+    (!row.unique||!used.has(row.name))&&classNames.has(row.race)&&classNames.has(row.className)&&eligible(row));
   if(!rows.length)return null;
   let hash=2166136261;
   for(const char of `${seed}:${landmark.id}:${landmark.key}`)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;

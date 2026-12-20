@@ -1,5 +1,6 @@
 import { classData, enemySpawnData, getGameDataRows } from "../../lib/game-data-registry.js";
 import {parseV39SpawnTerrains} from '../../lib/v39-spawn-terrain-list.js';
+import {hasV39MonsterPortrait} from '../../lib/map-entity-artwork.js';
 import {createV39EnemyClimateLookup,v39EnemyClimateWeight} from '../../lib/v39-enemy-climate.js';
 import { applyV39DerivedCharacterData } from "../unit/v39-character-derived-rules.js";
 import { getFactionSettlements } from "../../lib/settlement-state.js";
@@ -35,7 +36,9 @@ const bossFusionCandidates = new Map();
 function fusionCandidates(definition) {
   const key = JSON.stringify([definition.race, definition.className]);
   if (!bossFusionCandidates.has(key)) bossFusionCandidates.set(key,
-    getV39BossFusionCandidates(definition.race, definition.className, getGameDataRows('モンスター合成'), classNames,V39_FUSION_MATERIAL_GROUPS,V39_GUARDIAN_ONLY_SPECIES));
+    getV39BossFusionCandidates(definition.race, definition.className, getGameDataRows('モンスター合成'), classNames,V39_FUSION_MATERIAL_GROUPS,V39_GUARDIAN_ONLY_SPECIES)
+      .filter(row=>hasV39MonsterPortrait({race:definition.race,className:definition.className,name:row.name,
+        strongFusionResultName:row.name,strongAnimalClassName:row.className},{enemyOnly:true})));
   return bossFusionCandidates.get(key);
 }
 
@@ -162,7 +165,9 @@ for (const row of enemySpawnData) {
   const definition = validDefinition(row);
   if (!definition) continue;
   definitionsById.set(definition.definitionId,definition);
-  if(definition.guardianOnly)continue;
+  definition.hasPortrait=hasV39MonsterPortrait({name:definition.name,race:definition.race,className:definition.className,
+    sourceDefinitionId:definition.definitionId,level:definition.minLevel},{enemyOnly:true});
+  if(definition.guardianOnly||!definition.hasPortrait)continue;
   for(const terrain of definition.terrains){
     if (!definitionsByTerrain.has(terrain)) definitionsByTerrain.set(terrain, []);
     definitionsByTerrain.get(terrain).push({...definition,terrain});
@@ -175,7 +180,7 @@ export function getV39EnemySpawnDefinitions(terrain) {
 }
 
 export function getV39RegisteredEnemyDefinitions({includeExplicit=false}={}) {
-  return [...definitionsById.values()].filter(row=>!row.guardianOnly&&(includeExplicit||!row.explicitOnly));
+  return [...definitionsById.values()].filter(row=>row.hasPortrait&&!row.guardianOnly&&(includeExplicit||!row.explicitOnly));
 }
 
 export function findV39EnemySpawnDefinition(name) {

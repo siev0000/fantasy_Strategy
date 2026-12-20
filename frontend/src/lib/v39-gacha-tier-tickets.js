@@ -1,6 +1,7 @@
 import config from "../../../config/v39-gacha-exploration.json";
 import {getGameDataRows} from "./game-data-registry.js";
 import {buildV39GachaCandidateUnit} from "./v39-gacha-rules.js";
+import {hasV39MonsterPortrait} from "./map-entity-artwork.js";
 import {buildV39GachaFusionPreview,projectV39GachaFusionBands,pickV39GachaFusionPreviewCandidate} from "./v39-gacha-tier-lineup.js";
 import {resolveV39UnitExpNeed,resolveV39UnitRaceCategory} from "./v39-unit-experience.js";
 
@@ -29,7 +30,7 @@ function prepareCandidate(candidate,levels,{tier,totalLevel}){
   // Validate concrete units before counting them in the denominator.
   const variants=jobs.map(job=>buildV39GachaCandidateUnit(job?{...source,jobChoices:[job]}:source,{
     id:"gacha-ticket-candidate",rarity:tier,random:()=>0,preserveExplicitGrowth:true
-  })).filter(unit=>unit.derivedCharacter?.ok&&unit.level===totalLevel);
+  })).filter(unit=>unit.derivedCharacter?.ok&&unit.level===totalLevel&&hasV39MonsterPortrait(unit));
   return variants.length?{name,levels,variants}:null;
 }
 

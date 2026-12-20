@@ -2,6 +2,7 @@ import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import { getHexNeighborCoords } from "../../lib/hex-grid.js";
 import { createV39EventEnemy, findV39EnemySpawnDefinition, getV39EnemySpawnDefinitions } from "../ai/v39-enemy-spawn.js";
 import {classData,enemySpawnData} from '../../lib/game-data-registry.js';
+import {hasV39MonsterPortrait} from '../../lib/map-entity-artwork.js';
 import {chooseV39VictoryGuardian,getV39GuardianMinionCandidates,getV39GuardianLandSettings} from '../../lib/v39-victory-guardian-candidates.js';
 import {parseV39SpawnTerrains} from '../../lib/v39-spawn-terrain-list.js';
 import {prepareV39HegemonyWorlds} from '../../lib/v39-hegemony-land-rules.js';
@@ -73,7 +74,8 @@ export function spawnV39VictoryLandmarkGuards(state, mapData) {
     const landmarkKey = text(landmark?.key);
     if (!landmarkKey || existingNests.some(nest => text(nest?.victoryLandmarkKey) === landmarkKey)) continue;
     if (occupied.has(landmarkKey)) continue;
-    const guardian=chooseV39VictoryGuardian(landmark,{...state,enemies},classNames,mapData?.seed||mapData?.id||'');
+    const guardian=chooseV39VictoryGuardian(landmark,{...state,enemies},classNames,mapData?.seed||mapData?.id||'',
+      row=>hasV39MonsterPortrait({...row,strongFusionResultName:row.name},{enemyOnly:true}));
     if(!guardian)continue;
     const settings=getV39GuardianLandSettings(landmark);if(!settings)continue;
     const registered=findV39EnemySpawnDefinition(guardian.name);
