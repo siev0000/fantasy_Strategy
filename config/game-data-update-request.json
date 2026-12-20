@@ -1,11 +1,7 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
-    "CS",
-    "クラス",
-    "出現敵",
-    "召喚モンスターリスト"
+    "出現敵"
   ],
-  "request_id": "20261220-charge-fix-1797751615652-publish",
-  "review_digest": "eedfcb12225a88034164c9f142a36d7b2411dbff12a1d264dcc13001cfcf7210"
+  "request_id": "enemy-equipment-1797758541703-preview"
 }
