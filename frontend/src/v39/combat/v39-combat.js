@@ -36,9 +36,8 @@ import {getV39UnitTestSkillRows} from '../../lib/v39-test-skill-rules.js';
 import {applyV39DerivedCharacterData} from '../unit/v39-character-derived-rules.js';
 import {openV39SplitDialog} from '../ui/v39-split-dialog.js';
 import {resolveV39MountedPair} from '../../lib/v39-mount-rules.js';
-import {resolveV39ChargeSpec,resolveV39ChargePlan} from '../../lib/v39-charge-rules.js';
-import {resolveV39SquadMovementGroup,applyV39SquadMovement} from '../../lib/v39-squad-movement-rules.js';
-import {buildReachablePlan,pathTo} from '../unit/v39-unit-movement.js';
+import {resolveV39ChargeSpec,resolveV39RetreatPercent} from '../../lib/v39-charge-rules.js';
+import {planV39FieldCharge,planV39ChargeAgainstUnit,planV39ChargePower,planV39Retreat} from '../../lib/v39-attack-movement.js';
 import {
   V39_GENERATED_WEAPON_SLOTS,buildV39GeneratedWeaponFollowUp,canV39PlaceGeneratedWeapon,
   createV39GeneratedWeapon,getV39GeneratedWeapon,isV39WeaponGeneration
@@ -61,7 +60,7 @@ import npcDefense from '../../../../config/v39-npc-defense.json';
 import {markV39AbandonedVillage} from '../../lib/v39-abandoned-villages.js';
 
 import {createV39EventEnemy} from '../ai/v39-enemy-spawn.js';
-import { resolveV39DefenseKind, grantV39PersonalDefense, v39DefenseDamagePatch,
+import { isV39PlacedDefense, resolveV39DefenseKind, grantV39PersonalDefense, v39DefenseDamagePatch,
   createV39DefenseStructure, v39DefenseCovers, resolveV39DefenseFootprint } from "../../lib/v39-defense-rules.js";
 import { hasV39CaveLineOfSight, isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import { hasV39SkillEffect, traceV39AttackRay, v39HexRay,resolveV39ArcDeadZone } from "../../lib/v39-combat-ray.js";
@@ -81,6 +80,7 @@ import {
   resolveAttackRange as readV39AttackRange,
   resolveAttackRangeScale,
   resolveAttackRawRange,
+  isV39FenceMelee,
   resolveActionSkillRows,
   hasV39SkillWeapon,
   resolveV39CounterPassives,
@@ -170,7 +170,25 @@ function withSkillForcedMovement(state,patch,map,attacker,skillRow,combatLog,ach
   const result=applyV39SkillForcedMovement({...state,...patch},map,attacker,skillRow,combatLog);
   for(const entry of result.damageEntries)combatLog.push({...entry,targetId:entry.unitId,targetName:entry.name,hitCount:1,hitResults:[{hit:true,damage:entry.damage}],friendly:false,forcedMovementCollision:true});
   for(const entry of result.entries)window.appendV39ActivityLog?.([state.activePlayerId],'戦闘',`${entry.name}: ${entry.source}で${entry.distance}マス移動 (${entry.to.x},${entry.to.y})`,entry);
-  const triggered=applyV39SkillTriggerCombat(state,{...state,...patch,players:result.players,enemies:result.enemies,neutralVillages:result.neutralVillages},attacker,skillRow,combatLog,{map,isCounter:!!achievementInfo.isCounter,allowCounters:!achievementInfo.isCounter,supportTargetIds:achievementInfo.supportTargetIds||[]});
+  let after={...state,...patch,players:result.players,enemies:result.enemies,neutralVillages:result.neutralVillages};
+  // 攻撃AP支払い後、スキル反撃・通常反撃の射程判定より前に攻撃者を移す。
+  if(!achievementInfo.isCounter&&!achievementInfo.support){
+    if(skillRow.chargeEvasionPercent!=null){
+      const mark=u=>u.id!==attacker.id?u:{...u,gachaChargeEvasion:{
+        percent:skillRow.chargeEvasionPercent,expiresAtTurn:currentV39TurnNumber(state)+1}};
+      after={...after,enemies:after.enemies.map(mark),players:after.players.map(p=>({...p,
+        factionState:{...p.factionState,units:p.factionState.units.map(mark)}}))};
+    }
+    if(resolveV39RetreatPercent(skillRow)){
+      const actor=combatRayUnits(after).find(u=>u.id===attacker.id);
+      const move=planV39Retreat(after,map,actor,skillRow,achievementInfo.target);
+      if(move){
+        after=move.state;
+        window.onV39AttackRetreat?.(attacker.id,move.path);
+      }
+    }
+  }
+  const triggered=applyV39SkillTriggerCombat(state,after,attacker,skillRow,combatLog,{map,isCounter:!!achievementInfo.isCounter,allowCounters:!achievementInfo.isCounter,supportTargetIds:achievementInfo.supportTargetIds||[]});
   attachV39HitStatusPopups(combatLog,triggered.logs.filter(log=>!log.reactionHit));
   for(const entry of combatLog)if(entry.guardProtectedIds?.length)window.appendV39ActivityLog?.([state.activePlayerId],'戦闘',entry.targetName+'が守護で攻撃を肩代わり', {targetId:entry.targetId,protectedIds:entry.guardProtectedIds});
   for(const log of triggered.logs){
@@ -477,7 +495,7 @@ function applyChainAttacks(state,patch,map,attacker,skillRow,combatLog,{depth,at
     canSpread(origin,target){
       const source=byId.get(origin.targetId??origin.id)||origin;
       return getV39AttackFootprint(source,map,state).some(from=>getV39AttackFootprint(target,map,state)
-        .some(to=>v39MapHexDistance(map,from,to)===1&&!traceV39AttackRay(map,from,to,targets,{turn,ignoreUnits:true}).reason));
+        .some(to=>v39MapHexDistance(map,from,to)===1&&!traceV39AttackRay(map,from,to,targets,{turn,ignoreUnits:true,melee:isV39FenceMelee(skillRow,attacker,map,state)}).reason));
     },
     strike(id,scale,stage,followUp){
       const target=updates.get(id)||byId.get(id);
@@ -697,7 +715,7 @@ function directionLine(data, from, target, length,ignoreOcclusion=false) {
 }
 
 function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0, origin = attacker, rangeTiles, visualRange) {
-  if (["壁", "結界"].includes(resolveV39DefenseKind(skillRow)) || isV39SustainedTornado(skillRow)) return new Map(
+  if (isV39PlacedDefense(resolveV39DefenseKind(skillRow)) || isV39SustainedTornado(skillRow)) return new Map(
     resolveV39DefenseFootprint(data, target, skillRow, facing).map(tile => [coordKey(tile.x, tile.y), 1]));
   const arc=hasV39SkillEffect(skillRow,'曲射');
   const visual=visualRange!==undefined;
@@ -790,7 +808,8 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   const piercing=hasV39SkillEffect(skillRow,"貫通")&&!support;
   const splash=resolveSplashSpec(skillRow).value>0;
   const arcDeadZone=resolveV39ArcDeadZone(skillRow,resolveAttackRange(skillRow,attacker,data,state));
-  const traceOptions={turn,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,ignoreUnits:support||piercing||splash};
+  const melee=!support&&data.defenseStructures?.some(w=>w.kind==='柵'&&w.hp>0)&&isV39FenceMelee(skillRow,attacker,data,state);
+  const traceOptions={turn,melee,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,ignoreUnits:support||piercing||splash};
   let ray=traceV39AttackRay(data,origin,target,units,{...traceOptions,length:piercing?rayLength:null});
   if(coordKey(ray.impact.x,ray.impact.y)!==coordKey(target.x,target.y)){
     for(const candidate of attackTargetFootprint(data,attacker,attacker,skillRow,state)){
@@ -831,14 +850,14 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   if (!support) for (const key of [...result.keys()]) {
     const [x,y]=key.split(",").map(Number),point={x,y};
     const contactOrigin=radial?{...(range.get(key)?.origin||origin),id:attacker.id}:origin;
-    const check=traceV39AttackRay(data,contactOrigin,point,units,{turn,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,ignoreUnits:piercing||splash});
+    const check=traceV39AttackRay(data,contactOrigin,point,units,traceOptions);
     if (coordKey(check.impact.x,check.impact.y)!==key) { result.delete(key); continue; }
     if(['瓦礫','地形'].includes(check.reason))result.blockedUnitKeys.add(key);
     const structures=[check.structure];
     // 爆心からの広がりも壁・結界・遮断を回り込まない。
     if (splash && key!==coordKey(blastCenter.x,blastCenter.y)) {
       const spreadOrigin=['地形','瓦礫'].includes(ray.reason)?ray.tiles.at(-2)||origin:blastCenter;
-      const spread=traceV39AttackRay(data,spreadOrigin,point,units,{turn,ignoreUnits:true});
+      const spread=traceV39AttackRay(data,spreadOrigin,point,units,{turn,melee,ignoreUnits:true});
       if (coordKey(spread.impact.x,spread.impact.y)!==key) { result.delete(key); continue; }
       structures.push(spread.structure);
     }
@@ -955,8 +974,20 @@ function previewAttackArea(target) {
     areaGraphics=drawTiles(new Map([[key,target]]),0x73e0ff,0.3,AREA_DEPTH,areaGraphics);
     return true;
   }
+  if(attackSession.movementAttack){
+    const state=window.getV39GameState({includeWorlds:false});
+    const preview=movementPreview(state,ctx.data,unit,attackSession.skillRow,target);
+    if(!preview)return false;
+    drawAttackArea(buildAreaScaleMap(ctx.data,preview.actor,target,attackSession.skillRow,0,preview.snapshot));
+    for(const point of preview.path.slice(1)){
+      const end=point===preview.path.at(-1);
+      areaGraphics?.lineStyle(end?4:2,end?0xf4d57b:0x73e0ff,1).strokePoints(hexPoints(point.x,point.y),true);
+    }
+    setBanner(preview.label+' / 同じマスをもう一度選択で発動');
+    return true;
+  }
   drawAttackArea(buildAreaScaleMap(ctx.data, unit, target, attackSession.skillRow, attackSession.defenseFacing || 0));
-  if (resolveV39DefenseKind(attackSession.skillRow) === "壁" && attackSession.skillRow.範囲 === "辺") {
+  if (["壁","柵"].includes(resolveV39DefenseKind(attackSession.skillRow)) && attackSession.skillRow.範囲 === "辺") {
     const wall = createV39DefenseStructure(ctx.data,target,attackSession.skillRow,unit,
       currentV39TurnNumber(),attackSession.defenseFacing || 0);
     if (wall?.edge) {
@@ -1406,40 +1437,40 @@ function openGeneratedWeaponSlots(unit, skillName = "") {
   return true;
 }
 
-function mountedChargePlans(state,map,player,unit,row){
-  const plans=new Map();
-  const pair=resolveV39MountedPair(player.factionState,unit.id);
-  if(!pair||!resolveV39ChargeSpec(row))return plans;
-  const group=resolveV39SquadMovementGroup(player.factionState,unit.id,{followFormation:false});
-  if(!group.ok)return plans;
-  const examine=(snapshot,faction,distance)=>{
-    const attacker=faction.units.find(member=>member.id===unit.id);
-    if(!canPreviewAttack(faction,attacker,row,snapshot))return;
-    for(const [key,tile] of attackRangeTiles(map,attacker,row,snapshot)){
-      if(v39UnitOccupiesTile(attacker,tile,map,snapshot)||plans.has(key))continue;
-      const charge=resolveV39ChargePlan(row,distance);
-      plans.set(key,{...tile,charge,faction});
+function fieldMovementTargets(state,map,unit,row,charging){
+  const tiles=new Map();
+  const allies=state.players.find(p=>p.factionState.units.some(u=>u.id===unit.id))?.factionState.units??[];
+  for(const enemy of combatRayUnits(state)){
+    if(allies.includes(enemy)||number(enemy.hp,enemy.currentHp)<=0)continue;
+    if(window.isV39TileInCurrentVision?.(enemy.x,enemy.y)===false||window.isV39EntityDetected?.(enemy)===false)continue;
+    for(const tile of attackTargetFootprint(map,unit,enemy,row,state)){
+      const key=coordKey(tile.x,tile.y);
+      if(tiles.has(key))continue;
+      const move=charging?planV39FieldCharge(state,map,unit,row,tile):{unit,state};
+      if(!move)continue;
+      const hit=attackPointInRange(map,move.unit,tile,row,move.state,resolveAttackRange(row,move.unit,map,move.state));
+      if(hit)tiles.set(key,hit);
     }
-  };
-  examine(state,player.factionState,0);
-  if(getV39ActionBlock(pair.mount,currentV39TurnNumber(state),'move')||isV39UnitWaiting(pair.mount,currentV39TurnNumber(state)))return plans;
-  const route=buildReachablePlan(map,group,group.moveAp,{state});
-  const stops=[...route.stops].filter(key=>key!==coordKey(group.x,group.y)).sort((a,b)=>route.costs.get(a)-route.costs.get(b));
-  for(const key of stops){
-    const [x,y]=key.split(',').map(Number);
-    const path=pathTo(route,group,{x,y});
-    const ray=v39HexRay(map,{x:group.x,y:group.y},{x,y},path.length-1);
-    if(path.length<2||path.length-1!==getHexDistance({x:group.x,y:group.y},{x,y})
-      ||ray.length!==path.length-1||ray.some((tile,index)=>tile.x!==path[index+1].x||tile.y!==path[index+1].y))continue;
-    const frames=path.map(tile=>route.formations.get(coordKey(tile.x,tile.y)));
-    const result=applyV39SquadMovement(player.factionState,group,{x,y,positions:route.formations.get(key),frames},route.costs.get(key),state);
-    if(!result.ok)continue;
-    const moved=resolveV39MountedPair(result.faction,unit.id);
-    if(!moved||getV39ActionBlock(moved.mount,currentV39TurnNumber(state),'move'))continue;
-    const snapshot={...state,players:state.players.map(owner=>owner.id===player.id?{...owner,factionState:result.faction}:owner)};
-    examine(snapshot,result.faction,path.length-1);
   }
-  return plans;
+  return tiles;
+}
+
+function chargedSkill(move,map,row){
+  const charge=planV39ChargePower(move.unit,row,move.path.length-1,move.state,map);
+  return {...row,gachaChargePowerMultiplier:charge.powerMultiplier,chargeEvasionPercent:charge.evasionPercent};
+}
+
+function movementPreview(state,map,unit,row,target){
+  const charging=!!resolveV39ChargeSpec(row);
+  const attackAp=attackSession.releaseCast?0:resolveAttackApCost(row,unit);
+  const move=charging?planV39FieldCharge(state,map,unit,row,target):planV39Retreat(state,map,unit,row,target,attackAp);
+  if(charging&&!move)return null;
+  const actor=charging?move.unit:unit,snapshot=charging?move.state:state;
+  const action=charging?chargedSkill(move,map,row):row;
+  const power=resolveAttackPower(action,resolveV39CurrentUnitAbilities(actor,{state:snapshot,mapData:map}));
+  const path=move?.path??[unit];
+  const label=(charging?'突撃':'後退')+(path.length-1)+'マス / 移動AP '+(move?.cost??0)+'＋攻撃AP '+(charging?resolveAttackApCost(row,actor):attackAp)+' / 威力 '+power;
+  return {actor,snapshot,path,label};
 }
 
 function startAttack() {
@@ -1511,18 +1542,20 @@ function startAttack() {
   const testClone=skillRow.検証分身===true;
   const fusion=isV39SlimeFusion(skillRow);
   const range = fusion?slimeFusionRange(skillRow):testClone?1:resolveAttackRange(skillRow,unit,ctx.data,state);
-  const mountedCharge=resolveV39MountedPair(faction,unit.id)&&resolveV39ChargeSpec(skillRow);
-  const rangeTiles = mountedCharge?mountedChargePlans(state,ctx.data,state.players.find(p=>p.id===state.activePlayerId),unit,skillRow):testClone
+  const charging=!!resolveV39ChargeSpec(skillRow);
+  const movementAttack=charging||!!resolveV39RetreatPercent(skillRow);
+  const rangeTiles = movementAttack?fieldMovementTargets(state,ctx.data,unit,skillRow,charging):testClone
     ?new Map(bodyPlacementTiles(state,ctx.data,unit,buildTestClonePreview(unit)).map(tile=>[coordKey(tile.x,tile.y),tile]))
     :fusion||isV39CorpseTargetSkill(skillRow)?targetableTiles(ctx.data,unit,skillRow,state):attackRangeTiles(ctx.data,unit,skillRow,state);
 
+  if(movementAttack&&!rangeTiles.size){showToast('攻撃可能な対象がいません。経路・射程・APを確認してください');return false;}
   if(fusion&&!rangeTiles.size){showToast('範囲内に融合できる分裂体がいません');return false;}
   if(testClone&&!rangeTiles.size){showToast('分身を置ける隣のマスがありません');return false;}
   if (!canTargetOwnTile(skillRow,unit,ctx.data))for(const tile of getV39UnitFootprint(unit,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
   const support=isV39SupportSkill(skillRow,unit)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
   for (const tile of rangeTiles.values()) tile.rangeScale=support ? 1 : resolveAttackRangeScale(skillRow,unit,tile.distance,ctx.data,state);
   attackSession = { playerId:state.activePlayerId,worldId:state.activeWorldId,turnNumber:state.timeline.turnNumber,
-    unitId:text(unit.id), skillName:text(skillRow.名前), skillRow, range, rangeTiles,releaseCast,mountedCharge:!!mountedCharge };
+    unitId:text(unit.id), skillName:text(skillRow.名前), skillRow, range, rangeTiles,releaseCast,movementAttack };
   if(!fusion&&isV39SelfTargetSkill(skillRow)){
     const ownTile=rangeTiles.get(coordKey(unit.x,unit.y));
     if(ownTile)ownTile.rangeScale=1;
@@ -1610,25 +1643,13 @@ function executeAttack(target) {
     showToast("射程外です");
     return false;
   }
-  if(session.mountedCharge){
-    const map=activeRuntime().data;
-    const plan=mountedChargePlans(state,map,player,attacker,session.skillRow).get(coordKey(target.x,target.y));
-    if(!plan){showToast('突撃できません。馬の移動AP・経路・攻撃APを確認してください');return false;}
-    if(plan.charge.distance>0){
-      window.setV39GameState({players:state.players.map(owner=>owner.id===player.id?{...owner,factionState:plan.faction}:owner)},{reason:'mounted-charge-move'});
-    }
-    const chargedRow={...session.skillRow,gachaChargePowerMultiplier:plan.charge.powerMultiplier};
-    const success=performAttack(target,{...session,skillRow:chargedRow,rangeTiles:null});
-    if(!success){
-      if(plan.charge.distance>0)window.setV39GameState({players:state.players},{reason:'mounted-charge-cancel'});
+  if(session.movementAttack){
+    const key=coordKey(target.x,target.y);
+    if(!session.confirmedTarget||coordKey(session.confirmedTarget.x,session.confirmedTarget.y)!==key){
+      if(!previewAttackArea(target))return false;
+      session.confirmedTarget={x:target.x,y:target.y};
       return false;
     }
-    const latest=window.getV39GameState({includeWorlds:false});
-    window.setV39GameState({players:latest.players.map(owner=>owner.id!==player.id?owner:{...owner,factionState:{
-      ...owner.factionState,units:owner.factionState.units.map(member=>member.id===attacker.id
-        ?{...member,gachaChargeEvasion:{percent:plan.charge.evasionPercent,expiresAtTurn:currentV39TurnNumber(latest)+1}}:member)
-    }})},{reason:'mounted-charge-evasion'});
-    return true;
   }
   if(isV39SlimeFusion(session.skillRow)){
     const success=performAttack(target,session);
@@ -1677,7 +1698,7 @@ function executeAttack(target) {
     showToast('変換できる死体または配置可能な空きマスがありません');
     return false;
   }
-  const requiresConfirmation = area.size > 1 || ["壁", "結界"].includes(resolveV39DefenseKind(session.skillRow));
+  const requiresConfirmation = area.size > 1 || isV39PlacedDefense(resolveV39DefenseKind(session.skillRow));
   if (requiresConfirmation && (!session.confirmedTarget || coordKey(session.confirmedTarget.x, session.confirmedTarget.y) !== coordKey(target.x, target.y))) {
     session.confirmedTarget = { x:target.x, y:target.y };
     previewAttackArea(target);
@@ -2005,9 +2026,9 @@ function performSustainedTornadoCast(target,session,options,state,player,attacke
 function performAttack(target, session = attackSession, options = {}) {
   if (!session) return false;
   const ctx = activeRuntime();
-  const state = window.getV39GameState?.({ includeWorlds:false });
-  const player = state?.players?.find((row) => row.id === text(session.playerId, state?.activePlayerId));
-  const attacker = player?.factionState?.units?.find((unit) => text(unit?.id) === session.unitId);
+  let state = window.getV39GameState?.({ includeWorlds:false });
+  let player = state?.players?.find((row) => row.id === text(session.playerId, state?.activePlayerId));
+  let attacker = player?.factionState?.units?.find((unit) => text(unit?.id) === session.unitId);
   if (!ctx || !state || !player || !attacker || !isV39UnitInWorld(attacker,state.activeWorldId) || number(attacker?.hp, attacker?.currentHp) <= 0) {
     if (options.clearPending && !session?.releaseCast) clearPendingAction(text(session?.playerId), text(session?.unitId), "cast-cancelled");
     return false;
@@ -2030,6 +2051,14 @@ function performAttack(target, session = attackSession, options = {}) {
   if(session.skillRow.検証分身===true)return generateTestClone(state,player,attacker,session.skillRow,ctx.data,target);
   if(isV39SlimeSplit(session.skillRow))return commitSplit(state,player,attacker,ctx.data,session);
   if(isV39SlimeFusion(session.skillRow))return commitSlimeFusion(state,player,attacker,ctx.data,target,session);
+  if(!options.isCounter&&!ctx.data.getGachaSquadState&&resolveV39ChargeSpec(session.skillRow)){
+    const move=planV39FieldCharge(state,ctx.data,attacker,session.skillRow,target);
+    if(!move){showToast('突撃できません。経路・射程・APを確認してください');return false;}
+    state=move.state;
+    player=state.players.find(p=>p.id===player.id);
+    attacker=move.unit;
+    session={...session,skillRow:chargedSkill(move,ctx.data,session.skillRow),rangeTiles:null};
+  }
   const corpseTargetSkill=isV39CorpseTargetSkill(session.skillRow);
   const rangeTiles = corpseTargetSkill?targetableTiles(ctx.data,attacker,session.skillRow,state,session.targetUnitId)
     :session.rangeTiles instanceof Map?session.rangeTiles:attackRangeTiles(ctx.data,attacker,session.skillRow,state);
@@ -2050,7 +2079,7 @@ function performAttack(target, session = attackSession, options = {}) {
   }
   const apCost = options.apPaid?0:resolveAttackApCost(session.skillRow, attacker);
   const aimedTile = {x:target.x,y:target.y};
-  const areaScale = buildAreaScaleMap(ctx.data, attacker, target, session.skillRow, session.defenseFacing || 0);
+  const areaScale = buildAreaScaleMap(ctx.data, attacker, target, session.skillRow, session.defenseFacing || 0,state);
   if (!areaScale.size) {
     showToast("壁・結界・遮断で届きません");
     if (options.clearPending && !session?.releaseCast) clearPendingAction(player.id,text(attacker.id),"cast-target-blocked");
@@ -2086,7 +2115,7 @@ function performAttack(target, session = attackSession, options = {}) {
   if(hasV39SkillEffect(session.skillRow,'魂回収')&&supportSkill)return performSoulCollection(target,session,options,state,player,attacker,apCost);
   if(hasV39SkillEffect(session.skillRow,'アンデッド化'))return performUndeadConversion(target,session,options,state,player,attacker,apCost,ctx,areaScale);
   if (transformSpec) return performTileTransform(target, session, options, state, player, attacker, transformSpec, apCost, ctx);
-  if (["壁", "結界"].includes(defenseKind)) {
+  if (isV39PlacedDefense(defenseKind)) {
     const structure = createV39DefenseStructure(ctx.data, target, session.skillRow,
       { ...attacker, ownerPlayerId:player.id }, currentV39TurnNumber(state), session.defenseFacing || 0);
     if (!structure) { showToast("この位置には設置できません"); return false; }
@@ -2102,12 +2131,12 @@ function performAttack(target, session = attackSession, options = {}) {
     return cell&&cell.hp<cell.maxHp;
   });
   const squadAction=isV39SquadAction(session.skillRow);
-  const supportTargets = squadAction?getV39SquadTargets(attacker,session.skillRow,state):supportSkill&&!forestRestoration
+  const supportTargets = squadAction?getV39SquadTargets(attacker,session.skillRow,state):supportSkill&&!forestRestoration&&defenseKind!=="柵"
     ? corpseTargetSkill&&resolveSkillHealing(session.skillRow,adjustedAttacker)>0?[attacker]
       :player.factionState.units.filter(unit => (!isV39ExplicitSelfTarget(session.skillRow)||unit.id===attacker.id)
         && isV39UnitInWorld(unit,state.activeWorldId) && number(unit?.hp, unit?.currentHp) > 0 && areaScale.footprintScale(unit)!==undefined)
     : [];
-  if (supportSkill && !supportTargets.length && !forestRestorationTarget && !["壁", "結界"].includes(defenseKind)) {
+  if (supportSkill && !supportTargets.length && !forestRestorationTarget && !isV39PlacedDefense(defenseKind)) {
     showToast(squadAction?"支援対象の部隊員がいません":forestRestoration?"対象位置に回復可能な森がありません":"対象位置に生存中の味方がいません");
     return false;
   }
@@ -2140,7 +2169,7 @@ function performAttack(target, session = attackSession, options = {}) {
     skillRow:session.skillRow, attacker,hitEntries:supportSkill?[]:combatLog,
     motionTargets:supportSkill?supportTargets.map(unit=>({targetId:unit.id,x:unit.x,y:unit.y})):undefined,
     areaTiles:[...areaScale.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),
-    fitArea:["壁","結界"].includes(defenseKind),
+    fitArea:isV39PlacedDefense(defenseKind),
     attackerTile:areaScale.origin,
     ...attackEffectGeometry(ctx.data,attacker,session.skillRow,areaScale,aimedTile,state),
     tileX:target.x,
@@ -2357,7 +2386,9 @@ function performAttack(target, session = attackSession, options = {}) {
   const supportCount = supportTargetIds.size;
   const attackerExp = expResult.awards.find(row => row.unitId === text(attacker.id))?.amount ?? 0;
   const expText = attackerExp > 0 ? ` / EXP+${attackerExp}` : "";
-  const summary = supportSkill
+  const summary = defenseKind==="柵"
+    ? `${attacker.name}：${session.skillRow.名前} / 柵を設置 HP ${session.skillRow.ガード} / AP-${apCost}`
+    : supportSkill
     ? `${text(attacker.name)}：${text(session.skillRow.名前)} / ${forestRestoration?`森HP+${forestHealingReports.reduce((sum,report)=>sum+report.healing,0)} (${forestHealingReports.length}マス)`:healing > 0 ? `回復${healing} × ${supportCount}` : grantedGuard > 0 ? `ガード+${grantedGuard} × ${supportCount}` : `効果付与 × ${supportCount}`} / AP-${apCost}`
     : `${text(attacker.name)}：${text(session.skillRow.名前)} / ${obstruction?.reason || `合計${total+(areaScale.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""}`} / AP-${apCost}${expText}${areaScale.groundSummary||''}`;
   window.dispatchEvent(new CustomEvent("v39:combat-log", {
@@ -2385,8 +2416,8 @@ function performAttack(target, session = attackSession, options = {}) {
 
 function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, isCounter = false, suppressEffect = false } = {}) {
   const ctx = activeRuntime();
-  const state = window.getV39GameState?.({ includeWorlds:false });
-  const attacker = state?.enemies?.find((enemy) => text(enemy?.id) === text(enemyId));
+  let state = window.getV39GameState?.({ includeWorlds:false });
+  let attacker = state?.enemies?.find((enemy) => text(enemy?.id) === text(enemyId));
   const playerTarget = state?.players?.flatMap((player) => player?.factionState?.units || [])
     .find((unit) => isV39UnitInWorld(unit,state.activeWorldId) && text(unit?.id) === text(targetUnitId));
   const enemyTarget = state?.enemies?.find((enemy) => text(enemy?.id) === text(targetUnitId));
@@ -2396,6 +2427,13 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   if(isAttackBlockedByCast(state,attacker,skillRow))return false;
   if (!isCounter && remainingV39Turns(resolveV39AttackCooldownDeadline(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)],skillRow),currentV39TurnNumber(state)) > 0) return false;
+  if(!isCounter&&resolveV39ChargeSpec(skillRow)){
+    const move=planV39ChargeAgainstUnit(state,ctx.data,attacker,skillRow,targetUnit);
+    if(!move)return false;
+    state=move.state;
+    attacker=move.unit;
+    skillRow=chargedSkill(move,ctx.data,skillRow);
+  }
   const targetTile=attackTargetTile(ctx.data,attacker,targetUnit,skillRow,state);
   if (!targetTile) return false;
   const apCost = apPaid?0:resolveAttackApCost(skillRow, attacker);
@@ -2404,7 +2442,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if (defenseKind || hasV39SkillEffect(skillRow,"遮断")) {
     if (!buildAreaScaleMap(ctx.data,attacker,targetTile,skillRow).size) return false;
     const turn = currentV39TurnNumber(state);
-    if (["壁", "結界"].includes(defenseKind)) {
+    if (isV39PlacedDefense(defenseKind)) {
       const placed = createV39DefenseStructure(ctx.data, targetUnit, skillRow,
         { ...attacker, ownerPlayerId:`nest:${attacker.nestId || attacker.id}` }, turn);
       if (!placed) return false;
@@ -2429,11 +2467,11 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
       skillRow,attacker,attackerTile:attacker,tileX:targetUnit.x,tileY:targetUnit.y,
       motionTargets:targetUnit.id?[{targetId:targetUnit.id,x:targetUnit.x,y:targetUnit.y}]:[],
       areaTiles:resolveV39DefenseFootprint(ctx.data,targetUnit,skillRow),
-      fitArea:["壁","結界"].includes(defenseKind)
+      fitArea:isV39PlacedDefense(defenseKind)
     });
     return true;
   }
-  const areaScale = buildAreaScaleMap(ctx.data, attacker, targetTile, skillRow);
+  const areaScale = buildAreaScaleMap(ctx.data, attacker, targetTile, skillRow,0,state);
   if (!areaScale.size) return false;
   targetUnit=combatRayUnits(state).find(unit=>v39UnitOccupiesTile(unit,areaScale.impact,ctx.data,state)
     && number(unit.hp,unit.currentHp)>0)||{...areaScale.impact,id:""};
@@ -2827,7 +2865,7 @@ function resolvePendingActions(turnNumber = currentV39TurnNumber()) {
   }
 }
 
-function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skillRow, apPaid = false, shares, chosen } = {}) {
+function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skillRow, apPaid = false, shares, chosen, defenseFacing } = {}) {
     const state = window.getV39GameState?.({ includeWorlds:false });
     const targetUnit = state?.players?.flatMap(player => player?.factionState?.units || [])
       .find(unit => text(unit?.id) === text(targetUnitId))
@@ -2837,7 +2875,9 @@ function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skil
     const map=activeRuntime()?.data;
     const targetAtFootprint=map&&caster&&targetUnit&&skillRow&&!isV39SlimeFusion(skillRow)
       ? attackTargetTile(map,caster,targetUnit,pending?.skillRow||skillRow,state) : null;
-    const point = targetAtFootprint || (target && Number.isFinite(Number(target.x)) && Number.isFinite(Number(target.y))
+    const chargeTile=!targetAtFootprint&&map&&!map.getGachaSquadState&&caster&&targetUnit&&resolveV39ChargeSpec(skillRow)
+      ?planV39ChargeAgainstUnit(state,map,caster,skillRow,targetUnit)?.tile:null;
+    const point = targetAtFootprint || chargeTile || (target && Number.isFinite(Number(target.x)) && Number.isFinite(Number(target.y))
       ? target
       : targetUnit ? { x:targetUnit.x, y:targetUnit.y } : null);
     if (!point || !text(playerId) || !text(attackerId) || !skillRow) return false;
@@ -2857,7 +2897,7 @@ function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skil
       playerId:text(playerId),
       unitId:text(attackerId),
       skillName:text(skillRow?.名前),
-      skillRow,shares,chosen,targetUnitId
+      skillRow,shares,chosen,targetUnitId,defenseFacing
     }, { apPaid });
   }
 

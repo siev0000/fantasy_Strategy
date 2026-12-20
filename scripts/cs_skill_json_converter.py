@@ -202,6 +202,10 @@ def attack_count_notation(detail: str) -> Optional[str]:
     return None
 
 
+def is_movement_attack_effect(effect: str) -> bool:
+    return bool(re.fullmatch(r"後退_[1-9]\d*", effect)) or is_charge_effect(effect)
+
+
 def is_charge_effect(effect: str) -> bool:
     if effect == "突撃":
         return True
@@ -690,7 +694,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
         if breath and out.get("範囲") == "直線" and effect == "貫通":
             continue  # already included in the approved straight-breath design
         # Charge power is calculated at runtime from the actual travel distance.
-        if is_charge_effect(effect):
+        if is_movement_attack_effect(effect):
             continue
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
@@ -753,6 +757,14 @@ def row_to_skill(
 
     detail = _clean_text(row.get(8))
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    fence = parsed.get("効果") == "柵"
+    if fence:
+        if action != "A" or parsed.get("対象") != "地点" or parsed.get("範囲") != "辺":
+            raise ValueError("柵は行動A・対象:地点・範囲:辺を指定してください")
+        if type(parsed.get("ガード")) is not int or parsed["ガード"] <= 0:
+            raise ValueError("柵の耐久には正の整数のガード値が必要です")
+        if "効果時間" in parsed and not re.fullmatch(r"[1-9]\d*[tT]", str(parsed["効果時間"])):
+            raise ValueError("柵の効果時間は5tなどのターン数を指定してください")
     if parsed.get("効果") == "部隊支援":
         if action not in ("A", "P") or parsed.get("対象") not in ("自身", "他部隊員", "部隊全員"):
             raise ValueError("部隊支援はA/P、対象は自身・他部隊員・部隊全員")
@@ -769,7 +781,8 @@ def row_to_skill(
                 raise ValueError("部隊支援の武器強化には属性威力・威力を指定してください")
         elif weapon_fields.intersection(parsed):
             raise ValueError("部隊支援の属性威力・威力には攻撃手段:武器が必要")
-    numeric_buff = "Tier" in parsed and (
+    # 柵のガードは設置物の固定耐久。能力強化の配分値には変換しない。
+    numeric_buff = not fence and "Tier" in parsed and (
         (passive_design_preview and action == "P") or
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
@@ -912,6 +925,8 @@ def looks_like_allocation(action, parsed, detail):
         return False
     if "攻撃タイプ" in parsed:
         return True
+    if action == "A" and parsed.get("効果") == "柵":
+        return False
     if action == "A" and "効果時間" not in parsed:
         # Immediate recovery and guard are separate designs, not buff allocations.
         fields = (DESIGN_FIELDS - {"ガード"}) | (set(BUFF_BASE) - {"回復", "ガード", "射程補正"})
@@ -954,8 +969,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援"}
-                        if not is_charge_effect(effect) and not is_relative_summon_effect(effect)}
+        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援", "柵"}
+                        if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining
         # definition is an explicitly classified attack. Never drop a restriction or

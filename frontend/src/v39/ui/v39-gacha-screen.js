@@ -1179,7 +1179,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
       openV39PrebattleFusion({
         getKnownRecipes:()=>exploration.recipes,
         getState:()=>({gachaPreparation:true,gachaTestMode:testMode,gachaExploration:exploration.starterConfirmed,activePlayerId:'gacha-player',activeWorldId:'surface',timeline:{phase:'player',turnNumber:1},
-          players:[{id:'gacha-player',factionState:{units:units.map((unit,x)=>({...unit,x,y:0,worldId:'surface'}))}}]}),
+          players:[{id:'gacha-player',factionState:{discoveredFusionKeys:exploration.discoveredFusionKeys,units:units.map((unit,x)=>({...unit,x,y:0,worldId:'surface'}))}}]}),
         ...(testMode?{testMaterials:{
           presets:V39_GACHA_TEST_PRESETS,
           addPreset(id){
@@ -1195,6 +1195,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
           }
         }}:{}),
         commit:(state,materials,acquired)=>{
+          exploration.discoveredFusionKeys=state.players[0].factionState.discoveredFusionKeys;
           exploration.inventory=normalizeV39EquipmentInventory([...exploration.inventory,...(state.players[0].factionState.gachaReturnedAccessories??[]).map(item=>({item,count:1}))]);
           mixedFusionSpecies=collectV39GachaMixedFusionSpecies(mixedFusionSpecies,materials);
           units=state.players[0].factionState.units.map(unit=>unit.id===state.players[0].factionState.selectedUnitId

@@ -141,7 +141,7 @@ export function resolveV39SquadMovementGroup(faction = {}, selectedUnitId = "", 
 
   const instructors=new Set([...Object.values(faction.recruitInstructorByTile || {}),...Object.values(faction.recruitInstructorTransfers || {})].map(row=>row.unitId));
   const automatic = unit => !!unit.transportAssignment || !!unit.tradeAssignment || !!unit.caveDuty || instructors.has(unitId(unit));
-  const detached=automatic(selected)||v39SquadMoveMode(selected)!=='follow';
+  const detached=options.actorOnly||automatic(selected)||v39SquadMoveMode(selected)!=='follow';
   const squad = detached ? null : resolveSquadRecord(faction, selected);
   const participantIds = detached ? [selectedId] : resolveParticipantIds(faction, selected, squad);
   const participantSet = new Set(participantIds);

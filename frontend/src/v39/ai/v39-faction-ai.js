@@ -26,6 +26,8 @@ import {getV39UnitFootprint,getV39UnitFootprintDistance,v39FootprintKey} from ".
 import { applyV39SquadMovement, resolveV39SquadMovementGroup } from "../../lib/v39-squad-movement-rules.js";
 import { refreshV39FactionIntelligence, collectV39FactionVision } from "../../lib/v39-faction-intelligence-rules.js";
 import { canV39FactionAttack } from "../../lib/v39-diplomacy-rules.js";
+import {resolveV39ChargeSpec} from '../../lib/v39-charge-rules.js';
+import {planV39ChargeAgainstUnit} from '../../lib/v39-attack-movement.js';
 import { isV39SupportSkill, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "../../lib/v39-combat-engine.js";
 import { selectV39NpcResourceObjective, executeV39NpcResourceObjective, isV39NpcResourceReturnComplete } from '../../lib/v39-npc-resource-policy.js';
 
@@ -300,7 +302,8 @@ function planAiCombat(state, player, objective) {
         &&(enemy.aggressive===true||enemy.metadata?.aggressive===true||enemy.aggroTargetUnitId===attacker.id)):[];
       const targets = [...threats, ...foreignTargets, ...guardTargets]
         .filter(unit=>alive(unit)&&(unit.worldId||'surface')===(state.activeWorldId||'surface'))
-        .filter(target => distanceTo(target) <= range)
+        .filter(target => distanceTo(target) <= range || (!home&&resolveV39ChargeSpec(skillRow)
+          &&planV39ChargeAgainstUnit(state,map,attacker,skillRow,target)))
         .sort((left, right) => distanceTo(left) - distanceTo(right)
           || text(left?.id).localeCompare(text(right?.id), "ja"));
       const target = targets[0];

@@ -1,5 +1,6 @@
 import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
-import {resolveV39ChargeSpec,resolveV39ChargePlan} from "../../lib/v39-charge-rules.js";
+import {resolveV39ChargeSpec,resolveV39RetreatPercent} from "../../lib/v39-charge-rules.js";
+import {attackMovementValue,planV39ChargePower,planV39Retreat} from "../../lib/v39-attack-movement.js";
 import {resolveV39MountedPair,reconcileV39MountedPairs,releaseV39Mount} from "../../lib/v39-mount-rules.js";
 import {getV39SummonEntries,isV39MountedSummonSkill,inspectV39Summon,summonV39Units} from "../../lib/v39-summon-rules.js";
 import {applyV39GachaEquipment} from '../../lib/v39-gacha-equipment.js';
@@ -15,7 +16,7 @@ import {SKILL_STATE_KEYS} from '../../constants/unitCommon.js';
 import {findGameDataRow} from '../../lib/game-data-registry.js';
 import {getV39ActionBlock,standUpV39Unit} from '../../lib/v39-control-status.js';
 import {isV39UnitWaiting} from '../../lib/v39-unit-action-rules.js';
-import {advanceV39FactionPersonalDefenses} from '../../lib/v39-defense-rules.js';
+import {advanceV39FactionPersonalDefenses,createV39DefenseStructure,resolveV39DefenseKind,v39DefenseNeighbors} from '../../lib/v39-defense-rules.js';
 import {pruneV39DefenseStructures} from '../../lib/v39-wall-edges.js';
 import {advanceV39Fog} from '../../lib/v39-fog-rules.js';
 import {canUnitEnterV39Tile,resolveV39UnitMovementValue} from '../../lib/v39-terrain-traversal.js';
@@ -171,6 +172,10 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   let chargeMotion=null;
   const host={getV39CombatMap:()=>map,getV39GameState:()=>state,getV39ActiveFactionState:()=>faction(playerKeys.indexOf(state.activePlayerId)),
     setV39GameState:update,canV39AttackFaction:(a,b)=>a!==b,
+    onV39AttackRetreat(id,path){
+      const side=playerKeys.findIndex((_,i)=>active(i)?.id===id);
+      if(side>=0)queueMicrotask(()=>onMovement?.(side,path.map(p=>p.x),path.at(-1).x,{retreat:true}));
+    },
     reportCombatMessage:message=>{if(!announcedSummaries.has(message))report(message);},
     __v39FieldRuntime:runtime,splitReserveWorld:reserveWorldId,
     __v39BackgroundWorldTurn:true,__v39SuppressCombatEffects:!playEffect,combatExperienceEnabled:false,
@@ -258,7 +263,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
 
   function chargeActions(side,snapshot=state){
     const unit=active(side,snapshot);
-    return actions(side,snapshot).filter(row=>!isV39MountedSummonSkill(row)&&!isV39SlimeFusion(row)&&!isV39CorpseTargetSkill(row)&&!isV39ExplicitSelfTarget(row)&&!isV39CastingMagic(row)&&!isV39SupportSkill(row,unit)
+    return actions(side,snapshot).filter(row=>!resolveV39RetreatPercent(row)&&!isV39MountedSummonSkill(row)&&!isV39SlimeFusion(row)&&!isV39CorpseTargetSkill(row)&&!isV39ExplicitSelfTarget(row)&&!isV39CastingMagic(row)&&!isV39SupportSkill(row,unit)
       &&(resolveV39ChargeSpec(row)||row.装備攻撃===true||row.身体武器===true||isV39WeaponAttackMethod(row.攻撃手段)||bodyAttackMethods.has(row.攻撃手段)));
   }
 
@@ -272,19 +277,24 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       for(const row of rows){
         if(!combat.canPreviewAttack(owner,attacker,row,position))continue;
         const range=combat.targetableTiles(map,attacker,row,position);
+        let charge;
         for(const target of combat.attackTargetFootprint(map,attacker,enemy,row,position)){
           const key=target.x+','+target.y;
           if(plans.has(key)||!range.has(key))continue;
           const area=combat.buildAreaScaleMap(map,attacker,target,row,0,position);
-          if(area.has(key)&&area.footprintScale?.(enemy)!==undefined){
-            const charge=resolveV39ChargePlan(row,step?Math.abs(step.x-unit.x):0);
-            plans.set(key,{row,step,charge,position,scale:area.footprintScale(enemy)});
+          const fence=area.ray?.structure?.kind==='柵'?area.ray.structure:null;
+          const scale=fence?area.structureScales.get(fence.id):area.footprintScale?.(enemy);
+          if(area.has(key)&&scale!==undefined){
+            charge??=planV39ChargePower(attacker,row,step?Math.abs(step.x-unit.x):0,position,map);
+            plans.set(key,{row,step,charge,position,scale,fence});
           }
         }
       }
     }
     inspect(snapshot,null);
     if(plans.size===targetCount)return plans;
+    const mover=resolveV39MountedPair(faction(side,snapshot),unit.id)?.mount??unit;
+    if(!attackMovementValue(mover,snapshot,map))return plans;
     const route=movement(side,snapshot);
     if(!route)return plans;
     const stops=[...route.plan.stops].filter(key=>key!==unit.x+','+unit.y)
@@ -332,16 +342,13 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     chargeMotion={id:attackerId,travel};
     try{
       success=combat.executeFactionAttack({playerId:playerKeys[side],attackerId,
-        skillRow:{...plan.row,gachaChargePowerMultiplier:plan.charge.powerMultiplier},target:{x:tile,y:0},
+        skillRow:{...plan.row,gachaChargePowerMultiplier:plan.charge.powerMultiplier,chargeEvasionPercent:plan.charge.evasionPercent},target:{x:tile,y:0},
         targetUnitId});
     }finally{chargeMotion=null;}
     if(!success){
       state=original;
       return false;
     }
-    const latest=faction(side);
-    writeFaction(side,{...latest,units:latest.units.map(unit=>unit.id===attackerId
-      ?{...unit,gachaChargeEvasion:{percent:plan.charge.evasionPercent,expiresAtTurn:turn()+1}}:unit)});
     if(plan.step)onMovement?.(side,plan.step.path,plan.step.x,{charge:travel?motion:null});
     return true;
   }
@@ -387,7 +394,30 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     }
     if(resolveV39ChargeSpec(row))return chargeTargets(side,row);
     select(side);
-    return combat.targetableTiles(map,active(side),row,state);
+    const unit=active(side),tiles=combat.targetableTiles(map,unit,row,state);
+    if(resolveV39DefenseKind(row)==="柵"){
+      // 一列の戦場では選択マスの敵側の辺に設置する。
+      const direction=Math.sign(active(1-side).x-unit.x);
+      for(const [key,tile] of tiles){
+        const facing=v39DefenseNeighbors(tile).findIndex(p=>p.y===0&&p.x===tile.x+direction);
+        const fence=createV39DefenseStructure(map,tile,row,unit,turn(),facing);
+        if(!fence)tiles.delete(key);
+        else tiles.set(key,{...tile,defenseFacing:facing,edge:fence.edge});
+      }
+    }
+    if(resolveV39RetreatPercent(row)){
+      const pending=faction(side).combatRuntime.pendingActionsByUnitId?.[unit.id];
+      const attackAp=pending?.aimAfterCast&&pending.skillName===row.名前?0:resolveAttackApCost(row,unit);
+      const attackPower=resolveAttackPower(row,resolveV39CurrentUnitAbilities(unit,{state,mapData:map}));
+      const enemy=active(1-side);
+      const targets=new Set(combat.attackTargetFootprint(map,unit,enemy,row,state).map(t=>t.x));
+      for(const [key,tile] of tiles){
+        if(!targets.has(tile.x)){tiles.delete(key);continue;}
+        const move=planV39Retreat(state,map,unit,row,tile,attackAp);
+        tiles.set(key,{...tile,attackAp,attackPower,retreat:true,step:{cost:move?.cost??0,path:move?.path.map(p=>p.x)??[unit.x]}});
+      }
+    }
+    return tiles;
   }
 
   function cancelSustain(side,key,name){
@@ -409,8 +439,9 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return true;
     }
     if(skillRow&&resolveV39ChargeSpec(skillRow))return charge(side,skillRow,tile,shares,targetUnitId);
-    if(!skillRow||!range(side,skillRow).has(`${tile},0`))return false;
-    return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0},shares,targetUnitId});
+    const aim=skillRow&&range(side,skillRow).get(`${tile},0`);
+    if(!aim)return false;
+    return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0},shares,targetUnitId,defenseFacing:aim.defenseFacing});
   }
 
   const swapCost=side=>alive(active(side))?swapAp:0;
@@ -535,7 +566,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
           const movingAttacker=resolveV39CurrentUnitAbilities(active(1,plan.position),{state:plan.position,mapData:map});
           const chargeRow={...row,gachaChargePowerMultiplier:plan.charge.powerMultiplier};
           choices.push({row,tile:Number(key.split(",")[0]),cost:resolveAttackApCost(row,movingAttacker)+(plan.step?.cost??0),
-            charge:true,value:opponentAttackValue(movingAttacker,defender,chargeRow,plan.scale,plan.position)});
+            charge:true,value:plan.fence?Math.min(plan.fence.hp,resolveAttackPower(chargeRow,movingAttacker)*plan.scale)
+              :opponentAttackValue(movingAttacker,defender,chargeRow,plan.scale,plan.position)});
         }
         continue;
       }
@@ -567,9 +599,14 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       for(const tile of combat.attackTargetFootprint(map,enemy,target,row,position)){
         if(!reachable.has(`${tile.x},${tile.y}`))continue;
         const area=combat.buildAreaScaleMap(map,enemy,tile,row,0,position);
+        if(area.ray?.structure?.kind==='柵'){
+          choices.push({row,tile:tile.x,cost,value:Math.min(area.ray.structure.hp,resolveAttackPower(row,attacker))});
+          continue;
+        }
         const scale=area.footprintScale?.(target);
         if(!(scale>0))continue;
-        choices.push({row,tile:tile.x,cost,value:opponentAttackValue(attacker,defender,row,scale,position)});
+        const retreat=resolveV39RetreatPercent(row)?planV39Retreat(position,map,enemy,row,tile,cost):null;
+        choices.push({row,tile:tile.x,cost:cost+(retreat?.cost??0),value:opponentAttackValue(attacker,defender,row,scale,position)});
       }
     }
     return choices;

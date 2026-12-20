@@ -8,6 +8,7 @@ import {getV39UnitTestSkillRows} from './v39-test-skill-rules.js';
 
 const text=value=>String(value??"").trim();
 const numeric=value=>value!==null&&value!==""&&value!==undefined&&Number.isFinite(Number(value));
+const powerPercentPattern=/^([+-]?\d+(?:\.\d+)?)[%％]$/u;
 const aliases={魔防:"精神",移動速度:"移動",
   ...Object.fromEntries(SKILL_FIELD_DEFS.flatMap(field=>(field.aliases||[]).map(alias=>[alias,field.key])))};
 const statusFields=new Set([...COMBAT_STATUS_FIELDS,"移動"]);
@@ -20,7 +21,7 @@ const isTerrainCondition=condition=>terrainNames.has(condition)||terrainGroups.h
 const matchesTerrainCondition=(condition,currentTerrain)=>terrainNames.has(currentTerrain)
   && (condition===currentTerrain||terrainGroups.get(condition)?.has(currentTerrain)===true);
 const actionFields=new Set([...DAMAGE_TYPE_FIELDS,...SKILL_STATE_KEYS.filter(key=>key!=="精神"),
-  "ガード","回復","射程","射程補正","攻撃回数","AP消費","HP消費","炸裂","耐性貫通"]);
+  "ガード","回復","射程","射程補正","攻撃回数","AP消費","HP消費","炸裂","耐性貫通","加速距離","回避低下軽減"]);
 
 export function getV39PassiveRows(unit) {
   const rows=new Map();
@@ -48,7 +49,9 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
     if (!(method==="武器"&&["弓","銃"].includes(actual))
       && !(actual==="武器"&&((method==="弓"&&/弓|ボウ/.test(name))||(method==="銃"&&/銃|砲|ライフル|ピストル/.test(name))))) return {matches:false};
   }
-  const system=text(row.条件系統);
+  // 旧データの割合強化は対象の属性を「系統」に持つ。
+  const system=text(row.条件系統)||(row.系統&&
+    (powerPercentPattern.test(text(row.威力))||powerPercentPattern.test(text(row.全威力)))?text(row.系統):"");
   const condition=text(row.条件);
   if(condition==='搭乗')return {matches:!!unit?.boardingPilot&&(!system||system===text(action?.系統)||Number(action?.[system])>0)};
   if(condition==='変身中')return {matches:!!text(unit?.activeTransformationSystem)&&(!system||system===text(unit.activeTransformationSystem))};
@@ -68,13 +71,19 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
 }
 
 export function collectV39PassiveBonuses(rows) {
-  const result={status:{},skillLevels:{},resistances:{},bodyWeaponValues:{},action:{},legCount:0,power:0,unsupported:[]};
+  const result={status:{},skillLevels:{},resistances:{},bodyWeaponValues:{},action:{},legCount:0,power:0,powerPercent:0,unsupported:[]};
   for (const row of rows.filter(row=>!text(row.発動))) for (const [raw,value] of Object.entries(normalizeV39ReductionFields(row))) {
-    if (!numeric(value)||["Lv"].includes(raw)) continue;
-    const key=normalizeV39ReductionKey(aliases[raw]||raw),n=Number(value);
+    if(raw==="威力"||raw==="全威力"){
+      const percent=text(value).match(powerPercentPattern);
+      if(percent)result.powerPercent+=Number(percent[1]);
+      else if(numeric(value))result.power+=Number(value);
+      continue;
+    }
+    const amount=raw==="回避低下軽減"?text(value).replace(/[%％]$/u,""):value;
+    if (!numeric(amount)||["Lv"].includes(raw)) continue;
+    const key=normalizeV39ReductionKey(aliases[raw]||raw),n=Number(amount);
     if(raw==="脚数"){result.legCount+=n;continue;}
     let bucket;
-    if (raw==="全威力"||raw==="威力") { result.power+=n; continue; }
     if (statusFields.has(key)) bucket=result.status;
     else if (skillFields.has(key)) bucket=result.skillLevels;
     else if (resistanceFields.has(key)) bucket=result.resistances;
@@ -128,6 +137,7 @@ export function applyV39TerrainPassiveBonuses(unit, terrainName) {
 
 export function applyV39PassiveActionBonuses(action,bonuses) {
   const result=addV39PassiveValues(action,bonuses.action);
+  if(bonuses.powerPercent)result.__passivePowerMultiplier=Math.max(0,1+bonuses.powerPercent/100);
   // 全威力は属性合計の代替値なので、補正値だけで既存威力を上書きしない。
   const damageBonus=DAMAGE_TYPE_FIELDS.reduce((sum,key)=>sum+(bonuses.action[key]||0),0);
   if (numeric(action?.全威力)) result.全威力=Number(action.全威力)+damageBonus+bonuses.power;

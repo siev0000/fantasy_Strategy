@@ -1,5 +1,7 @@
 import { toFiniteNumber as number } from "./finite-number.js";
 import {getV39ActionBlock,standUpV39Unit} from './v39-control-status.js';
+import {resolveV39ChargeSpec} from './v39-charge-rules.js';
+import {planV39ChargeAgainstUnit} from './v39-attack-movement.js';
 import { isV39SupportSkill, resolveActionSkillRows, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "./v39-combat-engine.js";
 import { getHexDistance, getHexNeighborCoords } from "./hex-grid.js";
 import {resolveV39AttackCooldownDeadline} from "./v39-body-weapon-rules.js";
@@ -477,7 +479,8 @@ function attackSkillsFor(state, enemy, target, turnNumber, mapData) {
   return resolveActionSkillRows(enemy).filter(skillRow => !isV39SupportSkill(skillRow, enemy)
     && !getV39ActionBlock(enemy,turnNumber,'skill',skillRow)
     && resolveAttackApCost(skillRow, enemy) <= number(enemy.ap)
-    && resolveAttackRange(skillRow, enemy, mapData) >= targetDistance
+    && (resolveAttackRange(skillRow, enemy, mapData) >= targetDistance
+      || (mapData?.grid&&resolveV39ChargeSpec(skillRow)&&planV39ChargeAgainstUnit(state,mapData,enemy,skillRow,target)))
     && getV39UnitFootprint(enemy,mapData,state).some(from=>getV39UnitFootprint(target,mapData,state)
       .some(to=>hasV39CaveLineOfSight(mapData,from,to)))
     && remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber) <= 0);

@@ -427,6 +427,7 @@ function buildWorkerMapData(mapData = window.__v39FieldRuntime?.mapData) {
     isUnderground:mapData?.isUnderground,
     h:mapData?.h,
     worldWrapEnabled:mapData?.worldWrapEnabled,
+    defenseStructures:mapData?.defenseStructures,
     grid:mapData?.grid,
     specialMap:mapData?.specialMap,
     lavaMap:mapData?.lavaMap,

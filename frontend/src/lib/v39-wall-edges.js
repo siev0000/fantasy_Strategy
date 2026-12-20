@@ -94,7 +94,7 @@ export function resolveV39SmoothedFootprintOutline(tiles,centerAt,metrics){
 
 export function resolveV39WallStepStructures(map,from,to){
   const edgeKey=v39WallEdgeKey({from,to}),structures=map?.defenseStructures||[];
-  const matching=structures.filter(w=>w.kind==='壁'&&(w.edge?v39WallEdgeKey(w.edge)===edgeKey
+  const matching=structures.filter(w=>(w.kind==='壁'||w.kind==='柵')&&(w.edge?v39WallEdgeKey(w.edge)===edgeKey
     :(w.tiles||[]).some(p=>key(p)===key(from)||key(p)===key(to))));
   const ids=new Set(matching.map(w=>w.id));
   for(const pair of collectV39JoinedWallPairs(structures))if(pair.some(w=>ids.has(w.id)))pair.forEach(w=>ids.add(w.id));

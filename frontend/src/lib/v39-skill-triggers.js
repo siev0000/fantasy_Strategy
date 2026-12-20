@@ -17,7 +17,9 @@ import config from '../../../config/v39-skill-triggers.json';
 import { addV39Bleeding, reduceV39Bleeding, tickV39Bleeding } from './v39-bleeding.js';
 import { applyV39PassiveCombatSkills, computeAttackDamage, resolveV39HarmfulEffectPower, resolveV39StateInfliction, resolveV39StaggerDamage, resolvesV39Knockdown, resolveAttackPower, resolveAttackRange, resolveSkillHealing, isV39FireSkill, isV39SupportSkill } from './v39-combat-engine.js';
 import { resolveSkillBasePower } from './skill-power.js';
-import {getV39UnitFootprintDistance} from './v39-unit-footprint.js';
+import {getV39UnitFootprintDistance,getV39AttackFootprint,v39MapHexDistance} from './v39-unit-footprint.js';
+import {isV39FenceMelee} from './v39-combat-engine.js';
+import {traceV39AttackRay} from './v39-combat-ray.js';
 import { resolveV39CorpseLifetimeTurns } from './v39-corpse-lifetime.js';
 import {isV39CastAttackLocked} from './v39-casting-rules.js';
 
@@ -182,6 +184,11 @@ function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
       const triggeredAttack=effect==='回復'?null:resolveV39TriggeredAttack(row,event);
       if(effect!=='回復'&&!triggeredAttack)continue;
       if(triggeredAttack&&isV39CastAttackLocked(ctx.state,actor.id,ctx.turn))continue;
+      if(triggeredAttack&&map?.defenseStructures?.some(w=>w.kind==='柵'&&w.hp>0)&&isV39FenceMelee(triggeredAttack,actor,map,ctx.state)){
+        const origins=getV39AttackFootprint(actor,map,ctx.state),targets=getV39AttackFootprint(target,map,ctx.state);
+        if(!origins.some(from=>targets.some(to=>v39MapHexDistance(map,from,to)<=range
+          &&traceV39AttackRay(map,from,to,[],{melee:true}).reason!=='柵')))continue;
+      }
       const reference=text(row.追加威力);
       const extra=reference==='今回付与量'||reference==='今回ダメージ'||reference==='今回回復量'?Number(event.amount)||0
         :reference==='現在出血値'?Number(actor.bleeding?.value)||0:0;

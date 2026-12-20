@@ -12,8 +12,10 @@ export function resolveV39DefenseReducedPower(power, defense) {
 
 export function resolveV39DefenseKind(row) {
   const effects = String(row?.効果 || "").split(/[\s,:：;；/／|｜、]+/u);
-  return ["壁", "結界", "盾", "障壁"].find(effect => effects.includes(effect)) || "";
+  return ["壁", "柵", "結界", "盾", "障壁"].find(effect => effects.includes(effect)) || "";
 }
+
+export const isV39PlacedDefense=kind=>["壁","柵","結界"].includes(kind);
 
 export function grantV39PersonalDefense(row, caster, turn) {
   const kind = resolveV39DefenseKind(row);
@@ -96,26 +98,28 @@ export function resolveV39DefenseFootprint(map, center, row, facing = 0) {
 
 export function createV39DefenseStructure(map, center, row, caster, turn, facing = 0) {
   const kind = resolveV39DefenseKind(row);
-  if (!["壁", "結界"].includes(kind) || !map?.grid?.[center.y]?.[center.x]) return null;
+  if (!isV39PlacedDefense(kind) || !map?.grid?.[center.y]?.[center.x]) return null;
+  if(kind==="柵"&&row?.範囲!=="辺")return null;
   const hp = Math.max(0, Math.floor(number(row?.ガード)));
   if (!hp) return null;
   const duration = parseV39TurnCount(row?.効果時間);
-  const edge = kind === "壁" && row?.範囲 === "辺";
+  const edge = (kind === "壁" || kind === "柵") && row?.範囲 === "辺";
   const adjacent = v39DefenseNeighbors(center)[((Math.floor(number(facing)) % 6) + 6) % 6];
   if (edge && !map?.grid?.[adjacent.y]?.[adjacent.x]) return null;
+  if(kind==="柵"&&resolveV39WallStepStructures(map,center,adjacent).some(w=>w.kind==="柵"))return null;
   return {
     id:`defense-${caster.id}-${turn}-${center.x}-${center.y}-${kind}-${facing}`,
     kind, name:String(row?.名前 || kind), ownerId:caster.ownerPlayerId || caster.playerId || "",
     x:center.x, y:center.y, hp, maxHp:hp, height:V39_DEFENSE_BALANCE.wallHeight,
     allowOutgoingAttacks:kind === '結界' && !String(row?.効果||'').split(/[\s/／,:：]+/).includes('外向攻撃不可'),
     barrierAttached:kind === "壁" && /障壁/u.test(String(row?.効果 || "")),
-    edge:edge ? { from:{ ...center }, to:adjacent } : null,
+    edge:edge ? { from:{x:center.x,y:center.y}, to:adjacent } : null,
     tiles:kind === "結界" ? resolveV39DefenseFootprint(map, center, row, facing) : [{ ...center }],
     expiresAtTurn:duration ? turn + duration : 0
   };
 }
 
-export function v39WallStepHeight(map, from, to, {ownerId='',isFriendlyOwner=null} = {}) {
+export function v39WallStepHeight(map, from, to, {ownerId='',isFriendlyOwner=null,flying=false} = {}) {
   let height = 0;
   for(const barrier of map?.defenseStructures||[]){
     if(barrier.kind!=='結界'||barrier.hp<=0)continue;
@@ -123,6 +127,10 @@ export function v39WallStepHeight(map, from, to, {ownerId='',isFriendlyOwner=nul
     if(v39DefenseCovers(barrier,from)!==v39DefenseCovers(barrier,to))return Infinity;
   }
   for (const wall of resolveV39WallStepStructures(map,from,to)) {
+    if(wall.kind==="柵"){
+      if(!flying)return Infinity;
+      continue;
+    }
     if (ownerId && wall.ownerId && (wall.ownerId===ownerId || isFriendlyOwner?.(wall.ownerId))) continue;
     if (wall.barrierAttached) return Infinity;
     height = Math.max(height, wall.height);

@@ -13,7 +13,7 @@ import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import { computeSkillScaledTriplet, resolveSkillAllPowerMultiplier, resolveSkillBasePower, resolveSkillBaseState, resolveStatusValue, resolveScaleStatValue, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
 import { findGameDataRow, getGameDataRows } from "./game-data-registry.js";
 import { getV39UnitTestSkillRows } from "./v39-test-skill-rules.js";
-import { resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
+import { isV39PlacedDefense, resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
 import {resolveV39DamageMultiplier} from './v39-combat-settings.js';
 import { hasV39SkillEffect } from "./v39-combat-ray.js";
 import {bodyRangeBonus,enhanceBodyAttack,isBodyEnhancement,isMethodStat,percentChange} from './v39-body-enhancements.js';
@@ -116,7 +116,7 @@ function unarmedVariant(row){
   return {...row,名前:row.名前+"（無刀）",無刀元:row.名前,攻撃手段:"素手",判定:"攻撃",装備元:null};
 }
 
-function equippedWeaponForMethod(unit, method) {
+export function equippedWeaponForMethod(unit, method) {
   return getV39EffectiveEquipment(unit).find(item => ["武器1","武器2"].includes(text(item?.slot)) && weaponMatchesMethod(item, method));
 }
 
@@ -332,6 +332,16 @@ export function resolveAttackRows(unit) {
   }
   const bodyNames = new Set(bodyWeapons.map(row => row.名前));
   return [...weapons, ...bodyWeapons, ...resolveActionSkillRows(unit,passives).filter(row => !bodyNames.has(row.名前) && !/^(召喚|呼集)_|^転移(?:_|$)/.test(text(row.効果)))];
+}
+
+// 隣接していても射撃・魔法は柵を通す。武器指定の技は実際の武器も参照する。
+export function isV39FenceMelee(row,unit,map,state){
+  const method=text(row?.攻撃手段);
+  if(method==="魔法"||row?.攻撃タイプ==="魔法"||number(row?.射撃)>0||shootingMethods.has(method)
+    ||RANGED_WEAPON_NAMES.test(method)||hasV39SkillEffect(row,"曲射"))return false;
+  const weapon=skillWeaponRow(row,unit);
+  if(weapon&&(RANGED_WEAPON_NAMES.test(weapon.攻撃手段)||number(weapon.射撃)>0))return false;
+  return resolveAttackRange(row,unit,map,state)<=1||resolveAttackRawRange(row,unit,state)<=0;
 }
 
 function isMeleeCounterRow(row, unit, allowWeaponSkill = false) {
@@ -626,7 +636,7 @@ export function resolveSplashSpec(skillRow) {
 }
 
 export function resolveAreaType(skillRow) {
-  if (["壁", "結界"].includes(resolveV39DefenseKind(skillRow))) return "single";
+  if (isV39PlacedDefense(resolveV39DefenseKind(skillRow))) return "single";
   const area = text(skillRow?.範囲).replace(/\s+/g, "");
   if (!area || ["-", "なし", "無し", "単体"].includes(area)) return "single";
   const configured = text(findGameDataRow("範囲", "範囲タイプ", area)?.処理タイプ);
@@ -661,7 +671,10 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
   const effectiveAttacker = adjusted.attacker;
   const standardPowerMultiplier=resolveSkillAllPowerMultiplier(effectiveSkill);
   const chargePowerMultiplier=number(effectiveSkill.gachaChargePowerMultiplier,1);
-  const allPowerMultiplier=chargePowerMultiplier===1?standardPowerMultiplier:(standardPowerMultiplier??1)*chargePowerMultiplier;
+  // 技固有の倍率とは分け、固定値と武器・身体威力を合算した後に一度だけ掛ける。
+  const passivePowerMultiplier=effectiveSkill.__passivePowerMultiplier??1;
+  const allPowerMultiplier=chargePowerMultiplier===1&&passivePowerMultiplier===1
+    ?standardPowerMultiplier:(standardPowerMultiplier??1)*passivePowerMultiplier*chargePowerMultiplier;
   const pureGuardSkill = number(effectiveSkill?.ガード) > 0
     && resolveSkillBasePower(effectiveSkill) <= 0
     && resolveSkillBaseState(effectiveSkill) <= 0

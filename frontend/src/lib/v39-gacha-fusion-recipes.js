@@ -191,6 +191,6 @@ export function getV39GachaTargetCatalog(roster=[]) {
       else issues.push('必要素材が不足');
     }
     if(recipe.pending?.length)issues.push('合成の確定処理は準備中');
-    return {...recipe,materialLabels:recipe.materials.map(({count},i)=>`${descriptions[i]||'未対応条件'} ×${count}`),issues,enoughMaterials};
+    return {...recipe,materialLabels:recipe.materials.map(({count},i)=>`${descriptions[i]||'未対応条件'} ×${count}`),issues,enoughMaterials,levelRequirement};
   });
 }

@@ -77,12 +77,12 @@ export function canUnitEnterV39Tile(mapData, x, y, unit) {
 }
 
 // 移動値は旧データの表記揺れも受ける。AIとプレイヤー操作で同じAP計算を使う。
-export function resolveV39UnitMovementValue(unit) {
+export function resolveV39UnitMovementValue(unit,{minimum=1}={}) {
   const candidates = [unit?.status?.移動, unit?.移動, unit?.movement, unit?.moveRange, unit?.move];
   for (const value of candidates) {
     if (value === null || value === undefined || value === "") continue;
     const parsed = Number(value);
-    if (Number.isFinite(parsed)) return Math.max(1, Math.floor(parsed));
+    if (Number.isFinite(parsed)) return Math.max(minimum, Math.floor(parsed));
   }
   return V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile;
 }
@@ -140,7 +140,7 @@ export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, 
   const flightValue = resolveV39UnitFlightValue(unit);
   const ownerId=unit?.ownerPlayerId||unit?.playerId||state?.players?.find(p=>p.factionState?.units?.some(u=>u.id===unit?.id))?.id||'';
   const wallHeight = v39WallStepHeight(mapData, { x:fromXValue, y:fromYValue }, { x:toXValue, y:toYValue },
-    {ownerId,isFriendlyOwner:other=>!!state&&hasV39ActiveTreaty(state,ownerId,other,'alliance')});
+    {ownerId,flying:flightValue>0,isFriendlyOwner:other=>!!state&&hasV39ActiveTreaty(state,ownerId,other,'alliance')});
   if (!Number.isFinite(wallHeight)) return Number.POSITIVE_INFINITY;
   if (absDiff + wallHeight > 1 && flightValue <= 0) return Number.POSITIVE_INFINITY;
   const heightPenaltyPoints = Math.max(0, climbDiff + wallHeight - flightValue / V39_FLIGHT_BALANCE.skillPerIgnoredHeight)

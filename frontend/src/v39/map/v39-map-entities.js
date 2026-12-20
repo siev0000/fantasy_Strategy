@@ -1019,9 +1019,17 @@ function drawDefenseStructures(scene, container, imageContainer, faction) {
     if (defense.edge) {
       edges=[pair?resolveV39JoinedWallSegment(pair,tileCenter,tileMetrics()):resolveV39WallEdgeSegment(defense.edge,tileCenter,tileMetrics())];
     }
-    graphics.lineStyle(defense.kind === "壁" ? wallVisual.lineWidthPx : 3,defense.kind === "壁" ? wallVisual.color : 0x73e0ff,0.95);
+    const fence=defense.kind==="柵";
+    graphics.lineStyle(defense.kind === "壁" ? wallVisual.lineWidthPx : 3,fence?0xe3b574:defense.kind === "壁" ? wallVisual.color : 0x73e0ff,0.95);
     for (const [a,b] of edges) {
       graphics.lineBetween(a.x,a.y,b.x,b.y);
+      if(fence){
+        const dx=b.x-a.x,dy=b.y-a.y,scale=4/Math.max(1,Math.hypot(dx,dy));
+        for(const t of [0.1,0.5,0.9]){
+          const x=a.x+dx*t,y=a.y+dy*t;
+          graphics.lineBetween(x-dy*scale,y+dx*scale,x+dy*scale,y-dx*scale);
+        }
+      }
       if(defense.kind==='壁')for(const point of [a,b])pillars.set(`${point.x.toFixed(3)},${point.y.toFixed(3)}`,point);
       else if(defense.kind==='結界')graphics.fillStyle(0x73e0ff,.95).fillCircle(a.x,a.y,1.5).fillCircle(b.x,b.y,1.5);
       if(pair?.some(w=>w.hp<=0)){

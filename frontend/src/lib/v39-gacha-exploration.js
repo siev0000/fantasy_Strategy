@@ -1,4 +1,5 @@
 import {resolveSoulTokens} from "./game-data-registry.js";
+import {gachaFusionHistory} from "./v39-gacha-fusion-history.js";
 import config from "../../../config/v39-gacha-exploration.json";
 import {settleV39BattleSplits} from "./v39-slime-split.js";
 import {getV39FusionRecipes,matchesV39EncounterFusionMaterials,matchesV39FusionRecipeEnemyMaterial} from "./v39-monster-fusion.js";
@@ -44,6 +45,7 @@ export function normalizeV39GachaExploration(value,units,selectedId) {
     drawBox:config.drawBoxes.some(box=>box.id===value?.drawBox)?value.drawBox:config.drawBoxes[0].id,
     inventory:normalizeV39EquipmentInventory(value?.inventory),
     recipes:Array.isArray(value?.recipes)?[...new Set(value.recipes)]:[],
+    discoveredFusionKeys:gachaFusionHistory(value?.discoveredFusionKeys,units),
     pendingFusionSkillLogs:Array.isArray(value?.pendingFusionSkillLogs)
       ? value.pendingFusionSkillLogs.filter(row=>typeof row?.message==="string"&&typeof row?.skills==="string").slice(0,100)
       : [],

@@ -18,7 +18,7 @@ export function hasV39SkillEffect(row, effect) {
 }
 
 // 奇数行のずれを含むキューブ座標で直線を延長する。地図端の折返しも同じ経路を使う。
-export function v39HexRay(map, from, to, length = null) {
+export function v39HexRay(map, from, to, length = null, {reverse=false}={}) {
   let destination = to;
   if (map?.worldWrapEnabled) {
     for (const dx of [-map.w,0,map.w]) for (const dy of [-map.h,0,map.h]) {
@@ -30,7 +30,7 @@ export function v39HexRay(map, from, to, length = null) {
   if (!steps) return [];
   const a=cube(from),b=cube(destination),out=[],seen=new Set([key(from)]);
   for (let i=1;i<=(length ?? steps);i++) {
-    let point=tileAt(a.map((v,j)=>v+(b[j]-v)*i/steps));
+    let point=tileAt(a.map((v,j)=>v+(b[j]-v)*(reverse?-i:i)/steps));
     if (map?.worldWrapEnabled) point={x:normalizeWrappedCoordinate(point.x,map.w),y:normalizeWrappedCoordinate(point.y,map.h)};
     if (!map?.grid?.[point.y]?.[point.x] || seen.has(key(point))) break;
     seen.add(key(point)); out.push(point);
@@ -38,10 +38,11 @@ export function v39HexRay(map, from, to, length = null) {
   return out;
 }
 
-export function v39RayStructureAtStep(map, from, to, {wallsOnly=false}={}) {
+export function v39RayStructureAtStep(map, from, to, {wallsOnly=false,melee=false}={}) {
   const crossed=new Set(resolveV39WallStepStructures(map,from,to).map(w=>w.id));
   return (map?.defenseStructures || []).find(structure => {
     if (structure.hp<=0 || (wallsOnly && structure.kind!=="壁")) return false;
+    if (structure.kind==="柵") return melee && crossed.has(structure.id);
     if (structure.kind==="結界") {
       const inside=p=>(structure.tiles || []).some(tile=>key(tile)===key(p));
       if(inside(from)&&!inside(to)&&structure.allowOutgoingAttacks!==false)return false;
@@ -78,7 +79,7 @@ export function resolveV39ArcDeadZone(row,rangeTiles){
   return hasV39SkillEffect(row,'曲射')?Math.floor(Math.max(0,Number(rangeTiles)||0)/3):0;
 }
 
-export function traceV39AttackRay(map, from, to, units, {length=null, ignoreUnits=false, ignoreUnit=null, turn=1,ignoreFirstTiles=0}={}) {
+export function traceV39AttackRay(map, from, to, units, {length=null, ignoreUnits=false, ignoreUnit=null, turn=1,ignoreFirstTiles=0,melee=false}={}) {
   const tiles=[],ray=v39HexRay(map,from,to,length);
   let previous=from;
   for (const point of ray) {
@@ -86,7 +87,7 @@ export function traceV39AttackRay(map, from, to, units, {length=null, ignoreUnit
     if(getV39Rubble(map,point.x,point.y))return {tiles:[...tiles,point],impact:point,reason:'瓦礫'};
     if (map.isUnderground && map.grid[point.y][point.x]!=="洞窟") return {tiles:[...tiles,point],impact:point,reason:"地形"};
     tiles.push(point);
-    const structure=v39RayStructureAtStep(map,previous,point);
+    const structure=v39RayStructureAtStep(map,previous,point,{melee});
     if (structure) return {tiles,impact:point,reason:structure.kind,structure};
     const indexed=units instanceof Map;
     const candidates=indexed ? units.get(key(point)) || [] : units;

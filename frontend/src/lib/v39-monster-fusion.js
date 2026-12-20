@@ -2,6 +2,7 @@ import {isV39Undead} from './v39-corpse-types.js';
 import {resolveV39UnitBaseBodyType} from './v39-body-types.js';
 import {getV39MonsterSkills,getV39UnitMonsterSkills} from './v39-monster-skills.js';
 import {getGameDataRows} from './game-data-registry.js';
+import {gachaEvolutionKey} from './v39-gacha-fusion-history.js';
 import {resolveV39EnemyResultComposition} from './v39-enemy-class-composition.js';
 import {V39_GACHA_FUSION_LEVEL_GAIN,applyV39GachaFusionOutcome,calculateV39MonsterFusionGrowth,collectV39FusionClassLevels,getV39GachaFusionAppearanceClasses,getV39GachaFusionOutcomes,getV39GachaThreeMaterialOutcomes,getV39SizeFormFusionOutcomes,isV39SizeFormFusionId,threeMaterialAnimalRecipes,isV39FusionVariantClass,resolveV39FusionTotalLevelCap} from './v39-monster-fusion-growth.js';
 import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-rules.js';
@@ -349,12 +350,20 @@ export function getV39FusionMainClassFailure(requirement,main){
 
 const bypassGachaFusionMinimum=(state,mode)=>mode==='prebattle'&&state.gachaPreparation===true&&state.gachaTestMode===true;
 
-function getOutcomeFusionLevelFailure(state,mode,materials,outcome){
-  const [main]=materials;
+export function getV39PickerRecipeRequirement(state,mode,recipe){
+  const requirement=pickerData.get(state)?.conditions.get(recipe)?.requirement??getV39RecipeFusionLevelRequirement(recipe);
+  return bypassGachaFusionMinimum(state,mode)?{...requirement,minimum:0}:requirement;
+}
+
+export function getV39PickerOutcomeRequirement(state,mode,main,outcome){
   const isNewClass=outcome.replaceBaseClass||!collectV39FusionClassLevels(main)?.[outcome.className];
-  if(outcome.id==='base'||!isNewClass&&!outcome.levelRequirement)return '';
   const requirement=outcome.levelRequirement??getV39FusionLevelRequirement(getGameDataRows('クラス'),[outcome.className]);
-  return bypassGachaFusionMinimum(state,mode)?requirement.issue:getV39FusionLevelFailure(requirement,materials);
+  if(outcome.id==='base'||!isNewClass&&!outcome.levelRequirement)return {tier:requirement.tier,minimum:0,issue:''};
+  return bypassGachaFusionMinimum(state,mode)?{...requirement,minimum:0}:requirement;
+}
+
+function getOutcomeFusionLevelFailure(state,mode,materials,outcome){
+  return getV39FusionLevelFailure(getV39PickerOutcomeRequirement(state,mode,materials[0],outcome),materials);
 }
 export function resolveV39FusionMaterialRadius(actor){
   return actor?.fusionTestFixture&&isV39TestSkillModeEnabled()?testFixture.materialRadius:defaults.materialRadius;
@@ -440,8 +449,7 @@ export function inspectV39MonsterFusion(state,{playerId,actorId,recipeId,materia
   const warnings=skippedClasses.length?[`未登録のため付与しません: ${skippedClasses.join('、')}`]:[];
   const allMaterials=getV39FusionMaterials(access.faction);
   const materials=Array.from(materialIds,id=>allMaterials.find(u=>u.id===id));
-  const recipeLevelRequirement=getV39RecipeFusionLevelRequirement(recipe,classRows);
-  const levelRequirement=bypassGachaFusionMinimum(state,mode)?{...recipeLevelRequirement,minimum:0}:recipeLevelRequirement;
+  const levelRequirement=getV39PickerRecipeRequirement(state,mode,recipe);
   const mainSlot=Math.max(0,levelRequirement.mainSlot);
   if(!isV39CorpseRecipe(recipe)&&state.gachaExploration&&materials[mainSlot]&&!alive(materials[mainSlot]))reasons.push('戦闘不能の個体はサブ素材にのみ使用できます');
   const levelFailure=getV39FusionLevelFailure(levelRequirement,materials);
@@ -730,8 +738,10 @@ export function getV39AvailableGachaMutationTargets(state,playerId,mainId,{inclu
         const appearanceClass=getV39GachaFusionAppearanceClasses(main,outcome).includes(outcome.className)?outcome.className:'';
         const result=inspectGachaExpFusion(state,playerId,materialIds,outcome.id,appearanceClass);
         if(!result.available&&!(includeLevelBlocked&&result.levelFailure))continue;
-        if(!outcomes.has(outcome.id))outcomes.set(outcome.id,{
-          id:outcome.id,label:outcome.label,appearanceClass,preview:result.preview,levelFailure:result.levelFailure,subIds:[]
+        const existing=outcomes.get(outcome.id);
+        if(existing&&!existing.levelFailure&&result.levelFailure)continue;
+        if(!existing||existing.levelFailure&&result.available)outcomes.set(outcome.id,{
+          ...outcome,appearanceClass,preview:result.preview,levelFailure:result.levelFailure,subIds:[]
         });
         outcomes.get(outcome.id).subIds.push(sub.id);
       }
@@ -868,6 +878,10 @@ export function executeV39MonsterFusion(state,request){
     const consumed=new Set(subs.map(unit=>unit.id));
     const units=check.faction.units.filter(unit=>!consumed.has(unit.id)).map(unit=>unit.id===main.id?check.preview:unit);
     const next={...check.faction,units,selectedUnitId:main.id,gachaReturnedAccessories:subs.flatMap(getV39GachaAccessories)};
+    if(check.recipe.id===V39_GACHA_MUTATION_FUSION_ID){
+      const key=gachaEvolutionKey(main,check.outcome);
+      if(key)next.discoveredFusionKeys=[...new Set([...(check.faction.discoveredFusionKeys||[]),key])];
+    }
     return {ok:true,created:check.preview,state:{...state,players:state.players.map(player=>
       player.id===request.playerId?{...player,factionState:next}:player)}};
   }
@@ -904,11 +918,11 @@ export function executeV39MonsterFusion(state,request){
       const key=unit.fusionGrowth?.discoveryKey||(unit.fusionGrowth?.recipeName&&v39FusionResultKey(unit.fusionGrowth.recipeName));
       if(key)discoveredFusionKeys.add(key);
     }
-    discoveredFusionKeys.add(discoveryKey);
   }
+  discoveredFusionKeys.add(discoveryKey);
   const main=check.materials[Math.max(0,check.levelRequirement?.mainSlot??0)]??check.materials[0];
   const returned=state.gachaPreparation&&request.mode==='prebattle'?check.materials.filter(u=>u.id!==main.id).flatMap(getV39GachaAccessories):[];
   const next={...faction,units,...(state.gachaPreparation?{gachaReturnedAccessories:returned}:{}),soulStorage:(faction.soulStorage||[]).filter(s=>!ids.has(s.id)),facilityStorage:(faction.facilityStorage||[]).filter(e=>!ids.has(e.unit.id)),squads,combatRuntime:runtime,fusionSerial:serial,selectedUnitId:id,
-    ...(request.mode==='prebattle'?{}:{discoveredFusionKeys:[...discoveredFusionKeys]})};
+    discoveredFusionKeys:[...discoveredFusionKeys]};
   return {ok:true,created,state:{...state,players:state.players.map(p=>p.id===request.playerId?{...p,factionState:next}:p)}};
 }

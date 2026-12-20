@@ -10,7 +10,8 @@ import {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaL
 import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
 import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
 import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
-import {resolveV39ChargeSpec} from "../../lib/v39-charge-rules.js";
+import {resolveV39ChargeSpec,resolveV39RetreatPercent} from "../../lib/v39-charge-rules.js";
+import {resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
@@ -102,6 +103,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let openingPending=checkpoint?.openingPending??null;
   let moveMode=false;
   let moveTile=null;
+  let attackPreview=null;
   const panel=document.createElement("div");
   panel.className="v39-gacha-view v39-gacha-battle-view";
   panel.innerHTML=`
@@ -238,7 +240,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const nextBattle=panel.querySelector("[data-v39-battle-next]");
   const back=panel.querySelector("[data-v39-gacha-back]");
   const chargeEnabled=()=>chargeUnits.has(match.active(selected).id);
-  const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row);
+  const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||resolveV39DefenseKind(row)==="柵";
   const usesCharge=row=>!!row&&!usesDirectSelection(row)&&(chargeEnabled()||!!resolveV39ChargeSpec(row));
   const canControl=side=>duel?side===own&&myTurn():!enemyAi||side===0;
   const attackActions=()=>canControl(selected)
@@ -579,6 +581,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     });
     const range=attackRow?(usesCharge(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
     const cameraSubjects=[...fighters];
+    const plannedPath=attackRow&&attackPreview?.row===attackRow?attackPreview.path:[];
+    if(plannedPath.length>1)cameraSubjects.push({tile:plannedPath.at(-1),width:1,imageSize:0});
     if(movingPath){
       const fighter=fighters[movingPath.side];
       const leftOffset=fighter.tile-fighter.unit.x;
@@ -604,8 +608,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const moveAnchor=movePreview?.key;
     const movePath=new Set(moveAnchor
       ?pathTo(movement.plan,movement.group,{x:Number(moveAnchor.split(",")[0]),y:0}).map(point=>point.x)
-      :[]);
+      :plannedPath);
     const route=[...movePath];
+    const destination=plannedPath.length>1?plannedPath.at(-1):moveTile;
+    const fences=new Map((match.map.defenseStructures||[]).filter(w=>w.kind==="柵"&&w.hp>0&&w.edge)
+      .map(w=>[Math.min(w.edge.from.x,w.edge.to.x),w]));
     for(const [tile,button] of tiles.entries()){
       const occupied=fighters.findIndex(fighter=>living(fighter.unit)&&fighter.occupiedTiles.includes(tile));
       button.dataset.occupant=occupied<0?"":String(occupied);
@@ -614,16 +621,19 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       button.classList.toggle("v39-gacha-target-edge-left",targetable&&!canSelect(tile-1));
       button.classList.toggle("v39-gacha-target-edge-right",targetable&&(moveMode||!canSelect(tile+1)));
       button.classList.toggle("v39-gacha-move-path",movePath.has(tile));
-      button.classList.toggle("v39-gacha-destination",tile===moveTile);
+      button.classList.toggle("v39-gacha-destination",tile===destination);
       const number=own===1?tiles.length-tile:tile+1;
-      const kind=tile===moveTile?"目的地":movePath.has(tile)?"移動経路":targetable?moveMode?"移動可能":"攻撃可能":occupied>=0?fighters[occupied].unit.name:"";
+      const kind=tile===destination?"目的地":movePath.has(tile)?"移動経路":targetable?moveMode?"移動可能":"攻撃可能":occupied>=0?fighters[occupied].unit.name:"";
       const delta=(route.at(-1)-route[0])*(own===1?-1:1);
-      button.dataset.marker=tile===moveTile?"◎":movePath.has(tile)?delta>0?"→":"←":targetable?moveMode?"◇":"⌖":"";
+      button.dataset.marker=tile===destination?"◎":movePath.has(tile)?delta>0?"→":"←":targetable?moveMode?"◇":"⌖":"";
       const plan=range?.get(tile+",0");
       const chargePlan=plan?.charge;
       const chargeInfo=chargePlan?` 移動${chargePlan.distance}マス・威力${plan.attackPower}（+${chargePlan.powerPercent}%）・回避-${chargePlan.evasionPercent}%`:"";
-      button.title=chargeInfo;
-      button.setAttribute("aria-label",(kind?kind+"・":"")+number+"マス目"+chargeInfo);
+      const fence=fences.get(tile);
+      button.classList.toggle("v39-gacha-fence",!!fence);
+      const fenceInfo=fence?` ${fence.name} HP ${fence.hp}/${fence.maxHp}`:"";
+      button.title=chargeInfo+fenceInfo;
+      button.setAttribute("aria-label",(kind?kind+"・":"")+number+"マス目"+chargeInfo+fenceInfo);
       button.disabled=selectingTarget?!targetable:occupied<0;
     }
   }
@@ -666,11 +676,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const displayOptions={state:match.state,mapData:match.map};
     const possibleAttacks=activeTab==="skills"&&!reserve?attackActions():[];
     const unavailable=activeTab==="skills"&&!reserve&&chargeEnabled()&&expandedSkill
-      &&match.actions(selected).some(row=>row.名前===expandedSkill&&!isV39ExplicitSelfTarget(row))
+      &&match.actions(selected).some(row=>row.名前===expandedSkill&&!usesDirectSelection(row))
       &&!match.chargeActions(selected).some(row=>row.名前===expandedSkill);
     const content=activeTab==="skills"
       ? `${unavailable?'<p>突撃は武器・肉体攻撃で使えます。</p>':''}
-        ${attackRow?'<p>照準（⌖）のマスを押すと攻撃します。</p>':''}
+        ${attackRow?(usesCharge(attackRow)||resolveV39RetreatPercent(attackRow)?'<p>照準（⌖）で経路を確認し、同じマスをもう一度押して攻撃します。</p>':'<p>照準（⌖）のマスを押すと攻撃します。</p>'):''}
         ${attackRow?'<button type="button" data-v39-battle-cancel>取消</button>':''}
         <div class="technique-list">${renderV39UnitSkills(current,{...displayOptions,expandedName:expandedSkill,interactive:!reserve&&canControl(selected),
           fieldActions:false,selectedAttackName:attackRow?.名前,availableAttackNames:new Set(possibleAttacks.map(row=>row.名前))})}</div>`
@@ -732,6 +742,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   }
 
   function clearAction(){
+    attackPreview=null;
     attackRow=null;
     moveMode=false;
     moveTile=null;
@@ -792,6 +803,20 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       return;
     }
     const charge=usesCharge(attackRow);
+    if(charge||resolveV39RetreatPercent(attackRow)){
+      const plan=(charge?match.chargeTargets(selected,attackRow,targetUnitId):match.range(selected,attackRow)).get(tile+",0");
+      if(!plan){clearAction();report("対象・経路・APを確認してください。");render();return;}
+      const path=plan.step?.path??[],cost=plan.step?.cost??0;
+      const signature=JSON.stringify([tile,path,cost,plan.attackAp,plan.attackPower,match.turn(),match.active(selected).id]);
+      if(attackPreview?.row!==attackRow||attackPreview.signature!==signature){
+        attackPreview={row:attackRow,signature,path};
+        const distance=plan.charge?.distance??Math.max(0,path.length-1);
+        report(`${charge?"突撃":"後退"}${distance}マス / 移動AP ${cost}＋攻撃AP ${plan.attackAp} / 威力 ${plan.attackPower} / 同じマスで確定`);
+        updateStage();
+        return;
+      }
+      attackPreview=null;
+    }
     if(duel){
       sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId});
       return;
@@ -852,7 +877,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
             const plan=targets.values().next().value;
             report(`${attackRow.名前} / 移動AP ${plan.step?.cost??0}＋攻撃AP ${plan.attackAp} / 威力 ${plan.attackPower}（+${plan.charge.powerPercent}%）`);
           }
-        }else if(attackRow)report(`${attackRow.名前} / AP ${resolveAttackApCost(attackRow,match.active(selected))}`);
+        }else if(attackRow){
+          const hint=resolveV39DefenseKind(attackRow)==="柵"?" / 選択したマスの敵側の辺に設置":"";
+          report(`${attackRow.名前} / AP ${resolveAttackApCost(attackRow,match.active(selected))}${hint}`);
+        }
       }
       showDetail();
       updateStage();

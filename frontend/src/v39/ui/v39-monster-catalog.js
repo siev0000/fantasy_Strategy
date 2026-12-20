@@ -12,7 +12,7 @@ import {resolveV39GachaCandidateGroups} from "../../lib/v39-gacha-tier-lineup.js
 import {applyV39DerivedCharacterData} from "../unit/v39-character-derived-rules.js";
 import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
 import {createV39TitleDialog, showV39TitleDialog} from "./v39-title-dialog.js";
-import "./v39-monster-catalog.css";
+import {renderV39CatalogCard} from "./v39-catalog-card.js";
 
 const pageSize = 48;
 const groups = {animals:"動物", insects:"蟲", spirits:"精霊", angels:"天使", demons:"悪魔",
@@ -93,11 +93,8 @@ function portrait(entry) {
 
 
 function card(entry) {
-  return `<span class="catalog-card" data-tier="${entry.tier??0}" data-tone="${tones[entry.family]||"teal"}">
-    <span class="catalog-heading"><strong>${escapeHtml(entry.name)}</strong><small>Lv${entry.level}</small></span>
-    <span class="catalog-picture">${portrait(entry)}</span>
-    <span class="catalog-family">${escapeHtml(entry.family)}</span>
-  </span>`;
+  return renderV39CatalogCard({name:entry.name,subtitle:`Lv${entry.level}`,picture:portrait(entry),
+    band:entry.family,tier:entry.tier??0,tone:tones[entry.family]||"teal"});
 }
 
 function describeClasses(entries) {

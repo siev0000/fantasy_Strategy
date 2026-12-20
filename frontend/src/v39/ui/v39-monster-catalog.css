@@ -6,9 +6,13 @@
   gap:10px;margin:0;padding:3px;list-style:none;
 }
 .v39-catalog-grid li { min-width:0; }
-#v39-monster-catalog .v39-catalog-grid button {
+#v39-monster-catalog .v39-catalog-grid button,.v39-catalog-grid button {
   display:block;width:100%;padding:0;border:0;background:transparent;border-radius:10px;
+  min-width:0;white-space:normal;height:auto;cursor:pointer;
 }
+.catalog-card[data-wrap] { grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto auto;height:100%;overflow-wrap:anywhere; }
+.catalog-card[data-wrap] .catalog-heading { height:auto;min-height:48px;padding:4px; }
+.catalog-card[data-wrap] .catalog-heading strong { display:block;max-width:100%; }
 .catalog-card {
   --edge:#829498;--band:#205259;
   display:grid;box-sizing:border-box;width:100%;overflow:hidden;text-align:center;

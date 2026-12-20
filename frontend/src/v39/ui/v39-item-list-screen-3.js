@@ -2,6 +2,47 @@ import { escapeHtml } from "../../lib/escape-html.js";
 import "../unit/v39-fusion-modal.css";
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 import {renderV39IconButton} from "./v39-screen-icons.js";
+import {renderV39CatalogCard} from "./v39-catalog-card.js";
+import {createV39TitleDialog,showV39TitleDialog} from "./v39-title-dialog.js";
+import {fusionListButtons,fusionListPanels,fusionRowAttributes} from "./v39-fusion-list-controls.js";
+
+function materialSummary({materials=[],ready,sharedRequirement}) {
+  const rows=sharedRequirement?[{label:sharedRequirement}]:materials;
+  if(!rows.length)return "";
+  const checkConditions=!ready&&!rows.some(row=>row.owned<row.count);
+  return `<span class="fusion-material-summary">${rows.map(({label,owned,count})=>{
+    const [mark,reason]=owned<count?["×","素材不足"]:checkConditions?["△","条件を確認"]:["○","素材充足"];
+    return `<span data-mark="${mark}" title="${reason}"><b aria-label="${reason}">${mark}</b><span>${escapeHtml(label)}</span>
+      ${count==null?"":`<b>${escapeHtml(owned)}/${escapeHtml(count)}</b>`}</span>`;
+  }).join("")}</span>`;
+}
+
+function recipeCard(recipe,attribute,index) {
+  const {label,preview,notes=[],materials=[],readOnly,band,subtitle,tone}=recipe;
+  const details=readOnly||materials.length||notes.length;
+  const info=[recipe.tier?'★'+recipe.tier:'',subtitle,recipe.minimum?'必要Lv'+recipe.minimum:''].filter(Boolean).join(' ');
+  const card=renderV39CatalogCard({name:label,subtitle:info,tier:recipe.tier,band:band||'詳細',tone,wrap:true,picture:preview,footer:materialSummary(recipe)});
+  const counts=materials.length?`<div class="fusion-counts">
+    <strong>必要素材</strong><strong>所持 / 必要</strong>
+    ${materials.map(({label,owned,count})=>`<span>${escapeHtml(label)}</span><b data-enough="${owned>=count}">${escapeHtml(owned)} / ${escapeHtml(count)}</b>`).join("")}
+  </div>`:"";
+  return `<li ${fusionRowAttributes(recipe,index)}><button type="button" class="fusion-recipe-card"${readOnly?"":dataAttribute(attribute,recipe.id)}${details?' data-recipe-detail aria-haspopup="dialog"':""}>${card}</button>
+    ${details?`<div hidden>${counts}${notes.map(note=>`<p>${escapeHtml(note)}</p>`).join("")}</div>`:""}</li>`;
+}
+
+export function showV39RecipeDetail(trigger,select) {
+  const dialog=createV39TitleDialog("v39-recipe-detail","recipe-detail-title");
+  if(!dialog)return;
+  dialog.innerHTML=`<header><h2 id="recipe-detail-title">合体条件</h2><button type="button" autofocus>一覧に戻る</button></header>
+    <div class="catalog-detail-body"><section class="catalog-summary">${trigger.innerHTML}</section>
+    <section class="fusion-conditions">${trigger.nextElementSibling.innerHTML}</section></div>
+    ${select?'<button type="button" data-select>この内容で次へ</button>':""}`;
+  dialog.querySelector("[data-select]")?.addEventListener("click",()=>{
+    dialog.close();
+    if(trigger.isConnected)select();
+  });
+  showV39TitleDialog(dialog,dialog.querySelector("header button"),trigger);
+}
 
 function dataAttribute(name, value = "") {
   return /^data-[a-z][a-z0-9-]*$/.test(name) ? ` ${name}="${escapeHtml(value)}"` : "";
@@ -14,19 +55,19 @@ function actionButton({attribute, label, ariaLabel, pressed, disabled = false}) 
 export function renderV39ItemListScreen3({
   title, titleId, closeAction, headerAction, caption, recipes, recipeAttribute, preview = "", controls = "", slots = [],
   slotAttribute, candidates = [], candidateHeading, candidateScope, emptyText, detail = "",
-  status, actions = [], showCandidates = true, stage, relationship = false, multipleMaterials = false
+  status, actions = [], showCandidates = true, stage, relationship = false, multipleMaterials = false, listMode=""
 }) {
   const headingId = escapeHtml(titleId);
   const backButton=action=>action.label==="戻る"?renderV39IconButton({icon:"戻る",label:"戻る",attributes:dataAttribute(action.attribute)}):actionButton(action);
-  const header=renderV39CompactHeader({title,titleId,trailing:`${caption?`<span class="fusion-header-caption">${escapeHtml(caption)}</span>`:""}${headerAction?actionButton(headerAction):""}${backButton(closeAction)}`});
+  const header=renderV39CompactHeader({title,titleId,trailing:`${caption?`<span class="fusion-header-caption">${escapeHtml(caption)}</span>`:""}${headerAction?actionButton(headerAction):""}${listMode?fusionListButtons():""}${backButton(closeAction)}`});
   if (recipes) {
     return `<section class="fusion-recipe-picker v39-item-list-screen-3" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
       ${header}${controls}
-      <div class="fusion-recipe-list">${recipes.map(recipe => {
-        const content = `${recipe.preview}<span><strong>${escapeHtml(recipe.label)}</strong>${recipe.notes.map(note => `<small>${escapeHtml(note)}</small>`).join("")}</span>`;
-        return recipe.readOnly ? `<div class="fusion-recipe-card">${content}</div>`
-          : `<button type="button" class="fusion-recipe-card"${dataAttribute(recipeAttribute, recipe.id)}>${content}</button>`;
-      }).join("") || `<p>${escapeHtml(emptyText)}</p>`}</div>
+      <div class="fusion-list-body">${listMode?fusionListPanels(recipes,listMode==='evolve'):""}
+        <ul class="fusion-recipe-list v39-catalog-grid">${recipes.map((recipe,i)=>recipeCard(recipe,recipeAttribute,i)).join("")}
+          <li data-list-empty${recipes.length?' hidden':''}>${recipes.length?'条件に合う候補がありません。':escapeHtml(emptyText)}</li>
+        </ul>
+      </div>
     </section>`;
   }
 
