@@ -8,29 +8,29 @@
       "rotationDeg": 0,
       "offsetX": 0,
       "offsetY": 0,
-      "orientToAttack": false,
-      "baseEffect": "斬撃",
+      "orientToAttack": true,
+      "baseEffect": "袈裟斬り・筆一閃（大）（1回）",
       "scaleMultiplierPercent": 100
     },
     "thrust": {
       "group": "attack",
       "name": "刺突",
-      "rotationDeg": 90,
+      "rotationDeg": 0,
       "offsetX": 0,
       "offsetY": 0,
       "orientToAttack": true,
-      "baseEffect": "刺突",
+      "baseEffect": "直線突きⅡ（大）（1回）",
       "scaleMultiplierPercent": 100
     },
     "strike": {
       "group": "attack",
       "name": "打撃",
       "rotationDeg": 0,
-      "offsetX": -5,
+      "offsetX": 0,
       "offsetY": 0,
       "orientToAttack": true,
-      "baseEffect": "pipo-btleffect003",
-      "scaleMultiplierPercent": 60
+      "baseEffect": "殴打（大）（1回）",
+      "scaleMultiplierPercent": 100
     },
     "claw": {
       "group": "attack",
@@ -190,8 +190,8 @@
       "rotationDeg": 0,
       "offsetX": 0,
       "offsetY": 0,
-      "orientToAttack": false,
-      "baseEffect": "斬撃",
+      "orientToAttack": true,
+      "baseEffect": "袈裟斬り・筆一閃（大）（1回）",
       "scaleMultiplierPercent": 100
     },
     "spear": {
@@ -200,8 +200,8 @@
       "rotationDeg": 0,
       "offsetX": 0,
       "offsetY": 0,
-      "orientToAttack": false,
-      "baseEffect": "刺突",
+      "orientToAttack": true,
+      "baseEffect": "直線突きⅡ（大）（1回）",
       "scaleMultiplierPercent": 100
     },
     "projectile": {

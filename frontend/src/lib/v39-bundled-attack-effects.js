@@ -97,6 +97,11 @@ function resolveAttackClips(attackCount,findVariant) {
 
 function matchingVariant(label,hits,findName,allowBare=false){
   if(!label)return "";
+  if(label.endsWith("（大）")){
+    if(hits===1)return findName(label+"（1回）");
+    const prefix=label.slice(0,-3)+"・"+hits;
+    return findName(prefix+"連撃（大）")||findName(prefix+"回（大）");
+  }
   const name=hits===1?label+"（1回）":`${label}・${hits}連撃`;
   return findName(name)||(hits===1&&allowBare?findName(label):"");
 }
@@ -118,6 +123,11 @@ export function resolveV39BundledAttackEffect(row,attributeName,available,attack
   if(!method||method==="魔法")return null;
 
   let fallback=bodyEffects[method];
+  // The weapon's damage category already selected the one-hit sheet. Keep
+  // the large variants separate from the original unarmed and body sheets.
+  if(["武器","斬撃","剣","刺突","槍","打撃","鈍器"].includes(method)&&categoryEffect.endsWith("（大）（1回）")){
+    fallback=categoryEffect.replace(/（1回）$/,"");
+  }
   if(method==="尾"&&tailThrustNames.has(name))fallback="尾の突き";
   if(method==="翼"&&name.includes("羽ばたき"))fallback="翼の羽ばたき・突風";
 

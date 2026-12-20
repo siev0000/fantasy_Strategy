@@ -79,7 +79,7 @@ for (const [path,src] of Object.entries(magicSheetImages)) {
   const breath=Boolean(breathSheet)&&!breathSheet.endsWith("／唾（玉）");
   const folder=!inSheets?"effect直下"
     :breathSheet||id.includes("／炸裂（試作）")?"ブレス・炸裂"
-    :/(?:（1回）|・[2-4]連撃)$/.test(id)?"物理攻撃"
+    :/(?:（1回）|・[2-4](?:連撃|回)(?:（大）)?(?:（前面）|（背面）)?)$/.test(id)?"物理攻撃"
     :"魔法エフェクト";
   sources.set(name,{src,sourceScaleMultiplier:1,breathStream:breath,folder});
   if(item?.name)sheetAliases.push([id,name],[item.name,name]);
@@ -242,18 +242,36 @@ export async function playV39MapEffect(request = {}, context) {
   const origin = request.attackerTile ? tileCenter(request.attackerTile.x, request.attackerTile.y) : null;
   const attackAngle = origin ? Math.atan2(position.y - origin.y, position.x - origin.x) * 180 / Math.PI : 0;
   const magic=isV39CastingMagic(request.skillRow);
-  const breathAttack=request.skillRow?v39AttackEffectMethod(request.skillRow.攻撃手段)==="ブレス":playbackSettings.breathStream;
+  const method=v39AttackEffectMethod(request.skillRow?.攻撃手段);
+  const breathAttack=request.skillRow?method==="ブレス":playbackSettings.breathStream;
   const spit=breathAttack&&text(request.skillRow?.名前).includes("唾");
+  const fighter=context?.fighterGeometry;
+  const bite=fighter&&method==="牙"&&!area&&!(request.skillRow.射程>0||request.skillRow.射程補正>0)
+    &&!isV39SupportSkill(request.skillRow,request.attacker);
   const attackMagic=magic&&!isV39SupportSkill(request.skillRow,request.attacker);
   const directed=!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
   const aim=(breathAttack||attackMagic)?request.aimedTile:null;
-  const selectedPoint=aim?tileCenter(aim.x,aim.y)
+  const targetBody=fighter&&(breathAttack||bite)?context.targetGeometry:null;
+  const selectedPoint=targetBody?targetBody.torso:aim?tileCenter(aim.x,aim.y)
     :request.worldX!==undefined&&request.worldY!==undefined?{x:number(request.worldX),y:number(request.worldY)}:tileCenter(x,y);
   const rangeEnd=directed?request.effectRangeEnd:null;
-  const endpoint=rangeEnd?tileCenter(rangeEnd.x,rangeEnd.y):selectedPoint;
+  let endpoint=rangeEnd?tileCenter(rangeEnd.x,rangeEnd.y):selectedPoint;
+  const mouth=(breathAttack||bite)?fighter?.mouthToward(targetBody?selectedPoint:endpoint):undefined;
+  if(targetBody&&mouth){
+    const dx=selectedPoint.x-mouth.x;
+    if(bite){
+      // Aim inside the near half of the body, even when the sprites overlap.
+      const inset=Math.min(targetBody.spriteWidth/4,Math.abs(dx)/2);
+      endpoint={x:selectedPoint.x-Math.sign(dx)*inset,y:selectedPoint.y};
+    }else if(rangeEnd){
+      // Continue through the torso to the original range column, without reversing at close range.
+      const factor=Math.abs(dx)>.001?Math.max(1,(endpoint.x-mouth.x)/dx):1;
+      endpoint={x:mouth.x+dx*factor,y:mouth.y+(selectedPoint.y-mouth.y)*factor};
+    }
+  }
   const projectile=origin&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
-  let beamOrigin=origin;
-  if (origin&&(directed||projectile)) {
+  let beamOrigin=mouth??origin;
+  if (!mouth&&origin&&(directed||projectile)) {
     let frontTile=origin;
     if (context?.mapData?.attackFromAnchor&&request.attacker) {
       const footprint=getV39UnitFootprint(request.attacker,context.mapData,context.state,request.attackerTile);
@@ -262,11 +280,11 @@ export async function playV39MapEffect(request = {}, context) {
     }
     beamOrigin=resolveV39BreathOrigin(origin,endpoint,HEX_TILE_CONFIG.width,frontTile);
   }
-  const beam=spit?null:resolveV39EffectBeam(playbackSettings,beamOrigin,endpoint);
+  const beam=spit||bite?null:resolveV39EffectBeam(playbackSettings,beamOrigin,endpoint);
   const flight=projectile?{from:beamOrigin,durationMs:Math.min(effectDurationMs*0.75,420,
     150+Math.hypot(endpoint.x-beamOrigin.x,endpoint.y-beamOrigin.y)*1.5)}:null;
   const areaFlight=flight&&area;
-  const perTile = !beam && (!flight||areaFlight) && playbackSettings.areaDisplay === 'tiles' && visualTiles.length > 0;
+  const perTile = !bite && !beam && (!flight||areaFlight) && playbackSettings.areaDisplay === 'tiles' && visualTiles.length > 0;
   let instances;
   if (perTile) {
     const visitedTiles = new Set();
@@ -283,10 +301,10 @@ export async function playV39MapEffect(request = {}, context) {
     if (!instances.length) return false;
   }
   const flightAngle=flight?Math.atan2(endpoint.y-beamOrigin.y,endpoint.x-beamOrigin.x)*180/Math.PI:attackAngle;
-  const transform = beam || (flight&&!areaFlight
-    ? resolveV39ProjectileTransform(playbackSettings,selectedPoint,beamOrigin,endpoint)
+  const transform = beam || ((targetBody&&!area)||(flight&&!areaFlight)
+    ? resolveV39ProjectileTransform(playbackSettings,bite?mouth:selectedPoint,beamOrigin,endpoint)
     : resolveV39EffectTransform(area ? {...playbackSettings,offsetX:0,offsetY:0} : playbackSettings,
-        position,flightAngle,request.angleDeg));
+        bite?mouth:position,flightAngle,request.angleDeg));
   const angleDeg = transform.angleDeg;
   const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
   if (!sequence.length) return false;
@@ -302,7 +320,10 @@ export async function playV39MapEffect(request = {}, context) {
   }
   const powerScale=resolveV39PowerEffectScale(power,request.powerScaleEnabled!==false&&isV39PowerEffectSkillEnabled(request.skillRow?.名前));
   const categoryScale=Math.max(0.1, number(playbackSettings.scaleMultiplierPercent, 100) / 100);
-  const scaleMultiplier = categoryScale;
+  // The beam renderer stretches only the longitudinal axis to the range endpoint.
+  const bodyAttack=fighter&&(breathAttack||bite||(!area&&["爪","尾","角","翼","素手","蹴り","肉体","武器","槍","剣","鈍器","近接武器"].includes(method)
+    &&!magic&&!isV39SupportSkill(request.skillRow,request.attacker)));
+  const scaleMultiplier = categoryScale * (bodyAttack?fighter.scale:1);
   const scalePercent = Math.max(1, requestedScalePercent * scaleMultiplier);
   const areaScale=resolveV39PowerAreaScale(categoryScale,1);
   const tint = requestValue(request, "tint", playbackSettings.tint || null);

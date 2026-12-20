@@ -10,7 +10,7 @@ export function renderV39GachaUnitDetail(unit,{tab,skillName,tabAttribute,header
   const content=tab==="equipment"?renderV39UnitEquipment(unit)+equipmentAction
     :tab==="growth"?renderV39UnitGrowth(unit)
     :tab==="skills"?`<div class="technique-list">${renderV39UnitSkills(unit,{...display,expandedName:skillName})}</div>`
-    :renderV39UnitAbility(unit,display);
+    :renderV39UnitAbility(unit,{...display,showMaxHp:true,showMaxAp:true});
   return `<header>${renderV39UnitHeading(unit,{...display,skillSort:tab==='skills'})}${headerAction}</header>
     ${renderV39DetailTabs(tabs,tab,tabAttribute)}
     <div class="squad-detail-tab-content v39-party-tab-content">

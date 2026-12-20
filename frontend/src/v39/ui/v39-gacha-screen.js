@@ -10,7 +10,7 @@ import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {createV39GachaEntry} from "../../lib/v39-gacha-entry.js";
 import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39GachaLegacySave} from "../../lib/v39-gacha-save.js";
-import {getV39GachaParty,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
+import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
 import {buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
@@ -704,9 +704,10 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
   screen.querySelector("[data-v39-gacha-confirm]").addEventListener("click",()=>{
     if(reveal||setup.dataset.page!=="starterResult"||!units.length)return;
     if(!exploration.starterConfirmed){
-      // A save made during the opening draw may still contain the old automatic party.
       exploration=prepareV39GachaStarterExploration(exploration,units);
-      selectedId="";
+      const starters=getV39GachaAutoPartyIds(units);
+      exploration.parties[exploration.activeParty]=starters;
+      selectedId=starters[0]??"";
       exploration.starterConfirmed=true;
     }
     save();
@@ -1200,8 +1201,10 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
           mixedFusionSpecies=collectV39GachaMixedFusionSpecies(mixedFusionSpecies,materials);
           units=state.players[0].factionState.units.map(unit=>unit.id===state.players[0].factionState.selectedUnitId
             ? {...unit,gachaRarity:unit.gachaRarity??null,ap:unit.maxAp,currentAp:unit.maxAp}:unit);
+          const resultId=state.players[0].factionState.selectedUnitId;
+          if(!acquired.expFusion)inheritV39GachaFusionSlots(exploration,materials,resultId);
           if(!units.some(unit=>unit.id===selectedId))selectedId='';
-          const recipe=units.find(unit=>unit.id===state.players[0].factionState.selectedUnitId)?.fusionGrowth?.recipeName;
+          const recipe=units.find(unit=>unit.id===resultId)?.fusionGrowth?.recipeName;
           if(recipe)exploration.recipes=[...new Set([...exploration.recipes,recipe])];
           recordV39GachaFusionSkillLog(exploration,acquired);
           exploration=normalizeV39GachaExploration(exploration,units,selectedId);
@@ -1215,7 +1218,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     });
   });
   screen.querySelector("[data-v39-gacha-list]").addEventListener("click",()=>{
-    if(units.length)window.openV39CharacterModal?.({roster:units,party:exploration.parties[exploration.activeParty],
+    if(units.length)window.openV39CharacterModal?.({roster:units,party:exploration.parties[exploration.activeParty].filter(id=>id!==null),
       equipAllowed:unit=>!!unit&&!unit.splitBody?.generated&&!unit.summon&&!exploration.expedition&&!battle&&!pendingReward,
       equip:exploration.expedition||battle||pendingReward?undefined:(unitId,onUpdated)=>{
         if(exploration.expedition||battle||pendingReward)return;

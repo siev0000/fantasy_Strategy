@@ -176,7 +176,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     if(editIndex!==null&&!locked)return renderPartyChange(ids,byId,role);
     const viewed=byId.get(ids.find(id=>id===viewedId))??leader??byId.get(ids[0]);
     viewedId=viewed?.id;
-    return split(`<section class="v39-expedition-pane v39-expedition-party-overview">${heading("出撃編成",ids.length+" / "+config.partyLimit+"体")}
+    return split(`<section class="v39-expedition-pane v39-expedition-party-overview">${heading("出撃編成",ids.filter(id=>id!==null).length+" / "+config.partyLimit+"体")}
       <div class="v39-expedition-presets" role="group" aria-label="編成パターン">${progress.parties.map((_,index)=>
         `<button type="button" class="v39-choice" data-party="${index}" aria-pressed="${index===progress.activeParty}"${disabled(!!progress.expedition)} aria-label="編成${index+1}" title="編成${index+1}">${index+1}</button>`).join("")}</div>
       <ol class="v39-expedition-slots">${Array.from({length:config.partyLimit},(_,index)=>{
@@ -189,7 +189,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       `<section class="v39-expedition-pane v39-party-detail squad-detail-pane">${partyDetail(viewed,ids.indexOf(viewedId),locked)}</section>`);
   }
   function validCandidate(ids,unit){
-    return canEditPartySlot(editIndex,ids.length,config.partyLimit,partyLocked())&&unit&&!dead(unit)&&!ids.includes(unit.id);
+    return canEditPartySlot(editIndex,ids.length,config.partyLimit,partyLocked())&&unit&&!dead(unit)&&ids[editIndex]!==unit.id;
   }
   function renderPartyChange(ids,byId,role){
     const before=byId.get(ids[editIndex]), after=byId.get(candidateId);
@@ -229,7 +229,10 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     if(action==="party-confirm"){
       const after=units.find(unit=>unit.id===candidateId);
       if(!validCandidate(ids,after))return;
-      next=[...ids];if(editIndex<ids.length)next[editIndex]=after.id;else next.push(after.id);
+      next=[...ids];
+      const from=ids.indexOf(after.id);
+      if(from>=0)next[from]=before?.id??null;
+      next[editIndex]=after.id;
     }else if(action==="party-remove"&&before){
       next=ids.filter(id=>id!==before.id);
     }else if(action==="party-leader"&&before&&!dead(before)&&party()[0]?.id!==before.id){
@@ -438,8 +441,9 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       footer=`<small class="v39-change-reason">${esc(reason)}</small><div class="v39-change-footer-buttons"><button type="button" data-action="accessory-back">戻る</button><button type="button" data-action="accessory-remove" aria-pressed="${accessory.remove}"${disabled(!before||!!progress.expedition)}>${accessory.remove?"外すのを取消":"外す"}</button>${primary("accessory-confirm",accessory.remove?"取り外し確定":"変更確定",!preview?.ok)}</div>`;
     }else if(editing){
       const ids=progress.parties[progress.activeParty],before=units.find(unit=>unit.id===ids[editIndex]),after=units.find(unit=>unit.id===candidateId);
-      const reason=after&&!validCandidate(ids,after)?dead(after)?"戦闘不能のユニットです。":ids.includes(after.id)?"すでに出撃編成にいます。":"変更できません。":"";
-      footer=`<small class="v39-change-reason">${esc(reason||(!after?"候補を選択してください。":"変更を確定するまで編成は変わりません。"))}</small><div class="v39-change-footer-buttons">${before?renderV39IconButton({icon:"外す",label:"編成から外す",showLabel:true,attributes:'data-action="party-remove"'+disabled(isEncounterEdit()&&!dead(before)&&members.length===1)}):""}${before&&!dead(before)&&party()[0]?.id!==before.id?renderV39IconButton({icon:"先発",label:"先発にする",showLabel:true,attributes:'data-action="party-leader"'}):""}${primary("party-confirm",before?"変更確定":"追加確定",!validCandidate(ids,after))}</div>`;
+      const swapping=after&&ids.includes(after.id)&&before?.id!==after.id;
+      const reason=after&&!validCandidate(ids,after)?dead(after)?"戦闘不能のユニットです。":after===before?"現在の枠と同じユニットです。":"変更できません。":"";
+      footer=`<small class="v39-change-reason">${esc(reason||(!after?"候補を選択してください。":"変更を確定するまで編成は変わりません。"))}</small><div class="v39-change-footer-buttons">${before?renderV39IconButton({icon:"外す",label:"編成から外す",showLabel:true,attributes:'data-action="party-remove"'+disabled(isEncounterEdit()&&!dead(before)&&members.length===1)}):""}${before&&!dead(before)&&party()[0]?.id!==before.id?renderV39IconButton({icon:"先発",label:"先発にする",showLabel:true,attributes:'data-action="party-leader"'}):""}${primary("party-confirm",swapping?"位置交換":before?"変更確定":"追加確定",!validCandidate(ids,after))}</div>`;
     }else if(page==="party"&&!expedition){
       footer=footerCopy(`編成${progress.activeParty+1}`,"Lv順・同Lvは★順で組み直します")+
         primary("party-auto","自動編成（Lv順）",!units.some(unit=>!dead(unit)&&unit.hp>0));
@@ -512,7 +516,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     if(button.dataset.editSlot!==undefined){
       const slot=Number(button.dataset.editSlot);
       if(page!=="party"||!canEditPartySlot(slot,progress.parties[progress.activeParty].length,config.partyLimit,partyLocked()))return;
-      editIndex=slot;candidateId=null;unassignedOnly=true;
+      editIndex=slot;candidateId=null;unassignedOnly=false;
       render({reset:true});title.focus({preventScroll:true});return;
     }
     if(button.dataset.changeCandidate!==undefined){
@@ -551,6 +555,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     }
     if(button.dataset.filter){
       unassignedOnly=button.dataset.filter==="unassigned";
+      if(unassignedOnly&&progress.parties[progress.activeParty].includes(candidateId))candidateId=null;
       render();return;
     }
     if(button.dataset.searchTab){

@@ -1,5 +1,6 @@
 import {getGameAudioController} from "../../lib/audio-player.js";
 import {HEX_TILE_CONFIG} from "../../lib/phaser-map-panel-config.js";
+import {MAP_ENTITY_SIZE_RULES,resolveV39GachaFighterImageSize} from "../../lib/map-entity-size-rules.js";
 import {V39AreaEffectPlayer} from "../../lib/v39-area-effect-player.js";
 import {playV39MapEffect} from "./v39-effect-player.js";
 import {showV39CombatEntryPopups,showDelayedHpBar,showOutcomePopup} from "./v39-combat-feedback.js";
@@ -15,7 +16,38 @@ export function projectV39GachaEffectCamera({tileWidth,tileHeight,groundHeight=t
   };
 }
 
-export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp,resolveTargetColumn,beforeAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
+const referenceSize=resolveV39GachaFighterImageSize({SIZ:MAP_ENTITY_SIZE_RULES.unit.previewSiz});
+
+// Fractions of the right-facing sprite, measured from its bottom left.
+function mouthAnchor(unit){
+  const race=unit.derivedCharacter?.raceRow;
+  const name=race?.名前||unit.race||unit.name||"";
+  if(race?.種類==="粘体"||/スライム/.test(name))return [.75,.4];
+  if(/ドラゴン|ワイバーン|ドレイク|竜|龍/.test(name))return [.8,.7];
+  if(Number(race?.脚数)>=4||race?.種類==="動物"||race?.種類==="蟲")return [.85,.55];
+  return [.65,.85];
+}
+
+function fighterEffectGeometry(fighter,view){
+  if(!fighter||!(fighter.imageSize>0)||!(view?.tileWidth>0)||!(view.tileHeight>0))return;
+  const {tile,width,imageSize,unit}=fighter;
+  const [x,y]=mouthAnchor(unit);
+  const size=HEX_TILE_CONFIG.width*imageSize;
+  // The stage mirrors sprites and effects together. Undo the unequal camera zoom
+  // for the square sprite and account for its .07-tile inset below ground.
+  const center=(tile+width/2)*HEX_TILE_CONFIG.width;
+  const spriteWidth=size*view.tileHeight/view.tileWidth;
+  const dx=(x-.5)*spriteWidth;
+  const bottom=HEX_TILE_CONFIG.height/2+.57*HEX_TILE_CONFIG.width;
+  return {
+    mouthToward:target=>({x:center+(target.x<center?-dx:dx),y:bottom-y*size}),
+    torso:{x:center,y:bottom-size/2},
+    spriteWidth,
+    scale:Math.max(.5,Math.min(2,imageSize/referenceSize))
+  };
+}
+
+export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp,resolveFighter,resolveTargetColumn,beforeAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
   let view;
   let game;
   let scene;
@@ -137,7 +169,13 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
         };
         if(request){
           try{
-            await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,getScene:()=>closed?null:scene});
+            const fighterGeometry=fighterEffectGeometry(resolveFighter?.(request.attacker?.id),view);
+            const targetId=entries.find(entry=>entry.targetId!=null&&entry.targetId!==request.attacker?.id)?.targetId;
+            const column=request.aimedTile?.x??request.tileX??request.x;
+            const target=resolveFighter?.(targetId)??resolveFighter?.(null,column);
+            const targetGeometry=target?.unit.id!==request.attacker?.id?fighterEffectGeometry(target,view):undefined;
+            await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,
+              fighterGeometry,targetGeometry,getScene:()=>closed?null:scene});
           }catch(error){
             console.warn("[v39 gacha] attack effect failed",error);
           }

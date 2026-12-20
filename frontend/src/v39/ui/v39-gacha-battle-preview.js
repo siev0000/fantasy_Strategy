@@ -326,6 +326,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   }
   const effects=createV39GachaEffects(stage.querySelector(".v39-gacha-battle-effects"),syncControls,{
     mirrored:own===1,visualHp,onCombatMessage:report,
+    resolveFighter:(id,column)=>cameraFighters.find(fighter=>id!=null
+      ?fighter.unit.id===id:fighter.occupiedTiles.includes(column)),
     resolveTargetColumn(targetId){
       const unit=[match.active(0),match.active(1)].find(fighter=>fighter.id===targetId);
       if(!unit)return;

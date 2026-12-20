@@ -2,7 +2,7 @@ import {getV39GrowthSkillSchedule} from "./v39-character-derived-rules.js";
 import {normalizeV39RaceName} from "../../lib/v39-race-definitions.js";
 import { escapeHtml } from "../../lib/escape-html.js";
 import {inspectV39Restraint,getV39RestraintPenalty,resolveV39RestraintRecovery} from '../../lib/v39-restraint.js';
-import {V39_NUMERIC_STATUSES,readV39NumericStatus,resolveV39FatigueApLoss} from '../../lib/v39-control-status.js';
+import {V39_NUMERIC_STATUSES,readV39NumericStatus,resolveV39FatigueApLoss,resolveV39MaxAp} from '../../lib/v39-control-status.js';
 import {getV39UnitFootprintDistance} from '../../lib/v39-unit-footprint.js';
 import {resolveAttackRange,applyV39ActiveCombatEffects} from '../../lib/v39-combat-engine.js';
 import {describeV39Bleeding} from '../../lib/v39-bleeding.js';
@@ -243,7 +243,7 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   return section('強化・保護',buffs)+section('状態異常・弱体',debuffs);
 }
 
-export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, compareUnit, showMaxHp = false, hideIdentity = false, statusOnly = false, interactive = false } = {}) {
+export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, compareUnit, showMaxHp = false, showMaxAp = false, hideIdentity = false, statusOnly = false, interactive = false } = {}) {
   const {current:adjusted,baseline,deltas}=resolveV39UnitAbilityDisplay(unit,{mapData,state,compareUnit});
   const deltaLabel=compareUnit?"合成前との差":"一時補正";
   const baselineWeather=resolveV39UnitWeatherMovement(baseline,mapData);
@@ -255,9 +255,11 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, c
     return '<span class="v39-ability-value"><b'+(fieldId?id(fieldId):'')+'>'+escapeHtml(value)+'</b>'+(annotation?'<small class="v39-ability-delta '+(amount>0?'is-up':'is-down')+'" aria-label="'+deltaLabel+' '+escapeHtml(annotation)+'">'+escapeHtml(annotation)+'</small>':'')+'</span>';
   };
   const fields=hideIdentity?STATUS_FIELDS.filter(([,key])=>key!=='APP'&&key!=='飛行')
-    :showMaxHp?[["最大HP","HP"],...STATUS_FIELDS]:STATUS_FIELDS;
+    :[...(showMaxHp?[["最大HP","HP"]]:[]),...(showMaxAp?[["最大AP","AP"]]:[]),...STATUS_FIELDS];
   const stats = fields.map(([label, key, fieldId]) => {
-    const raw = key==='HP'?adjusted?.maxHp??adjusted?.status?.HP:key==='移動'&&(weatherMovement.movementReduction>0||weatherMovement.flightReduction>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityMovementLoss>0)?Math.max(0,Math.floor(weatherMovement.movement))
+    const raw = key==='HP'?adjusted?.maxHp??adjusted?.status?.HP
+      :key==='AP'?resolveV39MaxAp(unit,unit?.maxAp??unit?.apMax??100)
+      :key==='移動'&&(weatherMovement.movementReduction>0||weatherMovement.flightReduction>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityMovementLoss>0)?Math.max(0,Math.floor(weatherMovement.movement))
       :key==='飛行'&&(weatherMovement.flightReduction>0||weatherMovement.stormFlightLoss>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityFlightBlocked)?Math.round(weatherMovement.flight*10)/10
       :key === "移動"
       ? adjusted?.status?.移動 ?? adjusted?.movement ?? unit?.move ?? unit?.moveRange ?? unit?.移動

@@ -684,7 +684,7 @@ document.addEventListener('click',event=>{
     session.originalMain=originalMain;
     Object.assign(session,{created:result.created,animating:true,confirming:false,detailSource:'result',detailTab:'status',expandedSkillName:''});
     if(session.source)session.source.commit(result.state,materials,{
-      unitName:result.created.name,newSkillNames:getV39NewSkillNames(originalMain,result.created)
+      unitName:result.created.name,newSkillNames:getV39NewSkillNames(originalMain,result.created),expFusion:usingExpFusion()
     });
     else{
       window.setV39GameState({players:result.state.players},{reason:'monster-fusion-created'});

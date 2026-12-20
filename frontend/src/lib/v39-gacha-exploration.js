@@ -34,6 +34,23 @@ function encounterEnemyPool(rows,min,max){
     :rows.filter(row=>!row.composition.entries).map(row=>({row,min,max}));
 }
 
+// Interior nulls preserve slot positions. Trailing empty slots are implicit.
+function partySlots(ids){
+  const slots=[...ids];
+  while(slots.length&&slots.at(-1)===null)slots.pop();
+  return slots;
+}
+
+function restorePartySlots(slots,owned){
+  const seen=new Set();
+  return partySlots(slots.filter(id=>{
+    if(id===null)return true;
+    if(!owned.has(id)||seen.has(id))return false;
+    seen.add(id);
+    return true;
+  }).slice(0,config.partyLimit));
+}
+
 export function normalizeV39GachaExploration(value,units,selectedId) {
   const party=units.filter(living).slice(0,config.partyLimit).map(unit=>unit.id);
   if(party.includes(selectedId))party.unshift(party.splice(party.indexOf(selectedId),1)[0]);
@@ -41,7 +58,7 @@ export function normalizeV39GachaExploration(value,units,selectedId) {
   return {
     activeParty:Number.isInteger(value?.activeParty)&&value.activeParty>=0&&value.activeParty<partyCount?value.activeParty:0,
     parties:Array.from({length:partyCount},(_,i)=>Array.isArray(value?.parties?.[i])
-      ?[...new Set(value.parties[i].filter(id=>ids.has(id)))].slice(0,config.partyLimit):i===0?party:[]),
+      ?restorePartySlots(value.parties[i],ids):i===0?party:[]),
     tickets:Math.max(0,Math.trunc(Number(value?.tickets)||0)),
     drawBox:config.drawBoxes.some(box=>box.id===value?.drawBox)?value.drawBox:config.drawBoxes[0].id,
     inventory:normalizeV39EquipmentInventory(value?.inventory),
@@ -67,6 +84,16 @@ export function prepareV39GachaStarterExploration(progress,units) {
     parties:Array.from({length:partyCount},()=>[])},units,"");
 }
 
+export function inheritV39GachaFusionSlots(progress,materials,resultId){
+  const sourceIds=new Set(materials.map(unit=>unit.id));
+  // Evolution can keep the main unit ID even when a secondary material was first.
+  progress.parties=progress.parties.map(slots=>{
+    const first=slots.findIndex(id=>sourceIds.has(id));
+    if(first<0)return slots;
+    return partySlots(slots.map((id,index)=>index===first?resultId:sourceIds.has(id)?null:id));
+  });
+}
+
 export function recordV39GachaFusionSkillLog(progress,{unitName,newSkillNames}){
   if(!newSkillNames.length)return;
   const entry={message:`合成 · ${unitName}がスキルを獲得`,skills:newSkillNames.join("、")};
@@ -90,14 +117,15 @@ export function updateV39GachaParty(progress, units, ids, {encounter}={}) {
   const expedition=progress.expedition;
   if (expedition && (!encounter || expedition.encounter!==encounter || expedition.finished)) return false;
   const byId=new Map(units.map(unit=>[unit.id,unit]));
-  if (ids.length>config.partyLimit || new Set(ids).size!==ids.length || ids.some(id=>!byId.has(id))) return false;
+  const assigned=ids.filter(id=>id!==null);
+  if (ids.length>config.partyLimit || new Set(assigned).size!==assigned.length || assigned.some(id=>!byId.has(id))) return false;
   if (expedition) {
-    const livingIds=ids.filter(id=>living(byId.get(id)));
+    const livingIds=assigned.filter(id=>living(byId.get(id)));
     if (!livingIds.length) return false;
     const participants=new Set([...(expedition.partyIds??[]),...livingIds]);
-    expedition.partyIds=ids.filter(id=>participants.has(id));
+    expedition.partyIds=assigned.filter(id=>participants.has(id));
   }
-  progress.parties[progress.activeParty]=[...ids];
+  progress.parties[progress.activeParty]=partySlots(ids);
   return true;
 }
 
