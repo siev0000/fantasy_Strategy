@@ -26,7 +26,7 @@ try{
   assert(check.available,check.reasons.join(' / '));
   assert.equal(check.growth.recipeAllocation,true);
   assert.equal(check.preview.level,12);
-  assert.deepEqual(check.preview.fusionGrowth.levelsByClass,{'ライオン':3,'ホーク':3,'ミシカルビースト':3,'フレイムアニマル':3});
+  assert.deepEqual(check.preview.fusionGrowth.levelsByClass,{'ライオン':3,'ホーク':3,'ミシカルソウル':3,'フレイムアニマル':3});
   assert.deepEqual(check.preview.fusionGrowth.inheritedClassNames,['フレイムアニマル']);
   assert.equal(check.preview.fusionGrowth.recipeAllocationVersion,1);
   assert.equal(check.preview.name,'グリフォン');

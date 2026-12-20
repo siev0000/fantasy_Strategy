@@ -28,7 +28,7 @@ try {
   const fighter=tiers.active(1);
   fighter.gachaRarity=4;
   assert.equal(tiers.opponentAiLevel,1, 'summon rarity does not set AI level');
-  fighter.derivedCharacter.prerequisiteClassLevels={ミシカルビースト:3};
+  fighter.derivedCharacter.prerequisiteClassLevels={ミシカルソウル:3};
   assert.equal(tiers.opponentAiLevel,3);
   fighter.derivedCharacter.prerequisiteClassLevels={デュナミス:1};
   assert.equal(tiers.opponentAiLevel,5);

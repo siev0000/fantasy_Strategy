@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import {resolveV39EnemyResultComposition as resolve} from '../frontend/src/lib/v39-enemy-class-composition.js';
 import {resolveV39RecipeFusionInheritanceCandidates as candidates,allocateV39ResolvedRecipeFusion as allocate} from '../frontend/src/lib/v39-recipe-fusion-composition.mjs';
 
-const classRows=['タイガー','スネーク','ミシカルビースト','エヴォリューション・ファング','エヴォリューション・クロー','フレイムアニマル','フレイムエレメンタル','ゴースト','ゾンビ','スケルトン','ジャイアントフォーム','タイタンフォーム','ジャイアントウーズ','アークフレイムエレメンタル','ファイター','ディア','スライム'].map(名前=>({名前,種類:名前==='スライム'?'粘体':'動物'}));
-const row={種族名:'キメラ',種族:'タイガー_10',サブクラス:'スネーク_2~5,ミシカルビースト_1~10',Lv_Min:50,Lv_Max:60};
+const classRows=['タイガー','スネーク','ミシカルソウル','エヴォリューション・ファング','エヴォリューション・クロー','フレイムアニマル','フレイムエレメンタル','ゴースト','ゾンビ','スケルトン','ジャイアントフォーム','タイタンフォーム','ジャイアントウーズ','アークフレイムエレメンタル','ファイター','ディア','スライム'].map(名前=>({名前,種類:名前==='スライム'?'粘体':'動物'}));
+const row={種族名:'キメラ',種族:'タイガー_10',サブクラス:'スネーク_2~5,ミシカルソウル_1~10',Lv_Min:50,Lv_Max:60};
 let count=0;
 function check(ok,label){assert(ok,label);count++;}
 const composition=resolve('キメラ',[row,{...row,Lv_Min:99,Lv_Max:100,ID:'spawn'},{種族名:'キメラ',画像番号:1}],classRows);
-check(composition.ok&&composition.race==='タイガー'&&composition.className==='スネーク'&&composition.classNames.join('/')==='タイガー/スネーク/ミシカルビースト','same composition independent of encounter Lv and ID');
+check(composition.ok&&composition.race==='タイガー'&&composition.className==='スネーク'&&composition.classNames.join('/')==='タイガー/スネーク/ミシカルソウル','same composition independent of encounter Lv and ID');
 check(resolve('キメラ',[row,{...row,サブクラス:'ディア_2'}],classRows).reason==='ambiguous-result-composition','conflicting rows blocked');
 check(resolve('キメラ',[{種族名:'キメラ'}],classRows).reason==='missing-result-composition','image only');
 check(resolve('不存在',[row],classRows).reason==='missing-result','exact name required');

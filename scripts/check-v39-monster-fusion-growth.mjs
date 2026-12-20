@@ -46,8 +46,8 @@ const inputs=[unit('a','ホース',5),unit('b','デヴィル',6)],before=JSON.st
 rules.calculateV39MonsterFusionGrowth({materials:inputs,requiredClasses:['ホース','デヴィル'],acquiredClasses:['角']});assert.equal(JSON.stringify(inputs),before);
 const many=rules.calculateV39MonsterFusionGrowth({materials:[unit('a','ホース',20),unit('b','デヴィル',10),unit('c','狼',5)],requiredClasses:['ホース','デヴィル','狼'],acquiredClasses:['角']});
 assert(many.ok);assert.equal(many.level,23);assert.deepEqual(many.levelsByClass,{ホース:11,デヴィル:6,狼:3,角:3});
-const duplicate=rules.calculateV39MonsterFusionGrowth({materials:[unit('a','タイガー',20),unit('b','タイガー',10)],acquiredClasses:['ミシカルビースト']});
-assert.deepEqual(duplicate.levelsByClass,{タイガー:20,ミシカルビースト:2});
+const duplicate=rules.calculateV39MonsterFusionGrowth({materials:[unit('a','タイガー',20),unit('b','タイガー',10)],acquiredClasses:['ミシカルソウル']});
+assert.deepEqual(duplicate.levelsByClass,{タイガー:20,ミシカルソウル:2});
 assert(!rules.calculateV39MonsterFusionGrowth({materials:[unit('a','ホース',120),unit('b','デヴィル',5)]}).ok);
 const chimeraParts=[['タイガー',20],['スネーク',12],['ディア',10]].map(([race,level],index)=>
   creation.buildV39UnitEntity({id:'chimera-'+index,name:race,race,className:race,raceOnly:true,level,
@@ -59,12 +59,12 @@ assert(chimeraRecipe);
 const request={playerId:'p',mode:'prebattle',recipeId:chimeraRecipe.id,materialIds:chimeraParts.map(unit=>unit.id)};
 const preview=fusion.inspectV39MonsterFusion(preparation,request);
 assert(preview.available,preview.reasons?.join(' / '));
-const expected={タイガー:9,スネーク:6,ディア:5,ミシカルビースト:4};
+const expected={タイガー:6,スネーク:6,ゴート:6,ミシカルソウル:6};
 const normalGrowth=rules.calculateV39MonsterFusionGrowth({materials:chimeraParts,
-  requiredClasses:['タイガー','スネーク','ディア'],acquiredClasses:['ミシカルビースト']});
+  requiredClasses:['タイガー','スネーク','ディア'],acquiredClasses:['ミシカルソウル']});
 assert.equal(normalGrowth.targetValue,24.4);
 assert.equal(normalGrowth.baseProgress.fraction,.4);
-assert.deepEqual(normalGrowth.levelsByClass,expected);
+assert.deepEqual(normalGrowth.levelsByClass,{タイガー:9,スネーク:6,ディア:5,ミシカルソウル:4});
 assert.deepEqual(rules.collectV39FusionClassLevels(preview.preview),expected);
 const chimera=fusion.executeV39MonsterFusion(preparation,request);
 assert(chimera.ok,chimera.reason);
@@ -86,7 +86,7 @@ const bicorne=fusion.executeV39MonsterFusion(normalState,bicorneRequest);
 assert(bicorne.ok,bicorne.reason);
 assert.equal(bicorne.created.level,23);
 assert.deepEqual(rules.collectV39FusionClassLevels(bicorne.created),
-  {ホース:11,デヴィル:9,ミシカルビースト:2,'エヴォリューション・ホーン':1});
+  {ホース:8,マジックソウル:8,'エヴォリューション・ホーン':7});
 assert.deepEqual(rules.collectV39FusionClassLevels(bicornePreview.preview),rules.collectV39FusionClassLevels(bicorne.created));
 const bear=creation.buildV39UnitEntity({id:'normal-bear',race:'ベア',className:'ベア',raceOnly:true,level:10,isNamed:false,
   x:0,y:0,worldId:'surface'});
@@ -114,14 +114,14 @@ for(const material of [zombie,skeleton]){
   }
 }
 // The new path is explicit; old recipe and species-evolution tests above stay unchanged.
-const resolvedComposition={ok:true,resultName:'キメラ',race:'タイガー',className:'スネーク',classNames:['タイガー','スネーク','ミシカルビースト']};
-const recipeAllocation={composition:resolvedComposition,selectedNames:[],boundsByClass:{タイガー:{min:10,max:10},スネーク:{min:1,max:10},ミシカルビースト:{min:1,max:10}}};
-const newArgs={materials:chimeraParts,requiredClasses:['タイガー','スネーク','ディア'],acquiredClasses:['ミシカルビースト'],recipeAllocation};
+const resolvedComposition={ok:true,resultName:'キメラ',race:'タイガー',className:'スネーク',classNames:['タイガー','スネーク','ミシカルソウル']};
+const recipeAllocation={composition:resolvedComposition,selectedNames:[],boundsByClass:{タイガー:{min:10,max:10},スネーク:{min:1,max:10},ミシカルソウル:{min:1,max:10}}};
+const newArgs={materials:chimeraParts,requiredClasses:['タイガー','スネーク','ディア'],acquiredClasses:['ミシカルソウル'],recipeAllocation};
 const newGrowth=rules.calculateV39MonsterFusionGrowth(newArgs);
 assert(newGrowth.ok,newGrowth.reason);
 assert.equal(newGrowth.level,24);
 assert.equal(newGrowth.targetValue,24.4);
-assert.deepEqual(newGrowth.levelsByClass,{タイガー:10,スネーク:7,ミシカルビースト:7});
+assert.deepEqual(newGrowth.levelsByClass,{タイガー:10,スネーク:7,ミシカルソウル:7});
 assert.equal(newGrowth.baseProgress.fraction,.4);
 assert.equal(newGrowth.className,'スネーク');
 assert(!Object.hasOwn(newGrowth.levelsByClass,'ディア'));

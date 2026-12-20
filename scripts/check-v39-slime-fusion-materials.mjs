@@ -29,7 +29,7 @@ try {
     fusionGrowth:{levelsByClass:{マンティス:10,'エヴォリューション・ファング':10}}};
   const shoggoth=unit('ショゴス',20);
   const nyogtha=unit('ニョグタ',30);
-  const beast=unit('マジックビースト',20);
+  const beast={...wolf,id:'magic-wolf',fusionGrowth:{levelsByClass:{ウルフ:10,マジックソウル:10}}};
   const elements=['アークフレイムエレメンタル','ウォーターエレメンタル','エアエレメンタル','アースエレメンタル']
     .map(race=>unit(race,10));
   const actor={...unit('只人',10),x:1};

@@ -6,7 +6,7 @@ try{
   const {resolveV39UnitAttributeAura:resolve,v39AuraFrameAt,V39_AURA_FRAMES,V39_AURA_ATTRIBUTES}=await vite.ssrLoadModule('/src/lib/v39-unit-attribute-aura.js');
   const {resolveMonsterSheetArtwork}=await vite.ssrLoadModule('/src/lib/monster-sheet-artwork.js');
   const {renderV39AuraLayers}=await vite.ssrLoadModule('/src/v39/unit/v39-attribute-aura-view.js');
-  const unit={name:'グリフォン',race:'ライオン',fusionGrowth:{recipeName:'グリフォン',levelsByClass:{ライオン:3,ホーク:3,ミシカルビースト:3,フレイムアニマル:3},inheritedClassNames:['フレイムアニマル']}};
+  const unit={name:'グリフォン',race:'ライオン',fusionGrowth:{recipeName:'グリフォン',levelsByClass:{ライオン:3,ホーク:3,ミシカルソウル:3,フレイムアニマル:3},inheritedClassNames:['フレイムアニマル']}};
   const art=resolveMonsterSheetArtwork(unit);
   assert(art?.src);
   const aura=resolve(unit,art);
