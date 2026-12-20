@@ -6,6 +6,7 @@ import {resolveV39ResourceIcon} from "../../lib/resource-icon-glyphs.js";
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {renderV39UnitAbility} from "../unit/v39-unit-detail.js";
 import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
+import {skillSortControls} from "../unit/v39-skill-sort.js";
 import {installV39ItemListPortraitPreview} from "./v39-item-list-portrait-preview.js";
 import {renderV39EquipmentDisplayRow} from "./v39-equipment-display.js";
 import {renderV39ResourceItemSprite} from "./v39-resource-item-icon.js";
@@ -83,7 +84,7 @@ function renderUnitDetail({unit,activeDetailTab,detailTabAttribute,notes,equipme
     : `${renderLines(notes)}${renderV39UnitAbility(unit)}`;
   return `<div class="squad-detail-tabs" style="--v39-detail-tab-count:${tabs.length}" role="tablist" aria-label="キャラクター詳細">${tabs.map(([id,label]) =>
     `<button type="button" class="squad-detail-tab${id === activeDetailTab ? " active" : ""}"${actionData({id:"detail-tab",value:id,attribute:detailTabAttribute})} role="tab" aria-selected="${id === activeDetailTab}">${label}</button>`
-  ).join("")}</div>
+  ).join("")}${activeDetailTab==="skills"?skillSortControls():""}</div>
     <div class="summon-scroll">${content}</div>`;
 }
 

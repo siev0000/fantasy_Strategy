@@ -690,7 +690,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           ? renderV39UnitEquipment(current)
           : renderV39UnitAbility(current,{...displayOptions,interactive:!reserve&&canControl(selected)&&!finished(),
               state:{...match.state,activePlayerId:match.state.players[selected].id}});
-    detail.innerHTML=`<div class="squad-detail-minihead">${renderV39UnitHeading(current,{state:null})}</div>
+    detail.innerHTML=`<div class="squad-detail-minihead">${renderV39UnitHeading(current,{state:null,skillSort:activeTab==='skills'})}</div>
       ${renderV39DetailTabs(tabs,activeTab,"data-v39-battle-tab")}
       <div class="squad-detail-tab-content"><section class="squad-detail-tab-panel" role="tabpanel">${content}</section></div>`;
   }

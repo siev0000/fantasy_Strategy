@@ -373,7 +373,7 @@ function renderDetail() {
   updateMarkup(document.getElementById('v39-golem-boarding-actions'),
     renderV39GolemBoarding(unit.boardingHost||unit,renderingFaction,window.__v39FieldRuntime?.mapData));
 
-  updateMarkup(document.getElementById('detailUnitHeading'),renderV39UnitHeading(unit));
+  updateMarkup(document.getElementById('detailUnitHeading'),renderV39UnitHeading(unit,{skillSort:true}));
 
   const movementGroup = resolveV39SquadMovementGroup(getFactionState() || {}, selectedUnitId,
     {followFormation:true});

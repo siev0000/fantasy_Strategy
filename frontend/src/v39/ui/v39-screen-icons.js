@@ -3,6 +3,10 @@ import {getV39SharedIconRow} from "../../lib/v39-shared-icon-settings.js";
 import {RESEARCH_CATEGORY_ORDER,getResearchCategoryMeta} from "../../lib/research-tree-config.js";
 import "./v39-resource-item-icon.css";
 import {escapeHtml} from "../../lib/escape-html.js";
+import operations from "../../../../assets/images/アイコン/シート/共通操作アイコン.json";
+import operationSrc from "../../../../assets/images/アイコン/シート/共通操作アイコン.webp";
+
+const operationSheet = {...operations, src:operationSrc};
 
 export const V39_SCREEN_ICON_TYPE = "画面用アイコン";
 const screenDefaults = new Map([
@@ -28,12 +32,22 @@ const screenDefaults = new Map([
   ["魂を回収","◇"],
   ["戻る","←"],["保存","💾"],["タイトルへ","⌂"],["探索","🗺"],["ガチャ","🎁"],["合体","⇄"],["追加","＋"],["外す","−"],["先発","★"],["チケット","🎟"],["未編成","▽"]
 ]);
-export const V39_SCREEN_ICON_ROWS = ["人口","友好度","索敵","攻撃","防御","建設","住宅","設定","一覧",...screenDefaults.keys(),...RESEARCH_CATEGORY_ORDER.map(key=>"研究・"+getResearchCategoryMeta(key).label),...["武器","魔法","肉体","その他","素手","蹴り","牙","爪","角","翼","尾","針","吐息","眼","剣","槍","斧","鈍器","弓","銃","炎","氷","雷","毒","光","闇","水","風","地","力場","強化","弱体","回復","防御","召喚"].map(name=>"技・"+name),...["森","山岳","火山","砂漠","薬草の群生地","死の霧","峡谷","洞窟","遺跡"].map(name=>"地形・"+name)]
+export const V39_SCREEN_ICON_ROWS = ["人口","友好度","索敵","攻撃","防御","建設","住宅","設定","一覧",...screenDefaults.keys(),...RESEARCH_CATEGORY_ORDER.map(key=>"研究・"+getResearchCategoryMeta(key).label),...["武器","魔法","肉体","その他","素手","蹴り","牙","爪","角","翼","尾","針","吐息","眼","剣","槍","斧","鈍器","弓","銃","炎","氷","雷","毒","光","闇","水","風","地","力場","強化","弱体","回復","防御","召喚","声","音波","接触","装甲","念動力"].map(name=>"技・"+name),...["森","山岳","火山","砂漠","薬草の群生地","死の霧","峡谷","洞窟","遺跡"].map(name=>"地形・"+name)]
   .map(name => ({名前:name}));
 
 export function renderV39ScreenIcon(name) {
   const row = getV39SharedIconRow(V39_SCREEN_ICON_TYPE, name);
-  return renderV39IconAssignment(resolveV39IconAssignment(row), "v39-resource-item-sprite")
+  const assigned = resolveV39IconAssignment(row);
+  const number = operations.numbers[name];
+  // Older installations also carry these two defaults in local settings.
+  const legacyDefault = !assigned?.color && (
+    (name === "手持ち物資" && assigned?.filename === "inventory.webp" && assigned.number === 44)
+    || (name === "設計書" && assigned?.glyph === "📜")
+  );
+  if (Number.isInteger(number) && (!assigned || legacyDefault)) {
+    return renderV39IconAssignment({sheet:operationSheet, number}, "v39-operation-sprite");
+  }
+  return renderV39IconAssignment(assigned, "v39-resource-item-sprite")
     || screenDefaults.get(name) || "";
 }
 

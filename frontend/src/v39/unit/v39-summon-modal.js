@@ -5,6 +5,7 @@ import {getV39SummonEntries,inspectV39Summon,summonV39Units,getV39SummonEquipmen
 import {renderV39UnitCard} from "./v39-unit-card.js";
 import {renderV39UnitAbility,renderV39DetailTabs} from "./v39-unit-detail.js";
 import {renderV39UnitSkills} from "./v39-unit-skills.js";
+import {skillSortControls} from "./v39-skill-sort.js";
 import {getV39CallEntries,inspectV39Call,callV39Units} from '../../lib/v39-call-rules.js';
 import {getV39FacilitySummonSlots,getV39FacilitySummonEntries,inspectV39FacilitySummon,summonV39FacilityUnit} from '../../lib/v39-facility-summoning.js';
 import {getV39SummonMaterialStock} from '../../lib/v39-summon-materials.js';
@@ -68,7 +69,7 @@ function renderCall(host,state,caster) {
       ${check.candidates.map(item=>`<div data-call-option="${escape(item.unit.id)}" class="${item.available?'':'unavailable'}">
         <span>${session.selectedIds.includes(item.unit.id)?'☑ 選択済み':'☐ 選択'}${item.available?'':` / ${escape(item.reasons.join('・'))}`}</span>
         ${renderV39UnitCard(item.unit,{character:true,portrait:true,attribute:'data-call-card',selected:session.selectedIds.includes(item.unit.id)})}</div>`).join('')||'<p>条件に合う味方がいません</p>'}
-    </div><div class="summon-detail squad-detail-pane"><h4>${escape(focused?.unit.name||'対象を選択')}</h4>
+    </div><div class="summon-detail squad-detail-pane"><h4>${escape(focused?.unit.name||'対象を選択')}${focused&&tab==='skills'?skillSortControls():''}</h4>
       <p>AP ${check.cost}${check.hpCost?` / HP ${check.hpCost}`:''} / 選択 ${session.selectedIds.length}/${check.entry?.spec?.count||0}</p>
       ${renderV39DetailTabs([['ability','能力'],['skills','スキル']],tab,'data-summon-tab')}
       <div class="summon-scroll">${focused?(tab==='ability'?renderV39UnitAbility(focused.unit):renderV39UnitSkills(focused.unit)):'同ワールド・自領土の味方から選択します'}</div>

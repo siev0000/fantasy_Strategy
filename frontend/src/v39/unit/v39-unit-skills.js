@@ -3,10 +3,13 @@ import {renderV39ScreenIcon} from "../ui/v39-screen-icons.js";
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {getV39UnitCast,describeV39Cast} from '../../lib/v39-casting-rules.js';
 import {getIconSrcByName,hasIconName} from "../../lib/icon-library.js";
+import sheet from "../../../../assets/images/アイコン/シート/スキルアイコン.json";
+import sheetSrc from "../../../../assets/images/アイコン/シート/スキルアイコン.webp";
+import {resolveV39IconSpriteStyle} from "../../lib/v39-icon-assignment.js";
 import {equippedWeaponForMethod} from "../../lib/v39-combat-engine.js";
 import {resolveV39SkillCooldownTurns} from "../../lib/v39-turn-timing.js";
 import {skillModifiers,renderSkillModifiers} from "./v39-skill-summary.js";
-import {skillSortControls,skillSortAttributes,sortedSkillMarkup} from "./v39-skill-sort.js";
+import {skillSortAttributes,sortedSkillMarkup} from "./v39-skill-sort.js";
 import { hasV39SkillWeapon, resolveAttackApCost, resolveAttackPower, resolveAttackRawRange, resolveAttackRows, resolveSkillGuard, resolveSkillHealing, resolveV39EquipmentActionRows, resolveV39SkillStatePower } from "../../lib/v39-combat-engine.js";
 import {normalizeV39WeaponGenerationSkill} from "../../lib/v39-generated-weapon.js";
 import {describeV39SkillCounters,inspectV39SkillCounterRequirements,getV39SkillCounterBlock} from "../../lib/v39-skill-counters.js";
@@ -43,8 +46,12 @@ function techniqueSource(technique) {
 const BODY_ATTACK_METHODS = new Set(["素手", "蹴り", "角", "牙", "爪", "翼", "尾", "吐息", "針","眼","肉体"]);
 const weapons=new Set(["武器","弓","銃","剣","槍","斧","鈍器","近接武器"]);
 const elements=["炎","氷","雷","毒","光","闇","水","風","地","力場"];
-const aliases={ブレス:"吐息",銃器:"銃",射撃攻撃:"射撃"};
-const substitutes={蹴り:"足",剣:"剣使い",槍:"槍使い",鈍器:"棍使い",弱体:"呪い",召喚:"魔法補助"};
+function sheetIcon(name){
+  const number=sheet.numbers[name];
+  if(!Number.isInteger(number))return "";
+  const {backgroundSize,backgroundPosition}=resolveV39IconSpriteStyle({...sheet,src:sheetSrc},number);
+  return `<span class="technique-icon-image" aria-hidden="true" style="background-image:url(&quot;${escapeHtml(sheetSrc)}&quot;);background-size:${backgroundSize};background-position:${backgroundPosition}"></span>`;
+}
 
 function techniqueAttackCategory(method) {
   if (weapons.has(method)) return "武器";
@@ -55,7 +62,7 @@ function techniqueAttackCategory(method) {
 
 function techniqueIconMarkup(source,unit,effects,power,guard,healing) {
   const raw=text(source.攻撃手段);
-  const method=source.無刀元?"素手":aliases[raw]||raw;
+  const method=source.無刀元?"素手":sheet.aliases[raw]||raw;
   const category=techniqueAttackCategory(method);
   const buff=effects.length?(effects.every(effect=>effect.negative)?"弱体":"強化"):"";
   let kind=method;
@@ -72,12 +79,11 @@ function techniqueIconMarkup(source,unit,effects,power,guard,healing) {
     if(kind==="刀")kind="剣";
     if(kind==="棍")kind="鈍器";
   }
-  const image=[kind,substitutes[kind]].find(name=>name&&hasIconName(name));
   const assigned=kind&&renderV39ScreenIcon("技・"+kind);
-  const fallback=assigned||(!image&&(renderV39ScreenIcon("技・"+category)||renderV39ScreenIcon(power>0?"攻撃":guard>0?"防御":"その他")));
+  const direct=sheetIcon(kind)||(hasIconName(kind)?`<img class="technique-icon-image" src="${escapeHtml(getIconSrcByName(kind))}" alt="">`:"");
+  const fallback=assigned||(!direct&&(renderV39ScreenIcon("技・"+category)||renderV39ScreenIcon(power>0?"攻撃":guard>0?"防御":"その他")));
   const markup=fallback?`<span class="technique-icon-content" aria-hidden="true">${fallback}</span>`
-    :image||hasIconName(category)?`<img class="technique-icon-image" src="${escapeHtml(getIconSrcByName(image||category))}" alt="">`
-    :'<span class="technique-icon-glyph" aria-hidden="true">◆</span>';
+    :direct||sheetIcon(category)||'<span class="technique-icon-glyph" aria-hidden="true">◆</span>';
   const badge=buff&&BODY_ATTACK_METHODS.has(kind)?`<span class="skill-badge ${buff==="強化"?"skill-up":"skill-down"}">${buff==="強化"?"＋":"−"}</span>`:"";
   return {category,title:kind||category,markup:markup+badge};
 }
@@ -210,7 +216,7 @@ export function renderV39UnitSkills(unit, {
     const counterHtml=counters.length?`<section class="v39-skill-counter-status"><strong>発動中のスキル</strong><div>${counters.map(({name,count,remainingTurns})=>
       `<span>${escapeHtml(name)} ${count}${remainingTurns===null?'':`（残り${remainingTurns}T）`}</span>`).join('')}</div></section>`:'';
     return counterHtml || castHtml || activeRows.length || passiveRows.length || fusionSkills.length || fusionFacility
-      ? counterHtml + (activeRows.length+passiveRows.length>1?skillSortControls():"") + activeHtml + passiveHtml
+      ? counterHtml + activeHtml + passiveHtml
       : '<div class="squad-empty">行動データなし</div>';
 
 }

@@ -9,6 +9,7 @@ import {renderV39ResourceIcon} from '../ui/v39-resource-item-icon.js';
 import {renderV39UnitCard} from './v39-unit-card.js';
 import {renderV39UnitAbility} from './v39-unit-detail.js';
 import {renderV39UnitSkills} from './v39-unit-skills.js';
+import {skillSortControls} from './v39-skill-sort.js';
 
 import {EQUIPMENT_SLOT_KEYS} from "../../constants/unitCommon.js";
 import {renderV39EquipmentDisplayRow} from "../ui/v39-equipment-display.js";
@@ -311,7 +312,7 @@ function render(statusText) {
           ${renderV39UnitCard(previewUnit, {portrait:true, interactive:false, collapseUnselected:false,
             snapshot:true, position:check.mode.unitTypeLabel})}
           <div class="squad-detail-pane" style="--v39-detail-tab-count:3"><div class="squad-detail-tabs" role="group" aria-label="訓練後のユニットの表示">${[['ability','能力'],['skills','スキル'],['equipment','装備']].map(([id,label])=>
-            `<button type="button" id="v39-training-preview-${id}" class="squad-detail-tab${previewTab===id?' active':''}" data-unit-preview-tab="${id}" aria-pressed="${previewTab===id}">${label}</button>`).join('')}</div>
+            `<button type="button" id="v39-training-preview-${id}" class="squad-detail-tab${previewTab===id?' active':''}" data-unit-preview-tab="${id}" aria-pressed="${previewTab===id}">${label}</button>`).join('')}${previewTab==='skills'?skillSortControls():''}</div>
           <div class="v39-unit-preview-content" data-preview-tab="${previewTab}">
           ${previewTab==='skills'
             ? `<div class="technique-list">${renderV39UnitSkills(previewUnit)}</div>`

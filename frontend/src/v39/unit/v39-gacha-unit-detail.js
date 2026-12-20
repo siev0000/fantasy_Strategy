@@ -11,7 +11,7 @@ export function renderV39GachaUnitDetail(unit,{tab,skillName,tabAttribute,header
     :tab==="growth"?renderV39UnitGrowth(unit)
     :tab==="skills"?`<div class="technique-list">${renderV39UnitSkills(unit,{...display,expandedName:skillName})}</div>`
     :renderV39UnitAbility(unit,display);
-  return `<header>${renderV39UnitHeading(unit,display)}${headerAction}</header>
+  return `<header>${renderV39UnitHeading(unit,{...display,skillSort:tab==='skills'})}${headerAction}</header>
     ${renderV39DetailTabs(tabs,tab,tabAttribute)}
     <div class="squad-detail-tab-content v39-party-tab-content">
       <div class="squad-detail-tab-panel v39-char-detail-scroll">${content}</div>

@@ -1,12 +1,14 @@
 import { getIconSrcByName, hasIconName } from "./icon-library.js";
+import sheet from "../../../assets/images/アイコン/シート/耐性アイコン.json";
+import sheetUrl from "../../../assets/images/アイコン/シート/耐性アイコン.svg?no-inline";
 
 export const RESISTANCE_ICON_NAME_MAP = Object.freeze({
   "物理軽減":"防御",
   "魔法軽減":"魔法",
   "遠隔軽減":"弓",
-  "切断耐性":"剣使い",
-  "貫通耐性":"槍使い",
-  "打撃耐性":"棍使い",
+  "切断耐性":"切断耐性",
+  "貫通耐性":"貫通耐性",
+  "打撃耐性":"打撃耐性",
   "炎耐性":"炎",
   "氷耐性":"氷",
   "雷耐性":"雷",
@@ -14,13 +16,13 @@ export const RESISTANCE_ICON_NAME_MAP = Object.freeze({
   "光耐性":"光",
   "闇耐性":"闇",
   "精神耐性":"精神",
-  "盲目耐性":"眼",
-  "怯み耐性":"防御2",
-  "出血耐性":"防御",
-  "拘束耐性":"脚",
-  "幻覚耐性":"幻覚",
-  "Cr率耐性":"攻撃",
-  "Cr威力耐性":"攻撃"
+  "盲目耐性":"盲目耐性",
+  "怯み耐性":"怯み耐性",
+  "出血耐性":"出血耐性",
+  "拘束耐性":"拘束耐性",
+  "幻覚耐性":"幻覚耐性",
+  "Cr率耐性":"Cr率耐性",
+  "Cr威力耐性":"Cr威力耐性"
 });
 
 function text(value) {
@@ -33,6 +35,8 @@ export function resolveResistanceIconName(resistanceKey) {
 
 export function getResistanceIconSrc(resistanceKey) {
   const iconName = resolveResistanceIconName(resistanceKey);
+  const number = sheet.numbers[iconName];
+  if (Number.isInteger(number)) return `${sheetUrl}#icon-${number}`;
   if (!iconName || !hasIconName(iconName)) return "";
   return getIconSrcByName(iconName, iconName);
 }

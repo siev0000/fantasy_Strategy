@@ -229,7 +229,7 @@ function unitDetail(unit,current=faction()) {
   const remainingTurns = remainingV39Turns(unit?.deadExpireTurn, currentV39TurnNumber());
   return `<div class="detail-pane squad-detail-pane v39-char-unit-detail">
     <div class="v39-char-unit-head">
-      <div class="squad-detail-minihead v39-char-unit-meta">${renderV39UnitHeading(unit)}</div>
+      <div class="squad-detail-minihead v39-char-unit-meta">${renderV39UnitHeading(unit,{skillSort:detailTab==='skills'})}</div>
       ${activeTab === "corpse" ? `<p>消滅まで ${remainingTurns}ターン / 座標 (${number(unit.x)}, ${number(unit.y)})</p>` : ""}
       ${activeTab === "dead"&&!storageOf(unit) ? `<p>回収: ${new Date(number(unit?.reserveEntry?.storedAtMs, Date.now())).toLocaleTimeString("ja-JP")}</p>` : ""}
       ${storageOf(unit)?`<p class="v39-char-storage-location">${escapeHtml(storageLabel(unit))}${isDead(unit)?' / 遺体保管・消滅停止':' / 施設格納中'}</p>`:''}

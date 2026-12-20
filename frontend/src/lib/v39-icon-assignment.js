@@ -51,7 +51,7 @@ export function renderV39IconAssignment(assignment, spriteClass) {
   if (assignment.glyph) {
     return `<span aria-hidden="true"${filter ? ` style="display:inline-block;filter:${escapeHtml(filter)}"` : ""}>${escapeHtml(assignment.glyph)}</span>`;
   }
-  const sheet = resolveV39EquipmentIconSheet(assignment.filename);
+  const sheet = assignment.sheet ?? resolveV39EquipmentIconSheet(assignment.filename);
   const {backgroundImage,backgroundSize,backgroundPosition} = resolveV39IconSpriteStyle(sheet, assignment.number);
   return `<span class="${spriteClass}" aria-hidden="true" style="background-image:${escapeHtml(backgroundImage)};background-size:${backgroundSize};background-position:${backgroundPosition}${filter ? `;filter:${escapeHtml(filter)}` : ""}"></span>`;
 }

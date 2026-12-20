@@ -203,7 +203,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       <section class="v39-expedition-pane v39-change-candidates"><div class="v39-party-candidate-toolbar">${heading("所持ユニット",visible.length+"体")}
         <div class="v39-expedition-pills" role="group" aria-label="所持ユニットの絞り込み">
           <button type="button" class="v39-choice" data-filter="all" aria-pressed="${!unassignedOnly}">すべて</button>
-          <button type="button" class="v39-choice" data-filter="unassigned" aria-pressed="${unassignedOnly}">未編成</button></div></div>
+          <button type="button" class="v39-choice" data-filter="unassigned" aria-pressed="${unassignedOnly}">${renderV39ScreenIcon("未編成")} 未編成</button></div></div>
         <div class="v39-unit-icon-grid" role="group" aria-label="変更候補">${visible.map(unit=>renderV39UnitCard(unit,{
           layout:"icon",snapshot:true,attribute:"data-change-candidate",selected:unit.id===candidateId,inParty:ids.includes(unit.id)
         })).join("")||'<div class="v39-unit-icon-empty">該当するユニットがいません。</div>'}</div></section>

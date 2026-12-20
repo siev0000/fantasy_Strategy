@@ -1,5 +1,6 @@
 import {getFactionSettlements} from '../../lib/settlement-state.js';
 import {getGameDataRows} from '../../lib/game-data-registry.js';
+import {skillSortControls} from './v39-skill-sort.js';
 
 const escape=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 
@@ -7,7 +8,7 @@ export function getV39UnitDisplayName(unit,name=unit?.name||unit?.id||'') {
   return unit?.summon?String(name).replace(/\s*[（(](?:施設)?召喚[）)]$/u,''):String(name);
 }
 
-export function renderV39UnitHeading(unit,{state}={}) {
+export function renderV39UnitHeading(unit,{state,skillSort=false}={}) {
   if(!unit)return '';
   const summon=unit.summon;
   let origin='';
@@ -27,5 +28,5 @@ export function renderV39UnitHeading(unit,{state}={}) {
     }
   }
   const name=getV39UnitDisplayName(unit);
-  return `<div class="v39-unit-heading"><strong class="v39-unit-heading-name" title="${escape(name)}">${escape(name)}</strong>${origin?`<small class="v39-unit-heading-origin">${escape(origin)}</small>`:''}</div>`;
+  return `<div class="v39-unit-heading"><strong class="v39-unit-heading-name" title="${escape(name)}">${escape(name)}</strong>${skillSort?skillSortControls():''}${origin?`<small class="v39-unit-heading-origin">${escape(origin)}</small>`:''}</div>`;
 }

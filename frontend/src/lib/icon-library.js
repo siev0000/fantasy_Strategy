@@ -1,5 +1,7 @@
 import { FOOD_RESOURCE_KEYS, MATERIAL_RESOURCE_KEYS } from "./v39-economy-rules.js";
 import { resolveV39ResourceIconGlyph } from "./resource-icon-glyphs.js";
+import raceSheet from "../../../assets/images/アイコン/シート/種族クラスアイコン.json";
+import raceSheetUrl from "../../../assets/images/アイコン/シート/種族クラスアイコン.svg?no-inline";
 
 const rawIconModules = import.meta.glob("../../../assets/images/アイコン/*.{png,jpg,jpeg,webp,svg}", {
   eager: true,
@@ -30,12 +32,17 @@ const iconOptions = Object.entries(rawIconModules)
   .map(([path, src]) => {
     const name = toText(basenameNoExt(path));
     if (!name || !toText(src)) return null;
-    return { name, src: String(src) };
+    const number = raceSheet.numbers[name];
+    return { name, src: Number.isInteger(number) ? `${raceSheetUrl}#icon-${number}` : String(src) };
   })
   .filter(Boolean)
   .sort((a, b) => a.name.localeCompare(b.name, "ja"));
 
 const iconMap = new Map(iconOptions.map(row => [row.name, row.src]));
+// Preserve spreadsheet IDs without adding duplicate entries to the picker.
+for (const [alias, name] of Object.entries({...raceSheet.aliases, "虫系の巣":"蟲系の巣"})) {
+  if (!iconMap.has(alias) && iconMap.has(name)) iconMap.set(alias, iconMap.get(name));
+}
 const resourceIconNameSet = new Set([...FOOD_RESOURCE_KEYS, ...MATERIAL_RESOURCE_KEYS]);
 const resourceTextIconSrcMap = new Map();
 const FALLBACK_ICON_NAME = iconMap.has("肉体")
