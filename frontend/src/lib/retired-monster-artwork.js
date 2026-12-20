@@ -12,9 +12,16 @@ const replacementSlots = Object.freeze({
   10:['ワーム_ユニット集.webp',3]
 });
 
-export function migrateRetiredMonsterArtwork(reference) {
+export function migrateRetiredMonsterArtwork(reference,animalFrames) {
   if (!reference) return null;
   const file = String(reference.fileName || '').replace(/\\/g,'/').split('/').pop();
+  if(file==='ワイバーン・ドレイク_ユニット集.webp'){
+    const slot=Number(reference.slotNumber);
+    if(!Number.isInteger(slot)||slot<1||slot>12)return null;
+    const row=animalFrames[slot<=6?'ワイバーン':'ドレイク'];
+    const key=['通常','炎','氷','雷','光','闇'][(slot-1)%6];
+    return {...reference,fileName:row.file,slotNumber:row[key],sizeByLevel:false};
+  }
   if (!/^昆虫・甲殻・地中生物_ユニット一覧(?:\.[^.]+)?$/u.test(file)) return reference;
   const replacement = replacementSlots[Number(reference.slotNumber)];
   // Unassigned old slots must not fall back to the retired sheet.

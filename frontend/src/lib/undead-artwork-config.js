@@ -1,5 +1,4 @@
-import {resolveAnimalArtworkReference,getArtworkClassNames} from './animal-artwork-config.js';
-import {resolveInsectSpecies,resolveInsectArtwork} from './insect-artwork-config.js';
+import {resolveAnimalArtworkReference,getArtworkClassNames,resolveInsectSpecies,getAnimalMutationFrame} from './animal-artwork-config.js';
 import {RACE_CLASS_NAME_MAP} from '../constants/unitCommon.js';
 
 // 画像だけの対応表。4列×3行、左上から横順に1～12。能力データは変更しない。
@@ -46,15 +45,15 @@ export function resolveUndeadArtworkReference(unit={}) {
   const target=names.find(name=>Object.hasOwn(アンデッド画像対応,name)
     || insect&&['ヴァンパイア','吸血鬼'].includes(name));
   if(!target)return null;
-  if(insect&&['ヴァンパイア','吸血鬼','ゾンビ','動死体','スケルトン','骸骨'].includes(target))return resolveInsectArtwork(unit,target);
+  if(insect&&['ヴァンパイア','吸血鬼','ゾンビ','動死体','スケルトン','骸骨'].includes(target))return getAnimalMutationFrame(insect,target);
   const rawSpecies=unit.race || unit.raceName || unit.種族;
   const species=RACE_CLASS_NAME_MAP[rawSpecies] || rawSpecies;
   const pair=種族別アンデッド画像[species];
   if(pair&&['ゾンビ','スケルトン'].includes(target))return {
     fileName:`ゾンビ・スケルトン_ユニット集${pair[0]}.webp`,
     slotNumber:pair[1]+(target==='スケルトン'?1:0),sizeByLevel:false};
-  if(['ドレイク','ワイバーン'].includes(species)&&['ゾンビ','スケルトン'].includes(target))return {
-    fileName:'アンデッド・霊体系_ユニット一覧.webp',slotNumber:10,sizeByLevel:false};
+  const variant=getAnimalMutationFrame(species,target);
+  if(variant)return variant;
   // 動物の骨/ゾンビ画像は対応する動物専用シートのままにする。
   const animal=resolveAnimalArtworkReference(unit);
   if(animal&&['スケルトン','ゾンビ'].includes(target))return animal;

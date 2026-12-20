@@ -9,7 +9,7 @@ try {
   page.on('pageerror',error=>errors.push(String(error.stack)));
   await page.goto(process.env.V39_TEST_URL||'http://127.0.0.1:3024',{waitUntil:'networkidle'});
   const report=await page.evaluate(async()=>{
-    const {INSECT_ARTWORK}=await import('/src/lib/insect-artwork-config.js');
+    const {INSECT_ARTWORK}=await import('/src/lib/animal-artwork-config.js');
     const {resolveAnimalArtworkReference:animal}=await import('/src/lib/animal-artwork-config.js');
     const {resolveUndeadArtworkReference:undead}=await import('/src/lib/undead-artwork-config.js');
     const {resolveMonsterSheetArtwork:art}=await import('/src/lib/monster-sheet-artwork.js');

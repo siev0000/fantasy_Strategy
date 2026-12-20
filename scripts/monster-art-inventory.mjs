@@ -20,12 +20,10 @@ try {
   const {YOKAI_ARTWORK_ENTRIES}=await load("yokai-artwork-config");
   const {動物画像一覧}=await load("animal-artwork-config");
   const {アンデッド画像対応}=await load("undead-artwork-config");
-  const {INSECT_ARTWORK}=await load("insect-artwork-config");
   const dedicated=[
     ...BEAST_ARTWORK_ENTRIES,...YOKAI_ARTWORK_ENTRIES,...NIGHTSHADE_ARTWORK_ENTRIES,
     ...動物画像一覧.map(row=>({name:row.対象.replace(/^通常/,""),fileName:row.ファイル,slotNumber:row.番号})),
-    ...Object.entries(アンデッド画像対応).map(([name,ref])=>({name,...ref})),
-    ...Object.entries(INSECT_ARTWORK).map(([name,[fileName,slotNumber]])=>({name,fileName,slotNumber}))
+    ...Object.entries(アンデッド画像対応).map(([name,ref])=>({name,...ref}))
   ];
   const registered=[];
   {

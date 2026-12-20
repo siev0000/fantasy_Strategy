@@ -1,5 +1,5 @@
 import {getGameDataRows} from './game-data-registry.js';
-import {resolveInsectSpecies} from './insect-artwork-config.js';
+import {resolveInsectSpecies} from './animal-artwork-config.js';
 import {canV39UnitLeaveOrganicCorpse} from './v39-corpse-types.js';
 
 const insectRaces=new Set(getGameDataRows('クラス').filter(row=>row.種類==='蟲').map(row=>row.名前));

@@ -1,7 +1,7 @@
 import { text, pathFileName, pathStem, lookupKey } from "./artwork-path.js";
 import {withArtworkFlip, withMonsterArtworkFlip} from "./artwork-flip.js";
 import { enemyCatalogData as monsterArtworkRows, getGameDataRows } from "./game-data-registry.js";
-import { resolveAnimalArtworkReference, resolveV39AnimalMutationArtworkReference, getArtworkClassNames } from "./animal-artwork-config.js";
+import { resolveAnimalArtworkReference, resolveV39AnimalMutationArtworkReference, getArtworkClassNames, resolveKingArtwork, getArtworkUndeadClass, 動物画像設定 } from "./animal-artwork-config.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
 import {migrateRetiredMonsterArtwork} from './retired-monster-artwork.js';
 import {resolveYokaiArtworkReference} from './yokai-artwork-config.js';
@@ -225,6 +225,14 @@ function resolveTicketReference(name) {
 
 // Both maps come from 出現敵. Prefer the result's identity over a material's saved ID.
 export function resolveEncounterArtwork(enemy) {
+  const king=!enemy?.undeadOrigin&&resolveKingArtwork(enemy);
+  if(king&&!getArtworkUndeadClass(enemy)&&hasV39MonsterSheetFrame(king))return resolveReferenceArtwork(king,enemy);
+  // Evolution keeps the original encounter ID, so resolve its selected frame first.
+  const appearance=enemy?.fusionGrowth?.gachaAppearance;
+  if(appearance&&!enemy.undeadOrigin){
+    const variant=resolveV39AnimalMutationArtworkReference({race:enemy.race,className:appearance},hasV39MonsterSheetFrame);
+    if(variant)return resolveReferenceArtwork(variant,enemy);
+  }
   const result=text(enemy?.strongFusionResultName)||text(enemy?.fusionGrowth?.recipeName)
     ||text(enemy?.fusionGrowth?.gachaCatalogName)||text(enemy?.summon?.catalogName);
   const byId=getDefinitionIds(enemy).map(id=>monsterSheetReferenceByDefinitionId.get(id)).find(Boolean);
@@ -299,7 +307,7 @@ function resolveReferenceFromEnemy(enemy) {
     const gachaAppearance=resolveAnimalArtworkReference(enemy,hasV39MonsterSheetFrame);
     if(gachaAppearance)return gachaAppearance;
   }
-  if(fusionName==='ワイバーン')return {fileName:'ワイバーン_ユニット集.webp',slotNumber:1};
+  if(fusionName==='ワイバーン')return resolveAnimalArtworkReference({race:fusionName},hasV39MonsterSheetFrame);
   const beastReference=resolveBeastArtworkReference(enemy);
   if(beastReference)return beastReference;
   const directReference=resolveDirectMonsterReference(enemy,fromSpawn);
@@ -368,7 +376,7 @@ function resolveReferenceFromEnemy(enemy) {
 }
 
 function resolveReferenceArtwork(reference, enemy = null, grid = null) {
-  reference = migrateRetiredMonsterArtwork(reference);
+  reference = migrateRetiredMonsterArtwork(reference,動物画像設定);
   if (!reference) return null;
   const baseSlotNumber = integer(reference.slotNumber);
   const layout = grid ?? reference.grid ?? (monsterSheetColumns(reference.fileName)===3?NIGHTSHADE_ARTWORK.grid:null);
@@ -420,7 +428,7 @@ export function resolveMonsterSheetArtwork(enemy = {}) {
 }
 
 export function hasV39MonsterSheetFrame(reference) {
-  const resolved=migrateRetiredMonsterArtwork(reference);
+  const resolved=migrateRetiredMonsterArtwork(reference,動物画像設定);
   const slot=integer(resolved?.slotNumber);
   const columns=resolved?.grid?.columns??monsterSheetColumns(resolved?.fileName);
   return !!resolved&&slot!==null&&slot>=1&&slot<=columns*MONSTER_SHEET_ROWS&&!!findSheet(resolved.fileName);

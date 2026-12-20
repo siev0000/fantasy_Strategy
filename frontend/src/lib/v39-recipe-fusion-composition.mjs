@@ -1,9 +1,8 @@
 import {autoV39RecipeFusionAllocation,selectV39RecipeFusionInheritance} from './v39-recipe-fusion-allocation.mjs';
-import {動物属性クラス対応} from './animal-artwork-config.js';
-import {INSECT_EVOLUTION_CLASSES} from './insect-artwork-config.js';
+import {動物属性クラス対応,BODY_EVOLUTION_CLASSES} from './animal-artwork-config.js';
 import {isV39ProfessionClassRow,parseV39ClassCondition,splitV39ClassCondition} from './v39-class-rules.js';
 
-const bodies=new Set(Object.values(INSECT_EVOLUTION_CLASSES));
+const bodies=new Set(Object.values(BODY_EVOLUTION_CLASSES));
 const attributes=new Set([...Object.keys(動物属性クラス対応),'フォレストアニマル',
   'フレイムエレメンタル','フロストエレメンタル','ウォーターエレメンタル','エアエレメンタル',
   'アースエレメンタル','サンダーエレメンタル','ポイズンエレメンタル','プラントエレメンタル',

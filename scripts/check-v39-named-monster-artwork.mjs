@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const json=n=>JSON.parse(read('data/source/export/json/'+n+'.json'));
-const modules=["artwork-path","artwork-flip","v39-enemy-class-composition","retired-monster-artwork","yokai-artwork-config","beast-artwork-config","insect-artwork-config","animal-artwork-config","undead-artwork-config","monster-sheet-artwork"];
+const modules=["artwork-path","artwork-flip","v39-enemy-class-composition","retired-monster-artwork","yokai-artwork-config","beast-artwork-config","animal-artwork-config","undead-artwork-config","monster-sheet-artwork"];
 const data=Object.fromEntries(['出現敵','種族','説明','画像反転','召喚モンスターリスト'].map(n=>[n,json(n)]));
 const directory='assets/images/units/1ファイルまとめ';
 const files=readdirSync(resolve(root,directory)).filter(n=>/\.(png|jpg|jpeg|webp|avif|gif)$/i.test(n)).map(n=>directory+'/'+n);
