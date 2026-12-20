@@ -57,7 +57,9 @@ function renderBattleUnit(host,unit) {
   const art=resolveUnitArtwork(unit);
   const aura=resolveV39UnitAttributeAura(unit,art);
   const key=aura?.attribute||'';
-  if(host.dataset.v39Aura!==key){
+  const missingLayer=aura&&(!host.querySelector('.v39-aura-body')||
+    !host.querySelector('.v39-aura-back')||!host.querySelector('.v39-aura-front'));
+  if(host.dataset.v39Aura!==key||missingLayer){
     host.dataset.v39Aura=key;
     host.classList.toggle('v39-aura-composite',!!aura);
     const layers=renderV39AuraLayers(aura,true);
@@ -702,7 +704,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     current.forEach((unit,index)=>{
       const {icon,name,hp}=hud[index];
       const values=getV39UnitCardVitals(unit,sustainAp[index].get(String(unit.id)));
-      icon.textContent=renderBattleUnit(icon,unit)?'':'◆';
+      // Setting textContent on the icon would remove the aura layers and sprite.
+      const hasArtwork=renderBattleUnit(icon,unit);
+      if(!icon.firstElementChild)icon.textContent=hasArtwork?'':'◆';
       name.textContent=unit.name+(index===1&&unit.gachaRarity&&!duel?` ★${unit.gachaRarity}`:"");
       hp.innerHTML=renderV39CardVital('hp','HP',values.hp);
     });
