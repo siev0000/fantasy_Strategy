@@ -659,7 +659,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
     if independent_range:
         distance /= 2
     total = max(Decimal(0), Decimal(base) - distance)
-    ct_rate, hp_bonus = action_cost_adjustment(out.get("CT"), hp_cost)
+    ct_rate, hp_bonus = action_cost_adjustment(out.get("CT"), hp_cost, once=out.get("戦闘回数") == 1)
     if ct_rate != 1:
         factor("CT", ct_rate)
     # Only AP and area are specific to these four forms.
@@ -809,6 +809,8 @@ def row_to_skill(
 
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    if "戦闘回数" in parsed and (action != "A" or parsed["戦闘回数"] != 1 or duplicate_fields):
+        raise ValueError("戦闘回数は行動Aの戦闘回数:1のみ対応")
     fence = parsed.get("効果") == "柵"
     if fence:
         if action != "A" or parsed.get("対象") != "地点" or parsed.get("範囲") != "辺":
@@ -829,7 +831,7 @@ def row_to_skill(
         weapon_fields = set(ATTACK_POWER_FIELDS) | {"威力"}
         if parsed.get("攻撃手段") == "武器":
             if not weapon_fields.intersection(parsed) or set(parsed) - weapon_fields - {
-                    "効果", "対象", "攻撃手段", "Tier", "判定", "追加威力", "効果時間", "CT", "条件"}:
+                    "効果", "対象", "攻撃手段", "Tier", "判定", "追加威力", "効果時間", "CT", "戦闘回数", "条件"}:
                 raise ValueError("部隊支援の武器強化には属性威力・威力を指定してください")
         elif weapon_fields.intersection(parsed):
             raise ValueError("部隊支援の属性威力・威力には攻撃手段:武器が必要")
@@ -883,13 +885,13 @@ def row_to_skill(
         if audit["warnings"]:
             info["warnings"].append({"design_review": audit["warnings"]})
 
-    elif (action == "A" and parsed.get("CT") and not parsed.get("効果時間")
+    elif (action == "A" and (parsed.get("CT") or parsed.get("戦闘回数")) and not parsed.get("効果時間")
           and ("Tier" in parsed or "Rank" in parsed) and type(parsed.get("回復")) in (int, float)
           and parsed["回復"] > 0 and not DESIGN_FIELDS.intersection(parsed)
           and not duplicate_fields and not _clean_text(row.get(9)) and design_effects is not None):
         # Immediate recovery uses the authored recovery power, never a drain or a buff.
         from decimal import Decimal, ROUND_HALF_UP
-        rate, _ = action_cost_adjustment(parsed["CT"], recovery=True)
+        rate, _ = action_cost_adjustment(parsed.get("CT"), recovery=True, once=parsed.get("戦闘回数") == 1)
         if rate != 1 and not re.search(r"ドレイン|吸血", str(parsed.get("効果", ""))):
             original = parsed["回復"]
             parsed["回復"] = int((Decimal(str(original)) * rate).to_integral_value(rounding=ROUND_HALF_UP))
