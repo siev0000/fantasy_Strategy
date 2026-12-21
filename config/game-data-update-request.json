@@ -1,9 +1,10 @@
 {
-  "mode": "preview",
+  "mode": "publish",
   "sheets": [
     "CS",
     "クラス",
     "出現敵"
   ],
-  "request_id": "enemy-equipment-1797855108222-preview"
+  "request_id": "enemy-equipment-1797855145195-publish",
+  "review_digest": "9d2376eccfce072bd59bd07e1c74a25c86908465ae8b15ef99f0909a65dd3b40"
 }
