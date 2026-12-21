@@ -83,7 +83,7 @@ def duration_multiplier(duration):
     return Decimal(str({1: 5, 2: 4, 3: 3, 4: 2.5}.get(int(match[1]), 2)))
 
 
-def action_cost_adjustment(ct=None, hp_cost=0, *, once=False, recovery=False):
+def action_cost_adjustment(ct=None, hp_cost=0, *, recovery=False):
     """Return an exact base multiplier and a separate nominal HP budget."""
     match = re.fullmatch(r"(\d+)[tT]?", str(0 if ct in (None, "") else ct))
     if not match:
@@ -92,8 +92,8 @@ def action_cost_adjustment(ct=None, hp_cost=0, *, once=False, recovery=False):
         hp_cost = 0
     if type(hp_cost) is not int or hp_cost < 0:
         raise ValueError("名目HP消費は非負整数")
-    turns = min(5, int(match[1]))
-    percent = 200 if once else (100, 100, 115, 130, 145, 160)[turns]
+    turns = int(match[1])
+    percent = 200 if turns >= 30 else (100, 100, 115, 130, 145, 160)[min(turns, 5)]
     return Decimal(percent) / 100, Decimal(0 if recovery else hp_cost) / 2
 
 
@@ -105,10 +105,10 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     drawback = Decimal(str(drawback))
     if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action == "P" and drawback != 1):
         raise ValueError("未分類のデメリット倍率")
-    meta = META | {"効果時間", "CT", "戦闘回数"} if action == "A" else META
+    meta = META | {"効果時間", "CT"} if action == "A" else META
     if "CT" in parsed and action != "A":
         raise ValueError("CTはAのみ")
-    ct_rate, hp_budget = action_cost_adjustment(parsed.get("CT"), hp_cost, once=parsed.get("戦闘回数") == 1)
+    ct_rate, hp_budget = action_cost_adjustment(parsed.get("CT"), hp_cost)
     if type(hp_cost) is not int or hp_cost < 0 or (action != "A" and hp_cost):
         raise ValueError("数値強化AのHP消費は非負整数")
     tier = parsed.get("Tier")
