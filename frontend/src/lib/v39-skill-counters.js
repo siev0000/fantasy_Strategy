@@ -11,6 +11,40 @@ function counterCount(unit, name) {
   return Number(unit?.skillCounters?.[name]?.count) || 0;
 }
 
+const bloodLimit=10, hpPerBlood=5;
+export function addV39Blood(unit,hits,turn,match=false) {
+  if(!Number.isSafeInteger(hits)||hits<=0)return unit;
+  const count=Math.min(bloodLimit,Math.max(0,counterCount(unit,"血"))+hits);
+  return {...unit,skillCounters:{...unit.skillCounters,血:{count,lastCombatTurn:turn,idleTurns:0,match}}};
+}
+
+export function clearV39Blood(unit) {
+  if(!unit?.skillCounters?.血)return unit;
+  const {血,...skillCounters}=unit.skillCounters;
+  return {...unit,skillCounters};
+}
+
+export function v39BloodCost(unit,row) {
+  const nominal=Number(row?.HP消費);
+  if(!(nominal>0)||!(row.系統==="血"||row.血代替===true))return null;
+  const available=Math.min(bloodLimit,Math.max(0,Math.floor(counterCount(unit,"血"))));
+  const current=Number(unit?.hp??unit?.currentHp);
+  const maxSpend=Math.min(available,Math.floor(nominal/hpPerBlood));
+  const blood=unit?.bloodPaymentPriority==="hp"
+    ?Math.min(maxSpend,Math.max(0,Math.ceil((nominal-current+1)/hpPerBlood))):maxSpend;
+  const hp=nominal-blood*hpPerBlood;
+  return {blood,hp,allowed:current>hp};
+}
+
+export function payV39BloodCost(unit,cost) {
+  if(!cost?.allowed)return unit;
+  const hp=Number(unit.hp??unit.currentHp)-cost.hp;
+  const paid={...unit,hp,currentHp:hp};
+  if(!cost.blood)return paid;
+  const count=counterCount(unit,"血")-cost.blood;
+  return count>0?{...paid,skillCounters:{...unit.skillCounters,血:{...unit.skillCounters.血,count}}}:clearV39Blood(paid);
+}
+
 export function inspectV39SkillCounterRequirements(unit, row) {
   const required = new Map();
   for (const field of ["条件カウンター", "消費カウンター"]) {
@@ -21,6 +55,7 @@ export function inspectV39SkillCounterRequirements(unit, row) {
 }
 
 export function getV39SkillCounterBlock(unit, row) {
+  if(v39BloodCost(unit,row)?.allowed===false)return "血・HPが不足しています";
   if (!row?.条件カウンター && !row?.消費カウンター) return "";
   return inspectV39SkillCounterRequirements(unit, row)
     .filter(({count, amount}) => count < amount)
@@ -64,7 +99,7 @@ export function advanceV39SkillCounters(unit, turn, holdTurns) {
   const next = new Map(counters);
   let changed = false;
   for (const [name, counter] of counters) {
-    if (persistentCounters.has(name) || counter.lastCombatTurn === turn || counter.lastCountedTurn === turn) continue;
+    if ((name==="血" && counter.match) || persistentCounters.has(name) || counter.lastCombatTurn === turn || counter.lastCountedTurn === turn) continue;
     const idleTurns = (counter.idleTurns ?? 0) + 1;
     if (idleTurns >= holdTurns) next.delete(name);
     else next.set(name, {...counter, idleTurns, lastCountedTurn:turn});
@@ -76,6 +111,6 @@ export function advanceV39SkillCounters(unit, turn, holdTurns) {
 export function describeV39SkillCounters(unit, holdTurns) {
   return Object.entries(unit?.skillCounters ?? {}).map(([name, counter]) => ({
     name, count:counter.count,
-    remainingTurns:persistentCounters.has(name) ? null : Math.max(0, holdTurns - (counter.idleTurns ?? 0))
+    remainingTurns:persistentCounters.has(name) || (name==="血" && counter.match) ? null : Math.max(0, holdTurns - (counter.idleTurns ?? 0))
   }));
 }
