@@ -1,3 +1,4 @@
+import {resolveV39DamageStack} from './v39-skill-counters.js';
 import {combineV39Resistance,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import { COMBAT_STATUS_FIELDS, SKILL_LEVEL_FIELDS, SKILL_FIELD_DEFS, RESISTANCE_FIELDS, DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
 import { getGameDataRows } from "./game-data-registry.js";
@@ -30,7 +31,7 @@ export function getV39PassiveRows(unit) {
     if (text(row.行動).toUpperCase()==="P") rows.set(text(row.名前||technique.name),row);
   }
   for(const row of getV39UnitTestSkillRows(unit)){
-    if(text(row?.行動).toUpperCase()==='P'&&(text(row?.条件)==='変身中'||row.加算カウンター||row.撃破時カウンター||['念動武装','無刀'].includes(row.名前)))rows.set(text(row.名前),row);
+    if(text(row?.行動).toUpperCase()==='P'&&(row.段階補正||text(row?.条件)==='変身中'||row.加算カウンター||row.撃破時カウンター||['念動武装','無刀'].includes(row.名前)))rows.set(text(row.名前),row);
   }
   return [...rows.values()];
 }
@@ -112,6 +113,20 @@ export function resolveV39TransformationPassiveSiz(unit,system){
   return collectV39PassiveBonuses(transformationPassiveRows(unit,system)).status.SIZ||0;
 }
 
+export function applyV39DamageStackBonuses(unit, passives){
+  if(!unit?.skillCounters)return unit;
+  const baked=new Set(unit.passiveContextSkillNames||[]);
+  let status=unit.status;
+  for(const row of passives??getV39PassiveRows(unit)){
+    if(baked.has(row.名前))continue;
+    const stage=resolveV39DamageStack(unit,row);
+    if(!stage)continue;
+    status=addV39PassiveValues(status,stage);
+    baked.add(row.名前);
+  }
+  return status===unit.status?unit:{...unit,status,passiveContextSkillNames:[...baked]};
+}
+
 export function applyV39TransformationPassives(unit){
   const rows=transformationPassiveRows(unit,unit?.activeTransformationSystem);
   if(!rows.length)return unit;
@@ -151,8 +166,10 @@ export function applyV39PassiveActionBonuses(action,bonuses) {
 
 export function resolveV39PassiveContext(unit,action,options={}) {
   const rows=[],statRows=[],unsupported=[];
+  const passives=getV39PassiveRows(unit);
+  unit=applyV39DamageStackBonuses(unit,passives);
   const baked=new Set([...(unit?.passiveBaseSkillNames||[]),...(unit?.passiveContextSkillNames||[])]);
-  for (const row of getV39PassiveRows(unit)) {
+  for (const row of passives) {
     // 部隊補正は共通の部隊集計で適用済み。個人の戦闘文脈で二重適用しない。
     if(isV39SquadPassive(row))continue;
     const match=matchV39PassiveCondition(row,unit,action,options);

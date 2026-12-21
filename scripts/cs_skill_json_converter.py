@@ -48,7 +48,7 @@ from zipfile import ZipFile
 
 from cs_passive_design import BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, calculate_passive_design
 
-VERSION = "1.8"
+VERSION = "1.9"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -807,7 +807,7 @@ def row_to_skill(
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
     if "カウンター" in parsed:
-        raise ValueError("カウンターPは部分変換の段階表を確認。戦闘接続まで実行不可")
+        raise ValueError("カウンターPは --design-preview または --publish-design で変換")
     frenzy = "狂乱" in re.split(r"[/／]", str(parsed.get("効果", "")))
     if frenzy:
         if not re.fullmatch(r"[1-9]\d*[tT]", str(parsed.get("効果時間", ""))):
@@ -1047,8 +1047,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     if "攻撃タイプ" in parsed and action != "A":
         return partial_placeholder(row_no, row, "攻撃タイプは行動Aのみ")
     if "カウンター" in parsed:
-        # Keep inactive until combat consumes the stage table. Never leak maximum
-        # stats via a published legacy fallback or a generic passive.
+        # Only emit supported stages. Never expose max bonuses as flat stats.
         if trigger and "発動" in parsed and parsed["発動"] != trigger:
             return partial_placeholder(row_no, row, "カウンターの発動列と詳細が不一致")
         if trigger:
@@ -1062,6 +1061,18 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                 known_terrains=known_passive_terrains, action=action)
         except ValueError as exc:
             return partial_placeholder(row_no, row, str(exc))
+        counter = audit["counter"]
+        if ("damage_percent" in counter and set(audit["allocation"]) <= {"攻撃", "防御", "魔力", "精神", "速度", "命中"}
+                and all(_clean_text(row.get(col)) in ("", "0") for col in (6, 7, 15, 16))):
+            record = compact_record({
+                "名前": name, "行動": "P", "Lv": _json_scalar(row.get(1)),
+                "ルビ": _clean_text(row.get(3)), "系統": _clean_text(row.get(4)),
+                "取得条件": _clean_text(row.get(11)), "アニメ": _clean_text(row.get(14)), "詳細": detail,
+                "Tier": parsed["Tier"], "発動": parsed["発動"], "条件": parsed["条件"],
+                "カウンター": counter["limit"], "段階補正": counter["stages"],
+            })
+            return record, {"row": row_no, "name": name, "warnings": [],
+                            "counter_design": {**audit, "source": detail}}
         record, info = partial_placeholder(row_no, row, "カウンターP段階計算済み・戦闘接続待ち")
         info["counter_design"] = {**audit, "source": detail}
         return record, info
@@ -1322,6 +1333,7 @@ def convert(
         "attack": sum("design_power" in i for i in infos),
         "passive": sum("passive_design" in i for i in infos),
         "active_buff": sum("active_buff_design" in i for i in infos),
+        "counter_exported": sum("counter_design" in i and "partial_hold" not in i for i in infos),
         "counter_preview": sum("counter_design" in i for i in infos),
         "legacy_fixed": sum("partial_legacy_fixed" in i for i in infos),
         "holds": sum("partial_hold" in i and not i.get("skipped") for i in infos),

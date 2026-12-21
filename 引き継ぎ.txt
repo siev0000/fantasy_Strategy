@@ -1,3 +1,6 @@
+【2026-12-22 JST レヴナントLv2 被ダメージ条件追記】
+siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。Lv2は Tier:2 発動:被弾 条件:被ダメージ_4 カウンター:3 攻撃+100。最大HPの4%以上、1行動の実HP被害合計、1回まで。docs/CLASS_SKILL_RULES_PASSIVE.md 11.2、docs/ALL_TASKS_UNIFIED_CS.md参照。CS変換・共通戦闘・能力補正を変更。Python関連35件と依存を分離したJSテスト成功。全体テストは依存ファイル不足、実機・召喚・終了時リセット・セーブは未確認。原本・公開JSON未変更。次はLv3。
+
 【2026-12-22 JST レヴナントLv2確定】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。憎悪の蓄積Pは docs/CLASS_SKILL_RULES_PASSIVE.md 11.2。CS部分変換は段階表まで対応。test_cs_passive_design.py 30件成功。test_skill_trigger_converter.py のMP/ST列の失敗1件は変更前にも再現。戦闘接続は docs/ALL_TASKS_UNIFIED_CS.md 参照。原本・公開JSON未変更。次はLv3執念打撃案。
 

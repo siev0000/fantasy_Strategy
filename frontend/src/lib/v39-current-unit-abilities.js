@@ -2,7 +2,7 @@ import {applyV39RestraintPenalties} from './v39-restraint.js';
 import {hasV39ControlStatus} from './v39-control-status.js';
 import {applyV39ActiveCombatEffects} from './v39-combat-engine.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
-import {applyV39TransformationPassives} from './v39-passive-rules.js';
+import {applyV39TransformationPassives,applyV39DamageStackBonuses} from './v39-passive-rules.js';
 import {resolveV39BodyType,resolveV39UnitBaseBodyType} from './v39-body-types.js';
 import {resolveV39Siz} from './v39-siz-status-rules.js';
 const n=value=>Number(value)||0;
@@ -28,7 +28,7 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
   active.activeTransformationSystem=transformation?.system||'';
   active.bodyType=resolveV39BodyType(transformation?.bodyType)??resolveV39UnitBaseBodyType(unit);
   active.timedWeaponEnhancements=temporaryEffects?effects.filter(effect=>effect?.skillRow&&(!effect.expiresAtTurn||effect.expiresAtTurn>turn)):[];
-  const transformed=temporaryEffects?applyV39TransformationPassives(active):active;
+  const transformed=temporaryEffects?applyV39DamageStackBonuses(applyV39TransformationPassives(active)):active;
   const penalty=Math.max(0,Math.min(1,n(transformed.starvationPenaltyRate)));
   const current=penalty>0?{...transformed,
     status:Object.fromEntries(Object.entries(transformed.status||{}).map(([key,value])=>[key,key==='HP'?value:Math.floor(n(value)*(1-penalty))])),

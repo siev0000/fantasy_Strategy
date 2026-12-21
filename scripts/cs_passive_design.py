@@ -169,7 +169,14 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         parts[raw] = value
     if sum(parts.values()) != 100:
         raise ValueError(f"P配分合計は100: {parts!r}")
-    condition = condition_multiplier(parsed, known_conditions, known_terrains=known_terrains, action=action)
+    damage_gate = re.fullmatch(r"被ダメージ_([1-9][0-9]?|100)", str(parsed.get("条件", "")))
+    if "被ダメージ_" in str(parsed.get("条件", "")):
+        if not damage_gate or not limit or parsed.get("発動") != "被弾":
+            raise ValueError("被ダメージ_N は被弾カウンターP専用。Nは最大HPの1〜100%（整数）")
+        # A gain gate does not change the magnitude of a stack.
+        condition = Decimal(1)
+    else:
+        condition = condition_multiplier(parsed, known_conditions, known_terrains=known_terrains, action=action)
     if limit:
         if grant_scope or fixed_power_field in parts or canonical & CONDITION_INCLUDED:
             raise ValueError("条件込み威力・属性付与はカウンター配分対象外")
@@ -244,6 +251,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             stages.append(stage)
         out.update(stages[-1])
         counter_audit = {"counter": {"event": parsed["発動"], "limit": limit, "stages": stages}}
+        if damage_gate:
+            counter_audit["counter"]["damage_percent"] = int(damage_gate[1])
     return out, {
         **counter_audit,
         "hp_cost": hp_cost, "hp_bonus": hp_bonus,

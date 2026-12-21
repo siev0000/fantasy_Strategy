@@ -2,7 +2,8 @@ import {v39ConsumedGuardPatch,v39DefenseDamagePatch} from './v39-defense-rules.j
 import {V39_FORCED_MOVEMENT_DEFAULTS} from './v39-forced-movement.js';
 import {applyV39SkillForcedMovement} from './v39-skill-forced-movement.js';
 import {attachV39HitStatusPopups} from './v39-combat-popup-rules.js';
-import {expandV39SkillHitEntries,aggregateV39CounterEvents} from './v39-hit-trigger-rules.js';
+import {gainV39DamageStack} from './v39-skill-counters.js';
+import {expandV39SkillHitEntries,aggregateV39CounterEvents,v39DamageByTarget} from './v39-hit-trigger-rules.js';
 import {V39_CONTROL_STATUS_FIELDS,V39_ELEMENTAL_CONTROL_RESISTANCES,resolveV39ControlStatusPower,addV39ControlStatus,advanceV39ControlStatuses,thawV39Unit,getV39ActionBlock} from './v39-control-status.js';
 import {V39_NUMERIC_STATUSES,resolveV39NumericStatusPower,addV39NumericStatus,recoverV39NumericStatus,readV39NumericStatus,resolveV39MaxAp,clearV39WeakerStatuses} from './v39-control-status.js';
 import {addV39Restraint,tickV39Restraint,inspectV39Restraint,reconcileV39RestraintLinks} from './v39-restraint.js';
@@ -158,12 +159,21 @@ function applyImpactHit(ctx,after,attacker,target,row,entry,knockdown,random,eve
 
 function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
   const fired=new Set(), impactEvents=[];
+  for(const [id,lost] of v39DamageByTarget(events)){
+    let unit=ctx.units.get(id);
+    if(!alive(unit))continue;
+    for(const row of getV39TriggeredSkills(unit)){
+      if(!row.段階補正||getV39ActionBlock(unit,ctx.turn,'passive',row))continue;
+      unit=gainV39DamageStack(unit,row,lost,ctx.turn);
+    }
+    ctx.units.set(id,unit);
+  }
   for(const counterPhase of (allowCounters?[false,true]:[false]))for(const event of counterPhase?aggregateV39CounterEvents(events):events){
     const owner=ctx.units.get(text(event.ownerId));
     if(!alive(owner))continue;
     let count=0;
     for(const row of getV39TriggeredSkills(owner)){
-      if(text(row.発動)!==event.name || !config.events.includes(event.name))continue;
+      if(row.段階補正||text(row.発動)!==event.name || !config.events.includes(event.name))continue;
       const counter=!!counterEffect(row);
       const reactionKey=JSON.stringify([owner.id,row.名前]);
       if(counter!==counterPhase||(counter&&fired.has(reactionKey)))continue;

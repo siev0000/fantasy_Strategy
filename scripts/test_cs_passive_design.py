@@ -447,6 +447,25 @@ class CounterDesignTests(unittest.TestCase):
         self.assertNotIn("攻撃", record)
         return info
 
+    def test_damage_percentage_gate(self):
+        import json
+        detail = "Tier:2 条件:被ダメージ_4 カウンター:3 攻撃+100"
+        fixture = json.loads((Path(__file__).resolve().parents[1] / "config/v39-skill-trigger-test.json").read_text(encoding="utf-8"))
+        test_row = next(r for r in fixture["passives"] if r["名前"] == "憎悪の蓄積（検証）")
+        for trigger in ("被弾", None):
+            row = {2: "憎悪の蓄積", 5: "P", 8: detail if trigger else detail.replace("条件:", "発動:被弾 条件:")}
+            record, info = partial_row_to_skill(4185, row, {}, {}, {}, trigger=trigger)
+            self.assertEqual(info["counter_design"]["counter"]["damage_percent"], 4)
+            self.assertNotIn("攻撃", record)
+            for key in ("発動", "条件", "カウンター", "段階補正"):
+                self.assertEqual(record[key], test_row[key])
+            self.assertEqual([s["攻撃"] for s in record["段階補正"]], [0, 8, 16, 24])
+
+    def test_invalid_damage_percentage(self):
+        for number in ("0", "101", "-1", "4.5", "4%", "4/HP50%以下", ""):
+            self.assertNotIn("counter_design", self.result(f"条件:被ダメージ_{number} カウンター:3 攻撃+100", "被弾"))
+        self.assertNotIn("counter_design", self.result("条件:被ダメージ_4 カウンター:3 攻撃+100", "撃破"))
+
     def test_limits_and_direct_rounding(self):
         for n, expected in enumerate(([0, 18], [0, 11, 21], [0, 8, 16, 24],
                                       [0, 7, 14, 20, 27], [0, 6, 12, 18, 24, 30]), 1):

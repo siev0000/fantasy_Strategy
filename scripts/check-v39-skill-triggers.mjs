@@ -98,6 +98,26 @@ function act(state,index,row,{random}){
  else {const damage=m.computeAttackDamage({attacker:actor,target,skillRow:row,random});next[1-index].hp=Math.max(0,target.hp-damage.total);next[1-index].currentHp=next[1-index].hp;entries.push({...damage,targetId:target.id,beforeHp:target.hp,afterHp:next[1-index].hp});}
  return m.applyV39SkillTriggerCombat(state,after,actor,row,entries,{random});
 }
+{
+  const boost=fixture.passives.find(row=>row.名前==='憎悪の蓄積（検証）');
+  let battle=createState();
+  const unit=s=>s.players[0].factionState.units[1];
+  Object.assign(unit(battle),{maxHp:300,hp:300,currentHp:300,techniques:[{source:boost}]});
+  const base=unit(battle).status.攻撃;
+  for(const [hits,expected] of [[[11],0],[[1],0],[[6,6],8],[[0],8],[[12,12],16],[[12],24],[[16],24]]){
+    const next=structuredClone(battle),target=unit(next);
+    target.hp-=hits.reduce((a,b)=>a+b,0);target.currentHp=target.hp;
+    const entry={targetId:target.id,beforeHp:unit(battle).hp,afterHp:target.hp,
+      hitResults:hits.map(damage=>({hit:true,damage}))};
+    battle=m.applyV39SkillTriggerCombat(battle,next,battle.players[0].factionState.units[0],
+      {行動:'A',対象:'相手',攻撃手段:'素手',打撃:10},[entry],{random}).state;
+    const saved=JSON.parse(JSON.stringify(unit(battle)));
+    const adjusted=m.applyV39DamageStackBonuses(saved);
+    assert.equal(adjusted.status.攻撃,base+expected);
+    assert.equal(m.resolveV39PassiveContext(adjusted,{}).unit.status.攻撃,base+expected);
+    assert.equal(saved.status.攻撃,base);
+  }
+}
 const eventTargets={ownerId:'受けた人',sourceId:'原因の相手',attackerId:'攻撃した人',cause:'攻撃'};
 assert.equal(m.resolveV39SkillTriggerTarget('自身',eventTargets),'受けた人');
 assert.equal(m.resolveV39SkillTriggerTarget('発動元',eventTargets),'原因の相手');

@@ -79,3 +79,28 @@ export function describeV39SkillCounters(unit, holdTurns) {
     remainingTurns:persistentCounters.has(name) ? null : Math.max(0, holdTurns - (counter.idleTurns ?? 0))
   }));
 }
+
+// Stage bonuses are cumulative. Only store a count, never mutate the base stat.
+function damageStackPercent(row) {
+  if (row?.行動 !== "P" || row.発動 !== "被弾" || !row.名前 ||
+      !Number.isInteger(row.カウンター) || row.カウンター < 1 || row.カウンター > 5 ||
+      !Array.isArray(row.段階補正) || row.段階補正.length !== row.カウンター + 1) return 0;
+  return Number(/^被ダメージ_([1-9][0-9]?|100)$/u.exec(row.条件)?.[1]) || 0;
+}
+
+export function gainV39DamageStack(unit, row, lost, turn) {
+  const percent = damageStackPercent(row);
+  const maxHp = Number(unit.maxHp ?? unit.status?.HP);
+  if (!percent || !Number.isFinite(maxHp) || maxHp <= 0 ||
+      !Number.isFinite(lost) || lost * 100 < maxHp * percent) return unit;
+  const name = row.名前;
+  const count = Math.min(row.カウンター, Math.max(0, counterCount(unit, name)) + 1);
+  return {...unit, skillCounters:{...unit.skillCounters,
+    [name]:{count, idleTurns:0, lastCombatTurn:turn}}};
+}
+
+export function resolveV39DamageStack(unit, row) {
+  if (!damageStackPercent(row)) return null;
+  const count = Math.min(row.カウンター, counterCount(unit, row.名前));
+  return count > 0 ? row.段階補正[count] : null;
+}

@@ -30,3 +30,14 @@ export function aggregateV39CounterEvents(events){
   }
   return [...grouped.values()];
 }
+
+// One entry per target per action. Keep individual hit events for ordinary reactions.
+export function v39DamageByTarget(events){
+  const losses=new Map();
+  for(const event of events){
+    if(event.name!=='被ダメージ'||event.cause!=='攻撃')continue;
+    const id=String(event.ownerId);
+    losses.set(id,(losses.get(id)||0)+n(event.amount));
+  }
+  return losses;
+}
