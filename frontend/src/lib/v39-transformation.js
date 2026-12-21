@@ -1,3 +1,4 @@
+import {enemyCatalogData} from './game-data-registry.js';
 import {applyV39SizChangeToDerived,resolveV39Siz} from './v39-siz-status-rules.js';
 import {resolveV39TransformationPassiveSiz} from './v39-passive-rules.js';
 import {resolveV39BodyType} from './v39-body-types.js';
@@ -5,7 +6,17 @@ import {resolveV39BodyType} from './v39-body-types.js';
 const text=value=>String(value??'').trim();
 const positive=value=>Number.isFinite(Number(value))&&Number(value)>0?Number(value):null;
 
-export function resolveV39TransformationSpec(skillRow={}) {
+export function resolveV39FormAppearance(form,rows){
+  if(!form||!Array.isArray(rows))return null;
+  const matches=rows.filter(row=>text(row?.種族名)===form);
+  if(matches.length!==1)return null;
+  const fileName=text(matches[0].画像ファイル);
+  const slotNumber=Number(matches[0].画像番号);
+  return fileName&&Number.isInteger(slotNumber)&&slotNumber>=1&&slotNumber<=12
+    ?{form,fileName,slotNumber}:null;
+}
+
+export function resolveV39TransformationSpec(skillRow={},rows=enemyCatalogData) {
   if(!['変身','竜化'].includes(text(skillRow.系統)))return null;
   const token=text(skillRow.効果).split(/[\s,:：;；/／|｜、]+/u).find(value=>value==='変身'||value.startsWith('変身_'));
   if(!token)return null;
@@ -13,7 +24,7 @@ export function resolveV39TransformationSpec(skillRow={}) {
   const fileName=text(skillRow.変身画像ファイル);
   const slotNumber=Number(skillRow.変身画像番号);
   const appearance=form&&fileName&&Number.isInteger(slotNumber)&&slotNumber>=1&&slotNumber<=12
-    ?{form,fileName,slotNumber}:null;
+    ?{form,fileName,slotNumber}:resolveV39FormAppearance(form,rows);
   const fixed=positive(skillRow.変身SIZ);
   const multiplier=positive(skillRow.変身SIZ倍率);
   const sizeSpec=fixed&&multiplier?null:fixed?{mode:'fixed',value:fixed}:multiplier?{mode:'multiplier',value:multiplier}:null;
