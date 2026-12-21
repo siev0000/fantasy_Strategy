@@ -7,6 +7,18 @@ from tempfile import TemporaryDirectory
 
 
 class PassiveDesignTests(unittest.TestCase):
+    def test_hp_threshold_bands(self):
+        for threshold, passive, active in (
+            ("100", "1", "1"), ("75.1", "1", "1"), ("75", "1.2", "1.1"),
+            ("50.1", "1.2", "1.1"), ("50", "2", "1.5"), ("30.1", "2", "1.5"),
+            ("30", "2.5", "1.75"), ("10", "2.5", "1.75"),
+        ):
+            for action, expected in (("P", passive), ("A", active)):
+                with self.subTest(threshold=threshold, action=action):
+                    condition = {"条件": f"HP{threshold}%以下"}
+                    self.assertEqual(condition_multiplier(condition, action=action), Decimal(expected))
+        self.assertEqual(condition_multiplier({"条件": "HP75%以下/ガード時"}), Decimal(2))
+
     def calculate(self, detail, conditions=(), terrains=()):
         parsed, _, _ = parse_data_field(detail)
         return calculate_passive_design(parsed, conditions, known_terrains=terrains)
