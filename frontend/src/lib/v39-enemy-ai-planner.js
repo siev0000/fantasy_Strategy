@@ -1,4 +1,3 @@
-import {usedInBattle} from './v39-battle-use.js';
 import { toFiniteNumber as number } from "./finite-number.js";
 import {getV39ActionBlock,standUpV39Unit} from './v39-control-status.js';
 import {resolveV39ChargeSpec} from './v39-charge-rules.js';
@@ -315,7 +314,6 @@ function rebelTerritoryPlan(state, mapData, enemy, turnNumber) {
   const cooldowns = state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(enemy.id)] || {};
   const skillRows = resolveAttackRows(enemy).filter(skillRow => !isV39SupportSkill(skillRow, enemy)
     && resolveAttackApCost(skillRow, enemy) <= number(enemy?.ap)
-    && !usedInBattle(cooldowns,skillRow)
     && remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber) <= 0);
   const skillRow = chooseDeterministically(skillRows, enemy.id, turnNumber);
   return skillRow
@@ -485,7 +483,6 @@ function attackSkillsFor(state, enemy, target, turnNumber, mapData) {
       || (mapData?.grid&&resolveV39ChargeSpec(skillRow)&&planV39ChargeAgainstUnit(state,mapData,enemy,skillRow,target)))
     && getV39UnitFootprint(enemy,mapData,state).some(from=>getV39UnitFootprint(target,mapData,state)
       .some(to=>hasV39CaveLineOfSight(mapData,from,to)))
-    && !usedInBattle(cooldowns,skillRow)
     && remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber) <= 0);
 }
 
