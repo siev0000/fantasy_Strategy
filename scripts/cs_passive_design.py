@@ -105,10 +105,10 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     drawback = Decimal(str(drawback))
     if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action == "P" and drawback != 1):
         raise ValueError("未分類のデメリット倍率")
-    meta = META | {"効果時間", "CT"} if action == "A" else META
+    meta = META | {"効果時間", "CT", "戦闘回数"} if action == "A" else META
     if "CT" in parsed and action != "A":
         raise ValueError("CTはAのみ")
-    ct_rate, hp_budget = action_cost_adjustment(parsed.get("CT"), hp_cost)
+    ct_rate, hp_budget = action_cost_adjustment(parsed.get("CT"), hp_cost, once=parsed.get("戦闘回数") == 1)
     if type(hp_cost) is not int or hp_cost < 0 or (action != "A" and hp_cost):
         raise ValueError("数値強化AのHP消費は非負整数")
     tier = parsed.get("Tier")
