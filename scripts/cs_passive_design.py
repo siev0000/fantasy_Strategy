@@ -83,6 +83,20 @@ def duration_multiplier(duration):
     return Decimal(str({1: 5, 2: 4, 3: 3, 4: 2.5}.get(int(match[1]), 2)))
 
 
+def action_cost_adjustment(ct=None, hp_cost=0, *, once=False, recovery=False):
+    """Return an exact base multiplier and a separate nominal HP budget."""
+    match = re.fullmatch(r"(\d+)[tT]?", str(0 if ct in (None, "") else ct))
+    if not match:
+        raise ValueError(f"CTは非負整数ターン: {ct!r}")
+    if hp_cost in (None, ""):
+        hp_cost = 0
+    if type(hp_cost) is not int or hp_cost < 0:
+        raise ValueError("名目HP消費は非負整数")
+    turns = min(5, int(match[1]))
+    percent = 200 if once else (100, 100, 115, 130, 145, 160)[turns]
+    return Decimal(percent) / 100, Decimal(0 if recovery else hp_cost) / 2
+
+
 def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1, hp_cost=0):
     """Convert Tier numeric buff allocation; A uses the same budget with reduced condition bonus and duration."""
     if action not in ("A", "P"):
@@ -92,8 +106,9 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action == "P" and drawback != 1):
         raise ValueError("未分類のデメリット倍率")
     meta = META | {"効果時間", "CT"} if action == "A" else META
-    if "CT" in parsed and (action != "A" or not re.fullmatch(r"[1-9]\d*[tT]", str(parsed["CT"]))):
-        raise ValueError("数値強化AのCTは1t以上")
+    if "CT" in parsed and action != "A":
+        raise ValueError("CTはAのみ")
+    ct_rate, hp_budget = action_cost_adjustment(parsed.get("CT"), hp_cost)
     if type(hp_cost) is not int or hp_cost < 0 or (action != "A" and hp_cost):
         raise ValueError("数値強化AのHP消費は非負整数")
     tier = parsed.get("Tier")
@@ -178,6 +193,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         multiplier = 1 if calculation_field in CONDITION_INCLUDED or is_grant else condition
         base = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
         single = Decimal(base[tier - 1]) * multiplier * duration * drawback
+        if allocation > 0:
+            single *= ct_rate
         value = single * Decimal(allocation) / 100 * (bonus if allocation > 0 else 1)
         value *= target_rate
         unrounded[raw] = str(value)
@@ -200,15 +217,15 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             raise ValueError("HP加算と他のデメリットの併用は個別確認")
         # Distribute the one HP budget, not the full cost to every field.
         # Largest remainder preserves integer total; ties follow source order.
-        shares = {key: divmod(hp_cost * allocation, positive_budget) for key, allocation in positive.items()}
+        shares = {key: divmod(hp_cost * allocation, 2 * positive_budget) for key, allocation in positive.items()}
         hp_bonus = {key: share[0] for key, share in shares.items()}
-        remainder = hp_cost - sum(hp_bonus.values())
+        remainder = int(hp_budget.to_integral_value(rounding=ROUND_HALF_UP)) - sum(hp_bonus.values())
         for key in sorted(shares, key=lambda key: -shares[key][1])[:remainder]:
             hp_bonus[key] += 1
         for key, extra in hp_bonus.items():
             out[key] += extra
     return out, {
-        "hp_cost": hp_cost, "hp_bonus": hp_bonus,
+        "hp_cost": hp_cost, "hp_bonus": hp_bonus, "ct_multiplier": str(ct_rate), "hp_budget": str(hp_budget),
         "tier": tier, "action": action, "allocation": parts, "counted_fields": count,
         "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,
         "positive_budget": positive_budget, "penalty_allocation": penalties, "penalty_total": penalty_total,
