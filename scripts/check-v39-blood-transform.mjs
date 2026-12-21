@@ -1,11 +1,11 @@
 import {readFileSync} from 'node:fs';
-import {build} from 'esbuild';
-async function moduleFor(path){
-  const result=await build({entryPoints:[path],write:false,bundle:true,format:'esm',platform:'node'});
-  return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
-}
-const {addV39Blood,clearV39Blood,v39BloodCost,payV39BloodCost,advanceV39SkillCounters}=await moduleFor('frontend/src/lib/v39-skill-counters.js');
-const {resolveV39TransformationSpec}=await moduleFor('frontend/src/lib/v39-transformation.js');
+import {createServer} from 'vite';
+
+const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false},appType:'custom'});
+try {
+const {addV39Blood,clearV39Blood,v39BloodCost,payV39BloodCost,advanceV39SkillCounters}=await server.ssrLoadModule('/frontend/src/lib/v39-skill-counters.js');
+const {resolveV39TransformationSpec}=await server.ssrLoadModule('/frontend/src/lib/v39-transformation.js');
+
 {
 const actor={hp:21,skillCounters:{食事:{count:2}}}, row={系統:'血',HP消費:20};
 const charged=addV39Blood(actor,3,1,true);
@@ -24,3 +24,6 @@ checks.push(run().appearance?.fileName==='血の眷属_ユニット集.webp',!ru
 if(checks.includes(false))throw Error(checks);
 }
 console.log('blood and transformation: OK');
+} finally {
+  await server.close();
+}
