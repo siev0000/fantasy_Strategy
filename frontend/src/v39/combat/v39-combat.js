@@ -1138,6 +1138,25 @@ function renderActionPanel() {
   }
 
   const rows = resolveAttackRows(unit);
+  list.querySelector('[data-blood-payment]')?.remove();
+  if(unit && rows.some(row=>v39BloodCost(unit,row))){
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.bloodPayment='';
+    const hpFirst=unit.bloodPaymentPriority==='hp';
+    button.textContent='血 '+(unit.skillCounters?.血?.count??0)+'/10 ・ '+(hpFirst?'HP優先':'血優先');
+    button.title='消費の優先順位を切り替えます。血1でHP5を代替します';
+    button.addEventListener('click',()=>{
+      const state=window.getV39GameState({includeWorlds:false});
+      const players=state.players.map(player=>player.id!==state.activePlayerId?player:{
+        ...player,factionState:{...player.factionState,units:player.factionState.units.map(member=>
+          member.id===unit.id?{...member,bloodPaymentPriority:hpFirst?'blood':'hp'}:member)}
+      });
+      window.setV39GameState({players},{reason:'blood-payment-priority'});
+      scheduleActionPanel();
+    });
+    list.prepend(button);
+  }
   const rowByName = new Map(rows.map(row => [text(row?.名前), row]).filter(([name]) => !!name));
   const actionButtons = [...list.querySelectorAll("[data-v39-attack-name]")];
   const visibleActionNames = actionButtons
@@ -1171,7 +1190,10 @@ function renderActionPanel() {
     button.setAttribute("aria-pressed", String(selected));
     button.setAttribute("aria-disabled", String(disabled));
     if(timing.cooldownRemainingTurns>0)button.title=parseV39TurnCount(row?.CT)<=1?"このターンは使用済みです":`CT中：残り${timing.cooldownRemainingTurns}ターン`;
-    else button.removeAttribute("title");
+    else if(v39BloodCost(unit,row)){
+      const cost=v39BloodCost(unit,row);
+      button.title=cost.allowed?'消費 血'+cost.blood+'・HP'+cost.hp:'血・HPが不足しています';
+    }else button.removeAttribute("title");
   }
 
 }
