@@ -199,6 +199,7 @@ def logical_table_rows(reader, table_name):
         if len(terrain_cols) != 1:
             raise ValueError("出現敵の「出現地形」列が見つからないか重複しています")
         included = {"No", "種族名", "種族", "サブクラス", "素材", "獲得スキル", "画像ファイル", "画像番号", "画像形式", "画像サイズ連動", "反転表示"}
+        included.update({"武器", "副武器", "胴", "頭", "足", "装飾1", "装飾2"})
         projected = {col: cell for col, cell in header.items()
                      if header_text(cell.value) not in {"ID", "Lv", "Lv_Min", "Lv_Max", "画像"}}
         catalog_cols = {col for col, cell in projected.items() if header_text(cell.value) in included}

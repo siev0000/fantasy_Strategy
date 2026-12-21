@@ -66,6 +66,20 @@ class FusionConverterTests(unittest.TestCase):
                                          "画像ファイル":"image","画像番号":1,"反転表示":True},
                                         {"種族名":"F","画像ファイル":"image","画像番号":2,"反転表示":False}])
 
+    def test_equipment_survives_without_spawn_terrain(self):
+        gear = {"武器": "剣_C / 槍_C", "副武器": "盾_U", "胴": "鎧_R", "頭": "兜_U",
+                "足": "重靴_C", "装飾1": "腕輪_R", "装飾2": "首飾り_E"}
+        header = ["種族名", "種族", "出現地形", "出現数", *gear]
+        rows = [["A", "B_1", None, 3, *gear.values()],
+                ["C", "D_2", "森", 2, "弓_C"],
+                ["E", None, None, None, "杖_C"]]
+        result = convert_sheet(Reader([header, *rows]), "出現敵", "test.json")
+        self.assertFalse(result.errors)
+        self.assertEqual(len(result.records), 2)
+        self.assertEqual(result.records[0], {"種族名": "A", "種族": "B_1", **gear})
+        self.assertEqual(result.records[1]["武器"], "弓_C")
+        self.assertIn("ID", result.records[1])
+
     def test_composition_only_rows_still_reject_bad_levels(self):
         result = convert_sheet(Reader([["種族名","種族","サブクラス","出現地形","画像ファイル","画像番号"],
                                        ["A","B_0",None,None,None,None]]),"出現敵","test.json")
