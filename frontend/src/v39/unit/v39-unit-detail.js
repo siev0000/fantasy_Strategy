@@ -3,6 +3,7 @@ import {normalizeV39RaceName} from "../../lib/v39-race-definitions.js";
 import { escapeHtml } from "../../lib/escape-html.js";
 import {inspectV39Restraint,getV39RestraintPenalty,resolveV39RestraintRecovery} from '../../lib/v39-restraint.js';
 import {V39_NUMERIC_STATUSES,readV39NumericStatus,resolveV39FatigueApLoss,resolveV39MaxAp} from '../../lib/v39-control-status.js';
+import {resolveV39PassiveStatusCondition} from '../../lib/v39-passive-rules.js';
 import {getV39UnitFootprintDistance} from '../../lib/v39-unit-footprint.js';
 import {resolveAttackRange,applyV39ActiveCombatEffects} from '../../lib/v39-combat-engine.js';
 import {describeV39Bleeding} from '../../lib/v39-bleeding.js';
@@ -156,16 +157,19 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
     const detail=kind==='疲労'?`最大AP -${resolveV39FatigueApLoss(unit)}`:kind==='麻痺'?`AP -${value}`:`感知・命中 -${value}`;
     debuffs.push([kind,`${value} / ${detail}`]);
   }
+  const frenzyCondition=resolveV39PassiveStatusCondition(unit,'狂乱');
+  const frenzyTurns=Math.max(0,Number(unit?.controlStatuses?.狂乱?.expiresAtTurn??0)-turn);
+  if(frenzyCondition||frenzyTurns){
+    const sources=[frenzyCondition,frenzyTurns?`残り${frenzyTurns}T`:''].filter(Boolean);
+    debuffs.push(['狂乱',`${sources.join('・')} / 攻撃・速度+10% 命中−15% 物理・魔法軽減+10 魔法・回復・支援不可`]);
+  }
   for(const [kind,effect] of Object.entries(unit?.controlStatuses||{})){
+    if(kind==='狂乱')continue;
     if(kind==='凍結'){
       debuffs.push([kind,`凍結値 ${effect.value} / 自然減少 10/T`]);
       continue;
     }
     const turns=Math.max(0,Number(effect.expiresAtTurn)-turn);
-    if(kind==='狂乱'){
-      if(turns)debuffs.push([kind,`残り${turns}T / 攻撃・速度+10% 命中−15% 物理・魔法軽減+10 魔法・回復・支援不可`]);
-      continue;
-    }
     if(turns||effect.value)debuffs.push([kind,`${turns?`残り${turns}T / `:''}蓄積 ${effect.value}/100`]);
   }
   for(const [bucket,label]of [['abilityDamage','能力ダメージ'],['abilityCurses','呪い'],['abilityPoison','毒による低下']])for(const [key,value]of Object.entries(unit?.[bucket]||{}))if(Number(value)>0)debuffs.push([label+'：'+key,'-'+value]);

@@ -809,7 +809,15 @@ def row_to_skill(
     if "カウンター" in parsed:
         raise ValueError("カウンターPは --design-preview または --publish-design で変換")
     frenzy = "狂乱" in re.split(r"[/／]", str(parsed.get("効果", "")))
-    if frenzy:
+    if frenzy and action == "P":
+        threshold = re.fullmatch(r"HP(\d+(?:\.\d+)?)%以下", str(parsed.get("条件", "")))
+        if not threshold or not 0 < float(threshold[1]) <= 100:
+            raise ValueError("狂乱Pには条件:HP50%以下などのHP条件が必要です")
+        if parsed.get("対象", "自身") != "自身" or any(
+            key in parsed for key in ("効果時間", "発動", "攻撃手段", "条件系統")
+        ):
+            raise ValueError("狂乱Pは自身のHP条件で継続します。効果時間・発動・攻撃手段・条件系統は指定できません")
+    elif frenzy:
         if not re.fullmatch(r"[1-9]\d*[tT]", str(parsed.get("効果時間", ""))):
             raise ValueError("狂乱には効果時間:3tなどの正のターン数が必要です")
         if action == "A" and not parsed.get("対象"):
@@ -1031,10 +1039,17 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         return partial_placeholder(row_no, row, "重複または未解析記法")
     effect_tokens = (set(re.split(r"[/／]", str(parsed.get("効果", "")))) | set(re.split(r"[/／]", _clean_text(row.get(9))))) - {""}
     # Existing published vocabulary is only a compatibility baseline, not proof of implementation.
+    if action == "P" and trigger and "狂乱" in effect_tokens:
+        return partial_placeholder(row_no, row, "狂乱Pの発動列は空欄にしてください")
+    if "カウンター" not in parsed and str(parsed.get("条件", "")).startswith("被ダメージ_"):
+        if action != "P" or (trigger or parsed.get("発動")) not in ("被弾", "被ダメージ") or (
+            trigger and parsed.get("発動", trigger) != trigger
+        ) or not re.fullmatch(r"被ダメージ_([1-9]\d?|100)", parsed["条件"]):
+            return partial_placeholder(row_no, row, "被ダメージ条件は被弾・被ダメージのPに1〜100の整数で指定してください")
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援", "柵"}
+        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援", "柵", "狂乱"}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining
@@ -1253,6 +1268,8 @@ def convert(
                                          known_passive_conditions=known_passive_conditions,
                                          known_passive_terrains=known_passive_terrains)
                 if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
+                    if rec.get("行動") == "P" and "狂乱" in re.split(r"[/／]", str(rec.get("効果", ""))):
+                        raise ValueError(f"CS row {row_no}: 狂乱Pの発動列は空欄にしてください")
                     rec["発動"] = _clean_text(row.get(trigger_col))
             infos.append(info)
             if rec is None:

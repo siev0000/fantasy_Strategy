@@ -55,6 +55,10 @@ function matchesSlot(unit,required,recipe){
 }
 function close(){document.getElementById('v39-recipe-detail')?.close();clearTimeout(timer);timer=null;document.getElementById('v39-fusion-modal')?.remove();session=null;if(lock!==null)window.endV39MapInputLock?.(lock);lock=null;}
 function leaveFusionSlot(cancel){
+  if(cancel&&usingExpFusion()&&!session.materialIds[0]){
+    Object.assign(session,{recipeId:undefined,pickingRecipe:true,pickingSlot:false,candidateId:'',message:''});
+    render();return;
+  }
   if(cancel&&session.expSubPrevious)session.materialIds=session.expSubPrevious;
   session.expSubPrevious=null;
   session.pickingSlot=false;
@@ -251,11 +255,6 @@ function renderRecipePicker(host,state,recipes,check){
         band:ready?`強化先 ${outcomes.length}件`:'条件不足',tone:ready?'leaf':'gold'
       };
     }));
-  }else if(group==='exp'){
-    rows.push({
-      id:V39_GACHA_EXP_FUSION_ID,label:'経験値合成',preview:'EXP',band:'複数選択可',
-      notes:['サブ素材を複数選べます。メインはそのまま強化されます。']
-    });
   }else if(session.source){
     rows.push({id:'gacha-additional-recipes',navigation:true,label:'追加レシピ',preview:'＋',band:'召喚バトル専用'});
   }
@@ -264,9 +263,9 @@ function renderRecipePicker(host,state,recipes,check){
       `<button type="button" data-fusion-test-preset="${esc(id)}">${esc(label)}</button>`).join('')}</div>
     <output role="status">${esc(session.message)}</output></details>`:'';
   updateV39RetainedMarkup(host,renderV39ItemListScreen3({
-    title:group==='evolve'?'派生進化':group==='exp'?'経験値合成':'レシピ合成',titleId:'fusion-recipe-title',
+    title:group==='evolve'?'派生進化':'レシピ合成',titleId:'fusion-recipe-title',
     closeAction:{attribute:'data-fusion-recipe-back',label:session.recipeId||session.source?'戻る':'閉じる'},
-    recipes:rows,listMode:group==='exp'?'':group,
+    recipes:rows,listMode:group,
     recipeAttribute:'data-fusion-pick-recipe',controls:(session.source?`<div class="fusion-kind-tabs">${[["recipe","レシピ合成"],["evolve","派生進化"],["exp","経験値合成"]].map(([key,label])=>`<button data-gacha-group="${key}" aria-pressed="${(session.group||"recipe")===key}">${label}</button>`).join("")}</div>`:fusionKindTabs())+presetControls,emptyText:'選べるレシピがありません。'
   }),{preserveDetails:section=>section.matches('.fusion-test-materials')});
 }
@@ -557,7 +556,10 @@ document.addEventListener('click',event=>{
   if(el.closest('[data-fusion-outcome-back]')){session.mutationMainId=session.materialIds[0];session.pickingRecipe=true;render();return;}
   if(el.closest('[data-fusion-recipe-back]')){backFromRecipePicker();return;}
   const group=el.closest("[data-gacha-group]");
-  if(group&&session.source){session.group=group.dataset.gachaGroup;render();return;}
+  if(group&&session.source){
+    if(group.dataset.gachaGroup==='exp'){selectRecipe(V39_GACHA_EXP_FUSION_ID);return;}
+    session.group=group.dataset.gachaGroup;render();return;
+  }
   const recipeButton=el.closest('[data-fusion-pick-recipe],[data-recipe-detail]');
   if(recipeButton){
     const recipeId=recipeButton.dataset.fusionPickRecipe;
@@ -606,6 +608,9 @@ document.addEventListener('click',event=>{
       :getV39FusionRecipes(state).some(recipe=>recipe.id===recipeId));
     if(!allowed)return;
     if(recipeId!==session.recipeId||session.mutationRecipe)Object.assign(session,{recipeId,mutationRecipe:null,materialIds:[],outcomeId:'',appearanceClass:'',activeSlot:0,candidateId:'',detailSource:'material',confirming:false,pickingSlot:recipeId===V39_GACHA_EXP_FUSION_ID,expSubPrevious:null,message:''});
+    if(recipeId===V39_GACHA_EXP_FUSION_ID){
+      Object.assign(session,{activeSlot:0,candidateId:session.materialIds[0]||'',pickingSlot:true,detailSource:'material',expSubPrevious:null});
+    }
     session.pickingRecipe=false;
     render();return;
   }
@@ -613,7 +618,8 @@ document.addEventListener('click',event=>{
   if(el.closest('[data-fusion-next]')&&session.created){
     clearTimeout(timer);timer=null;
     Object.assign(session,{created:null,animating:false,busy:false,confirming:false,pickingSlot:false,animationMaterials:[],originalMain:null,materialIds:[],mutationRecipe:null,outcomeId:'',appearanceClass:'',activeSlot:0,candidateId:'',detailSource:'material',expandedSkillName:'',message:'',lastDetailKey:null});
-    if(session.source){session.recipeId=undefined;session.mutationMainId='';session.pickingRecipe=true;}
+    if(usingExpFusion()){session.pickingSlot=true;session.expSubPrevious=null;}
+    else if(session.source){session.recipeId=undefined;session.mutationMainId='';session.pickingRecipe=true;}
     else if(usingEvolution())session.pickingRecipe=true;
     render();return;
   }

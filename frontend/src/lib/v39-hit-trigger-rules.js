@@ -35,7 +35,7 @@ export function aggregateV39CounterEvents(events){
 export function v39DamageByTarget(events){
   const losses=new Map();
   for(const event of events){
-    if(event.name!=='被ダメージ'||event.cause!=='攻撃')continue;
+    if(event.name!=='被ダメージ'||event.cause!=='攻撃'||String(event.ownerId)===String(event.attackerId??event.sourceId))continue;
     const id=String(event.ownerId);
     losses.set(id,(losses.get(id)||0)+n(event.amount));
   }

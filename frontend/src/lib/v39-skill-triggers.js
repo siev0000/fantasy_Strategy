@@ -67,6 +67,7 @@ export function resolveV39TriggeredAttack(row,event){
 }
 
 export function formatV39SkillTriggerLog(log){
+  if(log.kind==='passive-stack')return log.skill+'：'+log.count+'/'+log.limit;
   if(log.status==='狂乱')return '狂乱：'+log.amount+'T';
   if(log.kind==='elemental-status')return log.status+(log.amount>0?'：AP -'+log.amount:'：付与');
   if(log.kind==='movement')return log.skill+'：'+log.distance+'マス移動';
@@ -159,12 +160,16 @@ function applyImpactHit(ctx,after,attacker,target,row,entry,knockdown,random,eve
 
 function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
   const fired=new Set(), impactEvents=[];
-  for(const [id,lost] of v39DamageByTarget(events)){
+  const received=v39DamageByTarget(events);
+  for(const [id,lost] of received){
     let unit=ctx.units.get(id);
     if(!alive(unit))continue;
     for(const row of getV39TriggeredSkills(unit)){
       if(!row.段階補正||getV39ActionBlock(unit,ctx.turn,'passive',row))continue;
+      const previous=unit.skillCounters?.[row.名前]?.count??0;
       unit=gainV39DamageStack(unit,row,lost,ctx.turn);
+      const count=unit.skillCounters?.[row.名前]?.count;
+      if(count>previous)ctx.logs.push({kind:'passive-stack',event:row.発動,skill:row.名前,actorId:id,targetId:id,count,limit:row.カウンター});
     }
     ctx.units.set(id,unit);
   }
@@ -176,9 +181,14 @@ function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
       if(row.段階補正||text(row.発動)!==event.name || !config.events.includes(event.name))continue;
       const counter=!!counterEffect(row);
       const reactionKey=JSON.stringify([owner.id,row.名前]);
-      if(counter!==counterPhase||(counter&&fired.has(reactionKey)))continue;
+      if(counter!==counterPhase||fired.has(reactionKey))continue;
       const condition=text(row.条件);
-      if(condition && condition!==`原因_${event.cause}` && !(condition==='出血中' && Number(owner.bleeding?.value)>0))continue;
+      const threshold=/^被ダメージ_([1-9]\d?|100)$/.exec(condition);
+      const lost=received.get(text(event.ownerId))||0;
+      if(threshold){
+        const maxHp=Number(owner.maxHp??owner.status?.HP);
+        if(event.cause!=='攻撃'||!['被弾','被ダメージ'].includes(event.name)||!(maxHp>0)||lost*100<maxHp*Number(threshold[1]))continue;
+      }else if(condition && condition!==`原因_${event.cause}` && !(condition==='出血中' && Number(owner.bleeding?.value)>0))continue;
       if(count++>=config.reaction.maximumPerEvent)break;
       let actor=ctx.units.get(text(owner.id));
       if(!alive(actor))break;
@@ -201,9 +211,10 @@ function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
           &&traceV39AttackRay(map,from,to,[],{melee:true}).reason!=='柵')))continue;
       }
       const reference=text(row.追加威力);
-      const extra=reference==='今回付与量'||reference==='今回ダメージ'||reference==='今回回復量'?Number(event.amount)||0
+      const extra=threshold&&reference==='今回ダメージ'?lost
+        :reference==='今回付与量'||reference==='今回ダメージ'||reference==='今回回復量'?Number(event.amount)||0
         :reference==='現在出血値'?Number(actor.bleeding?.value)||0:0;
-      if(counter)fired.add(reactionKey);
+      if(counter||threshold)fired.add(reactionKey);
       actor={...actor,ap:ap-apCost,currentAp:ap-apCost};ctx.units.set(text(actor.id),actor);
       target=ctx.units.get(text(targetId));
       if(effect==='回復'){

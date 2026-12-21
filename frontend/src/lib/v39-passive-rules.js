@@ -24,6 +24,22 @@ const matchesTerrainCondition=(condition,currentTerrain)=>terrainNames.has(curre
 const actionFields=new Set([...DAMAGE_TYPE_FIELDS,...SKILL_STATE_KEYS.filter(key=>key!=="精神"),
   "ガード","回復","射程","射程補正","攻撃回数","AP消費","HP消費","炸裂","耐性貫通","加速距離","回避低下軽減"]);
 
+const passiveStatusKinds=new Set(['狂乱']);
+const hpThreshold=/^HP(\d+(?:\.\d+)?)%以下$/;
+function passiveStatuses(row){
+  if(!hpThreshold.test(text(row.条件))||row.発動||row.効果時間)return [];
+  return text(row.効果).split(/[/／]/).filter(kind=>passiveStatusKinds.has(kind));
+}
+
+// Re-evaluate from current HP without changing the independent timed status.
+export function resolveV39PassiveStatusCondition(unit,kind){
+  if(!passiveStatusKinds.has(kind)||!(Number(unit?.hp??unit?.currentHp)>0))return '';
+  for(const row of getV39PassiveRows(unit)){
+    if(passiveStatuses(row).includes(kind)&&matchV39PassiveCondition(row,unit).matches)return text(row.条件);
+  }
+  return '';
+}
+
 export function getV39PassiveRows(unit) {
   const rows=new Map();
   for (const technique of unit?.techniques || []) {
@@ -31,7 +47,7 @@ export function getV39PassiveRows(unit) {
     if (text(row.行動).toUpperCase()==="P") rows.set(text(row.名前||technique.name),row);
   }
   for(const row of getV39UnitTestSkillRows(unit)){
-    if(text(row?.行動).toUpperCase()==='P'&&(row.段階補正||text(row?.条件)==='変身中'||row.加算カウンター||row.撃破時カウンター||['念動武装','無刀'].includes(row.名前)))rows.set(text(row.名前),row);
+    if(text(row?.行動).toUpperCase()==='P'&&(row.段階補正||passiveStatuses(row).length||text(row?.条件)==='変身中'||row.加算カウンター||row.撃破時カウンター||['念動武装','無刀'].includes(row.名前)))rows.set(text(row.名前),row);
   }
   return [...rows.values()];
 }
@@ -64,7 +80,7 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
   }
   if (condition==="ガード時") return {matches:isCounter};
   if (condition===text(action?.名前)||condition===actual) return {matches:true};
-  const hp=condition.match(/^HP(\d+(?:\.\d+)?)%以下$/);
+  const hp=condition.match(hpThreshold);
   if (hp) return {matches:Number(unit.hp??unit.currentHp)<=Number(unit.maxHp??unit.status?.HP)*Number(hp[1])/100};
   if (skillNames.has(condition)||bodyFields.has(condition)) return {matches:false};
   // 未知の条件は無条件化しない。隣接・不意打ちは専用の状況判定が必要。

@@ -1,5 +1,6 @@
 import {getV39SkillCounterBlock} from './v39-skill-counters.js';
 import {isV39SupportSkill} from './v39-combat-engine.js';
+import {resolveV39PassiveStatusCondition} from './v39-passive-rules.js';
 
 export const V39_CONTROL_STATUS_FIELDS = {
   睡眠:['精神攻撃','精神'],
@@ -154,7 +155,8 @@ export function applyV39ControlTurnAp(unit, turn, {restored=false}={}) {
 }
 
 export function hasV39ControlStatus(unit, kind, turn) {
-  return (unit?.controlStatuses?.[kind]?.expiresAtTurn || 0) > turn;
+  return (unit?.controlStatuses?.[kind]?.expiresAtTurn || 0) > turn
+    || !!resolveV39PassiveStatusCondition(unit,kind);
 }
 
 export function getV39ActionBlock(unit, turn, action, row) {
