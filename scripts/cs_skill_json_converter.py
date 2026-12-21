@@ -809,6 +809,11 @@ def row_to_skill(
 
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    if "消費代替" in parsed:
+        rule = re.fullmatch(r"[^_\s:/]+_(HP|MP|ST)_([1-9][0-9]{0,15})", str(parsed["消費代替"]))
+        if (action != "P" or not rule or int(rule[2]) > 2**53-1 or duplicate_fields
+                or any(parsed.get(key) for key in ("条件", "条件系統", "発動")) or _clean_text(row.get(9))):
+            raise ValueError("消費代替は常時P専用。カウンター名_HP/MP/ST_正整数を指定してください")
     fence = parsed.get("効果") == "柵"
     if fence:
         if action != "A" or parsed.get("対象") != "地点" or parsed.get("範囲") != "辺":
@@ -1019,6 +1024,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     action = normalize_action(row.get(5))
     detail = normalize_power_detail(_clean_text(row.get(8)), name)
     parsed, duplicates, unparsed = parse_data_field(detail)
+    if trigger and "消費代替" in parsed:
+        return partial_placeholder(row_no, row, "消費代替は常時P専用")
     if not name or action not in VALID_ACTIONS:
         return partial_placeholder(row_no, row, "必須項目なし")
     if name.startswith("旧参照："):

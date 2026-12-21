@@ -1,3 +1,4 @@
+import {v39SkillCost,payV39SkillCost,getV39SkillCounterBlock,applyV39SkillCounters} from './v39-skill-counters.js';
 import {replaceV39CastOnAction} from './v39-casting-rules.js';
 import {getGameDataRows} from "./game-data-registry.js";
 import {buildV39UnitEntity,buildV39ClassEquipment} from "./v39-unit-creation-rules.js";
@@ -207,7 +208,7 @@ export function inspectV39Summon(state,playerId,unitId,skillName,map) {
   const materials=resolveV39SummonMaterials(entry?.catalog,paymentBase);
   const initialPayment=scaleV39SummonMaterials(materials.initialMaterials,entry?.spec?.count||1);
   reasons.push(...materials.materialErrors,...inspectV39SummonMaterialPayment(paymentBase,initialPayment).reasons);
-  const turn=n(state.timeline?.turnNumber),cost=n(entry?.row.AP消費),hpCost=n(entry?.row.HP消費),duration=parseV39TurnCount(entry?.row.効果時間);
+  const turn=n(state.timeline?.turnNumber),cost=n(entry?.row.AP消費),payment=v39SkillCost(caster,entry?.row),hpCost=payment?.amounts.hp??0,duration=parseV39TurnCount(entry?.row.効果時間);
   const autoMount=isV39MountedSummonSkill(entry?.row);
   if(autoMount&&resolveV39MountedPair(player?.factionState,caster?.id))reasons.push('既に騎乗しています');
   if(!caster||playerId!==state.activePlayerId||state.timeline.phase!=='player'||n(caster.hp ?? caster.currentHp)<=0
@@ -223,7 +224,8 @@ export function inspectV39Summon(state,playerId,unitId,skillName,map) {
   }
   if(duration<1)reasons.push('効果時間の設定が必要');
   if(n(caster?.ap ?? caster?.currentAp)<cost)reasons.push('AP不足');
-  if(n(caster?.hp ?? caster?.currentHp)<=hpCost)reasons.push('HP不足');
+  const block=getV39SkillCounterBlock(caster,entry?.row);
+  if(block)reasons.push(block);
   const runtime=player?.factionState.combatRuntime || {};
   if(runtime.pendingActionsByUnitId?.[unitId]&&!runtime.pendingActionsByUnitId[unitId].aimAfterCast)reasons.push('別の行動を発動待機中');
   if(n(runtime.cooldownsByUnitId?.[unitId]?.[entry?.sourceSkillName||skillName])>turn)reasons.push('使用済みまたはCT中');
@@ -240,7 +242,7 @@ export function inspectV39Summon(state,playerId,unitId,skillName,map) {
   if(entry?.spec&&tiles.length<entry.spec.count)reasons.push(`隣接する配置可能マスが${entry.spec.count}マス必要`);
   const eligible=!!entry?.spec&&!!preview&&duration>0&&entry.spec.level<=facility.maximumLevel
     &&(!entry.catalog||relative||entry.spec.level<=V39_SUMMON_BALANCE.normalMaximumLevel);
-  return {available:!reasons.length,eligible,reasons,caster,entry,preview,cost,hpCost,duration,tiles,facility,paymentBase,initialPayment,...materials};
+  return {available:!reasons.length,eligible,reasons,caster,entry,preview,cost,hpCost,payment,duration,tiles,facility,paymentBase,initialPayment,...materials};
 }
 export function summonV39Units(state,playerId,unitId,skillName,map) {
   const check=inspectV39Summon(state,playerId,unitId,skillName,map);
@@ -266,7 +268,7 @@ export function summonV39Units(state,playerId,unitId,skillName,map) {
         nextUpkeepTurn:turn+resolveV39FacilitySummonCosts(derived).upkeepIntervalTurns,
         baseLevel:check.entry.spec.level,bonusLevel:check.facility.bonusLevel,createdTurn:turn,expiresAtTurn:turn+check.duration}});
   }
-  const runtime=replaceV39CastOnAction(faction.combatRuntime,unitId),hp=n(check.caster.hp ?? check.caster.currentHp)-check.hpCost,ap=n(check.caster.ap ?? check.caster.currentAp)-check.cost;
+  const runtime=replaceV39CastOnAction(faction.combatRuntime,unitId),ap=n(check.caster.ap ?? check.caster.currentAp)-check.cost;
   const squads=rows.map(row=>{
     if(row.id===squadId)return {...row,unitIds:[...row.unitIds,...created.map(unit=>unit.id)]};
     if(existing||!row.unitIds.includes(unitId))return row;
@@ -277,7 +279,7 @@ export function summonV39Units(state,playerId,unitId,skillName,map) {
     unitIds:[unitId,...created.map(unit=>unit.id)],movementLeaderId:unitId,formationType:'column',
     cargo:mergeV39Cargo({},rows.find(row=>row.unitIds.includes(unitId))?.cargoByUnitId?.[unitId])});
   const paid=Object.keys(check.initialPayment).length?replaceFactionSettlement(faction,payV39SummonMaterials(check.paymentBase,check.initialPayment),{ownerPlayerId:playerId,select:false}):faction;
-  let next={...paid,summonSerial:serial,squads,units:[...faction.units.map(unit=>unit.id===unitId?{...unit,...(!existing?movement:{}),squadId,hp,currentHp:hp,ap,currentAp:ap,actionPoint:ap,lastActionTurn:turn,lastUsedAttack:skillName}:unit),...created],
+  let next={...paid,summonSerial:serial,squads,units:[...faction.units.map(unit=>unit.id===unitId?{...applyV39SkillCounters(payV39SkillCost(unit,check.payment),check.entry.row,[],0,turn,unit),...(!existing?movement:{}),squadId,ap,currentAp:ap,actionPoint:ap,lastActionTurn:turn,lastUsedAttack:skillName}:unit),...created],
     combatRuntime:{...runtime,cooldownsByUnitId:{...runtime.cooldownsByUnitId,[unitId]:{...runtime.cooldownsByUnitId?.[unitId],[check.entry.sourceSkillName||skillName]:turn+resolveV39SkillCooldownTurns(check.entry.row)}}}};
   if(isV39MountedSummonSkill(check.entry.row)){
     const mounted=mountV39Unit(next,unitId,created[0].id);

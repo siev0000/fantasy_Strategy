@@ -1,3 +1,7 @@
+【2026-12-21 18:41 JST　消費代替P】
+siev0000/fantasy_Strategy / codex/cs-battle-20261221。8a3c0c8dから更新、未統合。血系統による自動代替を廃止。全系統で常時P所持者だけが代替可能。仕様と暫定処理順は docs/rules/units/スキル効果対応状況.md、残件は docs/ALL_TASKS_UNIFIED_CS.md。新規ブラッドリンカーは後日設計、Lv1「血の代償」P（消費代替:血_HP_5）。原本・生成JSON未変更。昼夜は保留。
+v39-skill-counters、combat、enemy-ai-planner、summon-rules、CS変換器を更新。Python test_cs_action_cost と test_cs_legacy_power 計12件、node scripts/check-v39-cost-substitution.mjs 合格。前項のPython未検証は解消。次は正規変換プレビュー、実戦の習得・保存復元・召喚専用UI、MP/ST現在値との結合検証。ブラッドリンカーの原本登録はクラス設計後に行う。
+
 【2026-12-21 17:39 JST　CS威力・吸血・変身の作業再開】
 siev0000/fantasy_Strategy / codex/cs-battle-20261221（実装・試算 6a7970c3、分岐元 ui/mobile-responsive-port-20260912 @ 522ccc4b、未統合）。他のローカル作業未確認。
 確定訂正　1戦闘1回は長CTで表現。独立回数制限なし。CTなし/1=100%、2=115%、3=130%、4=145%、5〜29=160%、30以上=200%。名目HP÷2を固定加算。即時回復はCTのみ。武器本体・P・特殊固定値は対象外。正本 docs/CLASS_SKILL_RULES_ATTACK.md 13.2 と CLASS_SKILL_RULES_ACTIVE_BUFF.md 12.5。訂正前 docs/history/handoff-2026-12-21-cs-ct.txt。

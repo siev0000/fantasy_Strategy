@@ -57,3 +57,13 @@ class ActionCostTests(unittest.TestCase):
         self.assertEqual(row["攻撃"], 55)
         self.assertEqual(row["CT"], "30t")
         self.assertNotIn("戦闘回数", row)
+
+    def test_cost_substitution(self):
+        row = {2: "血の代償", 5: "P", 8: "消費代替:血_HP_5"}
+        skill, _ = partial_row_to_skill(4, row, {}, {}, None)
+        self.assertEqual(skill["消費代替"], "血_HP_5")
+        for detail in ["血_AP_10", "血_HP_0", "HP_血_5", "血_HP_1.5"]:
+            held, _ = partial_row_to_skill(4, {**row, 8: "消費代替:" + detail}, {}, {}, None)
+            self.assertTrue(held["未完成"])
+        held, _ = partial_row_to_skill(4, {**row, 5: "A"}, {}, {}, None)
+        self.assertTrue(held["未完成"])

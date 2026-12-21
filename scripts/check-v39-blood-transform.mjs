@@ -1,19 +1,11 @@
+import './check-v39-cost-substitution.mjs';
 import {readFileSync} from 'node:fs';
 import {createServer} from 'vite';
 
 const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false},appType:'custom'});
 try {
-const {addV39Blood,clearV39Blood,v39BloodCost,payV39BloodCost,advanceV39SkillCounters}=await server.ssrLoadModule('/frontend/src/lib/v39-skill-counters.js');
 const {resolveV39TransformationSpec}=await server.ssrLoadModule('/frontend/src/lib/v39-transformation.js');
 
-{
-const actor={hp:21,skillCounters:{食事:{count:2}}}, row={系統:'血',HP消費:20};
-const charged=addV39Blood(actor,3,1,true);
-const paid=payV39BloodCost(charged,v39BloodCost(charged,row));
-const next=advanceV39SkillCounters(JSON.parse(JSON.stringify(charged)),9,1);
-const checks=[charged.skillCounters.血.count===3,addV39Blood(charged,9,1).skillCounters.血.count===10,paid.hp===16,!paid.skillCounters.血,actor.hp===21,paid.skillCounters.食事.count===2,next.skillCounters.血.count===3,!clearV39Blood(next).skillCounters.血,!v39BloodCost({...charged,hp:5},row).allowed,v39BloodCost({...charged,bloodPaymentPriority:'hp'},row).blood===0,v39BloodCost(charged,{...row,系統:'炎'})===null,v39BloodCost(charged,{...row,HP消費:10}).hp===0];
-if(checks.includes(false))throw Error(checks);
-}
 {
 const enemyCatalogData=JSON.parse(readFileSync(new URL('../data/source/export/json/出現敵.json',import.meta.url),'utf8'));
 const skill={系統:'変身',効果:'変身_ブラッドバット',変身SIZ:150};
