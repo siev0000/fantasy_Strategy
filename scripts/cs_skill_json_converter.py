@@ -48,7 +48,7 @@ from zipfile import ZipFile
 
 from cs_passive_design import BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, calculate_passive_design
 
-VERSION = "1.6"
+VERSION = "1.7"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -64,7 +64,7 @@ VALID_ACTIONS = {"A", "P", "Q", "S"}
 # 長いキーを先に判定する。
 BARE_PREFIX_KEYS = sorted({
     "クールタイム", "待機時間", "効果時間", "追加行動", "攻撃追加回数",
-    "攻撃回数", "ノックバック", "体幹", "消費増加", "移動速度", "物理貫通",
+    "攻撃回数", "ノックバック", "スタン", "体幹", "消費増加", "移動速度", "物理貫通",
     "魔法貫通", "物理軽減", "魔法軽減", "遠隔軽減", "物理ガード", "魔法ガード",
     "Cr率耐性", "Cr威力耐性", "Cr耐性", "Cr率", "Cr威力",
     "射撃耐性", "切断耐性", "貫通耐性", "打撃耐性", "炎耐性", "氷耐性",
@@ -218,7 +218,56 @@ def is_relative_summon_effect(effect: str) -> bool:
     return bool(match and float(match.group(1)) > 0)
 
 
+LEGACY_POWER_KEYS = {"スタン": "怯み", "ノックバック": "体幹"}
+LEGACY_PUSH_SKILLS = {"打ち倒す一撃", "守りの去なし"}
+FORCED_MOVEMENT_EFFECTS = {"吹き飛ばし", "吹飛ばし", "押し出し", "引き寄せ"}
+
+
+def normalize_power_detail(detail, name="", warnings=None):
+    """Normalize complete power tokens before allocation, without rewriting prose or effect names."""
+    if not any(key in detail for key in LEGACY_POWER_KEYS):
+        return detail
+    fields, _, _ = _parse_raw_data_field(detail)
+    if not LEGACY_POWER_KEYS.keys() & fields.keys():
+        return detail
+    effects = re.split(r"[/／,，、|]+", str(fields.get("効果", "")))
+    old = fields.get("ノックバック")
+    power = fields.get("体幹", old)
+    add_push = (name in LEGACY_PUSH_SKILLS and type(old) in (int, float) and old > 0
+                and type(power) in (int, float) and power > 0
+                and not FORCED_MOVEMENT_EFFECTS.intersection(effects))
+    tokens = []
+    for token in _split_tokens(detail):
+        values, _, _ = _parse_raw_data_field(token)
+        key = next(iter(values), None)
+        if key in LEGACY_POWER_KEYS:
+            new = LEGACY_POWER_KEYS[key]
+            reason = None
+            if new in fields:
+                reason = "新名優先"
+            elif isinstance(values[key], str):
+                reason = "文字列・割合の単位を保持。効果を要確認"
+            elif key == "ノックバック" and name not in LEGACY_PUSH_SKILLS and not FORCED_MOVEMENT_EFFECTS.intersection(effects):
+                reason = "体幹のみ変換。強制移動の要否を確認"
+            if warnings is not None and reason:
+                warnings.append({"legacy_power_review": token, "field": new, "reason": reason})
+            if new in fields:
+                continue
+            token = new + token[len(key):]
+        if add_push and key == "効果":
+            token += "/吹き飛ばし"
+            add_push = False
+        tokens.append(token)
+    if add_push:
+        tokens.append("効果:吹き飛ばし")
+    return " ".join(tokens)
+
+
 def parse_data_field(data: str) -> Tuple[Dict[str, Any], List[dict], List[str]]:
+    return _parse_raw_data_field(normalize_power_detail(data or ""))
+
+
+def _parse_raw_data_field(data: str) -> Tuple[Dict[str, Any], List[dict], List[str]]:
     parsed: Dict[str, Any] = {}
     duplicate_fields: List[dict] = []
     unparsed: List[str] = []
@@ -755,7 +804,7 @@ def row_to_skill(
         info["skipped"] = f"行動がA/P/Q/Sではない: {action or '(空欄)'}"
         return None, info
 
-    detail = _clean_text(row.get(8))
+    detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
     fence = parsed.get("効果") == "柵"
     if fence:
@@ -951,7 +1000,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                          legacy_details=None, known_effects=None):
     name = _clean_text(row.get(2))
     action = normalize_action(row.get(5))
-    detail = _clean_text(row.get(8))
+    detail = normalize_power_detail(_clean_text(row.get(8)), name)
     parsed, duplicates, unparsed = parse_data_field(detail)
     if not name or action not in VALID_ACTIONS:
         return partial_placeholder(row_no, row, "必須項目なし")
@@ -995,7 +1044,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         # exception to explicit attack allocations, changed inputs or held effects.
         if ("Tier" in parsed and "攻撃タイプ" not in parsed and action in ("A", "P") and parsed.get("効果") != "部隊支援"
                 and not unsupported and not trigger and not duplicates and not unparsed
-                and legacy_details is not None and (name, action, detail) in legacy_details):
+                and legacy_details is not None and (name, action, _clean_text(row.get(8))) in legacy_details):
             record, info = row_to_skill(row_no, row, effects, design_effects, power_table)
             info["partial_legacy_fixed"] = str(exc)
             if allocation_like:
@@ -1144,8 +1193,9 @@ def convert(
                     info["skipped"] = "未完成のゴーレム追加スキル"
             else:
                 projected_action = normalize_action(projected.get(5))
-                projected_data = parse_data_field(_clean_text(projected.get(8)))[0]
-                if not design_enabled and looks_like_allocation(projected_action, projected_data, _clean_text(projected.get(8))):
+                detail = normalize_power_detail(_clean_text(projected.get(8)), _clean_text(projected.get(2)))
+                projected_data = parse_data_field(detail)[0]
+                if not design_enabled and looks_like_allocation(projected_action, projected_data, detail):
                     raise ValueError(f"CS row {row_no}: allocation requires --design-preview or --publish-design")
                 is_buff = (passive_design_preview and projected_action == "P") or (active_buff_design_preview and projected_action == "A" and "攻撃タイプ" not in projected_data and "効果時間" in projected_data)
                 if is_buff and trigger_col is not None and _clean_text(row.get(trigger_col)):
