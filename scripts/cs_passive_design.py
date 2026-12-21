@@ -104,6 +104,13 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action == "P" and drawback != 1):
         raise ValueError("未分類のデメリット倍率")
     meta = META | {"効果時間", "CT"} if action == "A" else META
+    limit = parsed.get("カウンター")
+    if "カウンター" in parsed:
+        if action != "P" or type(limit) is not int or not 1 <= limit <= 5:
+            raise ValueError("カウンターはPの上限1〜5のみ")
+        if not parsed.get("発動") or parsed.get("効果") or parsed.get("攻撃手段") or parsed.get("条件系統"):
+            raise ValueError("カウンターには発動と自身の数値強化が必要")
+        meta = meta | {"発動", "カウンター"}
     if "CT" in parsed and (action != "A" or not re.fullmatch(r"[1-9]\d*[tT]", str(parsed["CT"]))):
         raise ValueError("数値強化AのCTは1t以上")
     if type(hp_cost) is not int or hp_cost < 0 or (action != "A" and hp_cost):
@@ -163,6 +170,10 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if sum(parts.values()) != 100:
         raise ValueError(f"P配分合計は100: {parts!r}")
     condition = condition_multiplier(parsed, known_conditions, known_terrains=known_terrains, action=action)
+    if limit:
+        if grant_scope or fixed_power_field in parts or canonical & CONDITION_INCLUDED:
+            raise ValueError("条件込み威力・属性付与はカウンター配分対象外")
+        condition = max(condition, Decimal(1) + Decimal("0.2") * limit)
     positive = {key: value for key, value in parts.items() if value > 0}
     penalties = {key: value for key, value in parts.items() if value < 0}
     penalty_total = -sum(penalties.values())
@@ -219,7 +230,22 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             hp_bonus[key] += 1
         for key, extra in hp_bonus.items():
             out[key] += extra
+    counter_audit = {}
+    if limit:
+        # Calculate each cumulative stage directly. Never add rounded increments.
+        stages = []
+        for n in range(limit + 1):
+            stage = {}
+            for key, raw in unrounded.items():
+                value = Decimal(raw) * n / limit
+                if key in caps:
+                    value = min(value, Decimal(caps[key]).to_integral_value(rounding=ROUND_FLOOR))
+                stage[key] = int(value.to_integral_value(rounding=ROUND_HALF_UP))
+            stages.append(stage)
+        out.update(stages[-1])
+        counter_audit = {"counter": {"event": parsed["発動"], "limit": limit, "stages": stages}}
     return out, {
+        **counter_audit,
         "hp_cost": hp_cost, "hp_bonus": hp_bonus,
         "tier": tier, "action": action, "allocation": parts, "counted_fields": count,
         "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,

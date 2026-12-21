@@ -439,5 +439,37 @@ class PassiveDesignTests(unittest.TestCase):
             self.assertFalse(dest.exists())
 
 
+class CounterDesignTests(unittest.TestCase):
+    def result(self, detail, trigger=None, action="P"):
+        row = {2: "憎悪の蓄積", 5: action, 8: "Tier:2 " + detail}
+        record, info = partial_row_to_skill(4, row, {}, {}, {}, trigger=trigger)
+        self.assertTrue(record["未完成"])
+        self.assertNotIn("攻撃", record)
+        return info
+
+    def test_limits_and_direct_rounding(self):
+        for n, expected in enumerate(([0, 18], [0, 11, 21], [0, 8, 16, 24],
+                                      [0, 7, 14, 20, 27], [0, 6, 12, 18, 24, 30]), 1):
+            info = self.result(f"発動:被弾 カウンター:{n} 攻撃+100")
+            self.assertEqual([s["攻撃"] for s in info["counter_design"]["counter"]["stages"]], expected)
+
+    def test_stronger_condition_only(self):
+        for threshold, expected in ((50, 30), (75, 24)):
+            info = self.result(f"条件:HP{threshold}%以下 カウンター:3 攻撃+100", "被弾")
+            self.assertEqual(info["counter_design"]["values"]["攻撃"], expected)
+
+    def test_mixed(self):
+        info = self.result("発動:撃破 カウンター:5 攻撃+60 防御+40")
+        self.assertEqual(info["counter_design"]["counter"]["stages"][-1], {"攻撃": 22, "防御": 14})
+
+    def test_invalid(self):
+        for detail in ("カウンター:0 攻撃+100", "カウンター:6 攻撃+100", "カウンター:2 攻撃+99",
+                       "カウンター:2 発動:撃破 攻撃+100", "カウンター:3 カウンター:2 攻撃+100"):
+            self.assertNotIn("counter_design", self.result(detail, "被弾"))
+        for event in (None, "未定義"):
+            self.assertNotIn("counter_design", self.result("カウンター:3 攻撃+100", event))
+        self.assertNotIn("counter_design", self.result("カウンター:3 攻撃+100", "被弾", "A"))
+
+
 if __name__ == "__main__":
     unittest.main()

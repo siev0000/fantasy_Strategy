@@ -48,7 +48,7 @@ from zipfile import ZipFile
 
 from cs_passive_design import BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, calculate_passive_design
 
-VERSION = "1.7"
+VERSION = "1.8"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -806,6 +806,8 @@ def row_to_skill(
 
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    if "カウンター" in parsed:
+        raise ValueError("カウンターPは部分変換の段階表を確認。戦闘接続まで実行不可")
     frenzy = "狂乱" in re.split(r"[/／]", str(parsed.get("効果", "")))
     if frenzy:
         if not re.fullmatch(r"[1-9]\d*[tT]", str(parsed.get("効果時間", ""))):
@@ -1004,6 +1006,11 @@ def looks_like_allocation(action, parsed, detail):
     return bool(values) and sum(values) == 100
 
 
+def counter_events():
+    config = Path(__file__).resolve().parents[1] / "config" / "v39-skill-triggers.json"
+    return json.loads(config.read_text(encoding="utf-8"))["events"]
+
+
 def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                          known_passive_conditions=(), known_passive_terrains=(), trigger=None,
                          legacy_details=None, known_effects=None):
@@ -1039,6 +1046,25 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     tiered_buff = "Tier" in parsed and (action == "P" or (action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed))
     if "攻撃タイプ" in parsed and action != "A":
         return partial_placeholder(row_no, row, "攻撃タイプは行動Aのみ")
+    if "カウンター" in parsed:
+        # Keep inactive until combat consumes the stage table. Never leak maximum
+        # stats via a published legacy fallback or a generic passive.
+        if trigger and "発動" in parsed and parsed["発動"] != trigger:
+            return partial_placeholder(row_no, row, "カウンターの発動列と詳細が不一致")
+        if trigger:
+            parsed["発動"] = trigger
+        if _clean_text(row.get(9)) or unparsed:
+            return partial_placeholder(row_no, row, "カウンターPの追加効果・未解析記法は個別確認")
+        if parsed.get("発動") not in counter_events():
+            return partial_placeholder(row_no, row, "カウンターの発動が未指定または未対応")
+        try:
+            _, audit = calculate_passive_design(parsed, known_passive_conditions,
+                known_terrains=known_passive_terrains, action=action)
+        except ValueError as exc:
+            return partial_placeholder(row_no, row, str(exc))
+        record, info = partial_placeholder(row_no, row, "カウンターP段階計算済み・戦闘接続待ち")
+        info["counter_design"] = {**audit, "source": detail}
+        return record, info
     if tiered_buff and trigger:
         return partial_placeholder(row_no, row, "発動付きTier A/Pは固定値の個別設計が必要")
     try:
@@ -1296,6 +1322,7 @@ def convert(
         "attack": sum("design_power" in i for i in infos),
         "passive": sum("passive_design" in i for i in infos),
         "active_buff": sum("active_buff_design" in i for i in infos),
+        "counter_preview": sum("counter_design" in i for i in infos),
         "legacy_fixed": sum("partial_legacy_fixed" in i for i in infos),
         "holds": sum("partial_hold" in i and not i.get("skipped") for i in infos),
         "legacy_allocation_review": sum("allocation_review" in i for i in infos),
