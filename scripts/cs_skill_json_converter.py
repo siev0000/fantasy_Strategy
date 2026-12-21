@@ -46,9 +46,9 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from cs_passive_design import BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, calculate_passive_design
+from cs_passive_design import BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, calculate_passive_design, action_cost_adjustment
 
-VERSION = "1.7"
+VERSION = "1.8"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -594,7 +594,7 @@ def design_blast_multiplier(shape, radius):
     return rate
 
 
-def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None, power_table=None):
+def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None, power_table=None, hp_cost=0):
     """Return staging fields and calculation audit. Never infer a missing Tier or Rank."""
     from decimal import Decimal, ROUND_HALF_UP
     out = dict(parsed)
@@ -659,8 +659,10 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
     if independent_range:
         distance /= 2
     total = max(Decimal(0), Decimal(base) - distance)
-    # The four approved common breath forms have explicit AP/range/area/CT.
-    # Do not generalize their AP or CT bonus to other skills.
+    ct_rate, hp_bonus = action_cost_adjustment(out.get("CT"), hp_cost)
+    if ct_rate != 1:
+        factor("CT", ct_rate)
+    # Only AP and area are specific to these four forms.
     breath_forms = {
         ("牽制", 1, 10, "単体", 30): ("1", "1"),
         ("独立", 2, 20, "放射", 60): ("0.9", "1"),
@@ -668,16 +670,13 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
         ("独立", 3, 40, "直線", 80): ("1", "1.2"),
     }
     breath = None
-    if out.get("攻撃手段") == "吐息" and str(out.get("CT", "")).lower() == "3t":
+    if out.get("攻撃手段") == "吐息" and str(out.get("CT", "")).lower() in ("3", "3t"):
         breath = breath_forms.get((mode, tier, out.get("射程"), out.get("範囲"), ap))
         if breath is None:
             warn("breath CT3 form does not match an approved AP/range/area combination")
         else:
-            factor("吐息CT3", "1.30")
             factor("吐息範囲", breath[0])
             factor("吐息AP", breath[1])
-    elif out.get("CT"):
-        warn("CT design multiplier requires individual review")
     factor("複合", Decimal(1) + Decimal("0.1") * (len(parts) - 1))
     if out.get("追加威力"):
         factor("追加威力", Decimal(1) - Decimal("0.08") * tier)
@@ -729,8 +728,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
         else:
             warn("blast shape/radius correction needs review: attack area differs")
     for name, multiplier in design_condition_factors(out.get("条件"), out.get("使用制約"), warn):
-        if breath and name == "使用制約":
-            warn("breath CT3 already includes restriction; separate restriction requires review")
+        if ct_rate > 1 and name == "使用制約":
+            warn("CT補正との重複を避け使用制約を保留。独立の制約か確認")
             continue
         factor(name, multiplier)
     if out.get("使用条件"):
@@ -756,8 +755,12 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
             warn("curve hit penalty needs runtime review")
         elif rate != "-":
             warn(f"unconfirmed effect correction: {effect}")
-    for _, multiplier in factors:
+    for label, multiplier in factors:
         total *= multiplier
+        # One fixed budget per action. Only distribution factors apply to it.
+        if label in ("多段", "吐息範囲", "着弾範囲:周囲"):
+            hp_bonus *= multiplier
+    total += hp_bonus
     for key, allocation in parts.items():
         out[key] = int((total * Decimal(str(allocation)) / 100 * component_factors.get(key, Decimal(1)))
                        .quantize(Decimal(1), rounding=ROUND_HALF_UP))
@@ -776,7 +779,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
     if "全威力" in out and "全威力" not in parsed:
         tokens.append("全威力" + str(out["全威力"]))
     return out, " ".join(tokens), {"source": detail, "tier": tier, "base": base,
-        "allocation": parts, "factors": [(name, str(value)) for name, value in factors],
+        "allocation": parts, "hp_bonus": str(hp_bonus), "factors": [(name, str(value)) for name, value in factors],
         "power": {k: out[k] for k in parts}, "warnings": warnings}
 
 
@@ -871,7 +874,7 @@ def row_to_skill(
         if design_effects is None:
             raise ValueError(f"CS row {row_no}: design allocation requires --design-preview or --publish-design")
         try:
-            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects, ap=_json_scalar(row.get(7)), power_table=power_table)
+            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects, ap=_json_scalar(row.get(7)), power_table=power_table, hp_cost=_json_scalar(row.get(6)))
         except ValueError as exc:
             raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
         if action != "A":
@@ -879,6 +882,20 @@ def row_to_skill(
         info["design_power"] = audit
         if audit["warnings"]:
             info["warnings"].append({"design_review": audit["warnings"]})
+
+    elif (action == "A" and parsed.get("CT") and not parsed.get("効果時間")
+          and ("Tier" in parsed or "Rank" in parsed) and type(parsed.get("回復")) in (int, float)
+          and parsed["回復"] > 0 and not DESIGN_FIELDS.intersection(parsed)
+          and not duplicate_fields and not _clean_text(row.get(9)) and design_effects is not None):
+        # Immediate recovery uses the authored recovery power, never a drain or a buff.
+        from decimal import Decimal, ROUND_HALF_UP
+        rate, _ = action_cost_adjustment(parsed["CT"], recovery=True)
+        if rate != 1 and not re.search(r"ドレイン|吸血", str(parsed.get("効果", ""))):
+            original = parsed["回復"]
+            parsed["回復"] = int((Decimal(str(original)) * rate).to_integral_value(rounding=ROUND_HALF_UP))
+            detail = " ".join(f"回復+{parsed['回復']}" if "回復" in parse_data_field(t)[0] else t
+                              for t in _split_tokens(detail))
+            info["recovery_design"] = {"base": original, "ct_multiplier": str(rate)}
 
     record: Dict[str, Any] = {
         "名前": name,
