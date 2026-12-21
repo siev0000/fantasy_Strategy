@@ -1,3 +1,7 @@
+【2026-12-21 JST HP以下条件倍率の改訂・レヴナント設計中】
+siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。docs/CLASS_SKILL_RULES_PASSIVE.md 11.2、CLASS_SKILL_RULES_ACTIVE_BUFF.md 12.3、scripts/cs_passive_design.py と test_cs_passive_design.py 更新。検証用変換の単体試験23件成功。指定閾値で判定、30%段階上限。中間値は満たす段階、75%超は補正なしで実装。公開前の既存CS差分・実戦検証はdocs/ALL_TASKS_UNIFIED_CS.md（fef08d67）。原本・JSON未変更。game-production 0.9.7→0.9.8（splugrel_6b29145d02448191925b6606500b7c17→splugrel_6b2936dcf4d0819197a451012b947c4b）判定手順更新、37ファイル維持確認。
+次はレヴナント Tier2（クラス124、CS4184〜4193）の設計続き。Lv1超再生P、Lv9異常再生P（HP50%以下）、Lv10不滅P（HP0以下も再生し正に戻れば復帰）案。再生は個別設計、固定+30/+60は候補。完全撃破条件など未確定。登録は提案・承認後。
+
 【2026-12-21 JST ワイト登録】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。@game_data CS4171〜4180（Tier2、軍隊1/3/7/9、英雄追加4/6/10、ネームド追加2/5/8）、用語辞書300〜304、クラスBP137:BY137数式反映、DE137 TRUEを確認。全10件J/L・配分100とA7件AP照合済み。不浄の刃はLv4、参照先CS2023。眷属化は未採用。次はdocs/ALL_TASKS_UNIFIED_CS.mdのワイト項に従い変換・実戦検証。今回は原本と管理文書のみ、JSON・コード未変更。次クラス未指定、レヴナントは候補。前回の騎乗配分差も引き続き未解決。
 
