@@ -1,3 +1,8 @@
+【2026-12-22 JST レヴナント Tier2 設計・原本登録完了】
+siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、参照44554483。@game_data https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit#gid=1920758998&range=A4184:O4193
+ユーザー承認済み。CS4184〜4193の全10技と効果説明、クラスBP124:BY124の参照、用語辞書A305:B305、不滅（レヴナント）を確認後、設計完成DE124 TRUE読戻し済み。Pは1/4/9、軍隊A2P2・英雄A4P3・ネームドA7P3。CS5691にストーカー従来の執念の追跡Pを維持。N/O・習得式維持、L列はK空欄時に個別説明。旧記録のLv3以降未登録は解消。再登録不要。
+今回の範囲は原本のみ。次に実行データ反映の依頼があれば最新原本と変換器を照合。Lv9専用不滅は変換保留、Lv8の音・精神ダメージ、Lv10複合効果、Lv6発動後のHP回復、蓄積の戦闘終了処理などを確認し、未対応効果を公開しない。JSON更新・実戦検証は未実施。
+
 【2026-12-22 JST レヴナントLv2 被ダメージ条件追記】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。Lv2は Tier:2 発動:被弾 条件:被ダメージ_4 カウンター:3 攻撃+100。最大HPの4%以上、1行動の実HP被害合計、1回まで。docs/CLASS_SKILL_RULES_PASSIVE.md 11.2、docs/ALL_TASKS_UNIFIED_CS.md参照。CS変換・共通戦闘・能力補正を変更。Python関連35件と依存を分離したJSテスト成功。全体テストは依存ファイル不足、実機・召喚・終了時リセット・セーブは未確認。原本・公開JSON未変更。次はLv3。
 
