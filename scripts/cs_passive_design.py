@@ -51,7 +51,18 @@ def condition_multiplier(parsed, known_conditions=(), *, known_terrains=(), acti
     condition = parsed.get("条件")
     if condition:
         for name in re.split(r"[/／]", str(condition)):
-            if name in STATES or re.fullmatch(r"HP(?:100|[1-9]?\d)(?:\.\d+)?%以下", name):
+            hp = re.fullmatch(r"HP((?:100|[1-9]?\d)(?:\.\d+)?)%以下", name)
+            if hp:
+                threshold = Decimal(hp.group(1))
+                if threshold <= 30:
+                    scoped = Decimal("2.5")
+                elif threshold <= 50:
+                    scoped = Decimal(2)
+                elif threshold <= 75:
+                    scoped = Decimal("1.2")
+                else:
+                    scoped = Decimal(1)
+            elif name in STATES:
                 scoped = Decimal(2)
             elif name in known_terrains:
                 scoped = Decimal("2.5")
