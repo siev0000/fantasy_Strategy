@@ -1,4 +1,3 @@
-import {limitedToBattle,usedInBattle,markBattleUse,isBattleUseEntry} from '../../lib/v39-battle-use.js';
 import {resolveScaleStatValue} from '../../lib/skill-power.js';
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
@@ -594,7 +593,7 @@ function unitRuntimeState(faction, unit, skillRow = null, turnNumber = currentV3
   const cooldowns = runtime?.cooldownsByUnitId?.[unitKey] || {};
   const pending = runtime?.pendingActionsByUnitId?.[unitKey] || null;
   const cooldownRemainingTurns = remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber);
-  return { pending, cooldownRemainingTurns, used:usedInBattle(cooldowns,skillRow) };
+  return { pending, cooldownRemainingTurns };
 }
 
 function tileMetrics() {
@@ -1092,7 +1091,6 @@ function unavailableAttackReason(skillName) {
   const releasing=timing.pending?.aimAfterCast&&timing.pending.skillName===skillName&&describeV39Cast(timing.pending,currentV39TurnNumber()).ready;
   if (!releasing&&currentAp(unit) < resolveAttackApCost(row, unit)) return "APが不足しています";
   if (timing.pending && (!timing.pending.aimAfterCast||timing.pending.skillName===skillName&&!releasing)) return "詠唱中です。完了後に攻撃位置を指定できます";
-  if (timing.used) return "この戦闘では使用済みです";
   if (timing.cooldownRemainingTurns > 0) return parseV39TurnCount(row.CT)<=1?"このターンは使用済みです":`CT中です。残り${timing.cooldownRemainingTurns}ターン`;
   return "現在は使用できません";
 }
@@ -1156,15 +1154,14 @@ function renderActionPanel() {
       || text(unit?.state) === "死亡"
       || number(unit?.hp, unit?.currentHp) <= 0
       || (!!timing.pending&&(!timing.pending.aimAfterCast||timing.pending.skillName===name&&!releasing))
-      || timing.used || timing.cooldownRemainingTurns > 0;
+      || timing.cooldownRemainingTurns > 0;
     const selected = !!row && attackSession?.skillName === name && attackSession?.unitId === text(unit?.id);
     button.disabled = !row;
     button.classList.toggle("active", selected);
     button.classList.toggle("unavailable", disabled);
     button.setAttribute("aria-pressed", String(selected));
     button.setAttribute("aria-disabled", String(disabled));
-    if(timing.used)button.title="この戦闘では使用済みです";
-    else if(timing.cooldownRemainingTurns>0)button.title=parseV39TurnCount(row?.CT)<=1?"このターンは使用済みです":`CT中：残り${timing.cooldownRemainingTurns}ターン`;
+    if(timing.cooldownRemainingTurns>0)button.title=parseV39TurnCount(row?.CT)<=1?"このターンは使用済みです":`CT中：残り${timing.cooldownRemainingTurns}ターン`;
     else button.removeAttribute("title");
   }
 
@@ -1185,8 +1182,8 @@ function updateGeneratedWeapon(state, player, unit, weapon, ap = currentAp(unit)
     generatedWeapon:weapon,ap,currentAp:ap,actionPoint:ap
   };
   const cooldown = row && cooldownDurationTurns(row);
-  const combatRuntime = cooldown > 0 || limitedToBattle(row) ? {...runtime,cooldownsByUnitId:{...runtime.cooldownsByUnitId,
-    [unit.id]:{...runtime.cooldownsByUnitId?.[unit.id],...markBattleUse(row),[row.名前]:resolveV39DeadlineTurn(turn,cooldown)}}} : runtime;
+  const combatRuntime = cooldown > 0 ? {...runtime,cooldownsByUnitId:{...runtime.cooldownsByUnitId,
+    [unit.id]:{...runtime.cooldownsByUnitId?.[unit.id],[row.名前]:resolveV39DeadlineTurn(turn,cooldown)}}} : runtime;
   const players = state.players.map(owner=>owner.id === player.id ? {...owner,factionState:{
     ...faction,combatRuntime,units:faction.units.map(member=>member.id===unit.id?next:member)
   }} : owner);
@@ -1197,7 +1194,7 @@ function generateWeapon(state, player, unit, row, slot) {
   const turn = currentV39TurnNumber(state);
   const apCost = resolveAttackApCost(row,unit);
   const timing = unitRuntimeState(player.factionState,unit,row,turn);
-  if (timing.used || timing.pending || timing.cooldownRemainingTurns>0 || isV39UnitWaiting(unit,turn) || currentAp(unit)<apCost ||
+  if (timing.pending || timing.cooldownRemainingTurns>0 || isV39UnitWaiting(unit,turn) || currentAp(unit)<apCost ||
     getV39ActionBlock(unit,turn,"skill",row) || number(unit.hp,unit.currentHp)<=0 ||
     !isV39UnitInWorld(unit,state.activeWorldId)) return false;
   const weapon = createV39GeneratedWeapon(row,terrainAdjusted(unit),slot);
@@ -1289,7 +1286,7 @@ function buildSplitFaction(state,player,unit,plan,chosen,row,apCost){
   const runtime=apCost?replaceV39CastOnAction(faction.combatRuntime,unit.id):faction.combatRuntime??{};
   const cooldownsByUnitId={...runtime.cooldownsByUnitId};
   for(const id of [unit.id,...ids])cooldownsByUnitId[id]={...runtime.cooldownsByUnitId?.[unit.id],
-    ...(apCost?{...markBattleUse(row),[row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}:{})};
+    ...(apCost?{[row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}:{})};
   const combatRuntime={...runtime,cooldownsByUnitId};
   return {...faction,units,squads,combatRuntime,summonSerial:serial};
 }
@@ -1344,7 +1341,7 @@ function commitSlimeFusion(state,player,unit,map,target,session){
     lastActionTurn:turn,lastCombatTurn:turn,lastUsedAttack:row.名前});
   const runtime=replaceV39CastOnAction(replaceV39CastOnAction(faction.combatRuntime,unit.id),candidate.id);
   const cooldownsByUnitId={...runtime.cooldownsByUnitId,[unit.id]:{...runtime.cooldownsByUnitId?.[unit.id],
-    ...markBattleUse(row),[row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}};
+    [row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}};
   delete cooldownsByUnitId[candidate.id];
   const next={...faction,combatRuntime:{...runtime,cooldownsByUnitId},
     units:faction.units.filter(member=>member!==candidate).map(member=>member.id===unit.id?survivor:member),
@@ -1380,7 +1377,7 @@ function generateTestClone(state,player,unit,row,map,target){
     summon:{kind:'clone-test',casterId:unit.id,casterName:unit.name,skillName:row.名前,createdTurn:turn,generatedHp:hp}};
   const runtime=replaceV39CastOnAction(faction.combatRuntime,unit.id);
   const combatRuntime={...runtime,cooldownsByUnitId:{...runtime.cooldownsByUnitId,
-    [unit.id]:{...runtime.cooldownsByUnitId?.[unit.id],...markBattleUse(row),[row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}}};
+    [unit.id]:{...runtime.cooldownsByUnitId?.[unit.id],[row.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}}};
   const units=faction.units.map(member=>member.id===unit.id?
     {...member,hp:remainingHp,currentHp:remainingHp,ap,currentAp:ap,actionPoint:ap,lastActionTurn:turn,lastUsedAttack:row.名前}:member);
   const squads=(faction.squads||[]).map(squad=>squad.id==='solo'?{...squad,unitIds:[...squad.unitIds,id]}:squad);
@@ -1519,7 +1516,6 @@ function startAttack() {
     showToast("詠唱中です。完了後に攻撃位置を指定できます");
     return false;
   }
-  if (timing.used) { showToast("この戦闘では使用済みです"); return false; }
   if (timing.cooldownRemainingTurns > 0) {
     showToast(parseV39TurnCount(skillRow.CT)<=1?"このターンは使用済みです":`CT中です。残り${timing.cooldownRemainingTurns}ターン`);
     return false;
@@ -1720,7 +1716,7 @@ function queueCombatCast(session,attacker,player,state,target=null){
   if(isAttackBlockedByCast(state,attacker,session.skillRow))return false;
   if(!hasV39SkillWeapon(attacker,session.skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',session.skillRow))return false;
   const timing=unitRuntimeState(player.factionState,attacker,session.skillRow);
-  if(timing.used||timing.cooldownRemainingTurns>0||timing.pending&&!timing.pending.aimAfterCast||isV39UnitWaiting(attacker,currentV39TurnNumber(state))||number(attacker.hp??attacker.currentHp)<=0)return false;
+  if(timing.cooldownRemainingTurns>0||timing.pending&&!timing.pending.aimAfterCast||isV39UnitWaiting(attacker,currentV39TurnNumber(state))||number(attacker.hp??attacker.currentHp)<=0)return false;
   const delayTurns=castDurationTurns(session.skillRow);
   const apCost = resolveAttackApCost(session.skillRow, attacker);
   if (currentAp(attacker) < apCost) {
@@ -1795,9 +1791,9 @@ function performRevival(target, session, options, state, player, attacker, reviv
   if (options.clearPending) delete pendingActionsByUnitId[text(attacker.id)];
   const cooldownsByUnitId = { ...(runtime.cooldownsByUnitId || {}) };
   const cooldownTurns = cooldownDurationTurns(session.skillRow);
-  if (cooldownTurns > 0 || limitedToBattle(session.skillRow)) cooldownsByUnitId[text(attacker.id)] = {
+  if (cooldownTurns > 0) cooldownsByUnitId[text(attacker.id)] = {
     ...(cooldownsByUnitId[text(attacker.id)] || {}),
-    ...markBattleUse(session.skillRow),[text(session.skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(latestState), cooldownTurns)
+    [text(session.skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(latestState), cooldownTurns)
   };
   const players = latestState.players.map((row) => row.id !== player.id ? row : ({
     ...row,
@@ -1854,7 +1850,7 @@ function performSoulCollection(target,session,options,state,player,attacker,apCo
       const ap=options.apPaid?currentAp(unit):currentAp(unit)-apCost;
       return {...spendSupportSkillCounters(unit,attacker,session.skillRow,turn),ap,currentAp:ap,actionPoint:ap,lastActionTurn:turn,lastUsedAttack:session.skillRow.名前};
     }),combatRuntime:{...runtime,pendingActionsByUnitId:pending,cooldownsByUnitId:{...runtime.cooldownsByUnitId,
-      [attacker.id]:{...runtime.cooldownsByUnitId?.[attacker.id],...markBattleUse(session.skillRow),[session.skillRow.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(session.skillRow))}}}}};
+      [attacker.id]:{...runtime.cooldownsByUnitId?.[attacker.id],[session.skillRow.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(session.skillRow))}}}}};
   });
   window.setV39GameState({players,enemies:result.state.enemies,neutralVillages:result.state.neutralVillages,settlements:result.state.settlements},{reason:'soul-collected'});
   const summary=`${attacker.name}：魂回収 / ${result.soul.name} Lv${result.soul.level} → 魂の保管庫 / AP-${apCost}`;
@@ -1882,7 +1878,7 @@ function performUndeadConversion(target,session,options,state,player,attacker,ap
     if(options.clearPending)delete pendingActionsByUnitId[attacker.id];
     const turn=currentV39TurnNumber(state);
     const cooldownsByUnitId={...runtime.cooldownsByUnitId,[attacker.id]:{
-      ...runtime.cooldownsByUnitId?.[attacker.id],...markBattleUse(session.skillRow),[session.skillRow.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(session.skillRow))}};
+      ...runtime.cooldownsByUnitId?.[attacker.id],[session.skillRow.名前]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(session.skillRow))}};
     return {...row,factionState:{...row.factionState,units:[...row.factionState.units.map(unit=>{
       if(unit.id!==attacker.id)return unit;
       const ap=options.apPaid?currentAp(unit):currentAp(unit)-apCost;
@@ -1929,9 +1925,9 @@ function performTileTransform(target, session, options, state, player, attacker,
   if (options.clearPending) delete pendingActionsByUnitId[text(attacker.id)];
   const cooldownsByUnitId = { ...(runtime.cooldownsByUnitId || {}) };
   const cooldownTurns = cooldownDurationTurns(session.skillRow);
-  if (cooldownTurns > 0 || limitedToBattle(session.skillRow)) cooldownsByUnitId[text(attacker.id)] = {
+  if (cooldownTurns > 0) cooldownsByUnitId[text(attacker.id)] = {
     ...(cooldownsByUnitId[text(attacker.id)] || {}),
-    ...markBattleUse(session.skillRow),[text(session.skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(state), cooldownTurns)
+    [text(session.skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(state), cooldownTurns)
   };
 
   const players = state.players.map(row => row.id !== player.id ? row : ({
@@ -2017,7 +2013,7 @@ function performSustainedTornadoCast(target,session,options,state,player,attacke
     area:{worldId:state.activeWorldId,center:{x:target.x,y:target.y},facing:session.defenseFacing||0,moving:String(session.skillRow.効果).includes('毎ターン移動_1')},lastAreaHitTurn:turn-1};
   const activeEffectsByUnitId={...runtime.activeEffectsByUnitId,[unitId]:[...(runtime.activeEffectsByUnitId?.[unitId]||[]).filter(item=>item.skillName!==skillName),effect]};
   const pendingActionsByUnitId={...runtime.pendingActionsByUnitId};if(options.clearPending)delete pendingActionsByUnitId[unitId];
-  const cooldownsByUnitId={...runtime.cooldownsByUnitId,[unitId]:{...runtime.cooldownsByUnitId?.[unitId],...markBattleUse(session.skillRow),[skillName]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(session.skillRow))}};
+  const cooldownsByUnitId={...runtime.cooldownsByUnitId,[unitId]:{...runtime.cooldownsByUnitId?.[unitId],[skillName]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(session.skillRow))}};
   const players=state.players.map(row=>row.id!==player.id?row:{...row,factionState:{...row.factionState,
     units:row.factionState.units.map(unit=>unit.id!==unitId?unit:{...spendSupportSkillCounters(unit,attacker,session.skillRow,turn),ap:options.apPaid?currentAp(unit):currentAp(unit)-apCost,currentAp:options.apPaid?currentAp(unit):currentAp(unit)-apCost,
       actionPoint:options.apPaid?currentAp(unit):currentAp(unit)-apCost,hp:number(unit.hp,unit.currentHp)-hpCost,currentHp:number(unit.hp,unit.currentHp)-hpCost,lastActionTurn:turn}),
@@ -2047,8 +2043,7 @@ function performAttack(target, session = attackSession, options = {}) {
   if(isAttackBlockedByCast(state,attacker,session.skillRow))return false;
   if(!isV39SlimeFusion(session.skillRow)&&isV39ExplicitSelfTarget(session.skillRow))target={x:attacker.x,y:attacker.y};
   const targetKey = coordKey(target.x, target.y);
-  const usage = unitRuntimeState(player.factionState, attacker, session.skillRow);
-  if (usage.used || (!options.isCounter && usage.cooldownRemainingTurns > 0)) {
+  if (!options.isCounter && unitRuntimeState(player.factionState, attacker, session.skillRow).cooldownRemainingTurns > 0) {
     showToast("使用済み、またはCT中のスキルです");
     return false;
   }
@@ -2278,9 +2273,9 @@ function performAttack(target, session = attackSession, options = {}) {
   const cooldownsByUnitId = { ...(runtime.cooldownsByUnitId || {}) };
   const cooldownTurns = cooldownDurationTurns(session.skillRow);
   const attackTurn = currentV39TurnNumber(state);
-  if (cooldownTurns > 0 || limitedToBattle(session.skillRow)) cooldownsByUnitId[text(attacker.id)] = {
+  if (cooldownTurns > 0) cooldownsByUnitId[text(attacker.id)] = {
     ...(cooldownsByUnitId[text(attacker.id)] || {}),
-    ...markBattleUse(session.skillRow),[text(session.skillRow?.名前)]:resolveV39DeadlineTurn(attackTurn, cooldownTurns),
+    [text(session.skillRow?.名前)]:resolveV39DeadlineTurn(attackTurn, cooldownTurns),
     ...(!options.isCounter ? bodyAttackTurnCooldown(session.skillRow,attackTurn) : {})
   };
   const activeEffectsByUnitId = { ...(runtime.activeEffectsByUnitId || {}) };
@@ -2431,7 +2426,6 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if (!ctx || !state || !attacker || !targetUnit || number(attacker?.hp, attacker?.currentHp) <= 0 || number(targetUnit?.hp, targetUnit?.currentHp) <= 0) return false;
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   if(isAttackBlockedByCast(state,attacker,skillRow))return false;
-  if (usedInBattle(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)],skillRow)) return false;
   if (!isCounter && remainingV39Turns(resolveV39AttackCooldownDeadline(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)],skillRow),currentV39TurnNumber(state)) > 0) return false;
   if(!isCounter&&resolveV39ChargeSpec(skillRow)){
     const move=planV39ChargeAgainstUnit(state,ctx.data,attacker,skillRow,targetUnit);
@@ -2464,7 +2458,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
           currentAp:apPaid ? currentAp(unit) : currentAp(unit)-apCost, lastUsedAttack:text(skillRow.名前), lastActionTurn:turn } : {}) })),
       enemyCombatRuntime:{ ...state.enemyCombatRuntime, cooldownsByEnemyId:{ ...state.enemyCombatRuntime?.cooldownsByEnemyId,
         [attacker.id]:{ ...state.enemyCombatRuntime?.cooldownsByEnemyId?.[attacker.id],
-          ...markBattleUse(skillRow),[text(skillRow.名前)]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(skillRow)) } } }
+          [text(skillRow.名前)]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(skillRow)) } } }
     }, { reason:"enemy-defense" });
     window.dispatchEvent(new CustomEvent("v39:combat-log", { detail:{
       summary:`${attacker.name}：${skillRow.名前} / ${defenseKind || "遮断"}付与`, attackerId:attacker.id,
@@ -2612,7 +2606,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   const runtime=state.enemyCombatRuntime||{};
   const enemyCombatRuntime=isCounter?runtime:{...runtime,cooldownsByEnemyId:{...runtime.cooldownsByEnemyId,[text(attacker.id)]:{
     ...runtime.cooldownsByEnemyId?.[text(attacker.id)],
-    ...markBattleUse(skillRow),[text(skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(state),cooldownDurationTurns(skillRow)),
+    [text(skillRow?.名前)]:resolveV39DeadlineTurn(currentV39TurnNumber(state),cooldownDurationTurns(skillRow)),
     ...bodyAttackTurnCooldown(skillRow,currentV39TurnNumber(state))
   }}};
   placeV39SkillFog(ctx.data,areaScale,skillRow,currentV39TurnNumber(state));
@@ -2645,7 +2639,6 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   const turn=currentV39TurnNumber(state);
   const cooldown=attacker.skillCooldownsByName;
-  if(usedInBattle(cooldown,skillRow))return false;
   const deadline=isCounter?cooldown?.[text(skillRow.名前)]:resolveV39AttackCooldownDeadline(cooldown,skillRow);
   if(remainingV39Turns(deadline,turn)>0)return false;
   const defenseApCost=resolveAttackApCost(skillRow,attacker);
@@ -2675,7 +2668,7 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   const neutralVillages = replaceNeutralVillageGuards(state, (guard, sourceVillage) => (
     text(sourceVillage?.id) === text(villageId) && text(guard?.id) === text(guardId)
       ? { ...guard,ap:Math.max(0,currentAp(guard)-defenseApCost),currentAp:Math.max(0,currentAp(guard)-defenseApCost),
-        skillCooldownsByName:{...guard.skillCooldownsByName,...markBattleUse(skillRow),[text(skillRow.名前)]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(skillRow)),
+        skillCooldownsByName:{...guard.skillCooldownsByName,[text(skillRow.名前)]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(skillRow)),
           ...(!isCounter?bodyAttackTurnCooldown(skillRow,turn):{})},
         lastCombatTurn:turn, lastStealthAttackTurn:turn, lastStealthBreakTurn:turn, lastStealthBreakReason:"attack" }
       : guard
@@ -2738,7 +2731,6 @@ function runNeutralVillageDefenseTurn() {
         const target=targets[0],retreat=Number(guard.hp??guard.currentHp)/Math.max(1,Number(guard.maxHp))<npcDefense.retreatHpRate;
         const skill=target&&!retreat?resolveAttackRows(guard).find(row=>!isV39SupportSkill(row,guard)
           &&currentAp(guard)>=resolveAttackApCost(row,guard)
-          &&!usedInBattle(guard.skillCooldownsByName,row)
           &&remainingV39Turns(resolveV39AttackCooldownDeadline(guard.skillCooldownsByName,row),turn)<=0
           &&getV39UnitFootprintDistance(guard,target,map,state)<=resolveAttackRange(row,guard,map)):null;
         if(skill&&performNeutralVillageGuardAttack({villageId:village.id,guardId:guard.id,targetEnemyId:target.id,skillRow:skill})){attacks++;continue;}
@@ -2815,7 +2807,7 @@ function pruneCombatRuntime(turnNumber = currentV39TurnNumber()) {
     const runtime = player.factionState.combatRuntime || {};
     const cooldownsByUnitId = {};
     for (const [unitId, cooldowns] of Object.entries(runtime.cooldownsByUnitId || {})) {
-      const active = Object.fromEntries(Object.entries(cooldowns || {}).filter(([key, expiresAtTurn]) => isBattleUseEntry(key,expiresAtTurn) || number(expiresAtTurn) > turnNumber));
+      const active = Object.fromEntries(Object.entries(cooldowns || {}).filter(([, expiresAtTurn]) => number(expiresAtTurn) > turnNumber));
       if (Object.keys(active).length) cooldownsByUnitId[unitId] = active;
       if (Object.keys(active).length !== Object.keys(cooldowns || {}).length) changed = true;
     }
@@ -3090,7 +3082,7 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
 function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
   const turn=currentV39TurnNumber(state);
   const timing=unitRuntimeState(faction,unit,row,turn);
-  return number(unit.hp,unit.currentHp)>0 && (!timing.pending||releaseCast) && !timing.used && timing.cooldownRemainingTurns<=0
+  return number(unit.hp,unit.currentHp)>0 && (!timing.pending||releaseCast) && timing.cooldownRemainingTurns<=0
     && !isV39UnitWaiting(unit,turn) && !getV39ActionBlock(unit,turn,'skill',row) && hasV39SkillWeapon(unit,row)
     && !getV39SkillCounterBlock(unit,row) && (releaseCast||currentAp(unit)>=resolveAttackApCost(row,unit))
     && (!isV39SustainedSkill(row)||number(unit.hp,unit.currentHp)>number(row.HP消費));
