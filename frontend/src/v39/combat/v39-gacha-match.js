@@ -1,3 +1,4 @@
+import {clearV39Blood} from '../../lib/v39-skill-counters.js';
 import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
 import {resolveV39ChargeSpec,resolveV39RetreatPercent} from "../../lib/v39-charge-rules.js";
 import {attackMovementValue,planV39ChargePower,planV39Retreat} from "../../lib/v39-attack-movement.js";
@@ -62,7 +63,7 @@ function makePlayer(id,units,selectedId,start){
   const pair=resolveV39MountedPair({units},selectedId);
   const anchor=pair?start(pair.mount):null;
   return {id,isPlayer:true,factionState:{selectedUnitId:selectedId,combatRuntime:{},squads:[],units:units.map(unit=>{
-    const {gachaChargeEvasion,...member}=applyV39GachaEquipment(structuredClone(unit));
+    const {gachaChargeEvasion,...member}=clearV39Blood(applyV39GachaEquipment(structuredClone(unit)));
     const active=member.id===selectedId||pair&&[pair.rider.id,pair.mount.id].includes(member.id);
     const x=active?(anchor??start(member)):-1;
     return {...member,x,y:0,position:[x,0],worldId:active?worldId:reserveWorldId};
@@ -118,6 +119,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         unit.splitBody?.recovery?recoverV39SplitSize(unit,previous.find(old=>old.id===unit.id)):unit)}};
     });
     state={...state,...patch};
+    if(patch.players&&state.players.some(player=>!player.factionState.units.some(alive))){
+      state={...state,players:state.players.map(player=>({...player,factionState:{
+        ...player.factionState,units:player.factionState.units.map(clearV39Blood)
+      }}))};
+    }
     if(exploration&&patch.players)awardDefeatExperience(previous);
     return state;
   };
