@@ -45,6 +45,13 @@ class ActionCostTests(unittest.TestCase):
         self.assertEqual((x["攻撃"], x["速度"]), (15, 14))
         self.assertEqual(calculate_passive_design({"Tier":1, "攻撃":100})[0]["攻撃"], 10)
 
+    def test_named_form(self):
+        row = {2:"試験", 4:"変身", 5:"A", 8:"効果:変身_ブラッドバット 効果時間:3t"}
+        skill, _ = partial_row_to_skill(4, row, {}, {}, None, known_effects=set())
+        self.assertEqual(skill["効果"], "変身_ブラッドバット")
+        held, _ = partial_row_to_skill(4, {**row, 4:"火"}, {}, {}, None, known_effects=set())
+        self.assertTrue(held["未完成"])
+
     def test_long_ct_is_an_ordinary_cooldown(self):
         row = self.skill("Tier:1 攻撃+100 効果時間:4t CT:30t", 10)
         self.assertEqual(row["攻撃"], 55)
