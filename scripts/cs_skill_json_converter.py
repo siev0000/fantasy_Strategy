@@ -1036,7 +1036,9 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
         unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援", "柵"}
-                        if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
+                        if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
+                        and not (action == "A" and _clean_text(row.get(4)) in ("変身", "竜化")
+                                 and effect == parsed.get("効果") and re.fullmatch(r"変身_[^\s/:：;；／|｜、,]+", effect))}
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining
         # definition is an explicitly classified attack. Never drop a restriction or
