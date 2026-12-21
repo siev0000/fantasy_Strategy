@@ -1,3 +1,4 @@
+import {addV39Blood} from './v39-skill-counters.js';
 import {v39ConsumedGuardPatch,v39DefenseDamagePatch} from './v39-defense-rules.js';
 import {V39_FORCED_MOVEMENT_DEFAULTS} from './v39-forced-movement.js';
 import {applyV39SkillForcedMovement} from './v39-skill-forced-movement.js';
@@ -297,7 +298,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     const unit=ctx.units.get(id);
     if(alive(unit)&&id!==attacker.id)ctx.units.set(id,{...unit,guardedBy:createV39GuardLink(attacker,row,ctx.turn,parseV39TurnCount(row.効果時間,0))});
   }
-  let drainDamage=0,bloodRecovery=0;
+  let drainDamage=0,bloodRecovery=0,bloodHits=0;
   for(const entry of expandV39SkillHitEntries(entries)){
     const id=text(entry.targetId),committed=ctx.units.get(id);if(!committed)continue;
     const intermediate=Number(entry.afterHp)>0;
@@ -401,7 +402,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       target=addV39Bleeding(target,statePower,ctx.turn);storeTarget(target);
       ctx.logs.push({kind:'bleeding',status:'出血',targetId:id,amount:statePower,value:target.bleeding.value,hitPopupType:'state',hitIndex:entry.hitIndex});
       event('被出血付与',id,attacker.id,statePower);event('出血付与',attacker.id,id,statePower);
-      if(effects.includes('吸血')&&id!==attacker.id)bloodRecovery+=statePower;
+      if(effects.includes('吸血')&&id!==attacker.id){bloodRecovery+=statePower;bloodHits++;}
     }
     const grapple=effects.includes('組み付き');
     const otherHold=[...ctx.units.values()].some(unit=>unit.id!==id&&unit.restraint?.grapplerId===attacker.id&&inspectV39Restraint(unit).stage);
@@ -474,7 +475,8 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     if(amount<=0||!alive(actor))continue;
     const effectiveHealing=reduceV39BlockedHealing(actor,amount);
     const healed=ctx.setHp(actor,hp(actor)+effectiveHealing,row.名前),actual=hp(healed)-hp(actor);
-    ctx.units.set(text(actor.id),reduceV39Bleeding(recoverAbilityDamage(healed,effectiveHealing),actual));
+    const recovered=reduceV39Bleeding(recoverAbilityDamage(healed,effectiveHealing),actual);
+    ctx.units.set(text(actor.id),eventName==='吸血'?addV39Blood(recovered,bloodHits,ctx.turn,after.gachaTeamSupport===true):recovered);
     ctx.logs.push({kind:'trigger',event:eventName,skill:row.名前,actorId:actor.id,targetId:actor.id,healing:actual});
   }
   executeEvents(ctx,events,random,{map,allowCounters});
