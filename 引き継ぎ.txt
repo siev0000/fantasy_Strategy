@@ -1,3 +1,6 @@
+【2026-12-21 JST 召喚の共通制限を確定】
+siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。docs/rules/units/召喚・呼集ルール.md を改定。騎乗召喚を含め術者ごとに全召喚スキルで同時1組、召喚体の再召喚は禁止。CTは個別のまま。次は docs/ALL_TASKS_UNIFIED_ROADMAP.md「召喚・呼集」の未完了項目を実装・検証する。今回は文書のみ。ネクロボーン・ネクロリッチ・デスロードの30枠は整理案の段階で、今回のシート変更なし。Codexローカル未確認。
+
 【2026-12-21 JST バーニングスケルトン・ゴーストライダー登録】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。@game_data CS10997〜11006・11009〜11018、クラスBP149:BY150、用語辞書A213:B225を登録。20件のJ・Lと習得名、A14件のAPを照合。共有5件は参照。冥界騎乗は既存ナイトメア召喚・自動騎乗、HP1/3、超過Lvはホースのみ、移動は馬AP。専用クラスなし。次はdocs/ALL_TASKS_UNIFIED_CS.mdの該当節から、Lv15未満配分の確認、死霊配分と特殊効果の変換・実装・検証へ。JSON生成、戦闘テスト未実施。Codexローカル未確認。
 
