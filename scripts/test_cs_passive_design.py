@@ -1,12 +1,40 @@
 import unittest
 from decimal import Decimal
 from cs_passive_design import BASE, CONDITION_INCLUDED, calculate_passive_design, condition_multiplier
-from cs_skill_json_converter import parse_data_field, row_to_skill, convert
+from cs_skill_json_converter import parse_data_field, row_to_skill, partial_row_to_skill, convert
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
 class PassiveDesignTests(unittest.TestCase):
+    def test_regeneration_allocations(self):
+        for tier, expected in enumerate((15, 30, 45, 60), 1):
+            result, _ = self.calculate(f"Tier:{tier} 再生+100")
+            self.assertEqual(result["再生"], expected)
+        result, _ = self.calculate("Tier:2 HP+40 再生+60")
+        self.assertEqual(result["再生"], 22)
+        with self.assertRaisesRegex(ValueError, "配分合計"):
+            self.calculate("Tier:2 再生+30")
+
+    def test_regeneration_batch(self):
+        for threshold, expected in ((75, 36), (50, 60), (30, 75), (10, 75)):
+            condition = f"HP{threshold}%以下"
+            row = {2: "異常再生", 5: "P", 8: f"Tier:2 条件:{condition} 再生+100"}
+            record, info = partial_row_to_skill(4, row, {}, {}, {})
+            self.assertNotIn("partial_hold", info)
+            self.assertEqual((record["条件"], record["再生"]), (condition, expected))
+        row = {2: "再生強化", 5: "A", 7: 50, 8: "Tier:2 条件:HP50%以下 対象:自身 効果時間:3t 再生+100"}
+        record, info = partial_row_to_skill(4, row, {}, {}, {})
+        self.assertEqual(record["再生"], 135)
+
+    def test_regeneration_legacy(self):
+        row = {2: "旧再生", 5: "P", 8: "再生+20"}
+        record, _ = partial_row_to_skill(4, row, {}, {}, {})
+        self.assertEqual(record["再生"], 20)
+        row.update({2: "不滅の肉体", 8: "Tier:3 再生+20"})
+        _, info = partial_row_to_skill(4, row, {}, {}, {})
+        self.assertIn("partial_hold", info)
+
     def test_hp_threshold_bands(self):
         for threshold, passive, active in (
             ("100", "1", "1"), ("75.1", "1", "1"), ("75", "1.2", "1.1"),

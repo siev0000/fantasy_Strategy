@@ -1,5 +1,5 @@
 """A/P numeric buff allocation (CLASS_SKILL_RULES.md, sections 11–12).
-Only called in explicit migration previews. No runtime recalculation.
+Shared by design preview and publish modes. No runtime recalculation.
 """
 from decimal import Decimal, ROUND_HALF_UP, ROUND_FLOOR
 import re
@@ -10,6 +10,7 @@ for fields, values in (
     ("HP MP ST 攻撃 防御 魔力 精神 速度 命中 SIZ APP", (10, 15, 20, 25)),
     ("指揮 威圧 騙す 変装 看破 索敵 隠密 早業 軽業 飛行 遊泳 鑑定 知識 装置 制作 芸術 統治 交渉 魔術 信仰 農業 林業 漁業 鉱業 技術 工業", (20, 30, 40, 50)),
     ("物理軽減 魔法軽減 遠隔軽減 切断耐性 貫通耐性 打撃耐性 炎耐性 氷耐性 雷耐性 毒耐性 光耐性 闇耐性 精神耐性 盲目耐性 怯み耐性 出血耐性 拘束耐性 幻覚耐性 体幹耐性", (10, 15, 20, 25)),
+    ("再生", (15, 30, 45, 60)),
     ("装甲", (20, 30, 40, 50)),
     ("威力 ガード 回復", (2, 3, 4, 5)),
     ("Cr率 Cr率耐性 移動", (4, 6, 8, 10)),
@@ -27,7 +28,7 @@ GRANT_BASE = {"part": (20, 25, 30, 40), "body": (10, 15, 20, 25)}
 
 ALIASES = {"魔防": "精神", "魔法技術": "魔術"}
 CONDITION_INCLUDED = frozenset(("威力", "ガード", "回復"))
-UNIT_ONE = CONDITION_INCLUDED | {"Cr率", "耐性貫通"}
+UNIT_ONE = CONDITION_INCLUDED | {"Cr率", "耐性貫通", "再生"}
 META = frozenset(("Tier", "条件", "条件系統", "攻撃手段", "対象"))
 STATES = frozenset(("変身中", "変形中", "ガード時", "搭乗", "空中"))
 # Existing CS attack-method names: only explicit single narrow methods get 2x.
