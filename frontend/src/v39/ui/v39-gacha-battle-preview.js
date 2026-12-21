@@ -15,6 +15,8 @@ import {resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
+import {describeV39Cast,getV39UnitCast} from "../../lib/v39-casting-rules.js";
+import {V39_CAST_RING,castRingStyle,renderV39CastSymbol} from "../../lib/v39-cast-symbol.js";
 import {createV39CombatVisualHp} from "../../lib/v39-combat-visual-state.js";
 import {getV39SustainApByUnit} from "../../lib/v39-sustained-effects.js";
 import {getV39UnitCardVitals,renderV39CardVital,renderV39UnitCard} from "../unit/v39-unit-card.js";
@@ -51,6 +53,32 @@ const tabs=[["status","能力"],["basic","基本"],["skills","スキル"],["equi
 function legacyLayerImage(name,layer) {
   const stem=`${name}_${layerNames[layer]}`;
   return formats.map(extension=>assetsByFilename.get(`${stem}.${extension}`)).find(Boolean);
+}
+
+function syncBattleCast(sprite,cast){
+  const phase=cast?(cast.ready?"ready":"casting"):"";
+  if((sprite.dataset.castPhase??"")===phase)return;
+  sprite.querySelectorAll(".v39-battle-cast-ring,.v39-battle-cast-bubble").forEach(node=>node.remove());
+  if(!cast){delete sprite.dataset.castPhase;return;}
+  sprite.dataset.castPhase=phase;
+  const {color,alpha}=castRingStyle(cast.ready);
+  const ring=document.createElement("span");
+  ring.className="v39-battle-cast-ring";
+  ring.style.color="#"+color.toString(16);
+  ring.style.opacity=String(alpha);
+  ring.style.width=V39_CAST_RING.diameter*100+"%";
+  ring.style.top=V39_CAST_RING.footY*100+"%";
+  ring.style.transform=`translate(-50%,-50%) scaleY(${V39_CAST_RING.aspect})`;
+  ring.style.setProperty("--cast-period",V39_CAST_RING.periodMs+"ms");
+  ring.innerHTML=renderV39CastSymbol(true,24);
+  sprite.prepend(ring);
+  if(!cast.ready){
+    const bubble=document.createElement("span");
+    bubble.className="v39-battle-cast-bubble";
+    bubble.style.color=ring.style.color;
+    bubble.innerHTML=renderV39CastSymbol(false);
+    sprite.append(bubble);
+  }
 }
 
 function renderBattleUnit(host,unit,animateAura=false) {
@@ -606,6 +634,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const fighting=living(fighter.unit)&&!finished();
       images[index].classList.toggle("v39-gacha-idle",fighting);
       renderBattleUnit(images[index],fighter.unit,fighting);
+      syncBattleCast(sprites[index],fighting?describeV39Cast(getV39UnitCast(match.state,fighter.unit.id),match.turn()):null);
     }
     const selectingTarget=Boolean(attackRow||moveMode);
     stage.classList.toggle("v39-gacha-target-selection",selectingTarget);

@@ -285,6 +285,8 @@ export function summonV39Units(state,playerId,unitId,skillName,map) {
     next=mounted;
   }
   return {ok:true,state:{...state,players:state.players.map(row=>row.id===playerId?{...row,factionState:next}:row)},created,
+    effectRequest:{skillRow:check.entry.row,attacker:check.caster,summon:true,
+      attackerTile:{x:check.caster.x,y:check.caster.y},tileX:check.caster.x,tileY:check.caster.y},
     message:`${check.entry.spec.target}を${created.length}ユニット召喚しました`};
 }
 export function expireV39Summons(state,turn) {

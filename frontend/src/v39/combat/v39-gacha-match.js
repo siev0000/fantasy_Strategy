@@ -4,7 +4,7 @@ import {attackMovementValue,planV39ChargePower,planV39Retreat} from "../../lib/v
 import {resolveV39MountedPair,reconcileV39MountedPairs,releaseV39Mount} from "../../lib/v39-mount-rules.js";
 import {getV39SummonEntries,isV39MountedSummonSkill,inspectV39Summon,summonV39Units} from "../../lib/v39-summon-rules.js";
 import {applyV39GachaEquipment} from '../../lib/v39-gacha-equipment.js';
-import {getV39NewSkillNames,grantV39UnitExperience,resolveV39TargetFullExpReward} from '../../lib/v39-unit-experience.js';
+import {getV39NewSkillNames,grantV39UnitExperience,resolveV39GachaDefeatReward} from '../../lib/v39-unit-experience.js';
 
 import {getV39UnitFootprint,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
@@ -142,7 +142,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       &&aliveBefore.has(enemy.id)&&!alive(enemy)&&!rewardedDefeats.has(enemy.id));
     if(!defeated.length)return;
     const party=faction(0);
-    const baseRewards=defeated.map(enemy=>resolveV39TargetFullExpReward(originalOpponents.get(enemy.id)));
+    const baseRewards=defeated.map(enemy=>resolveV39GachaDefeatReward(originalOpponents.get(enemy.id)));
     const reserveCount=party.units.filter(unit=>initialIds.has(unit.id)&&alive(unit)&&unit.id!==party.selectedUnitId).length;
     const awards=[];
     const replacement=party.units.map(unit=>{
@@ -152,7 +152,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       const amount=baseRewards.reduce((sum,reward)=>{
         const levelDiff=Math.max(0,level-reward.level-2);
         const correction=Math.max(0.01,Math.pow(0.8,levelDiff));
-        return sum+Math.floor(reward.exp*2*share*correction);
+        return sum+Math.floor(reward.exp*share*correction);
       },0);
       const result=grantV39UnitExperience(unit,amount);
       if(result.amount>0)awards.push({unitName:unit.name,amount:result.amount,leveledUp:result.leveledUp,
@@ -249,6 +249,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const fusionTargets=(side,row)=>combat.fusionTargets(state,map,active(side),row);
   function canAim(side,row,snapshot=state){
     const owner=faction(side,snapshot),unit=active(side,snapshot);
+    if(getV39ActionBlock(unit,snapshot.timeline.turnNumber,'skill',row))return false;
     if(isV39SquadAction(row)&&!getV39SquadTargets(unit,row,snapshot).length)return false;
     if(isV39MountedSummonSkill(row)){
       return inspectV39Summon({...snapshot,activePlayerId:playerKeys[side]},playerKeys[side],unit.id,row.名前,map).available;
@@ -435,6 +436,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       const result=summonV39Units(state,playerKeys[side],active(side).id,skillRow.名前,map);
       if(!result.ok)return false;
       update({players:result.state.players});
+      void host.playV39MapEffect(result.effectRequest);
       report(result.message);
       return true;
     }

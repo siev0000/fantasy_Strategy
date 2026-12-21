@@ -24,6 +24,8 @@
 /* Shared screen icon buttons. Screen-specific sizing remains with the caller. */
 .v39-icon-button { display:inline-grid; place-items:center; line-height:1; font-size:1.2rem; }
 .v39-icon-button > span { display:inline-grid; place-items:center; }
+.v39-icon-button > span[aria-hidden="true"] { transform:scale(var(--v39-button-icon-scale,1.3)); }
+.v39-icon-button.v39-icon-compact { --v39-button-icon-scale:1.2; }
 .v39-icon-button[hidden] { display:none; }
 .v39-icon-button:focus-visible { outline:2px solid #9ce8f3; outline-offset:-2px; }
 .v39-icon-button > .v39-icon-label { font-size:var(--font-body,14px); font-weight:700; line-height:1.25; }

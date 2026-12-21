@@ -4,6 +4,7 @@ import weaponTypes from "../../../config/v39-weapon-effect-types.json";
 import { hasV39EffectCatalog, isV39EffectSettingsTarget, resolveV39EffectCatalogName } from "./v39-effect-settings.js";
 import { resolveV39BundledAttackEffect } from "./v39-bundled-attack-effects.js";
 import { resolveV39DefenseKind } from "./v39-defense-rules.js";
+import { isV39ExplicitSelfTarget } from "./v39-unit-guarding.js";
 import { resolveV39BundledMagicEffect, resolveV39MagicEffectOverride } from "./v39-magic-effect-settings.js";
 import { v39AttackEffectMethod } from "./v39-attack-count-effect-settings.js";
 import { isV39InvalidDataToken } from "./v39-class-rules.js";
@@ -11,17 +12,27 @@ import { isV39InvalidDataToken } from "./v39-class-rules.js";
 const DAMAGE_CATEGORIES = { 切断:"slash", 貫通:"thrust", 打撃:"strike" };
 const text = value => String(value ?? "").trim();
 
+function supportEffectCategory(row,selfSupport){
+  if(text(row.効果).startsWith("召喚_"))return "summon_special";
+  if(!selfSupport&&!isV39ExplicitSelfTarget(row))return "";
+  if(resolveV39DefenseKind(row)||Number(row.ガード)>0)return "shield";
+  if(Number(row.回復)>0)return "heal";
+  return "buff";
+}
+
 // 設定を変更せず、今回の攻撃だけに使う形状と色を決定する。
-export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false, attackCount = Math.max(1,Math.floor(Number(skillRow.攻撃回数)||1))} = {}) {
+export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false, selfSupport = false, attackCount = Math.max(1,Math.floor(Number(skillRow.攻撃回数)||1))} = {}) {
   const specified=resolveV39EffectCatalogName(skillRow.アニメ)||text(skillRow.アニメ);
   const breath=v39AttackEffectMethod(skillRow.攻撃手段)==="ブレス";
   const missing=(breath||hasV39EffectCatalog())&&!categories.some(category=>category.id===specified)
     &&!specified.split(":").some(name=>isV39EffectSettingsTarget(name.trim()));
   const explicit=isV39InvalidDataToken(specified)||missing?"":specified;
-  const automaticEffect = resolveAutomaticEffect(skillRow,attacker,categories,attributes,explicit);
+  const supportId=supportEffectCategory(skillRow,selfSupport);
+  const automaticEffect = resolveAutomaticEffect(skillRow,attacker,categories,attributes,explicit,supportId);
   const bundledMagic = !explicit && resolveV39BundledMagicEffect(skillRow);
   const category = categories.find(item=>item.id===automaticEffect.categoryId);
-  const bundledAttack = !explicit&&!bundledMagic
+  // On a self buff the attack method names the part being enhanced.
+  const bundledAttack = !explicit&&!bundledMagic&&!supportId
     ? resolveV39BundledAttackEffect(skillRow,automaticEffect.attributeName,isV39EffectSettingsTarget,attackCount,
       {categoryCustomized:category?.customized,categoryArtworkCustomized:category?.artworkCustomized,
         categoryEffect:automaticEffect.effectName,findName:resolveV39EffectCatalogName}) : null;
@@ -58,12 +69,12 @@ export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories 
   };
 }
 
-function resolveAutomaticEffect(skillRow, attacker, categories, attributes, explicit) {
+function resolveAutomaticEffect(skillRow, attacker, categories, attributes, explicit, supportId) {
   const specifiedCategory=explicit?categories.find(item=>item.id===explicit):null;
   if (explicit&&!specifiedCategory) return { effectName:explicit, reason:"スキル指定" };
-  if (!specifiedCategory&&resolveV39DefenseKind(skillRow)) return { effectName:"シールド", reason:"防御効果" };
+  if (!specifiedCategory&&!supportId&&resolveV39DefenseKind(skillRow)) return { effectName:"シールド", reason:"防御効果" };
   const method = text(skillRow.攻撃手段);
-  let category=specifiedCategory;
+  let category=specifiedCategory||(supportId&&categories.find(item=>item.id===supportId));
   if (!category && method === "武器") {
     const weapon = skillRow.装備元 || attacker.equipment?.find(item => item.slot === "武器1")
       || attacker.equipment?.find(item => item.slot === "武器2");

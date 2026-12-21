@@ -806,6 +806,14 @@ def row_to_skill(
 
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    frenzy = "狂乱" in re.split(r"[/／]", str(parsed.get("効果", "")))
+    if frenzy:
+        if not re.fullmatch(r"[1-9]\d*[tT]", str(parsed.get("効果時間", ""))):
+            raise ValueError("狂乱には効果時間:3tなどの正のターン数が必要です")
+        if action == "A" and not parsed.get("対象"):
+            parsed["対象"] = "敵" if "攻撃タイプ" in parsed or any(
+                (_power_number(parsed.get(key)) or 0) > 0 for key in ATTACK_POWER_FIELDS
+            ) else "自身"
     fence = parsed.get("効果") == "柵"
     if fence:
         if action != "A" or parsed.get("対象") != "地点" or parsed.get("範囲") != "辺":
@@ -831,7 +839,8 @@ def row_to_skill(
         elif weapon_fields.intersection(parsed):
             raise ValueError("部隊支援の属性威力・威力には攻撃手段:武器が必要")
     # 柵のガードは設置物の固定耐久。能力強化の配分値には変換しない。
-    numeric_buff = not fence and "Tier" in parsed and (
+    # 狂乱の能力補正は対象の能力から戦闘時に計算する。攻撃配分は通常処理を使う。
+    numeric_buff = not fence and not frenzy and "Tier" in parsed and (
         (passive_design_preview and action == "P") or
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )

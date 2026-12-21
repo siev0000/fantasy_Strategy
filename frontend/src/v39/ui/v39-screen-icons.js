@@ -54,5 +54,6 @@ export function renderV39ScreenIcon(name) {
 // attributes is trusted caller-generated markup; dynamic IDs/values must be escaped by the caller.
 export function renderV39IconButton({icon,label,attributes="",className="",fallback="",showLabel=false}){
   const caption=showLabel ? `<span class="v39-icon-label">${escapeHtml(label)}</span>` : "";
-  return `<button type="button" class="v39-icon-button ${escapeHtml(className)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" ${attributes}><span aria-hidden="true">${renderV39ScreenIcon(icon)||escapeHtml(fallback||icon)}</span>${caption}</button>`;
+  const compact=["戻る","設定"].includes(icon)?"v39-icon-compact ":"";
+  return `<button type="button" class="v39-icon-button ${compact}${escapeHtml(className)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" ${attributes}><span aria-hidden="true">${renderV39ScreenIcon(icon)||escapeHtml(fallback||icon)}</span>${caption}</button>`;
 }

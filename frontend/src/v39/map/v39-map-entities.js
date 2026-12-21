@@ -6,6 +6,7 @@ import {resolveV39SettlementImageScale,resolveV39UnitImageScale} from '../../lib
 import {getV39UnitCast,describeV39Cast} from '../../lib/v39-casting-rules.js';
 import {visualV39CombatUnit} from '../../lib/v39-combat-visual-state.js';
 import {addV39FieldSymbol} from './v39-field-symbols.js';
+import {V39_CAST_RING,castRingStyle} from '../../lib/v39-cast-symbol.js';
 import {resolveV39UnitVisualOffset,tileCenter,tileMetrics} from "./v39-tile-geometry.js";
 import { resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
 import { getFactionSettlements, getSelectedSettlement } from "../../lib/settlement-state.js";
@@ -769,15 +770,27 @@ function addFallbackUnitGlyph(scene, marker, unit, radius, glyphFontSize, select
   marker.add([bg, glyph]);
 }
 
-function addCastVisual(scene,marker,unit,radius,state=null){
-  const cast=describeV39Cast(getV39UnitCast(state,unit.id),window.getV39TimelineState?.()?.turnNumber);
+function addCastVisual(scene,marker,unit,radius,state,fill=MAP_ENTITY_SIZE_RULES.unit.imageFill){
+  if(unit.state==="死亡"||Number(unit.hp??unit.currentHp)<=0)return;
+  const cast=describeV39Cast(getV39UnitCast(state,unit.id),state?.timeline?.turnNumber??window.getV39TimelineState?.()?.turnNumber);
   if(!cast)return;
-  const color=cast.ready?0xffdb73:0x78dce8;
+  const {color,alpha}=castRingStyle(cast.ready);
+  const size=radius*2*fill*fieldUnitImageScale(unit,state);
+  // Rotate inside the flattened plane so its long axis stays on the ground.
+  const plane=scene.add.container(0,size*(V39_CAST_RING.footY-.5))
+    .setScale(1,V39_CAST_RING.aspect).setAlpha(alpha);
+  marker.add(plane);
+  marker.sendToBack(plane);
+  const diameter=size*V39_CAST_RING.diameter;
+  const ring=addV39FieldSymbol(scene,plane,'ready',0,0,diameter,{color,name:'v39-cast-ring',label:cast.label});
   if(cast.ready){
-    const circle=addV39FieldSymbol(scene,marker,'ready',0,0,radius*2,{color,name:'v39-cast-icon',label:cast.label});
-    circle.setAlpha(.8);marker.sendToBack(circle);
+    ring.fillStyle(color,.16).fillCircle(0,0,11).lineStyle(4,color,.2).strokeCircle(0,0,11);
   }else{
-    addV39FieldSymbol(scene,marker,'cast',radius*.72,-radius*.78,radius*.85,{color,name:'v39-cast-icon',label:cast.label});
+    if(!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+      scene.tweens.add({targets:ring,angle:360,duration:V39_CAST_RING.periodMs,repeat:-1});
+      ring.once('destroy',()=>scene.tweens?.killTweensOf(ring));
+    }
+    addV39FieldSymbol(scene,marker,'cast',size*.36,-size*.39,size*.425,{color,name:'v39-cast-icon',label:cast.label});
   }
 }
 
@@ -805,9 +818,8 @@ function drawUnitGroup(scene, container, group, selectedUnitId, ownerColor) {
     if (id) markerByEntityId.set(id, marker);
   }
   const artworkAdded = addUnitArtwork(scene, marker, unit, diameter);
-  addCastVisual(scene,marker,unit,radius,renderState);
-
   if (!artworkAdded) addFallbackUnitGlyph(scene, marker, unit, radius, glyphFontSize, selected);
+  addCastVisual(scene,marker,unit,radius,renderState);
   addUnitOwnerBorder(scene,marker,ownerColor,unit);
   addDeadMark(scene, marker, unit, radius);
   addMilitaryMemberCount(scene, marker, unit, radius);
@@ -844,7 +856,6 @@ function drawForeignUnits(scene, container, players, activePlayerId, worldId, on
       const center = tileCenter(x, y);
       const marker = scene.add.container(center.x, center.y).setName("v39-foreign-unit-marker");
       marker.setData('ownerColor',ownerColor);
-      addCastVisual(scene,marker,unit,radius,renderState);
       if (isTestMode() && !normallyVisible) marker.setAlpha(TEST_UNDISCOVERED_ENEMY_ALPHA);
       for (const member of group) {
         const id = String(member?.id || "").trim();
@@ -859,6 +870,7 @@ function drawForeignUnits(scene, container, players, activePlayerId, worldId, on
         }).setOrigin(0.5);
         marker.add([bg, glyph]);
       }
+      addCastVisual(scene,marker,unit,radius,renderState);
       addUnitOwnerBorder(scene,marker,ownerColor,unit);
       addDeadMark(scene, marker, unit, radius);
       addMilitaryMemberCount(scene, marker, unit, radius);
@@ -926,7 +938,6 @@ function drawEnemies(scene, container, enemies, worldId) {
     if (!revealAllEnemies && !visibleByNormalRules) continue;
     const center = tileCenter(x, y);
     const marker = scene.add.container(center.x, center.y).setName("v39-enemy-marker");
-    addCastVisual(scene,marker,enemy,radius,renderState);
     if (revealAllEnemies && !visibleByNormalRules) marker.setAlpha(TEST_UNDISCOVERED_ENEMY_ALPHA);
     for (const member of group) {
       const id = String(member?.id || "").trim();
@@ -943,6 +954,7 @@ function drawEnemies(scene, container, enemies, worldId) {
       }).setOrigin(0.5);
       marker.add([bg, glyph]);
     }
+    addCastVisual(scene,marker,enemy,radius,renderState,ENEMY_IMAGE_FILL);
     if(getV39UnitFootprint(enemy,window.__v39FieldRuntime?.mapData,renderState).length>1)
       addUnitOwnerBorder(scene,marker,0xef6959,enemy);
     addDeadMark(scene, marker, enemy, radius);

@@ -492,7 +492,7 @@ export function applyV39ActiveCombatEffects(unit, effects) {
       resistances[key]=combineV39Resistance(key,resistances[key],value);
       continue;
     }
-    if(effect.stackGroup==='oneTurn'||effect.stackGroup==='transformation')stacked[key]=number(stacked[key])+number(value);
+    if(effect.stackGroup==='oneTurn'||effect.stackGroup==='transformation'||effect.stackGroup==='狂乱')stacked[key]=number(stacked[key])+number(value);
     else persistent[key]=persistent[key]===undefined?number(value):Math.max(persistent[key],number(value));
   }
   for(const key of new Set([...Object.keys(persistent),...Object.keys(stacked)])){
@@ -509,6 +509,7 @@ export function applyV39ActiveCombatEffects(unit, effects) {
 }
 
 export function isV39SupportSkill(skillRow, attacker) {
+  if(hasV39SkillEffect(skillRow,'狂乱')&&['自身','自分','味方'].includes(text(skillRow.対象)))return true;
   if(isV39SquadAction(skillRow))return true;
   return isBodyEnhancement(skillRow) || isV39WeaponGeneration(skillRow) || isV39TimedWeaponEnhancement(skillRow) || !!resolveV39TransformationSpec(skillRow) || (hasV39SkillEffect(skillRow,"魂回収") && resolveAttackPower(skillRow,attacker)<=0) || hasV39SkillEffect(skillRow,"アンデッド化") || hasV39SkillEffect(skillRow,"遮断") || hasV39SkillEffect(skillRow,"守護") || !!resolveV39DefenseKind(skillRow) || !!resolveV39RevivalSpec(skillRow)
     || resolveSkillHealing(skillRow, attacker) > 0

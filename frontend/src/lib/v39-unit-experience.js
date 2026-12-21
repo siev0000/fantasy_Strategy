@@ -110,8 +110,10 @@ function fusionExpTargets(unit,growth){
   const held=['',...names.filter(name=>name!==base)];
   // Fusion EXP growth uses the normal class cap for every owned class, including animals/insects.
   const eligible=held.filter(name=>Number(levels[name||base])<V39_CLASS_PROGRESSION_BALANCE.classLevelLimit);
-  // Only if every growable owned class is at its cap, keep growing the base.
-  return {base,held,targets:eligible.length?eligible:['']};
+  // Only earned EXP can take the base past the normal cap.
+  const {classLevelLimit,baseExpOverflowLimit}=V39_CLASS_PROGRESSION_BALANCE;
+  if(!eligible.length&&levels[base]<classLevelLimit+baseExpOverflowLimit)eligible.push('');
+  return {base,held,targets:eligible};
 }
 
 export function resolveV39UnitExpDisplay(unit = {}) {
@@ -316,6 +318,12 @@ export function resolveV39TargetFullExpReward(target = {}, options = {}) {
   };
 }
 
+// Active summon-battle reward before party sharing and level difference.
+export function resolveV39GachaDefeatReward(target){
+  const {level,exp}=resolveV39TargetFullExpReward(target);
+  return {level,exp:exp*2};
+}
+
 export function resolveV39DamageExpReward(target = {}, beforeHpRaw = 0, afterHpRaw = 0) {
   const maxHp = Math.max(1, number(target?.maxHp, target?.status?.HP || beforeHpRaw || 1));
   const beforeHp = Math.max(0, Math.min(maxHp, number(beforeHpRaw)));
@@ -464,6 +472,7 @@ function grantFusionExperience(unit,amountRaw) {
   let pending=amount,level=fromLevel;
   while(level<V39_UNIT_LEVEL_CAP){
     const {targets}=fusionExpTargets(unit,growth);
+    if(!targets.length)break;
     // Redirect unspent EXP from capped classes, including old saves. Re-evaluate
     // after each round so a large award cannot bypass a newly reached cap.
     for(const name of held)if(!targets.includes(name)){

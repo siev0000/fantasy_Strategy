@@ -1,5 +1,5 @@
 import gachaRecipes from '../../../config/v39-gacha-fusion-recipes.json';
-import {resolveV39UnitExpDisplay,resolveV39UnitExpNeed,resolveV39UnitLevelCap,resolveV39UnitRaceCategory,resolveV39UnitTotalExpForLevel,V39_UNIT_LEVEL_CAP} from './v39-unit-experience.js';
+import {resolveV39GachaDefeatReward,resolveV39UnitExpDisplay,resolveV39UnitExpNeed,resolveV39UnitLevelCap,resolveV39UnitRaceCategory,resolveV39UnitTotalExpForLevel,V39_UNIT_LEVEL_CAP} from './v39-unit-experience.js';
 import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getGameDataRows} from './game-data-registry.js';
 import {resolveV39AnimalMutationArtworkReference,動物属性クラス対応,動物派生画像属性,
@@ -239,6 +239,58 @@ export function getV39GachaFusionAppearanceClasses(main,outcome){
 }
 
 export const V39_GACHA_FUSION_LEVEL_GAIN=2;
+const experienceFusionRate=0.5;
+
+// Only active classes can receive levels. Former species and Lv0 entries stay fixed.
+function distributeFusionLevels(levels,race,priorSpecies=[],gain=0){
+  const {classLevelLimit:cap,baseExpOverflowLimit}=V39_CLASS_PROGRESSION_BALANCE;
+  const active=Object.keys(levels).filter(name=>levels[name]>0&&!priorSpecies?.includes(name));
+  if(!active.includes(race))return null;
+  const next={...levels};
+  let pool=gain;
+  for(const name of active){
+    const excess=Math.max(0,next[name]-cap);
+    next[name]-=excess;
+    pool+=excess;
+  }
+  const baseGain=Math.min(pool,cap-next[race]);
+  next[race]+=baseGain;
+  pool-=baseGain;
+  while(pool>0){
+    const open=active.filter(name=>next[name]<cap);
+    if(!open.length)break;
+    const share=Math.max(1,Math.floor(pool/open.length));
+    for(const name of open){
+      const added=Math.min(pool,share,cap-next[name]);
+      next[name]+=added;
+      pool-=added;
+    }
+  }
+  if(pool>(gain>0?0:baseExpOverflowLimit))return null;
+  next[race]+=pool;
+  return next;
+}
+
+export function redistributeV39SavedFusionLevels(unit){
+  const growth=unit.fusionGrowth,levels=growth?.levelsByClass;
+  if(!levels||unit.reincarnationGrowthStart||unit.summon)return unit;
+  const values=Object.values(levels);
+  if(!values.some(lv=>lv>V39_CLASS_PROGRESSION_BALANCE.classLevelLimit)
+    ||!values.every(lv=>Number.isSafeInteger(lv)&&lv>=0)
+    ||values.reduce((sum,lv)=>sum+lv,0)!==unit.level)return unit;
+  const race=speciesClass(unit);
+  const next=distributeFusionLevels(levels,race,growth.priorSpecies);
+  if(!next||Object.keys(next).every(name=>levels[name]===next[name]))return unit;
+  return {...unit,fusionGrowth:{...growth,levelsByClass:next},
+    prerequisiteClassLevels:Object.fromEntries(Object.entries(next).filter(([name])=>name!==race&&name!==unit.className))};
+}
+
+function experienceFusionCapacity(levels,race,priorSpecies){
+  if(!levels[race]||priorSpecies?.includes(race))return 0;
+  const cap=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
+  return Object.entries(levels).reduce((room,[name,level])=>
+    level>0&&!priorSpecies?.includes(name)?room+cap-level:room,0);
+}
 
 // The evolved species takes over the portrait and future growth, not the previous species' earned levels.
 export function evolveV39SpeciesLevels(levels,previous,incoming,totalLevel,priorSpecies=[]){
@@ -268,23 +320,43 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
   const initialBaseLevel=main.fusionGrowth?.baseLevel??(main.raceOnly?levels[race]:main.level);
   const animalGrowth=isV39OrdinaryAnimal(main);
   const gachaLevelCap=outcome.sizeForm?V39_UNIT_LEVEL_CAP:resolveV39FusionTotalLevelCap(main);
-  const target=targetLevel??(Math.max(main.level,...subs.map(unit=>unit.level))+V39_GACHA_FUSION_LEVEL_GAIN*subs.length);
-  const growsAnimalBase=animalGrowth&&outcome.className===race&&outcome.id==='base';
+  const experienceOnly=outcome.id==='base';
   const animalGrowthOrder=animalGrowth?animalBaseGrowthOrder(race,levels):[];
   const existingMutation=animalGrowthOrder[1]?.[0];
   const growsAnimalMutation=existingMutation===outcome.className&&!outcome.previous&&!outcome.replaceBaseClass;
-  const capacity=outcome.sizeForm?V39_CLASS_PROGRESSION_BALANCE.classLevelLimit-(levels[outcome.className]??0)
-    :growsAnimalBase||growsAnimalMutation?animalBaseGrowthCapacity(race,levels)
+  const capacity=experienceOnly?experienceFusionCapacity(levels,race,main.fusionGrowth?.priorSpecies)
+    :outcome.sizeForm?V39_CLASS_PROGRESSION_BALANCE.classLevelLimit-(levels[outcome.className]??0)
+    :growsAnimalMutation?animalBaseGrowthCapacity(race,levels)
     :animalGrowth&&!outcome.replaceBaseClass?animalOutcomeCapacity(levels,outcome):Infinity;
   const acquiresClass=outcome.className!==race&&!(levels[outcome.className]>0);
   const transfersAnimalLevels=animalGrowth&&acquiresClass&&!outcome.sizeForm&&!outcome.previous&&!outcome.replaceBaseClass;
   const transferThreshold=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;
   const animalSurplus=transfersAnimalLevels
     ?Object.values(levels).reduce((sum,current)=>sum+Math.max(0,current-transferThreshold),0):0;
+  const category=resolveV39UnitRaceCategory(main);
+  let baseExp=main.fusionGrowth?.baseExp??resolveV39UnitExpDisplay(main).exp;
+  let target=targetLevel;
+  if(experienceOnly){
+    const limit=Math.min(gachaLevelCap,main.level+capacity);
+    if(main.level>=limit)return main;
+    const gained=subs.reduce((sum,sub)=>sum+Math.floor(resolveV39GachaDefeatReward(sub).exp*experienceFusionRate),0);
+    if(!gained)return main;
+    baseExp+=gained;
+    target=main.level;
+    while(target<limit){
+      const need=resolveV39UnitExpNeed(target,category);
+      if(baseExp<need)break;
+      baseExp-=need;
+      target++;
+    }
+    if(target===limit)baseExp=0;
+  }else{
+    target??=Math.max(main.level,...subs.map(unit=>unit.level))+V39_GACHA_FUSION_LEVEL_GAIN*subs.length;
+  }
   const requestedLevel=animalSurplus>0?main.level+1:outcome.sizeForm?Math.max(main.level+1,target):target;
   const level=Math.min(gachaLevelCap,main.level+capacity,requestedLevel);
   const increase=level-main.level;
-  if(increase<=0)return main;
+  if(increase<=0&&!experienceOnly)return main;
   if(outcome.replaceBaseClass){
     const className=outcome.className;
     const evolution=evolveV39SpeciesLevels(levels,race,className,level,main.fusionGrowth?.priorSpecies);
@@ -317,8 +389,12 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
       if(name===race||!animalGrowth&&name===main.className)baseTransferred+=excess;
     }
   }
-  if(growsAnimalBase||growsAnimalMutation){
-    const growth=growsAnimalMutation?animalGrowthOrder.slice(1):animalGrowthOrder;
+  if(experienceOnly){
+    const next=distributeFusionLevels(levels,race,main.fusionGrowth?.priorSpecies,increase);
+    if(!next)return null;
+    Object.assign(levels,next);
+  }else if(growsAnimalMutation){
+    const growth=animalGrowthOrder.slice(1);
     if(existingMutation){
       const [[,firstCap],[mutation,mutationCap]]=animalGrowthOrder;
       const excess=Math.min(Math.max(0,levels[race]-firstCap),Math.max(0,mutationCap-levels[mutation]));
@@ -334,8 +410,7 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
     }
   }else levels[outcome.className]=(levels[outcome.className]||0)+moved+transferred+increase;
   if(Object.values(levels).reduce((total,current)=>total+current,0)!==level)return null;
-  const category=resolveV39UnitRaceCategory(main);
-  const baseLevel=animalGrowth?levels[race]:initialBaseLevel-baseTransferred+(outcome.className===race?increase:0);
+  const baseLevel=experienceOnly?level:animalGrowth?levels[race]:initialBaseLevel-baseTransferred+(outcome.className===race?increase:0);
   const classExp={...main.fusionGrowth?.classExp};
   for(const [oldName,newName] of sizeClassRenames){
     if(!Object.hasOwn(classExp,oldName))continue;
@@ -347,7 +422,6 @@ export function applyV39GachaFusionOutcome(main,subs,outcome,appearanceClass,{ta
     delete classExp[outcome.previous];
   }
   if(outcome.className!==race)classExp[outcome.className]??=0;
-  const baseExp=main.fusionGrowth?.baseExp??resolveV39UnitExpDisplay(main).exp;
   const totalExp=resolveV39UnitTotalExpForLevel(level,category)+baseExp;
   const sizeAppearance=outcome.sizeForm&&canShowFusionVariant(race,outcome.className)?outcome.className:'';
   const selectedAppearance=outcome.sizeForm||outcome.id==='base'?sizeAppearance||main.fusionGrowth?.gachaAppearance:

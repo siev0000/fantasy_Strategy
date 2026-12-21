@@ -77,7 +77,7 @@ function ensurePowerScaleControls(){
   const grid=document.querySelector('#v39-display-settings-panel .display-settings-grid');
   if(!grid||document.getElementById('v39-effect-power-settings'))return;
   const section=document.createElement('section');section.className='display-setting';section.id='v39-effect-power-settings';
-  section.innerHTML=`<strong>威力によるエフェクト拡大</strong>${V39_EFFECT_POWER_FIELDS.map(field=>`<label class="display-setting-title"><span>${field.label}</span><input type="number" id="v39-effect-power-${field.key}" min="${field.min}" max="${field.max}" step="${field.step}" value="${settings.effectPowerScale[field.key]}" aria-label="エフェクト ${field.label}"></label>`).join('')}<small>基準未満は威力÷基準で縮小。基準以上は指定威力ごとに＋1倍。攻撃範囲やダメージは変わりません。この端末に保存します。</small><output id="v39-effect-power-example"></output>`;
+  section.innerHTML=`<strong>威力によるエフェクト拡大</strong>${V39_EFFECT_POWER_FIELDS.map(field=>`<label class="display-setting-title"><span>${field.label}</span><input type="number" id="v39-effect-power-${field.key}" min="${field.min}" max="${field.max}" step="${field.step}" value="${settings.effectPowerScale[field.key]}" aria-label="エフェクト ${field.label}"></label>`).join('')}<small>基準威力までは等倍。基準を超えた分は指定威力ごとに＋1倍。攻撃範囲やダメージは変わりません。この端末に保存します。</small><output id="v39-effect-power-example"></output>`;
   grid.insertBefore(section,grid.querySelector('#v39-display-settings-reset'));
 }
 

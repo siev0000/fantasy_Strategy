@@ -6,6 +6,7 @@ import {migrateV39LegacyGiantFormSave} from "./v39-legacy-giant-form-save.js";
 import {normalizeV39LegacyCombatSave} from "./v39-legacy-combat-save.js";
 import {applyV39DerivedCharacterData} from "../v39/unit/v39-character-derived-rules.js";
 import {applyV39GachaEquipment} from "./v39-gacha-equipment.js";
+import {redistributeV39SavedFusionLevels} from "./v39-monster-fusion-growth.js";
 import {resolveV39TransformationMaxHp,resolveV39TransformationSizeBonus,scaleV39TransformationHp} from "./v39-transformation.js";
 
 const storageKey='v39-gacha-battle-save-v1';
@@ -111,12 +112,14 @@ export function serializeV39GachaSave(progress){
 }
 function refreshSavedAbilities(progress){
   // Older saves can contain additive resistances and abilities calculated before passive SIZ was applied.
-  const refresh=(units,runtime,turn)=>units.map(unit=>{
+  const refresh=(units,runtime,turn,owned=false)=>units.map(unit=>{
     if(!unit.derivedCharacter?.ok)return unit;
     const savedUnit=unit;
+    if(owned)unit=redistributeV39SavedFusionLevels(unit);
+    const redistributed=unit!==savedUnit;
     unit=applyV39GachaEquipment(unit);
     const updated=applyV39DerivedCharacterData(unit);
-    if(!updated.derivedCharacter?.ok)return unit;
+    if(!updated.derivedCharacter?.ok)return redistributed?savedUnit:unit;
     const missingSkills=getV39UnitMonsterSkills(savedUnit).some(name=>!savedUnit.acquiredSkillNames?.includes(name)
       ||!savedUnit.techniques?.some(row=>row.name===name));
     if(missingSkills){
@@ -131,31 +134,31 @@ function refreshSavedAbilities(progress){
     const transformation=effects.find(effect=>effect.stackGroup==='transformation'&&effect.expiresAtTurn>turn);
     const passiveSizeChanged=Boolean(unit.derivedCharacter.passiveBonuses?.status?.SIZ||unit.golemBuild?.bonuses?.status?.SIZ);
     const transformBonus=resolveV39TransformationSizeBonus(updated,transformation);
-    if(transformation&&(passiveSizeChanged||transformBonus)){
-      transformation.baseMaxHp=passiveSizeChanged?updated.maxHp:transformation.baseMaxHp??updated.maxHp;
+    if(transformation&&(redistributed||passiveSizeChanged||transformBonus)){
+      transformation.baseMaxHp=redistributed||passiveSizeChanged?updated.maxHp:transformation.baseMaxHp??updated.maxHp;
       const maxHp=resolveV39TransformationMaxHp(transformation.baseMaxHp,
         updated.status.SIZ,transformation.sizeSpec,transformBonus);
       return scaleV39TransformationHp({...updated,maxHp:unit.maxHp,hp:unit.hp,currentHp:unit.currentHp},maxHp);
     }
     if(missingSkills&&transformation)return {...updated,maxHp:savedUnit.maxHp,hp:savedUnit.hp,currentHp:savedUnit.currentHp};
-    if(missingSkills||passiveSizeChanged||unit.gachaAccessoryCustomized&&!transformation)return updated;
+    if(redistributed||missingSkills||passiveSizeChanged||unit.gachaAccessoryCustomized&&!transformation)return updated;
     const currentTechniques=new Map(updated.techniques.filter(row=>row.source).map(row=>[row.name,row]));
     const refreshTechniques=rows=>rows?.map(row=>currentTechniques.get(row.name??row.source?.名前??row.名前)??row);
     return {...unit,resistances:updated.resistances,techniques:refreshTechniques(unit.techniques),
       derivedCharacter:{...unit.derivedCharacter,resistances:updated.derivedCharacter.resistances,
         techniques:refreshTechniques(unit.derivedCharacter.techniques)}};
   });
-  progress.units=refresh(progress.units);
+  progress.units=refresh(progress.units,undefined,undefined,true);
   const expedition=progress.exploration.expedition;
   if(expedition?.encounter?.enemies)expedition.encounter.enemies=refresh(expedition.encounter.enemies);
   const battle=progress.battle;
   if(battle){
-    battle.members=refresh(battle.members);
+    battle.members=refresh(battle.members,undefined,undefined,true);
     battle.rounds=battle.rounds.map(refresh);
     const matchState=battle.checkpoint?.match.state;
     for(const player of matchState?.players??[]){
       const faction=player.factionState;
-      faction.units=refresh(faction.units,faction.combatRuntime,matchState.timeline?.turnNumber);
+      faction.units=refresh(faction.units,faction.combatRuntime,matchState.timeline?.turnNumber,player.id==='gacha-player');
     }
   }
   return progress;

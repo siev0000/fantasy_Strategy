@@ -1,4 +1,5 @@
 import {applyV39RestraintPenalties} from './v39-restraint.js';
+import {hasV39ControlStatus} from './v39-control-status.js';
 import {applyV39ActiveCombatEffects} from './v39-combat-engine.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import {applyV39TransformationPassives} from './v39-passive-rules.js';
@@ -15,7 +16,14 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
   const player=state?.players?.find(p=>p.factionState?.units?.some(row=>row.id===unit.id));
   const effects=player?.factionState?.combatRuntime?.activeEffectsByUnitId?.[unit.id]||state?.enemyCombatRuntime?.activeEffectsByEnemyId?.[unit.id]||[];
   const turn=n(state?.timeline?.turnNumber);
-  const active=applyV39ActiveCombatEffects(unit,temporaryEffects?effects.filter(effect=>!effect.expiresAtTurn||effect.expiresAtTurn>turn):[]);
+  const currentEffects=temporaryEffects?effects.filter(effect=>!effect.expiresAtTurn||effect.expiresAtTurn>turn):[];
+  if(temporaryEffects&&hasV39ControlStatus(unit,'狂乱',turn)){
+    const delta=(key,percent)=>Math.round(n(unit.status?.[key])*percent/100);
+    currentEffects.push({stackGroup:'狂乱',modifiers:{
+      攻撃:delta('攻撃',10),速度:delta('速度',10),命中:-delta('命中',15),物理軽減:10,魔法軽減:10
+    }});
+  }
+  const active=applyV39ActiveCombatEffects(unit,currentEffects);
   const transformation=temporaryEffects?effects.find(effect=>effect?.stackGroup==='transformation'&&Number(effect?.expiresAtTurn)>turn):null;
   active.activeTransformationSystem=transformation?.system||'';
   active.bodyType=resolveV39BodyType(transformation?.bodyType)??resolveV39UnitBaseBodyType(unit);

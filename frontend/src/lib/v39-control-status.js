@@ -1,4 +1,5 @@
 import {getV39SkillCounterBlock} from './v39-skill-counters.js';
+import {isV39SupportSkill} from './v39-combat-engine.js';
 
 export const V39_CONTROL_STATUS_FIELDS = {
   睡眠:['精神攻撃','精神'],
@@ -128,6 +129,10 @@ export function thawV39Unit(unit) {
 
 export function advanceV39ControlStatuses(unit, turn) {
   let next = unit;
+  if(unit.controlStatuses?.狂乱?.expiresAtTurn<=turn){
+    const {狂乱,...controlStatuses}=unit.controlStatuses;
+    next={...unit,controlStatuses};
+  }
   const frozen = unit.controlStatuses?.凍結;
   if (frozen?.value > 0 && frozen.appliedTurn!==turn) {
     const value = Math.max(0,frozen.value-naturalThawPerTurn);
@@ -156,8 +161,10 @@ export function getV39ActionBlock(unit, turn, action, row) {
   if (unit?.knockedDown && action !== 'passive') return '転倒';
   if (unit?.staggeredTurn === turn && unit?.staggeredTurn != null && Number(unit.ap ?? unit.currentAp) <= 0) return '怯み';
   if (hasV39ControlStatus(unit,'睡眠',turn)) return '睡眠';
-  if (action !== 'move' && hasV39ControlStatus(unit,'沈黙',turn)
-      && (row?.攻撃手段 === '魔法' || row?.判定 === '魔力' || Number(row?.魔法) > 0)) return '沈黙';
+  const magic=row?.攻撃手段 === '魔法' || row?.判定 === '魔力' || Number(row?.魔法) > 0;
+  if (action !== 'move' && hasV39ControlStatus(unit,'沈黙',turn) && magic) return '沈黙';
+  if (action==='skill' && hasV39ControlStatus(unit,'狂乱',turn)
+      && (magic || isV39SupportSkill(row,unit))) return '狂乱';
   return action === 'skill' ? getV39SkillCounterBlock(unit, row) : '';
 }
 

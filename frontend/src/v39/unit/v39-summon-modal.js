@@ -202,6 +202,7 @@ document.addEventListener('click',event=>{
     const result=summonV39Units(window.getV39GameState(),session.playerId,session.unitId,session.skillName,window.__v39FieldRuntime.mapData);
     if(!result.ok){message=result.reason;render();return;}
     close();window.setV39GameState({players:result.state.players},{reason:'summon-created'});window.refreshV39SquadDerivedUI?.();window.refreshV39MapEntities?.();
+    if(window.__v39SuppressCombatEffects!==true)void window.playV39MapEffect?.(result.effectRequest);
     window.showV39TurnBanner?.(result.message);
   }
 });

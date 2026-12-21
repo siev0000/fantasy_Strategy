@@ -15,6 +15,7 @@ import { getV39EffectAttributes } from "../../lib/v39-effect-attribute-settings.
 import { resolveV39CombatEffect } from "../../lib/v39-combat-effect-rules.js";
 import { resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
 import {resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod} from '../../lib/v39-combat-engine.js';
+import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {beginV39NamedUnitPose,resolveV39NamedUnitSpecialPose,V39_NAMED_UNIT_POSE} from '../../lib/v39-named-unit-artwork.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {isV39CastingMagic} from '../../lib/v39-casting-rules.js';
@@ -229,10 +230,13 @@ export async function playV39MapEffect(request = {}, context) {
   // Some callers supply a live array and append the results before returning.
   if(request.skillRow&&Array.isArray(request.hitEntries))await Promise.resolve();
   if(getScene()!==sceneAtStart)return false;
-  const attackCount=request.skillRow&&!isV39SupportSkill(request.skillRow,request.attacker)
+  const support=request.summon===true||!!request.skillRow&&(
+    isV39ExplicitSelfTarget(request.skillRow)||isV39SupportSkill(request.skillRow,request.attacker));
+  const selfSupport=support&&request.attackerTile?.x===x&&request.attackerTile?.y===y;
+  const attackCount=request.skillRow&&!support
     ? resolveV39AttackEffectCount(request.hitEntries,request.skillRow.攻撃回数) : 1;
   const combatEffect = request.skillRow ? resolveV39CombatEffect(request.skillRow, request.attacker,
-    getV39EffectCategories(), getV39EffectAttributes(),{attackCount}) : null;
+    getV39EffectCategories(), getV39EffectAttributes(),{attackCount,selfSupport}) : null;
   const requestedEffectName = combatEffect?.effectName || text(request.effectName ?? request.name ?? request.animation, "斬撃");
   const playbackSettings = effectPlaybackSettings(requestedEffectName,combatEffect?.settings);
   const effectDurationMs=Math.max(16,Math.round(number(request.totalDurationMs,
@@ -241,14 +245,14 @@ export async function playV39MapEffect(request = {}, context) {
     request.totalDurationMs,EFFECT_TOTAL_DURATION_MS*100/combatEffect.defaultSpeedPercent)));
   const origin = request.attackerTile ? tileCenter(request.attackerTile.x, request.attackerTile.y) : null;
   const attackAngle = origin ? Math.atan2(position.y - origin.y, position.x - origin.x) * 180 / Math.PI : 0;
-  const magic=isV39CastingMagic(request.skillRow);
+  const magic=!request.summon&&isV39CastingMagic(request.skillRow);
   const method=v39AttackEffectMethod(request.skillRow?.攻撃手段);
-  const breathAttack=request.skillRow?method==="ブレス":playbackSettings.breathStream;
+  const breathAttack=request.skillRow?!selfSupport&&method==="ブレス":playbackSettings.breathStream;
   const spit=breathAttack&&text(request.skillRow?.名前).includes("唾");
   const fighter=context?.fighterGeometry;
   const bite=fighter&&method==="牙"&&!area&&!(request.skillRow.射程>0||request.skillRow.射程補正>0)
-    &&!isV39SupportSkill(request.skillRow,request.attacker);
-  const attackMagic=magic&&!isV39SupportSkill(request.skillRow,request.attacker);
+    &&!support;
+  const attackMagic=magic&&!support;
   const directed=!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
   const aim=(breathAttack||attackMagic)?request.aimedTile:null;
   const targetBody=fighter&&(breathAttack||bite)?context.targetGeometry:null;
@@ -312,7 +316,7 @@ export async function playV39MapEffect(request = {}, context) {
   const requestedScalePercent = Math.max(10, number(request.scalePercent,
     V39_EFFECT_BASE_SCALE_PERCENT * (perTile || playbackSettings.breathStream ? 1 : 1 + splash)));
   let power=number(request.power,0);
-  if(request.power==null&&request.skillRow){
+  if(request.power==null&&request.skillRow&&!selfSupport){
     const actor=resolveV39CurrentUnitAbilities(request.attacker||{}, context
       ? {mapData:context.mapData,state:context.state}
       : {mapData:window.__v39FieldRuntime?.mapData});
@@ -322,7 +326,7 @@ export async function playV39MapEffect(request = {}, context) {
   const categoryScale=Math.max(0.1, number(playbackSettings.scaleMultiplierPercent, 100) / 100);
   // The beam renderer stretches only the longitudinal axis to the range endpoint.
   const bodyAttack=fighter&&(breathAttack||bite||(!area&&["爪","尾","角","翼","素手","蹴り","肉体","武器","槍","剣","鈍器","近接武器"].includes(method)
-    &&!magic&&!isV39SupportSkill(request.skillRow,request.attacker)));
+    &&!magic&&!support));
   const scaleMultiplier = categoryScale * (bodyAttack?fighter.scale:1);
   const scalePercent = Math.max(1, requestedScalePercent * scaleMultiplier);
   const areaScale=resolveV39PowerAreaScale(categoryScale,1);
@@ -377,7 +381,7 @@ export async function playV39MapEffect(request = {}, context) {
   const vector={x:endpoint.x-(origin?.x??endpoint.x),y:endpoint.y-(origin?.y??endpoint.y)};
   const attackAction=origin&&request.attacker?.id&&request.skillRow
     ? resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge&&!request.motionAfterCharge,
-      support:isV39SupportSkill(request.skillRow,request.attacker),
+      support,
       ranged:/射撃|投擲|弓|銃/.test([request.skillRow.攻撃手段,request.skillRow.攻撃タイプ].join(" "))||
         Number(request.skillRow.射撃)>0||Math.hypot(vector.x,vector.y)>HEX_TILE_CONFIG.width*1.2})
     : "";
@@ -428,7 +432,7 @@ export async function playV39MapEffect(request = {}, context) {
     if (context || portrait || !request.attacker?.namedUnit || !request.skillRow) return;
     const special = resolveV39NamedUnitSpecialPose(request.attacker.namedUnit.name,{row:request.skillRow});
     const weaponAttack = (request.skillRow.装備攻撃 || isV39WeaponAttackMethod(request.skillRow.攻撃手段))
-      && !isV39SupportSkill(request.skillRow,request.attacker);
+      && !support;
     const slot = special ?? (magic ? V39_NAMED_UNIT_POSE.magic : weaponAttack ? V39_NAMED_UNIT_POSE.attack1 : null);
     portrait = beginV39NamedUnitPose(request.attacker.id,slot);
     if (portrait && slot === V39_NAMED_UNIT_POSE.attack1) {
@@ -547,7 +551,7 @@ export async function playV39MapEffect(request = {}, context) {
             impactTimer=setTimeout(markImpactLate,delay);
             releaseAttack();
           }
-          if(request.skillRow&&!isV39SupportSkill(request.skillRow,request.attacker)&&power>=500){
+          if(request.skillRow&&!support&&power>=500){
             const camera=getScene()?.cameras?.main;
             if(power>1000)camera?.flash?.(130,0,0,0);
             const shakeStart=Math.max(0,number(playbackSettings.shakeStartPercent,0));

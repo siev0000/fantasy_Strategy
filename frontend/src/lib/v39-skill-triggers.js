@@ -9,7 +9,7 @@ import {addV39Restraint,tickV39Restraint,inspectV39Restraint,reconcileV39Restrai
 import {resolveV39CurrentUnitAbilities} from './v39-current-unit-abilities.js';
 import {addV39PeriodicStatus,tickV39PeriodicStatus,recoverV39PeriodicPoison,resolveV39PeriodicDamage} from './v39-periodic-status.js';
 import {createV39GuardLink} from './v39-unit-guarding.js';
-import {parseV39TurnCount} from './v39-turn-timing.js';
+import {parseV39TurnCount,resolveV39DeadlineTurn} from './v39-turn-timing.js';
 import {abilityDamageTarget,addAbilityDamage,recoverAbilityDamage,reduceV39BlockedHealing} from './v39-ability-damage.js';
 import {DAMAGE_TYPE_FIELDS} from '../constants/unitCommon.js';
 import {getV39UnitTestTechniques} from './v39-test-skill-rules.js';
@@ -66,6 +66,7 @@ export function resolveV39TriggeredAttack(row,event){
 }
 
 export function formatV39SkillTriggerLog(log){
+  if(log.status==='狂乱')return '狂乱：'+log.amount+'T';
   if(log.kind==='elemental-status')return log.status+(log.amount>0?'：AP -'+log.amount:'：付与');
   if(log.kind==='movement')return log.skill+'：'+log.distance+'マス移動';
   if(log.kind==='collision')return log.skill+'：衝突 '+log.damage+'ダメージ';
@@ -273,7 +274,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
   const blocksHealing=effects.includes('回復阻害')&&Number(row.呪い)>0;
   const fire=isV39FireSkill(row,attacker),purifies=effects.includes('浄化');
   const canThaw=(fire||purifies)&&all.some(unit=>unit.controlStatuses?.凍結);
-  if(!canThaw && !knockdown && !blocksHealing && !controlPowers.length && !numericPowers.length && !dispelPower && !effects.includes('守護') && !abilityDamageTarget(row) && !Number(row.回復) && !String(row.効果||'').includes('呪い回復') && !String(row.効果||'').includes('毒回復') && !resolveV39DrainRate(row) && !effects.includes('吸血') && !effects.includes('燃焼') && !(Number(row.毒)>0) && !(Number(row.燃焼)>0) && !(Number(row.拘束)>0) && !(Number(row.出血)>0) && !(Number(row.怯み)>0) && !all.some(unit=>unit.bleeding || getV39TriggeredSkills(unit).length))return {state:after,logs:[],events:[]};
+  if(!effects.includes('狂乱') && !canThaw && !knockdown && !blocksHealing && !controlPowers.length && !numericPowers.length && !dispelPower && !effects.includes('守護') && !abilityDamageTarget(row) && !Number(row.回復) && !String(row.効果||'').includes('呪い回復') && !String(row.効果||'').includes('毒回復') && !resolveV39DrainRate(row) && !effects.includes('吸血') && !effects.includes('燃焼') && !(Number(row.毒)>0) && !(Number(row.燃焼)>0) && !(Number(row.拘束)>0) && !(Number(row.出血)>0) && !(Number(row.怯み)>0) && !all.some(unit=>unit.bleeding || getV39TriggeredSkills(unit).length))return {state:after,logs:[],events:[]};
   const ctx=context(after,map),old=context(before,map).units,events=[];
   const event=(name,ownerId,sourceId,amount=0,cause='攻撃')=>events.push({name,ownerId,sourceId,amount,cause,...(cause==='攻撃'?{attackerId:attacker.id}:{})});
   const thaw=unit=>{
@@ -297,6 +298,9 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     const unit=ctx.units.get(id);
     if(alive(unit)&&id!==attacker.id)ctx.units.set(id,{...unit,guardedBy:createV39GuardLink(attacker,row,ctx.turn,parseV39TurnCount(row.効果時間,0))});
   }
+  const frenzyTurns=effects.includes('狂乱')?parseV39TurnCount(row.効果時間):0;
+  const frenzyTargets=frenzyTurns?new Set(supportTargetIds.map(text)):null;
+  if(frenzyTargets&&['自身','自分'].includes(text(row.対象)))frenzyTargets.add(text(attacker.id));
   let drainDamage=0,bloodRecovery=0;
   for(const entry of expandV39SkillHitEntries(entries)){
     const id=text(entry.targetId),committed=ctx.units.get(id);if(!committed)continue;
@@ -315,6 +319,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       if(chainDamageType==="炎" && target.controlStatuses?.凍結)storeTarget(thaw(target));
       continue;
     }
+    if(frenzyTargets&&!entry.forcedMovementCollision&&!['自身','自分','味方'].includes(text(row.対象)))frenzyTargets.add(id);
     for(const [status,base] of entry.forcedMovementCollision?[]:numericPowers){
       const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
       const stat=key=>Number(receiver.skillLevels?.[key]??receiver.status?.[key])||0;
@@ -477,6 +482,14 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     ctx.units.set(text(actor.id),reduceV39Bleeding(recoverAbilityDamage(healed,effectiveHealing),actual));
     ctx.logs.push({kind:'trigger',event:eventName,skill:row.名前,actorId:actor.id,targetId:actor.id,healing:actual});
   }
+  if(frenzyTargets)for(const id of frenzyTargets){
+    const unit=ctx.units.get(id);
+    if(!unit||!alive(unit))continue;
+    const expiresAtTurn=resolveV39DeadlineTurn(ctx.turn,frenzyTurns);
+    if(unit.controlStatuses?.狂乱?.expiresAtTurn>=expiresAtTurn)continue;
+    ctx.units.set(id,{...unit,controlStatuses:{...unit.controlStatuses,狂乱:{expiresAtTurn}}});
+    ctx.logs.push({kind:'periodic-state',status:'狂乱',targetId:id,amount:frenzyTurns,hitPopupType:'state'});
+  }
   executeEvents(ctx,events,random,{map,allowCounters});
   return {state:reconcileV39RestraintLinks(before,ctx.finish()),logs:ctx.logs,events};
 }
@@ -498,7 +511,7 @@ export function advanceV39SkillTriggerTurn(state,turn,{random=Math.random,map}={
     const current=canRegenerate||unit.restraint||unit.periodicDamage?.some(effect=>effect.kind==='毒')
       ?resolveV39CurrentUnitAbilities(unit,{state:ctx.state,mapData:map}):unit;
     const regeneration=canRegenerate?Math.max(0,Number(current.status?.再生)||0):0;
-    if(!regeneration&&!unit.controlStatuses?.凍結&&!(unit.controlStatuses?.感電?.expiresAtTurn>turn)
+    if(!regeneration&&!unit.controlStatuses?.凍結&&!unit.controlStatuses?.狂乱&&!(unit.controlStatuses?.感電?.expiresAtTurn>turn)
       &&!unit.restraint&&!unit.bleeding&&!unit.periodicDamage?.length
       &&!getV39TriggeredSkills(unit).some(row=>['ターン開始','ターン終了'].includes(row.発動)))continue;
     changed=true;let next={...unit,lastSkillTriggerTurn:turn};

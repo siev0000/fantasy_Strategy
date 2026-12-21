@@ -18,8 +18,7 @@ export function resolveV39PowerEffectScale(power,enabled=true,settings){
   if(!enabled)return 1;
   const r=normalizeV39EffectPowerScale(settings??globalThis.window?.getV39DisplaySettings?.()?.effectPowerScale);
   const n=Number(power),p=Number.isFinite(n)?Math.max(0,n):0;
-  if(p<=0)return 1; // Support and unspecified-power previews retain their normal size.
-  const scale=p<r.referencePower?p/r.referencePower:1+(p-r.referencePower)/r.powerPerScale;
-  return Math.max(defaults.minimumScale,Math.min(r.maximumScale,scale));
+  if(p<=r.referencePower)return defaults.minimumScale;
+  return Math.min(r.maximumScale,1+(p-r.referencePower)/r.powerPerScale);
 }
 export const resolveV39PowerAreaScale=(categoryScale,powerScale)=>Math.max(1,categoryScale)*powerScale;

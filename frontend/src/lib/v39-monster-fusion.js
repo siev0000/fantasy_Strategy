@@ -866,7 +866,7 @@ function inspectGachaExpFusion(state,playerId,materialIds,outcomeId,appearanceCl
   const preview=!result?null:experienceOnly?applyV39GachaEquipment(retainV39GachaAccessories(result,main)):
     applyV39DerivedCharacterData({...result,...resolveV39GachaFusionLoadout(result,main,materials)});
   if(!reasons.length&&!preview?.derivedCharacter?.ok)reasons.push('合成後の能力を計算できません');
-  if(preview&&preview.level<=main.level)reasons.push('メインはLv上限です');
+  if(preview&&(experienceOnly?result===main:preview.level<=main.level))reasons.push('メインはLv上限です');
   return {...access,recipe:experienceOnly?gachaExpFusionRecipe:gachaMutationFusionRecipe,slots,materials,outcomes,outcome,appearanceClasses,appearance,
     preview,levelFailure,reasons:[...new Set(reasons)],available:!reasons.length};
 }

@@ -848,6 +848,6 @@ export const V39_DIPLOMACY_BALANCE = Object.freeze({
   })
 });
 // 育成で上位職へ移る際に前提職へ残すLv。種族Lvは別管理。
-export const V39_CLASS_PROGRESSION_BALANCE=Object.freeze({classLevelLimit:10});
+export const V39_CLASS_PROGRESSION_BALANCE=Object.freeze({classLevelLimit:10,baseExpOverflowLimit:5});
 // 召喚軍隊は1人を基準に追加人数ごとHP+50%。既存3/4/5人編成と同じ比率（暫定）。
 export const V39_SUMMON_BALANCE=Object.freeze({maximumLevel:120,baseMaximumLevel:10,normalMaximumLevel:25,hpPerExtraMember:0.5});

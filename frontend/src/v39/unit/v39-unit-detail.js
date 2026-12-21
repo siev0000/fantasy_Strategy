@@ -162,6 +162,10 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
       continue;
     }
     const turns=Math.max(0,Number(effect.expiresAtTurn)-turn);
+    if(kind==='狂乱'){
+      if(turns)debuffs.push([kind,`残り${turns}T / 攻撃・速度+10% 命中−15% 物理・魔法軽減+10 魔法・回復・支援不可`]);
+      continue;
+    }
     if(turns||effect.value)debuffs.push([kind,`${turns?`残り${turns}T / `:''}蓄積 ${effect.value}/100`]);
   }
   for(const [bucket,label]of [['abilityDamage','能力ダメージ'],['abilityCurses','呪い'],['abilityPoison','毒による低下']])for(const [key,value]of Object.entries(unit?.[bucket]||{}))if(Number(value)>0)debuffs.push([label+'：'+key,'-'+value]);
