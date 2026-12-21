@@ -42,7 +42,7 @@ import {
   V39_GENERATED_WEAPON_SLOTS,buildV39GeneratedWeaponFollowUp,canV39PlaceGeneratedWeapon,
   createV39GeneratedWeapon,getV39GeneratedWeapon,isV39WeaponGeneration
 } from '../../lib/v39-generated-weapon.js';
-import {applyV39SkillCounters,getV39SkillCounterBlock,markV39SkillCounterCombat} from '../../lib/v39-skill-counters.js';
+import {v39BloodCost,payV39BloodCost,applyV39SkillCounters,getV39SkillCounterBlock,markV39SkillCounterCombat} from '../../lib/v39-skill-counters.js';
 
 import {isV39CastingMagic,describeV39Cast,isV39PaidCastRelease,isV39CastAttackLocked,hasCastAttackLock,replaceV39CastOnAction,V39_CAST_ATTACK_LOCK,V39_CAST_MAINTENANCE_AP} from '../../lib/v39-casting-rules.js';
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
@@ -142,7 +142,15 @@ function settleCombatSkillCounters(before, after, attacker, row, entries, {suppo
   const actorCounters = (support ? actor : markV39SkillCounterCombat(actor,turn)).skillCounters;
   if (!targets.size && actorCounters === attacker.skillCounters) return after;
   const update = unit => {
-    if (unit.id === attacker.id && actorCounters !== attacker.skillCounters) return {...unit,skillCounters:actorCounters};
+    if (unit.id === attacker.id && actorCounters !== attacker.skillCounters) {
+      // The hit resolver may already have credited blood or spent it on this action.
+      const counters={...actorCounters};
+      if(unit.skillCounters?.血!==attacker.skillCounters?.血){
+        if(unit.skillCounters?.血)counters.血={...unit.skillCounters.血,lastCombatTurn:turn,idleTurns:0};
+        else delete counters.血;
+      }
+      return {...unit,skillCounters:counters};
+    }
     return targets.has(unit.id) ? markV39SkillCounterCombat(unit,turn) : unit;
   };
   return {
@@ -1146,6 +1154,7 @@ function renderActionPanel() {
     const timing = unitRuntimeState(faction, unit, row, turnNumber);
     const releasing=timing.pending?.aimAfterCast&&timing.pending.skillName===name&&describeV39Cast(timing.pending,turnNumber).ready;
     const disabled = !row
+      || v39BloodCost(unit,row)?.allowed===false
       || (isV39SlimeSplit(row)&&!splitCountLimit(unit,row))
       || (castAttackLocked&&!isV39SupportSkill(row,unit))
       || !!getV39ActionBlock(unit,turnNumber,'skill',row)
@@ -2101,7 +2110,9 @@ function performAttack(target, session = attackSession, options = {}) {
   const targetVillage=!supportSkill&&state.neutralVillages.find(village=>village.defenseUnits?.some(unit=>isV39UnitInWorld(unit,state.activeWorldId)&&number(unit.hp??unit.currentHp)>0&&v39UnitOccupiesTile(unit,target,ctx.data,state)));
   if(targetVillage&&!isV39VillageHostileToPlayer(targetVillage,player.id)){showToast('この村とは敵対していません。村の会話から襲撃を選択してください');return false;}
   const sustained = isV39SustainedSkill(session.skillRow);
-  const hpCost = sustained ? Math.max(0, Number(session.skillRow.HP消費) || 0) : 0;
+  const bloodCost = v39BloodCost(attacker,session.skillRow);
+  if(bloodCost?.allowed===false){showToast("血・HPが不足しています");return false;}
+  const hpCost = sustained && !bloodCost ? Math.max(0, Number(session.skillRow.HP消費) || 0) : 0;
   if (sustained && number(attacker.hp,attacker.currentHp) <= hpCost) {
     showToast('HPが不足しています');
     return false;
@@ -2320,6 +2331,7 @@ function performAttack(target, session = attackSession, options = {}) {
           };
         }
         const own = text(unit.id) === text(attacker.id);
+        if(own && bloodCost)unit=payV39BloodCost(unit,bloodCost);
         const supportTarget = supportTargetIds.has(text(unit.id));
         const guardTarget = supportSkill ? supportTarget : own;
         const maxHp = Math.max(1, number(unit?.maxHp, unit?.status?.HP || unit?.hp));
@@ -2426,6 +2438,8 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if (!ctx || !state || !attacker || !targetUnit || number(attacker?.hp, attacker?.currentHp) <= 0 || number(targetUnit?.hp, targetUnit?.currentHp) <= 0) return false;
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   if(isAttackBlockedByCast(state,attacker,skillRow))return false;
+  const bloodCost=v39BloodCost(attacker,skillRow);
+  if(bloodCost?.allowed===false)return false;
   if (!isCounter && remainingV39Turns(resolveV39AttackCooldownDeadline(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)],skillRow),currentV39TurnNumber(state)) > 0) return false;
   if(!isCounter&&resolveV39ChargeSpec(skillRow)){
     const move=planV39ChargeAgainstUnit(state,ctx.data,attacker,skillRow,targetUnit);
@@ -2449,7 +2463,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
       ctx.data.defenseStructures = [...(ctx.data.defenseStructures || []).filter(row => row.id !== placed.id), placed];
     } else if (!enemyTarget || (enemyTarget.id !== attacker.id && (!attacker.nestId || enemyTarget.nestId !== attacker.nestId))) return false;
     window.setV39GameState({
-      enemies:state.enemies.map(unit => ({ ...(unit.id === attacker.id ? spendSupportSkillCounters(unit,attacker,skillRow,turn) : unit),
+      enemies:state.enemies.map(unit => ({ ...(unit.id === attacker.id ? spendSupportSkillCounters(payV39BloodCost(unit,bloodCost),attacker,skillRow,turn) : unit),
         ...(unit.id === targetUnit.id ? grantV39PersonalDefense(skillRow, attacker, turn) : {}),
         ...(unit.id === targetUnit.id && hasV39SkillEffect(skillRow,"遮断") ? {
           rayBlockExpiresAtTurn:resolveV39DeadlineTurn(turn,parseV39TurnCount(skillRow.効果時間,V39_DEFENSE_BALANCE.rayBlockDefaultTurns))
@@ -2572,7 +2586,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
       const ap = apPaid ? currentAp(enemy) : Math.max(0, currentAp(enemy)-apCost);
       const grantedGuard = resolveSkillGuard(skillRow, terrainAdjusted(attacker), { isCounter });
       return {
-        ...enemy,
+        ...payV39BloodCost(enemy,bloodCost),
         ap,
         currentAp:ap,
         actionPoint:ap,
@@ -2638,6 +2652,8 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   if (!ctx || !state || !village || !attacker || !target || !skillRow || !isV39UnitInWorld(attacker,state.activeWorldId) || number(attacker?.hp, attacker?.currentHp) <= 0 || number(target?.hp, target?.currentHp) <= 0) return false;
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   const turn=currentV39TurnNumber(state);
+  const bloodCost=v39BloodCost(attacker,skillRow);
+  if(bloodCost?.allowed===false)return false;
   const cooldown=attacker.skillCooldownsByName;
   const deadline=isCounter?cooldown?.[text(skillRow.名前)]:resolveV39AttackCooldownDeadline(cooldown,skillRow);
   if(remainingV39Turns(deadline,turn)>0)return false;
@@ -2667,7 +2683,7 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   })}});
   const neutralVillages = replaceNeutralVillageGuards(state, (guard, sourceVillage) => (
     text(sourceVillage?.id) === text(villageId) && text(guard?.id) === text(guardId)
-      ? { ...guard,ap:Math.max(0,currentAp(guard)-defenseApCost),currentAp:Math.max(0,currentAp(guard)-defenseApCost),
+      ? { ...payV39BloodCost(guard,bloodCost),ap:Math.max(0,currentAp(guard)-defenseApCost),currentAp:Math.max(0,currentAp(guard)-defenseApCost),
         skillCooldownsByName:{...guard.skillCooldownsByName,[text(skillRow.名前)]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(skillRow)),
           ...(!isCounter?bodyAttackTurnCooldown(skillRow,turn):{})},
         lastCombatTurn:turn, lastStealthAttackTurn:turn, lastStealthBreakTurn:turn, lastStealthBreakReason:"attack" }
@@ -3085,7 +3101,7 @@ function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
   return number(unit.hp,unit.currentHp)>0 && (!timing.pending||releaseCast) && timing.cooldownRemainingTurns<=0
     && !isV39UnitWaiting(unit,turn) && !getV39ActionBlock(unit,turn,'skill',row) && hasV39SkillWeapon(unit,row)
     && !getV39SkillCounterBlock(unit,row) && (releaseCast||currentAp(unit)>=resolveAttackApCost(row,unit))
-    && (!isV39SustainedSkill(row)||number(unit.hp,unit.currentHp)>number(row.HP消費));
+    && (!isV39SustainedSkill(row)||v39BloodCost(unit,row)?.allowed||number(unit.hp,unit.currentHp)>number(row.HP消費));
 }
 
 return {install,executeFactionAttack,targetableTiles,fusionTargets,applyForcedSlimeSplits,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,
