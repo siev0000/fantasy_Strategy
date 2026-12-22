@@ -73,7 +73,7 @@ function makePlayer(id,units,selectedId,start){
 
 export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false,multiBattle=false}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
-  const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],
+  const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],damageZones:[],
     getGachaSquadState:()=>state,
     attackRangeMultiplier:V39_CAVE_BALANCE.attackRangeMultiplier,attackFromAnchor:true,
     resolveUnitSiz(unit,snapshot=state){
@@ -250,6 +250,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return {next,cost,path,x};
   }
 
+  function applyZoneHits(options){
+    const next=combat.applyDamageZones(state,map,options);
+    if(next!==state)update({players:next.players});
+  }
+
   function move(side,tile){
     select(side);
     const movementPlan=movement(side);
@@ -257,9 +262,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const step=key&&prepareMove(side,movementPlan,key,state);
     if(!step)return false;
     combat.clearPendingAction(playerKeys[side],active(side).id,'move');
+    const previous=state;
     writeFaction(side,{...faction(side),units:step.next.units,squads:step.next.squads});
-    refillAfterReposition();
     onMovement?.(side,step.path,step.x);
+    applyZoneHits({previous});
+    refillAfterReposition();
     report('移動 AP-'+step.cost);
     return true;
   }
@@ -367,6 +374,14 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     select(side);
     if(plan.step)writeFaction(side,plan.step.next);
     const attackerId=active(side).id;
+    if(plan.step&&map.damageZones.length){
+      applyZoneHits({previous:original});
+      // A casualty or replacement cannot carry out the original unit's attack.
+      if(active(side)?.id!==attackerId||!alive(active(side))){
+        onMovement?.(side,plan.step.path,plan.step.x,{unitId:attackerId});
+        return true;
+      }
+    }
     // Travel is a separate presentation phase; skill/method overrides belong to the attack.
     const motion=getV39UnitMotion("charge");
     const travel=!!plan.step;
@@ -830,6 +845,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const currentTurn=turn();
     if(settledTurns.get(side)===currentTurn)return;
     settledTurns.set(side,currentTurn);
+    applyZoneHits({side,phase:"ターン終了"});
     writeFaction(side,settleV39CombatFactionTurn(faction(side),currentTurn,state.gameSettings));
   }
 
@@ -838,6 +854,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const before=turn(),next=before+1;
     endFactionTurn(0);
     endFactionTurn(1);
+    if([0,1].some(side=>!faction(side).units.some(alive)))return;
     const isReserve=unit=>unit.worldId!==worldId;
     update({players:settleV39SustainedEffectsForTurn(state,before,{isReserve})});
     update({players:state.players.map(player=>{
@@ -851,6 +868,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     combat.resolveSustainedTornadoTurn(before);
     advanceV39Fog(map,next);
     map.defenseStructures=pruneV39DefenseStructures(map.defenseStructures,next);
+    map.damageZones=map.damageZones.filter(zone=>zone.expiresAtTurn>next);
     update({players:advanceV39FactionPersonalDefenses(state.players,next)});
     combat.resolvePendingActions(next);
     if([0,1].some(side=>!faction(side).units.some(alive)))return;
@@ -862,6 +880,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       }
       return restored;
     })}})),timeline:{...state.timeline,turnNumber:next}});
+    for(const side of [0,1])applyZoneHits({side,phase:"ターン開始"});
+    if([0,1].some(side=>!faction(side).units.some(alive)))return;
     const triggered=combat.resolveTurnSkillTriggers(next);
     for(const log of triggered?.logs??[])report(formatV39SkillTriggerLog(log));
     combat.pruneCombatRuntime(next);

@@ -22,6 +22,7 @@ import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
 import {appendV39GachaWallClip,hasV39GachaWallClip} from "../combat/v39-gacha-wall-effects.js";
 import {parseV39TurnCount} from "../../lib/v39-turn-timing.js";
+import {isV39DamagePlacement} from "../../lib/v39-gacha-damage-zones.js";
 import {describeV39Cast,getV39UnitCast} from "../../lib/v39-casting-rules.js";
 import {V39_CAST_RING,castRingStyle,renderV39CastSymbol} from "../../lib/v39-cast-symbol.js";
 import {createV39CombatVisualHp} from "../../lib/v39-combat-visual-state.js";
@@ -226,6 +227,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const defenseLayer=world.querySelector(".v39-gacha-defenses");
   const defenseNodes=new Map();
   const restoredDefenses=new Set(checkpoint?.match?.map?.defenseStructures?.map(item=>item.id));
+  for(const zone of checkpoint?.match?.map?.damageZones??[])restoredDefenses.add(zone.id);
   let wallVisuals=checkpoint?.wallVisuals??[];
   for(const wall of wallVisuals)restoredDefenses.add(wall.id);
   const tiles=[...stage.querySelectorAll("[data-v39-battle-tile]")];
@@ -288,7 +290,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const nextBattle=panel.querySelector("[data-v39-battle-next]");
   const back=panel.querySelector("[data-v39-gacha-back]");
   const chargeEnabled=()=>chargeUnits.has(match.active(selected).id);
-  const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||isV39PlacedDefense(resolveV39DefenseKind(row));
+  const usesDirectSelection=row=>isV39DamagePlacement(row)||isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||isV39PlacedDefense(resolveV39DefenseKind(row));
   const usesCharge=row=>!!row&&!usesDirectSelection(row)&&(chargeEnabled()||!!resolveV39ChargeSpec(row));
   const canControl=side=>!match.frenzied(side)&&(duel?side===own&&myTurn():!enemyAi||side===0);
   const attackActions=()=>canControl(selected)
@@ -408,7 +410,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const row=request.skillRow;
       if(!hasV39GachaWallClip(row?.名前))return effects.play(request,context);
       // Use only the tiles actually reached, not the unobstructed aiming preview.
-      if(!request.fitArea&&request.areaTiles?.length){
+      if(!request.fitArea&&!isV39DamagePlacement(row)&&request.areaTiles?.length){
         const xs=request.areaTiles.map(tile=>tile.x);
         const tile=Math.min(...xs),width=Math.max(...xs)-tile+1;
         const id=`visual-${row.名前}-${tile}-${width}`;
@@ -687,6 +689,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         else if((visual||kind==="壁")&&hasV39GachaWallClip(name)){
           appendV39GachaWallClip(node,name,restoredDefenses.has(id),motionPreference.matches);
         }
+        else if(visual)node.classList.add("v39-gacha-damage-zone");
         else{
           const frame=resolveV39GachaDefenseFrame(structure);
           node.style.backgroundImage=`url("${defenseSheet}")`;
@@ -698,7 +701,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
       node.style.left=`${100*center/tiles.length}%`;
       if(!onEdge)node.style.width=`${100*width/tiles.length}%`;
-      if(visual)continue;
+      if(visual){
+        for(const x of structure.columns??[])info.set(x,(info.get(x)||"")+` ${name}（設置）`);
+        continue;
+      }
       if(kind==="結界"){
         const inside=fighters.filter(f=>f.occupiedTiles.some(x=>x>=tile&&x<tile+width));
         const height=Math.max(.7,...inside.map(f=>f.imageSize+f.hover+.12));
@@ -753,6 +759,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         return {structure,tile,width:Math.max(...xs)-tile+1,imageSize:0};
       });
     wallVisuals=wallVisuals.filter(wall=>wall.expiresAtTurn>match.turn());
+    for(const zone of match.map.damageZones){
+      const tile=zone.columns[0],width=zone.columns.at(-1)-tile+1;
+      defenses.push({structure:zone,tile,width,visual:true,imageSize:0});
+    }
     for(const wall of wallVisuals){
       defenses.push({structure:wall,tile:wall.tile,width:wall.width,visual:true,imageSize:0});
     }

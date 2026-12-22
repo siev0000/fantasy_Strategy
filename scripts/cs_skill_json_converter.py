@@ -744,7 +744,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         if breath and out.get("範囲") == "直線" and effect == "貫通":
             continue  # already included in the approved straight-breath design
         # Charge power is calculated at runtime from the actual travel distance.
-        if is_movement_attack_effect(effect):
+        if is_movement_attack_effect(effect) or effect in DAMAGE_PLACEMENT_EFFECTS:
             continue
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
@@ -869,6 +869,17 @@ def convert_undead_allocation(effect, action, parsed, hp_cost):
     return out, parts
 
 
+DAMAGE_PLACEMENT_EFFECTS = {"設置", "ダメージ設置"}
+
+
+def is_damage_placement(action, parsed):
+    # 状態だけの設置（煙幕など）は従来の記法を維持。
+    effects = set(re.split(r"[/／]", str(parsed.get("効果", ""))))
+    return action == "A" and bool(effects & DAMAGE_PLACEMENT_EFFECTS) and any(
+        (_power_number(parsed.get(key)) or 0) > 0 for key in (*ATTACK_POWER_FIELDS, "全威力")
+    )
+
+
 def is_fixed_defense(action, parsed):
     # 素材は画像選択用のメタデータ。攻撃タイプ付きの魔法壁は従来の威力配分を通す。
     return action == "A" and "攻撃タイプ" not in parsed and parsed.get("効果") in ("壁", "柵")
@@ -933,6 +944,11 @@ def row_to_skill(
                 (_power_number(parsed.get(key)) or 0) > 0 for key in ATTACK_POWER_FIELDS
             ) else "自身"
     fixed_defense = is_fixed_defense(action, parsed)
+    damage_placement = is_damage_placement(action, parsed)
+    if damage_placement:
+        if not re.fullmatch(r"[1-9]\d*[tT]?", str(parsed.get("効果時間", ""))):
+            raise ValueError("ダメージを与える設置には効果時間:2tなどの正のターン数が必要です")
+        parsed.setdefault("対象", "地点")
     if fixed_defense or parsed.get("効果") == "柵":
         kind = parsed["効果"]
         if kind == "柵" and (action != "A" or parsed.get("対象") != "地点" or parsed.get("範囲") != "辺"):
@@ -959,7 +975,7 @@ def row_to_skill(
             raise ValueError("部隊支援の属性威力・威力には攻撃手段:武器が必要")
     # 壁・柵の固定耐久は能力強化の配分値には変換しない。
     # 狂乱の能力補正は対象の能力から戦闘時に計算する。攻撃配分は通常処理を使う。
-    numeric_buff = not fixed_defense and not frenzy and "Tier" in parsed and (
+    numeric_buff = not fixed_defense and not damage_placement and not frenzy and "Tier" in parsed and (
         (passive_design_preview and action == "P") or
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
@@ -1119,7 +1135,7 @@ def looks_like_allocation(action, parsed, detail):
         return False
     if "攻撃タイプ" in parsed:
         return True
-    if is_fixed_defense(action, parsed):
+    if is_fixed_defense(action, parsed) or is_damage_placement(action, parsed):
         return False
     if action == "A" and "効果時間" not in parsed:
         # Immediate recovery and guard are separate designs, not buff allocations.
@@ -1177,7 +1193,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - UNDEAD_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
+        unsupported |= {effect for effect in effect_tokens - known_effects - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining

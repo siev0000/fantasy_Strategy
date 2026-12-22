@@ -338,6 +338,9 @@
 .v39-gacha-defenses .v39-gacha-edge-defense {
   width:auto; aspect-ratio:2/5;
 }
+.v39-gacha-defenses .v39-gacha-damage-zone {
+  background:linear-gradient(transparent,#de664142); border-bottom:2px dashed #ffab75;
+}
 .v39-gacha-defenses [data-kind="柵"] { color:#ffd78b; }
 .v39-gacha-defenses [data-kind="結界"] {
   color:#92faff; box-shadow:inset 0 -2px #92faffaa;

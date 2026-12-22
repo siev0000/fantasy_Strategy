@@ -50,6 +50,7 @@ import {isV39CastingMagic,describeV39Cast,resolveV39CastSelection,isV39PaidCastR
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import {canV39UnitLeaveOrganicCorpse} from '../../lib/v39-corpse-types.js';
 import {v39HazardRecoveryMultiplier} from '../../lib/v39-hazard-zones.js';
+import {isV39DamagePlacement,placeV39DamageZone,touchesV39DamageZone} from '../../lib/v39-gacha-damage-zones.js';
 import {resolveV39CorpseLifetimeTurns} from '../../lib/v39-corpse-lifetime.js';
 import { placeV39SkillFog } from "../../lib/v39-fog-rules.js";
 import {applyV39AttackGroundDamage,applyV39AttackIgnition,commitV39AttackFacilityDamage,applyV39ForestHealing} from '../world/v39-terrain-destruction.js';
@@ -174,6 +175,7 @@ function withSkillForcedMovement(state,patch,map,attacker,skillRow,combatLog,ach
   for(const entry of result.damageEntries)combatLog.push({...entry,targetId:entry.unitId,targetName:entry.name,hitCount:1,hitResults:[{hit:true,damage:entry.damage}],friendly:false,forcedMovementCollision:true});
   for(const entry of result.entries)window.appendV39ActivityLog?.([state.activePlayerId],'戦闘',`${entry.name}: ${entry.source}で${entry.distance}マス移動 (${entry.to.x},${entry.to.y})`,entry);
   let after={...state,...patch,players:result.players,enemies:result.enemies,neutralVillages:result.neutralVillages};
+  if(result.entries.length)after=applyDamageZones(after,map,{previous:state});
   // 攻撃AP支払い後、スキル反撃・通常反撃の射程判定より前に攻撃者を移す。
   if(!achievementInfo.isCounter&&!achievementInfo.support){
     if(skillRow.chargeEvasionPercent!=null){
@@ -186,7 +188,7 @@ function withSkillForcedMovement(state,patch,map,attacker,skillRow,combatLog,ach
       const actor=combatRayUnits(after).find(u=>u.id===attacker.id);
       const move=planV39Retreat(after,map,actor,skillRow,achievementInfo.target);
       if(move){
-        after=move.state;
+        after=applyDamageZones(move.state,map,{previous:after});
         window.onV39AttackRetreat?.(attacker.id,move.path);
       }
     }
@@ -461,6 +463,46 @@ function replaceNeutralVillageGuards(state, transform) {
     ...village,
     defenseUnits:(village?.defenseUnits || []).map(unit => transform(unit, village))
   }));
+}
+
+function applyDamageZones(snapshot,map,{previous,side,placed,log,phase="通過"}={}){
+  if(!map?.damageZones?.length)return snapshot;
+  const currentTurn=currentV39TurnNumber(snapshot);
+  const units=new Map(snapshot.players.flatMap(p=>p.factionState.units.map(unit=>[unit.id,unit])));
+  const zones=placed?[placed]:map.damageZones;
+  let changed=false;
+  for(const zone of zones){
+    if(zone.expiresAtTurn<=currentTurn)continue;
+    const attacker=units.get(zone.sourceId)??{id:zone.sourceId,name:zone.sourceName,status:zone.sourceStatus};
+    const skillRow={...zone.skillRow,効果:"必中",__singleHit:true};
+    const entries=[];
+    for(const [index,player] of snapshot.players.entries()){
+      if(side!=null&&index!==side)continue;
+      for(const member of player.factionState.units){
+        const target=units.get(member.id);
+        if(!isV39UnitInWorld(target,snapshot.activeWorldId)||number(target.hp,target.currentHp)<=0)continue;
+        const before=previous?.players[index].factionState.units.find(u=>u.id===member.id);
+        if(previous&&(!before||before.worldId!==target.worldId||before.x===target.x))continue;
+        if(!touchesV39DamageZone(zone,target,map,snapshot,before))continue;
+        const damage=resolveAppliedAttackDamage({attacker,target,skillRow,scale:side==null?1:1.5});
+        const next=applyDirectDamage(target,damage,skillRow);
+        units.set(target.id,next);
+        entries.push({...damage,targetId:target.id,targetName:target.name,x:target.x,y:target.y,
+          beforeHp:target.hp,afterHp:next.hp,maxHp:target.maxHp});
+      }
+    }
+    if(!entries.length)continue;
+    changed=true;
+    if(log)log.push(...entries);
+    else window.dispatchEvent(new CustomEvent("v39:combat-log",{detail:{
+      summary:`${zone.name}（${phase}） ${entries.map(e=>e.targetName+" "+e.total).join("、")}`,
+      attackerId:attacker.id,attackerName:attacker.name,skillName:zone.name,entries
+    }}));
+  }
+  if(!changed)return snapshot;
+  return {...snapshot,players:snapshot.players.map(player=>({...player,factionState:{
+    ...player.factionState,units:player.factionState.units.map(unit=>units.get(unit.id))
+  }}))};
 }
 
 function applyDirectDamage(unit, damage, skillRow, { directTarget = false } = {}) {
@@ -2087,7 +2129,8 @@ function performAttack(target, session = attackSession, options = {}) {
   const adjustedAttacker = terrainAdjusted(attacker);
   const revivalSpec = resolveV39RevivalSpec(session.skillRow);
   const transformSpec = resolveV39TileTransformEffect(session.skillRow, TERRAIN_DATA_ROWS);
-  const supportSkill = isV39SupportSkill(session.skillRow, adjustedAttacker);
+  const damagePlacement=Array.isArray(ctx.data.damageZones)&&isV39DamagePlacement(session.skillRow);
+  const supportSkill = damagePlacement||isV39SupportSkill(session.skillRow, adjustedAttacker);
   const defenseKind = resolveV39DefenseKind(session.skillRow);
   if(isV39ExplicitSelfTarget(session.skillRow)&&!supportSkill&&!transformSpec&&!revivalSpec&&!isV39SustainedTornado(session.skillRow)&&resolveAreaType(session.skillRow)==='single'){
     showToast(`${session.skillRow.名前}の自身への効果は未対応です。`);
@@ -2156,12 +2199,12 @@ function performAttack(target, session = attackSession, options = {}) {
     return cell&&cell.hp<cell.maxHp;
   });
   const squadAction=isV39SquadAction(session.skillRow);
-  const supportTargets = squadAction?getV39SquadTargets(attacker,session.skillRow,state):supportSkill&&!forestRestoration&&defenseKind!=="柵"
+  const supportTargets = squadAction?getV39SquadTargets(attacker,session.skillRow,state):supportSkill&&!damagePlacement&&!forestRestoration&&defenseKind!=="柵"
     ? corpseTargetSkill&&resolveSkillHealing(session.skillRow,adjustedAttacker)>0?[attacker]
       :player.factionState.units.filter(unit => (!isV39ExplicitSelfTarget(session.skillRow)||unit.id===attacker.id)
         && isV39UnitInWorld(unit,state.activeWorldId) && number(unit?.hp, unit?.currentHp) > 0 && areaScale.footprintScale(unit)!==undefined)
     : [];
-  if (supportSkill && !supportTargets.length && !forestRestorationTarget && !isV39PlacedDefense(defenseKind)) {
+  if (supportSkill && !damagePlacement && !supportTargets.length && !forestRestorationTarget && !isV39PlacedDefense(defenseKind)) {
     showToast(squadAction?"支援対象の部隊員がいません":forestRestoration?"対象位置に回復可能な森がありません":"対象位置に生存中の味方がいません");
     return false;
   }
@@ -2188,10 +2231,10 @@ function performAttack(target, session = attackSession, options = {}) {
   }
   drawAttackArea(areaScale);
   const combatWallLog = [];
-  const combatLog = combatWallLog;
+  const combatLog = damagePlacement?[]:combatWallLog;
   if (!supportSkill) damagePlacedWalls(ctx.data, areaScale, attacker, session.skillRow, combatWallLog);
   if (window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
-    skillRow:session.skillRow, attacker,hitEntries:supportSkill?[]:combatLog,
+    skillRow:session.skillRow, attacker,hitEntries:supportSkill&&!damagePlacement?[]:combatLog,
     motionTargets:supportSkill?supportTargets.map(unit=>({targetId:unit.id,x:unit.x,y:unit.y})):undefined,
     areaTiles:[...areaScale.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),
     fitArea:isV39PlacedDefense(defenseKind),
@@ -2367,9 +2410,13 @@ function performAttack(target, session = attackSession, options = {}) {
   }));
   const activeAfterCombat = nextPlayers.find(row => row.id === player.id) || player;
   const expResult = awardCombatExperience(activeAfterCombat.factionState, text(attacker.id), expPoolRaw);
-  const resolvedPlayers = nextPlayers.map(row => row.id === player.id
+  let resolvedPlayers = nextPlayers.map(row => row.id === player.id
     ? { ...row, factionState:expResult.factionState }
     : row);
+  if(damagePlacement){
+    const placed=placeV39DamageZone(ctx.data,attacker,session.skillRow,areaScale,attackTurn);
+    resolvedPlayers=applyDamageZones({...state,players:resolvedPlayers},ctx.data,{placed,log:combatLog}).players;
+  }
   placeV39SkillFog(ctx.data,areaScale,session.skillRow,currentV39TurnNumber(state));
   if(!supportSkill)applyV39AttackGroundDamage(ctx.data,areaScale,attacker,session.skillRow,currentV39TurnNumber(state),state,window);
   applyV39DeathBlade(ctx.data,attacker,combatLog);
@@ -2397,7 +2444,9 @@ function performAttack(target, session = attackSession, options = {}) {
   const supportCount = supportTargetIds.size;
   const attackerExp = expResult.awards.find(row => row.unitId === text(attacker.id))?.amount ?? 0;
   const expText = attackerExp > 0 ? ` / EXP+${attackerExp}` : "";
-  const summary = defenseKind==="柵"
+  const summary = damagePlacement
+    ? `${attacker.name}：${session.skillRow.名前}を設置 / 合計${total} / AP-${apCost}`
+    : defenseKind==="柵"
     ? `${attacker.name}：${session.skillRow.名前} / 柵を設置 HP ${session.skillRow.ガード} / AP-${apCost}`
     : supportSkill
     ? `${text(attacker.name)}：${text(session.skillRow.名前)} / ${forestRestoration?`森HP+${forestHealingReports.reduce((sum,report)=>sum+report.healing,0)} (${forestHealingReports.length}マス)`:healing > 0 ? `回復${healing} × ${supportCount}` : grantedGuard > 0 ? `ガード+${grantedGuard} × ${supportCount}` : `効果付与 × ${supportCount}`} / AP-${apCost}`
@@ -3159,7 +3208,7 @@ function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
     && !resolveV39CombatPayment(unit,row,state).block;
 }
 
-return {install,executeFactionAttack,targetableTiles,fusionTargets,applyForcedSlimeSplits,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,
+return {install,executeFactionAttack,targetableTiles,fusionTargets,applyForcedSlimeSplits,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,applyDamageZones,
   performEnemyAttack,performAttack,performNeutralVillageGuardAttack,startAttack,runNeutralVillageDefenseTurn,buildAreaScaleMap};
 }
 

@@ -5,6 +5,7 @@ import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {buildV39UnitEntity} from "./v39-unit-creation-rules.js";
 import {classData,getGameDataRows} from "./game-data-registry.js";
 import {getV39TestSkillRows} from "./v39-test-skill-rules.js";
+import {isV39DamagePlacement} from "./v39-gacha-damage-zones.js";
 import {techniqueFromRow} from "../v39/unit/v39-character-derived-rules.js";
 import {buildV39MonsterCatalog} from "../v39/ui/v39-monster-catalog.js";
 import {isV39ProfessionClassRow} from "./v39-class-rules.js";
@@ -40,6 +41,11 @@ export function buildV39GachaDefenseTest(multiBattle){
   const opponents=multiBattle?[attacker,defender,target]:[attacker];
   const roles=[...allies,...opponents];
   const rows=new Map([...getGameDataRows("スキル一覧"),...getV39TestSkillRows()].map(row=>[row.名前,row]));
+  const fire=rows.get("炎の壁");
+  if(fire&&!isV39DamagePlacement(fire)){
+    rows.set(fire.名前,{...fire,対象:"地点",範囲:"単体",効果:"設置",効果時間:"2t",
+      詳細:"検証用・1マスに2ターン設置。敵味方とも設置・進入時に1倍、ターン終了・開始時に各1.5倍。"});
+  }
   // Only the temporary defense roster uses these two variants of the one-tile wall.
   const wall=rows.get("TEST_壁");
   if(wall)for(const [名前,素材] of [["石壁","石"],["溶岩の壁","溶岩"]]){
