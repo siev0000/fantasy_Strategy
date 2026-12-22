@@ -1,9 +1,27 @@
 import {createRequire} from "node:module";
+import express from "express";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { visualizer } from "rollup-plugin-visualizer";
 import { resolve } from "node:path";
 import { generateV39UpdateHistory, listV39HistorySources } from "../scripts/generate-v39-update-history.mjs";
+
+// The battle renderer builds these URLs at runtime. Serve them before the
+// development proxy so the field also loads when only Vite is running.
+function v39BattleFieldAssetsPlugin() {
+  return {
+    name: "v39-battle-field-assets",
+    configureServer(server) {
+      const base = server.config.base;
+      server.middlewares.use(base + "assets/images/background", express.static(resolve("assets/images/background")));
+      const config = express.static(resolve("config"));
+      server.middlewares.use(base + "config", (req, res, next) => {
+        if (req.url.split("?")[0] === "/v39-gacha-field.json") return config(req, res, next);
+        next();
+      });
+    }
+  };
+}
 
 // Generate before import resolution, and keep the generated JSON current in watch/dev modes.
 function v39UpdateHistoryPlugin() {
@@ -41,7 +59,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __V39_TEST_ON__: JSON.stringify(isTestOnMode)
     },
-    plugins: [v39UpdateHistoryPlugin(), vue()],
+    plugins: [v39UpdateHistoryPlugin(), v39BattleFieldAssetsPlugin(), vue()],
     server: {
       host: true,
       port: 5173,
