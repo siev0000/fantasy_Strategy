@@ -13,7 +13,7 @@ import {isV39RevenantDown} from '../../lib/v39-revenant.js';
 import {applyV39GuardToDamage,applyV39PassiveCombatSkills,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,
   resolveAttackApCost,resolveAttackPower,resolveAttackRows,resolveSkillGuard,resolveSkillHealing,resolveSkillTimedModifiers,
   resolveV39StateInfliction} from '../../lib/v39-combat-engine.js';
-import {describeV39Cast,isV39CastAttackLocked,isV39CastingMagic} from '../../lib/v39-casting-rules.js';
+import {describeV39Cast,resolveV39CastSelection,isV39CastAttackLocked,isV39CastingMagic} from '../../lib/v39-casting-rules.js';
 import {SKILL_STATE_KEYS} from '../../constants/unitCommon.js';
 import {findGameDataRow} from '../../lib/game-data-registry.js';
 import {getV39ActionBlock,isV39Frenzied,standUpV39Unit} from '../../lib/v39-control-status.js';
@@ -239,13 +239,13 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return true;
   }
 
-  function actions(side,snapshot=state){
+  function actions(side,snapshot=state,currentUnit){
     const unit=active(side,snapshot);
     if(!alive(unit))return [];
     const pending=faction(side,snapshot).combatRuntime.pendingActionsByUnitId?.[unit.id];
     if(pending?.aimAfterCast)return describeV39Cast(pending,turn()).ready?[pending.skillRow]:[];
     if(isV39CastAttackLocked(snapshot,unit.id,turn()))return [];
-    const adjusted=resolveV39CurrentUnitAbilities(unit,{state:snapshot,mapData:map});
+    const adjusted=currentUnit??resolveV39CurrentUnitAbilities(unit,{state:snapshot,mapData:map});
     const summons=getV39SummonEntries(adjusted).map(entry=>entry.row).filter(isV39MountedSummonSkill);
     return [...resolveAttackRows(adjusted).filter(row=>hasV39SkillWeapon(adjusted,row)),...summons];
   }
@@ -253,16 +253,16 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const fusionTargets=(side,row)=>combat.fusionTargets(state,map,active(side),row);
   function canAim(side,row,snapshot=state){
     const owner=faction(side,snapshot),unit=active(side,snapshot);
-    if(getV39ActionBlock(unit,snapshot.timeline.turnNumber,'skill',row))return false;
     if(isV39SquadAction(row)&&!getV39SquadTargets(unit,row,snapshot).length)return false;
     if(isV39MountedSummonSkill(row)){
+      if(getV39ActionBlock(unit,snapshot.timeline.turnNumber,'skill',row))return false;
       return inspectV39Summon({...snapshot,activePlayerId:playerKeys[side]},playerKeys[side],unit.id,row.名前,map).available;
     }
     if(isV39SlimeSplit(row)&&!splitCountLimit(unit,row))return false;
     if(isV39SlimeFusion(row)&&!fusionTargets(side,row).length)return false;
     if((isV39CorpseTargetSkill(row)||row.効果==='呪詛炸裂')&&!combat.targetableTiles(map,unit,row,snapshot).size)return false;
     const pending=owner.combatRuntime.pendingActionsByUnitId?.[unit.id];
-    const releaseCast=pending?.aimAfterCast&&pending.skillName===row.名前&&describeV39Cast(pending,turn()).ready;
+    const {releaseCast}=resolveV39CastSelection(pending,row.名前,turn());
     return combat.canPreviewAttack(owner,unit,row,snapshot,{releaseCast});
   }
 
@@ -570,7 +570,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const attacker=adjusted(enemy),defender=adjusted(target);
     const choices=[];
     const frenzy=isV39Frenzied(enemy,turn());
-    for(const row of actions(side,position)){
+    for(const row of actions(side,position,attacker)){
       if(frenzy&&(isV39MountedSummonSkill(row)||isV39ExplicitSelfTarget(row)||resolveV39RetreatPercent(row)))continue;
       if(freeActions.has(row.名前)||isV39SlimeSplit(row)||isV39SlimeFusion(row)||!canAim(side,row,position))continue;
       if(isV39MountedSummonSkill(row)){

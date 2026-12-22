@@ -405,9 +405,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       target={...target,dispelRemainder:total%100};
       if(turns){
         const already=ctx.dispelTurns.get(id)||0;
-        const owner=after.players?.find(player=>player.factionState?.combatRuntime?.activeEffectsByUnitId?.[id]);
-        const effects=owner?.factionState.combatRuntime.activeEffectsByUnitId[id]
-          ??after.enemyCombatRuntime?.activeEffectsByEnemyId?.[id]??[];
+        const effects=v39UnitTimedEffects(after,id);
         let shortened=Math.max(0,...effects.map(effect=>Math.min(turns,Number(effect.expiresAtTurn||0)-ctx.turn-already)));
         ctx.dispelTurns.set(id,already+turns);
         for(const key of ['shield','barrier','guardedBy']){

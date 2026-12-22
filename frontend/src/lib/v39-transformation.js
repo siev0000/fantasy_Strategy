@@ -1,5 +1,6 @@
 import {applyV39SizChangeToDerived,resolveV39Siz} from './v39-siz-status-rules.js';
 import {resolveV39TransformationPassiveSiz} from './v39-passive-rules.js';
+import {isV39ActiveTransformation,v39UnitTimedEffects} from './v39-timed-modifiers.js';
 import {resolveV39BodyType} from './v39-body-types.js';
 
 const text=value=>String(value??'').trim();
@@ -53,9 +54,7 @@ export function replaceV39TransformationEffect(effects,nextEffect){
 export function resolveV39ActiveTransformationEffect(unit,state) {
   if(!unit?.id||!state)return null;
   const turn=Number(state.timeline?.turnNumber)||0;
-  const effects=(state.players||[]).map(player=>player.factionState?.combatRuntime?.activeEffectsByUnitId?.[unit.id])
-    .find(Boolean)||state.enemyCombatRuntime?.activeEffectsByEnemyId?.[unit.id]||[];
-  return effects.find(effect=>effect.stackGroup==='transformation'&&Number(effect.expiresAtTurn)>turn)||null;
+  return v39UnitTimedEffects(state,unit.id).find(effect=>isV39ActiveTransformation(effect,turn))??null;
 }
 
 export function resolveV39ActiveTransformationAppearance(unit,state){

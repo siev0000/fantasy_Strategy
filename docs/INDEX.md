@@ -9,6 +9,7 @@
 
 - [ai-simulation-report.json](ai-simulation-report.json) : `ai-simulation-report.json`
 - [統合タスク詳細：CS威力計算・取り込み](ALL_TASKS_UNIFIED_CS.md) : `ALL_TASKS_UNIFIED_CS.md`
+- [ガチャバトルの完了記録](ALL_TASKS_UNIFIED_GACHA_COMPLETED.md) : `ALL_TASKS_UNIFIED_GACHA_COMPLETED.md`
 - [統合タスク詳細：ガチャバトル](ALL_TASKS_UNIFIED_GACHA.md) : `ALL_TASKS_UNIFIED_GACHA.md`
 - [統合タスク詳細：GitHub Issue照合記録](ALL_TASKS_UNIFIED_ISSUES.md) : `ALL_TASKS_UNIFIED_ISSUES.md`
 - [統合タスク詳細：Phase 0・A（基盤・現行ループ）](ALL_TASKS_UNIFIED_PHASE_0_A.md) : `ALL_TASKS_UNIFIED_PHASE_0_A.md`

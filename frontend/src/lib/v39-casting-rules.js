@@ -45,6 +45,13 @@ export function describeV39Cast(cast,turn){
   const remaining=Math.max(0,Math.ceil(Number(cast.resolvesAtTurn)-Number(turn||1)));
   return {remaining,ready:remaining===0,label:remaining>0?`詠唱 ${remaining}T`:'発動待ち'};
 }
+// 発動位置を選ぶ詠唱中でも、別の技への切り替えは可能。支払い済みの確認は実行時に行う。
+export function resolveV39CastSelection(pending,skillName,turn){
+  const sameSkill=pending?.skillName===skillName;
+  const releaseCast=!!(pending?.aimAfterCast&&sameSkill&&describeV39Cast(pending,turn).ready);
+  return {releaseCast,blocked:!!pending&&(!pending.aimAfterCast||sameSkill&&!releaseCast)};
+}
+
 export function replaceV39CastOnAction(runtime={},unitId){
   if(!runtime.pendingActionsByUnitId?.[unitId]?.aimAfterCast)return runtime;
   const pendingActionsByUnitId={...runtime.pendingActionsByUnitId};delete pendingActionsByUnitId[unitId];

@@ -44,8 +44,11 @@ export function v39UnitOccupiesTile(unit,tile,map,state) {
 
 export function getV39UnitFootprintDistance(a,b,map,state) {
   let distance=Infinity;
-  for(const from of getV39UnitFootprint(a,map,state)){
-    for(const to of getV39UnitFootprint(b,map,state)){
+  const origins=getV39UnitFootprint(a,map,state);
+  if(!origins.length)return distance;
+  const targets=getV39UnitFootprint(b,map,state);
+  for(const from of origins){
+    for(const to of targets){
       distance=Math.min(distance,v39MapHexDistance(map,from,to));
     }
   }

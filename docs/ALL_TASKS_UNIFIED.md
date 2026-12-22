@@ -19,15 +19,17 @@ Codexは実装・調査・検証のタスクをここに追記する。対応す
 
 ## ソース共通化
 
+- [x] **通常戦闘と召喚バトルの詠唱判定・時限効果の共通化（2026-12-22）**。能力値と占有マスの重複計算を削減。[実装の参照先](development/V39_MODULE_STRUCTURE.md#通常戦闘と召喚バトルで修正する場所)を整理し、ガチャの完了記録を分離。 <!-- update-history-skip: 既存仕様の内部整理と文書整理 -->
 - [x] 仕様概要・合体ルール・引き継ぎの古い進捗記述を整理し、共通処理の参照先を開発資料に記載。
 - [x] 戦闘・AI・経済など38か所の数値変換を `toFiniteNumber` に統合。
 - [x] 地形生成の海岸処理、フィールド描画・移動・戦闘演出の座標とシーン取得、画像名の照合、各画面のHTMLエスケープを共通化。未参照のローカル関数とインポートを整理。40シードの地形生成結果、六角形座標、画像名と表示文字の変換を旧実装と比較。
 
 <!-- task-detail: ALL_TASKS_UNIFIED_GACHA.md -->
+<!-- task-detail: ALL_TASKS_UNIFIED_GACHA_COMPLETED.md -->
 
 ## ガチャバトル
 
-詳細・追記先：[同名見出しのタスク本文](ALL_TASKS_UNIFIED_GACHA.md)。
+[進行中・確認待ち](ALL_TASKS_UNIFIED_GACHA.md) ／ [完了記録](ALL_TASKS_UNIFIED_GACHA_COMPLETED.md)
 
 #### ガチャUI追加修正（2026-12-10 コード反映・実画面確認待ち）
 

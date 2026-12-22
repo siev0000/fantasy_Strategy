@@ -42,6 +42,18 @@
 | 戦闘演出の表示位置とフィールドシーンの取得 | [v39-combat-tile-center.js](../../frontend/src/v39/combat/v39-combat-tile-center.js)、[v39-field-scene.js](../../frontend/src/v39/map/v39-field-scene.js) |
 | 地形生成の海岸平滑化と侵食 | [island-coastline.js](../../frontend/src/lib/island-coastline.js) |
 
+### 通常戦闘と召喚バトルで修正する場所
+
+[通常戦闘](../../frontend/src/v39/combat/v39-combat.js) の `canPreviewAttack` と `targetableTiles` は[召喚バトル](../../frontend/src/v39/combat/v39-gacha-match.js) からも呼ぶ。召喚側の `canAim` は騎乗召喚、合体、対象の有無などを扱う。騎乗召喚は召喚専用の可否判定を通る。戦闘の数値・仕様は[戦闘ダメージ・耐性ルール](../rules/units/戦闘ダメージ・耐性ルール.md)を参照。
+
+| 変更したい処理 | 共通の参照先と注意点 |
+| --- | --- |
+| 詠唱完了と発動 | [v39-casting-rules.js](../../frontend/src/lib/v39-casting-rules.js) の `resolveV39CastSelection` で技名と完了ターンを照合。実行時の `isV39PaidCastRelease` は使用者とAP支払いも確認する。 |
+| 使用条件と消費 | [v39-control-status.js](../../frontend/src/lib/v39-control-status.js) の `getV39ActionBlock`、[v39-undead-effects.js](../../frontend/src/lib/v39-undead-effects.js) の `resolveV39CombatPayment`、[v39-combat-engine.js](../../frontend/src/lib/v39-combat-engine.js) の `resolveAttackApCost` を使う。 |
+| 現在の能力値と比較表示 | [v39-current-unit-abilities.js](../../frontend/src/lib/v39-current-unit-abilities.js) の `resolveV39CurrentUnitAbilities` と `resolveV39UnitAbilityDisplay`。比較用の基礎値は一時効果を除く。移動を仮定する予測は移動先の状態で再計算する。 |
+| 時限効果・変身・移動補正 | [v39-timed-modifiers.js](../../frontend/src/lib/v39-timed-modifiers.js) が陣営別の取得、期限判定、最大値と加算の区別を担当。通常の期限なし効果と、終了ターンが必要な変身を区別する。 |
+| 攻撃と命中後の処理 | [v39-combat-engine.js](../../frontend/src/lib/v39-combat-engine.js) で威力・ダメージを算出し、[v39-skill-triggers.js](../../frontend/src/lib/v39-skill-triggers.js) で命中後の効果を処理する。 |
+
 ## 4. 依存の基本方針
 
 - `bootstrap/` は各機能ディレクトリを読み込むだけにし、ゲームロジックを持たせない。

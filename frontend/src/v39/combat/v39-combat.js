@@ -46,7 +46,7 @@ import {
 } from '../../lib/v39-generated-weapon.js';
 import {applyV39SkillCounters,getV39SkillCounterBlock,markV39SkillCounterCombat} from '../../lib/v39-skill-counters.js';
 
-import {isV39CastingMagic,describeV39Cast,isV39PaidCastRelease,isV39CastAttackLocked,hasCastAttackLock,replaceV39CastOnAction,V39_CAST_ATTACK_LOCK,V39_CAST_MAINTENANCE_AP} from '../../lib/v39-casting-rules.js';
+import {isV39CastingMagic,describeV39Cast,resolveV39CastSelection,isV39PaidCastRelease,isV39CastAttackLocked,hasCastAttackLock,replaceV39CastOnAction,V39_CAST_ATTACK_LOCK,V39_CAST_MAINTENANCE_AP} from '../../lib/v39-casting-rules.js';
 import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
 import {canV39UnitLeaveOrganicCorpse} from '../../lib/v39-corpse-types.js';
 import {v39HazardRecoveryMultiplier} from '../../lib/v39-hazard-zones.js';
@@ -1092,29 +1092,35 @@ function isAttackBlockedByCast(state,unit,row) {
   return isV39CastAttackLocked(state,unit.id,currentV39TurnNumber(state))&&!isV39SupportSkill(row,unit);
 }
 
+function attackTimingBlock(unit,row,timing,cast) {
+  if (!cast.releaseCast && currentAp(unit)<resolveAttackApCost(row,unit)) return "APが不足しています";
+  if (cast.blocked) return "詠唱中です。完了後に攻撃位置を指定できます";
+  if (timing.cooldownRemainingTurns>0) return parseV39TurnCount(row.CT)<=1?"このターンは使用済みです":`CT中です。残り${timing.cooldownRemainingTurns}ターン`;
+  return "";
+}
+
 function unavailableAttackReason(skillName) {
   const faction = activeFaction();
   const unit = selectedUnit(faction);
   const row = resolveAttackRows(unit).find(item => text(item?.名前) === text(skillName));
   if (!unit || !row) return "攻撃するキャラクターと技を選択してください";
-  if(isV39Frenzied(unit,currentV39TurnNumber()))return "狂乱中は自動で攻撃します";
+  const state=window.getV39GameState({includeWorlds:false});
+  const turn=currentV39TurnNumber(state);
+  if(isV39Frenzied(unit,turn))return "狂乱中は自動で攻撃します";
   if(isV39SlimeSplit(row)&&!splitCountLimit(unit,row))return "分裂に必要なHPまたはSIZが不足しています";
-  if (isV39UnitWaiting(unit, currentV39TurnNumber())) return "このターンは待機済みです";
+  if (isV39UnitWaiting(unit,turn)) return "このターンは待機済みです";
   if (text(unit?.state) === "死亡" || number(unit?.hp, unit?.currentHp) <= 0) return "死亡したキャラクターは攻撃できません";
   const counterBlock = getV39SkillCounterBlock(unit,row);
   if (counterBlock) return counterBlock;
-  const payment=resolveV39CombatPayment(unit,row,window.getV39GameState({includeWorlds:false}));
+  const payment=resolveV39CombatPayment(unit,row,state);
   if(payment.block)return payment.block;
-  const block = getV39ActionBlock(unit,currentV39TurnNumber(),'skill',row);
+  const block = getV39ActionBlock(unit,turn,'skill',row);
   if (block === 'HP条件未達') return `${row.条件}で使用できます`;
   if (block) return block + "\u4e2d";
-  if(isAttackBlockedByCast(window.getV39GameState({includeWorlds:false}),unit,row))return V39_CAST_ATTACK_LOCK;
-  const timing = unitRuntimeState(faction, unit, row);
-  const releasing=timing.pending?.aimAfterCast&&timing.pending.skillName===skillName&&describeV39Cast(timing.pending,currentV39TurnNumber()).ready;
-  if (!releasing&&currentAp(unit) < resolveAttackApCost(row, unit)) return "APが不足しています";
-  if (timing.pending && (!timing.pending.aimAfterCast||timing.pending.skillName===skillName&&!releasing)) return "詠唱中です。完了後に攻撃位置を指定できます";
-  if (timing.cooldownRemainingTurns > 0) return parseV39TurnCount(row.CT)<=1?"このターンは使用済みです":`CT中です。残り${timing.cooldownRemainingTurns}ターン`;
-  return "現在は使用できません";
+  if(isAttackBlockedByCast(state,unit,row))return V39_CAST_ATTACK_LOCK;
+  const timing=unitRuntimeState(faction,unit,row,turn);
+  const cast=resolveV39CastSelection(timing.pending,skillName,turn);
+  return attackTimingBlock(unit,row,timing,cast)||"現在は使用できません";
 }
 
 let actionPanelQueued = false;
@@ -1127,8 +1133,8 @@ function scheduleActionPanel() {
 function renderActionPanel() {
   const faction = activeFaction();
   const unit = selectedUnit(faction);
-  const turnNumber = currentV39TurnNumber();
   const panelState=unit&&window.getV39GameState({includeWorlds:false});
+  const turnNumber=currentV39TurnNumber(panelState);
   const castAttackLocked=unit&&isV39CastAttackLocked(panelState,unit.id,turnNumber);
   const list = document.getElementById("detailTechniqueList");
   if (!(list instanceof HTMLElement)) return;
@@ -1167,18 +1173,15 @@ function renderActionPanel() {
     const name = text(button?.dataset?.v39AttackName);
     const row = rowByName.get(name) || null;
     const timing = unitRuntimeState(faction, unit, row, turnNumber);
-    const releasing=timing.pending?.aimAfterCast&&timing.pending.skillName===name&&describeV39Cast(timing.pending,turnNumber).ready;
     const disabled = !row
       || (isV39SlimeSplit(row)&&!splitCountLimit(unit,row))
       || !!resolveV39CombatPayment(unit,row,panelState).block
       || (castAttackLocked&&!isV39SupportSkill(row,unit))
       || isV39Frenzied(unit,turnNumber) || !!getV39ActionBlock(unit,turnNumber,'skill',row)
       || isV39UnitWaiting(unit, turnNumber)
-      || (!releasing&&currentAp(unit) < resolveAttackApCost(row, unit))
       || text(unit?.state) === "死亡"
       || number(unit?.hp, unit?.currentHp) <= 0
-      || (!!timing.pending&&(!timing.pending.aimAfterCast||timing.pending.skillName===name&&!releasing))
-      || timing.cooldownRemainingTurns > 0;
+      || !!attackTimingBlock(unit,row,timing,resolveV39CastSelection(timing.pending,name,turnNumber));
     const selected = !!row && attackSession?.skillName === name && attackSession?.unitId === text(unit?.id);
     button.disabled = !row;
     button.classList.toggle("active", selected);
@@ -1518,10 +1521,11 @@ function startAttack() {
   if(!isV39UnitInWorld(unit,state.activeWorldId)){
     showToast("このキャラクターは別のマップにいます");return false;
   }
+  const turn=currentV39TurnNumber(state);
   const counterBlock=getV39SkillCounterBlock(unit,skillRow);
-  if(isV39Frenzied(unit,currentV39TurnNumber(state))){showToast("狂乱中は自動で攻撃します");return false;}
+  if(isV39Frenzied(unit,turn)){showToast("狂乱中は自動で攻撃します");return false;}
   if(counterBlock){showToast(counterBlock);return false;}
-  if (isV39UnitWaiting(unit, currentV39TurnNumber())) {
+  if (isV39UnitWaiting(unit,turn)) {
     showToast("このターンは待機済みです");
     return false;
   }
@@ -1529,20 +1533,13 @@ function startAttack() {
     showToast(V39_CAST_ATTACK_LOCK);
     return false;
   }
-  const timing = unitRuntimeState(faction, unit, skillRow);
-  const releaseCast=timing.pending?.aimAfterCast&&timing.pending.skillName===text(skillRow.名前)&&describeV39Cast(timing.pending,currentV39TurnNumber()).ready;
+  const timing=unitRuntimeState(faction,unit,skillRow,turn);
+  const cast=resolveV39CastSelection(timing.pending,text(skillRow.名前),turn);
+  const {releaseCast}=cast;
   if(releaseCast)skillRow=timing.pending.skillRow;
-  const apCost = resolveAttackApCost(skillRow, unit);
-  if (!releaseCast&&currentAp(unit) < apCost) {
-    showToast("APが不足しています");
-    return false;
-  }
-  if (timing.pending&&(!timing.pending.aimAfterCast||timing.pending.skillName===text(skillRow.名前)&&!releaseCast)) {
-    showToast("詠唱中です。完了後に攻撃位置を指定できます");
-    return false;
-  }
-  if (timing.cooldownRemainingTurns > 0) {
-    showToast(parseV39TurnCount(skillRow.CT)<=1?"このターンは使用済みです":`CT中です。残り${timing.cooldownRemainingTurns}ターン`);
+  const timingBlock=attackTimingBlock(unit,skillRow,timing,cast);
+  if (timingBlock) {
+    showToast(timingBlock);
     return false;
   }
   if(isV39CorpseTargetSkill(skillRow)&&!targetableTiles(ctx.data,unit,skillRow,state).size){showToast('射程内に死体がありません');return false;}

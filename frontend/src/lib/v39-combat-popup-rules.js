@@ -1,5 +1,6 @@
 import config from '../../../config/v39-combat-popups.json';
 import {applyV39ActiveCombatEffects} from './v39-combat-engine.js';
+import {isV39EffectActive} from './v39-timed-modifiers.js';
 export const V39_COMBAT_POPUPS=config;
 const n=value=>Number.isFinite(Number(value))?Number(value):0;
 export function resolveV39CombatPopup(type,amount,label=''){
@@ -27,7 +28,7 @@ function records(state){
   return new Map(list.map(row=>[row.unit.id,row]));
 }
 function buffs(effects,turn){
-  const adjusted=applyV39ActiveCombatEffects({status:{},skillLevels:{},resistances:{}},effects.filter(effect=>!effect.expiresAtTurn||effect.expiresAtTurn>turn));
+  const adjusted=applyV39ActiveCombatEffects({status:{},skillLevels:{},resistances:{}},effects.filter(effect=>isV39EffectActive(effect,turn)));
   return {...adjusted.status,...adjusted.skillLevels,...adjusted.resistances};
 }
 export function collectV39CombatPopupChanges(before,after,{hitStatusPopups=false}={}){
@@ -51,6 +52,7 @@ export function collectV39CombatPopupChanges(before,after,{hitStatusPopups=false
       push('state',n(unit.bleeding?.value)-n(source.bleeding?.value),'出血');
       for(const kind of ['毒','燃焼']){const value=u=>(u.periodicDamage||[]).filter(effect=>effect.kind===kind).reduce((sum,e)=>sum+n(e.value),0);push('state',value(unit)-value(source),kind);}
     }
+    if(!effects.length&&!previous.effects.length)continue;
     const prior=buffs(previous.effects,n(before.timeline?.turnNumber)),next=buffs(effects,n(after.timeline?.turnNumber));
     for(const key of Object.keys(next))push('buff',n(next[key])-n(prior[key]),key);
   }

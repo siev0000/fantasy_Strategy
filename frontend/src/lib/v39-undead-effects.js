@@ -59,8 +59,7 @@ function opposingSides(state,left,right){
   return !!(village&&(a||b)&&isV39VillageHostileToPlayer(village,(a??b).id));
 }
 const stats=(row,keys)=>Object.fromEntries(keys.filter(key=>n(row[key])).map(key=>[key,n(row[key])]));
-export function undeadCombatEffects(unit,state,map,effects){
-  const limit=effects.find(effect=>effect.skillName==='限界無視');
+export function undeadCombatEffects(unit,state,map,effects,limit=effects.find(effect=>effect.skillName==='限界無視')){
   if(limit){
     for(const row of getV39PassiveRows(unit)){
       if(row.条件==='限界無視')effects.push({stackGroup:'linked',modifiers:stats(row,['攻撃','速度','命中','威圧'])});
