@@ -279,7 +279,8 @@
   background-repeat:no-repeat; pointer-events:none;
 }
 .v39-gacha-battle-stage [data-layer="ground"] {
-  top:auto; height:var(--v39-gacha-tile-height); background-size:auto 100%; background-repeat:repeat-x;
+  --ground-art-height:var(--v39-gacha-tile-height);
+  top:auto; height:var(--ground-art-height); background-size:auto 100%; background-repeat:repeat-x;
 }
 .v39-gacha-battle-stage [data-layer="background"].v39-gacha-artwork-layer {
   /* Keep the scale of the landscape artwork consistent across short and tall views. */
@@ -354,14 +355,22 @@
 }
 /* Scale the full 384px artwork from the same 80px-per-tile source scale as the ground anchor. */
 .v39-gacha-battle-world [data-layer].v39-gacha-artwork-layer {
-  top:auto; bottom:0; height:calc(var(--v39-gacha-tile-height) * 4.8);
+  --ground-art-height:calc(var(--v39-gacha-tile-height) * 4.8);
+  top:auto; bottom:0; height:var(--ground-art-height);
   background-position:left bottom; background-size:auto 100%; background-repeat:repeat-x;
 }
 .v39-gacha-battle-world [data-layer="ground"] {
   left:var(--v39-gacha-ground-left,0px); right:var(--v39-gacha-ground-right,0px);
 }
+/* Extend only the bottom pixel when zooming out exposes space below the ground. */
+.v39-gacha-battle-world [data-layer="ground"]::after {
+  content:""; position:absolute; inset:100% 0 auto; height:1px;
+  background-image:inherit; background-position:left bottom; background-repeat:repeat-x;
+  background-size:auto var(--ground-art-height);
+  transform-origin:top; transform:scaleY(var(--v39-ground-extension,0));
+}
 .v39-gacha-battle-stage .v39-gacha-battle-unit {
-  position:absolute; bottom:calc(var(--v39-gacha-ground-height) - var(--v39-gacha-tile-height) * .07); width:0; min-height:0; padding:0; border:0; aspect-ratio:1;
+  position:absolute; bottom:calc(var(--v39-gacha-ground-height) - var(--v39-gacha-foot-inset)); width:0; min-height:0; padding:0; border:0; aspect-ratio:1;
   transform:translateX(-50%); background:transparent; box-shadow:none;
 }
 .v39-gacha-battle-stage .v39-gacha-battle-unit:disabled { pointer-events:none; }
@@ -407,7 +416,7 @@
   display:grid; grid-template-columns:minmax(0,1fr); align-items:end;
 }
 .v39-gacha-battle-message {
-  overflow:auto; overflow-wrap:anywhere; min-block-size:2.4em; max-block-size:3.8em; padding:5px 8px;
+  overflow:auto; overflow-wrap:anywhere; box-sizing:border-box; block-size:calc(2.6em + 12px); padding:5px 8px;
   border:1px solid #849ba3; border-radius:5px; background:#15232bea; color:#f3f7f8;
   font-size:var(--font-body); line-height:1.3;
 }

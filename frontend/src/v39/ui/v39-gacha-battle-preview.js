@@ -212,6 +212,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     </dialog>`;
 
   const stage=panel.querySelector(".v39-gacha-battle-stage");
+  const messageBar=stage.querySelector(".v39-gacha-battle-message-bar");
+  let groundLine=0;
   const world=stage.querySelector(".v39-gacha-battle-world");
   const defenseLayer=world.querySelector(".v39-gacha-defenses");
   const tiles=[...stage.querySelectorAll("[data-v39-battle-tile]")];
@@ -540,13 +542,16 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const width=stage.clientWidth,height=stage.clientHeight;
     if(!width||!height)return;
     const groundHeight=resolveV39GachaGroundHeight(liveField,fieldSelect.value,tileHeight,groundEditor?.surfaceY());
-    // Align the ground surface from each export with the camera's standing line.
-    const verticalOffset=Math.max(height*.06,tileHeight-height*.25)+groundHeight-tileHeight;
-    effects.setView({tileWidth,tileHeight,groundHeight,offset,verticalOffset,width,height});
+    // Zoom about the standing line. The source image's surface varies by field.
+    const verticalOffset=groundLine+groundHeight-height;
+    const footInset=Math.min(tileHeight*.07,8);
+    effects.setView({tileWidth,tileHeight,groundHeight,offset,verticalOffset,width,height,footInset});
     stage.style.setProperty("--v39-gacha-tile-width",`${tileWidth}px`);
     stage.style.setProperty("--v39-gacha-tile-height",`${tileHeight}px`);
     stage.style.setProperty("--v39-gacha-ground-height",`${groundHeight}px`);
-    if(groundEditor)stage.style.setProperty("--v39-gacha-ground-guide-y",`${height-groundHeight+verticalOffset}px`);
+    stage.style.setProperty("--v39-gacha-foot-inset",`${footInset}px`);
+    world.style.setProperty("--v39-ground-extension",String(Math.max(0,-verticalOffset)));
+    if(groundEditor)stage.style.setProperty("--v39-gacha-ground-guide-y",`${groundLine}px`);
     const worldWidth=tileWidth*tiles.length;
     world.style.setProperty("--v39-gacha-ground-left",`${Math.min(0,-offset)}px`);
     world.style.setProperty("--v39-gacha-ground-right",`${Math.min(0,worldWidth+offset-width)}px`);
@@ -678,7 +683,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       for(const key of targetPositions.keys())cameraSubjects.push({tile:Number(key.split(",")[0]),width:1,imageSize:0});
     }
     const width=stage.clientWidth,height=stage.clientHeight;
-    const view=fitGachaFighters(cameraSubjects,width,height);
+    // Leave room for up to 8px of foot overlap and a 2px gap above the message.
+    groundLine=Math.max(1,messageBar.offsetTop-10);
+    const view=fitGachaFighters(cameraSubjects,width,height,groundLine);
     const defenseInfo=drawDefenses(defenses,view.tileWidth);
     moveCamera(view,fighters);
     for(let index=fighters.length;index<displayedUnitIds.length;index++){
@@ -1130,6 +1137,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   else if(enemyAi&&!finished()&&!living(match.active(1)))queueMicrotask(replaceOpponent);
   const observer=new ResizeObserver(updateStage);
   observer.observe(stage);
+  observer.observe(messageBar);
   const connectionObserver=new MutationObserver(()=>{
     if(!panel.isConnected)dispose();
   });

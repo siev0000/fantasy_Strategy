@@ -43,7 +43,7 @@ export function getV39GachaPositionCells(allyTiles,enemyTiles,length=V39_GACHA_F
   });
 }
 
-export function fitGachaFighters(fighters,width,height) {
+export function fitGachaFighters(fighters,width,height,groundLine=height) {
   // Measure the sprite bounds in tile-height units to keep the artwork square.
   const spans=fighters.map(({tile,width:tiles,imageSize})=>{
     const center=(tile+tiles/2)*tileWidthRatio;
@@ -54,7 +54,8 @@ export function fitGachaFighters(fighters,width,height) {
   const right=Math.max(...spans.map(span=>span.right));
   const visibleWidth=Math.max(3*tileWidthRatio,right-left+tileWidthRatio);
   const tallest=Math.max(...fighters.map(fighter=>fighter.imageSize));
-  const tileHeight=Math.min(width/visibleWidth,height/(tallest*1.025+1.1));
+  const tileHeight=Math.min(width/visibleWidth,height/(tallest*1.025+1.1),
+    tallest>0?groundLine/(tallest*1.025):Infinity);
   const tileWidth=tileHeight*tileWidthRatio;
   const offset=width/2-(left+right)*tileHeight/2;
   return {tileWidth,tileHeight,offset};

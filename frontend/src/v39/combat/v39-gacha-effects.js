@@ -34,11 +34,12 @@ function fighterEffectGeometry(fighter,view){
   const [x,y]=mouthAnchor(unit);
   const size=HEX_TILE_CONFIG.width*imageSize;
   // The stage mirrors sprites and effects together. Undo the unequal camera zoom
-  // for the square sprite and account for its .07-tile inset below ground.
+  // for the square sprite and use the same foot inset as the visible unit.
   const center=(tile+width/2)*HEX_TILE_CONFIG.width;
   const spriteWidth=size*view.tileHeight/view.tileWidth;
   const dx=(x-.5)*spriteWidth;
-  const bottom=HEX_TILE_CONFIG.height/2+.57*HEX_TILE_CONFIG.width;
+  const inset=(view.footInset??view.tileHeight*.07)/view.tileHeight;
+  const bottom=HEX_TILE_CONFIG.height/2+(.5+inset)*HEX_TILE_CONFIG.width;
   return {
     mouthToward:target=>({x:center+(target.x<center?-dx:dx),y:bottom-y*size}),
     torso:{x:center,y:bottom-size/2},
