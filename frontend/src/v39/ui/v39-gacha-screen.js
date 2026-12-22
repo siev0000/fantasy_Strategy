@@ -9,7 +9,7 @@ import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRew
 import {resolveMonsterSheetArtwork} from "../../lib/monster-sheet-artwork.js";
 import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {createV39GachaEntry} from "../../lib/v39-gacha-entry.js";
-import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39GachaLegacySave} from "../../lib/v39-gacha-save.js";
+import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39GachaLegacySave,openV39GachaAutosave} from "../../lib/v39-gacha-save.js";
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
@@ -482,6 +482,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
       <button type="button" data-v39-gacha-load>JSON読込</button>
       <input type="file" accept=".json,application/json" data-v39-gacha-file hidden>
       <button type="button" data-v39-gacha-reset>セーブリセット</button>
+      <small data-v39-gacha-autosave-info>このブラウザに自動保存します。端末を移る前にJSON保存してください。</small>
       <small data-v39-gacha-file-status role="status"></small>
       ${renderV39IconButton({icon:"タイトルへ",label:"タイトルへ",showLabel:true,attributes:"data-v39-gacha-back"})}
       <form method="dialog"><button autofocus data-v39-gacha-settings-close>閉じる</button></form>
@@ -569,8 +570,16 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
   const status=screen.querySelector("[data-v39-gacha-status]");
   const result=screen.querySelector("[data-v39-gacha-results]");
   const setup=screen.querySelector("[data-v39-gacha-setup]");
-  let lastExport=serializeV39GachaSave(captureProgress());
+  let autosave=null;
+  let protectSave=false;
+  let lastExport=null;
+  let pendingSave=Promise.resolve(true);
   let readingFile=false;
+  const saveNotice=document.createElement("div");
+  saveNotice.className="v39-gacha-progress-notice";
+  saveNotice.setAttribute("role","alert");
+  saveNotice.hidden=true;
+  screen.prepend(saveNotice);
   const loading=document.createElement("div");
   loading.className="v39-gacha-progress-notice";
   loading.hidden=true;
@@ -587,27 +596,87 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     }
   });
   loading.querySelector("button").onclick=()=>entry.cancel();
-  // Gameplay checkpoints remain in memory. Only an explicit save requests a file download.
-  function save({announce=false}={}){
-    if(testReturnState||!announce)return true;
+  function warnSave(message){
+    saveNotice.textContent=message;
+    saveNotice.hidden=!message||!!testReturnState;
+  }
+  async function loadAutosave(){
+    setup.hidden=true;
+    loading.hidden=false;
+    const cancel=loading.querySelector("button");
+    cancel.hidden=true;
     try{
-      lastExport=downloadV39GachaSave(captureProgress());
-      status.textContent="セーブJSONのダウンロードを開始しました。";
-      return true;
-    }catch(error){
-      console.error("[v39 gacha] JSON export failed",error);
-      status.textContent="セーブJSONを出力できませんでした。";
-      return false;
+      autosave=await openV39GachaAutosave();
+      const json=await autosave.read();
+      if(json!==undefined)restoreProgress(parseV39GachaSave(json,{throwOnError:true}));
+    }catch{
+      protectSave=true;
+      warnSave(autosave?"自動保存を読み込めません。上書きを停止しました。JSON読込かリセットで再開できます。"
+        :"自動保存を利用できません。設定からJSON保存してください。");
+    }finally{
+      cancel.hidden=false;
+      loading.hidden=true;
+      setup.hidden=false;
+      showInitialPage();
     }
   }
-  function mayLeaveUnsaved(){
-    return window.confirm("未保存の進行があります。JSONを保存せずに離れますか？");
+  function save(){
+    if(testMode||testReturnState)return;
+    if(!autosave||protectSave){
+      pendingSave=Promise.resolve(false);
+      return;
+    }
+    // Capture now, before the next action mutates the roster or the battle.
+    const writing=(async()=>{
+      try{
+        await autosave.write(serializeV39GachaSave(captureProgress()));
+        return true;
+      }catch{return false;}
+    })();
+    pendingSave=writing;
+    writing.then(ok=>{
+      if(pendingSave===writing)warnSave(ok?"":"自動保存に失敗しました。設定からJSON保存してください。");
+    });
   }
-  function hasUnsavedProgress(){
-    try{return serializeV39GachaSave(captureProgress())!==lastExport;}catch{return true;}
+  function requestExport(onSaved,prepare){
+    const dialog=document.createElement("dialog");
+    dialog.className="v39-gacha-reward-choice v39-gacha-batch-dialog";
+    dialog.setAttribute("aria-labelledby","v39-gacha-export-title");
+    dialog.innerHTML=`<h2 id="v39-gacha-export-title">セーブデータの保存</h2>
+      <label for="v39-gacha-save-name">セーブ名（任意）</label>
+      <input type="text" id="v39-gacha-save-name" maxlength="48" autocomplete="off" autofocus
+        aria-describedby="v39-gacha-name-hint" placeholder="例　悪魔編成">
+      <small id="v39-gacha-name-hint">空欄なら「召喚」と日時をファイル名に使います。</small>
+      <output role="status"></output>
+      <div class="v39-gacha-batch-actions">
+        <button type="button" data-cancel>キャンセル</button>
+        ${renderV39IconButton({icon:"保存",label:"保存",showLabel:true,attributes:"data-export"})}
+      </div>`;
+    const input=dialog.querySelector("input");
+    const confirm=dialog.querySelector("[data-export]");
+    input.onkeydown=event=>{
+      if(event.key==="Enter"&&!event.isComposing){event.preventDefault();confirm.click();}
+    };
+    dialog.querySelector("[data-cancel]").onclick=()=>dialog.close();
+    dialog.onclose=()=>dialog.remove();
+    confirm.onclick=()=>{
+      prepare?.();
+      try{
+        lastExport=downloadV39GachaSave(captureProgress(),input.value);
+      }catch{
+        dialog.querySelector("output").textContent="JSON保存に失敗しました。再試行してください。";
+        return;
+      }
+      dialog.close();
+      status.textContent="セーブJSONのダウンロードを開始しました。";
+      onSaved();
+    };
+    screen.append(dialog);
+    dialog.showModal();
   }
   function closeScreen(){
     entry.cancel();
+    autosave?.close();
     screen.remove();
     screen=null;
     if(app)app.inert=previousInert;
@@ -844,6 +913,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
   screen.querySelector("[data-v39-gacha-starter-test]").addEventListener("click",()=>{
     if(reveal||testReturnState||setup.hidden)return;
     testReturnState=captureProgress();
+    saveNotice.hidden=true;
     restoreProgress({units:[],selectedId:"",mixedFusionSpecies:[],battle:null,pendingReward:"",
       exploration:normalizeV39GachaExploration(null,[],"")});
     status.textContent="";
@@ -855,6 +925,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
   const revivalLock=settings.querySelector("[data-v39-gacha-revival-lock]");
   const streakCatalogSetting=settings.querySelector("[data-v39-gacha-streak-catalog]");
   function updateGachaSettings(){
+    settings.querySelector("[data-v39-gacha-autosave-info]").hidden=!!testReturnState||!autosave||protectSave;
     const locked=!!(exploration.expedition||battle||pendingReward);
     revivalSetting.checked=exploration.automaticRevival;
     revivalSetting.disabled=locked||readingFile;
@@ -870,20 +941,29 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
   revivalSetting.addEventListener("change",()=>{
     if(revivalSetting.disabled)return;
     exploration.automaticRevival=revivalSetting.checked;
+    save();
   });
   streakCatalogSetting.addEventListener("change",()=>{
-    if(!streakCatalogSetting.disabled)exploration.streakUseSummonCatalog=streakCatalogSetting.checked;
+    if(streakCatalogSetting.disabled)return;
+    exploration.streakUseSummonCatalog=streakCatalogSetting.checked;
+    save();
   });
   const fileInput=settings.querySelector("[data-v39-gacha-file]");
   const fileStatus=settings.querySelector("[data-v39-gacha-file-status]");
   const loadButton=settings.querySelector("[data-v39-gacha-load]");
   const resetButton=settings.querySelector("[data-v39-gacha-reset]");
   const closeSettingsButton=settings.querySelector("[data-v39-gacha-settings-close]");
+  function lockSettings(locked){
+    readingFile=locked;
+    loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=locked;
+    settings.querySelector("[data-v39-gacha-save]").disabled=locked||!units.length;
+    settings.querySelector("[data-v39-gacha-back]").disabled=locked;
+    updateGachaSettings();
+  }
   settings.addEventListener("cancel",event=>{if(readingFile)event.preventDefault();});
   setup.querySelector("[data-v39-gacha-save]").addEventListener("click",()=>{
     if(reveal||testReturnState||readingFile||!units.length)return;
-    if(save({announce:true}))settings.close();
-    else fileStatus.textContent="JSON保存に失敗しました。再試行してください。";
+    requestExport(()=>settings.close());
   });
   loadButton.addEventListener("click",()=>{
     if(!reveal&&!testReturnState&&!entry.pending&&!readingFile)fileInput.click();
@@ -893,21 +973,22 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     fileInput.value="";
     if(!file||readingFile||testReturnState||!settings.open)return;
     const host=screen;
-    readingFile=true;
-    loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=true;
-    updateGachaSettings();
+    lockSettings(true);
     fileStatus.textContent="読み込み中…";
     try{
       const progress=parseV39GachaSave(await file.text(),{throwOnError:true});
       if(screen!==host||!settings.open||testReturnState)return;
 
-      if(hasUnsavedProgress()&&!window.confirm("現在の未保存の進行を破棄して、選択したJSONから再開しますか？")){
+      if((units.length||battle||pendingReward||protectSave)&&!window.confirm("現在の進行を選択したJSONに置き換えますか？ このブラウザの自動保存も更新されます。")){
         fileStatus.textContent="読み込みを取り消しました。";return;
       }
       entry.cancel();
       const normalizedJson=serializeV39GachaSave(progress);
       restoreProgress(progress);
       lastExport=normalizedJson;
+      protectSave=false;
+      save();
+      fileStatus.textContent="";
       settings.close();
       status.textContent="セーブJSONを読み込みました。";
       showInitialPage();
@@ -915,20 +996,27 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     }catch(error){
       if(screen===host)fileStatus.textContent=error instanceof Error?error.message:"ファイルを読み込めませんでした。";
     }finally{
-      readingFile=false;
-      if(screen===host){
-        loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=false;
-        updateGachaSettings();
-      }
+      if(screen===host)lockSettings(false);
     }
   });
-  resetButton.addEventListener("click",()=>{
+  resetButton.addEventListener("click",async()=>{
     if(reveal||testReturnState||readingFile||entry.pending)return;
-    if(!window.confirm("召喚バトルの進行をリセットしますか？ 保存済みのJSONファイルは削除されません。"))return;
+    if(!window.confirm("召喚バトルの進行とこのブラウザの自動保存を削除しますか？ 保存済みのJSONファイルは削除されません。"))return;
+    lockSettings(true);
+    try{
+      await autosave.clear();
+    }catch{
+      fileStatus.textContent="自動保存を削除できなかったため、リセットを中止しました。";
+      return;
+    }finally{lockSettings(false);}
     const cleared=clearV39GachaLegacySave();
     entry.cancel();
     restoreProgress(emptyProgress());
-    lastExport=serializeV39GachaSave(captureProgress());
+    pendingSave=Promise.resolve(true);
+    lastExport=null;
+    protectSave=false;
+    warnSave("");
+    fileStatus.textContent="";
     settings.close();
     status.textContent=cleared?"召喚バトルをリセットしました。":"進行をリセットしました。旧端末セーブの削除はできませんでした（自動読込はしません）。";
     showInitialPage();
@@ -1104,10 +1192,13 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
           }
           const preview=createV39GachaBattlePreview(members,initialId,rounds[index],({checkpoint:latest,keepBattle})=>{
             if(keepBattle){
-              battle={...battle,checkpoint:latest};
-              if(!save({announce:true})&&!mayLeaveUnsaved())return false;
-              closeBattle();
-              return;
+              const suspend=()=>{
+                battle={...battle,checkpoint:latest};
+                save();
+              };
+              if(testMode){suspend();closeBattle();return;}
+              requestExport(closeBattle,suspend);
+              return false;
             }
             const result=settleBattle(latest);
             if(result.won){
@@ -1125,14 +1216,24 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
         }
         const last=index===rounds.length-1;
         const preview=createV39GachaBattlePreview(members,initialId,rounds[index],({checkpoint:latest,keepBattle,decided})=>{
-          if(decided&&!testMode)claimV39GachaRoundDefeatTickets(exploration,battle,latest.match.state.players[1].factionState.units);
-          battle=!testMode&&keepBattle?{...battle,checkpoint:latest}:null;
-          if(keepBattle&&!save({announce:true})&&!mayLeaveUnsaved())return false;
-          preview.remove();
-          setup.hidden=false;
-          render();
-          if(!battle&&pendingReward)claimPendingReward();
-          else battleButton.focus({preventScroll:true});
+          function finishRound(){
+            if(decided&&!testMode)claimV39GachaRoundDefeatTickets(exploration,battle,latest.match.state.players[1].factionState.units);
+            battle=!testMode&&keepBattle?{...battle,checkpoint:latest}:null;
+            save();
+          }
+          function closeRound(){
+            preview.remove();
+            setup.hidden=false;
+            render();
+            if(!battle&&pendingReward)claimPendingReward();
+            else battleButton.focus({preventScroll:true});
+          }
+          if(keepBattle&&!testMode){
+            requestExport(closeRound,finishRound);
+            return false;
+          }
+          finishRound();
+          closeRound();
         },{
           round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,initialHistory,
           clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
@@ -1228,13 +1329,24 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
       }
     });
   });
-  setup.querySelector("[data-v39-gacha-back]").addEventListener("click",()=>{
+  setup.querySelector("[data-v39-gacha-back]").addEventListener("click",async()=>{
     if(reveal||readingFile)return;
+    if(!testMode&&!testReturnState){
+      lockSettings(true);
+      const saved=await pendingSave;
+      lockSettings(false);
+      if(!saved){
+        let exported=false;
+        try{exported=lastExport===serializeV39GachaSave(captureProgress());}catch{}
+        if(!exported&&!window.confirm("自動保存されていない進行があります。JSONを保存せずに離れますか？"))return;
+      }
+    }
     settings.close();
     if(testReturnState&&!testMode){
       restoreProgress(testReturnState);
       testReturnState=null;
-        status.textContent="";
+      saveNotice.hidden=!saveNotice.textContent;
+      status.textContent="";
       showGachaPage("base");
       render();
       return;
@@ -1243,7 +1355,6 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
       restoreProgress(testReturnState);
       testReturnState=null;
     }else{
-      if(hasUnsavedProgress()&&!mayLeaveUnsaved())return;
       restoreProgress(emptyProgress());
     }
     closeScreen();
@@ -1258,7 +1369,8 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
   }
   if(app)app.inert=true;
   document.body.appendChild(screen);
-  showInitialPage();
+  if(testMode)showInitialPage();
+  else void loadAutosave();
   if(testMode&&openTicketPreview)ticketTrigger.click();
   return true;
 }

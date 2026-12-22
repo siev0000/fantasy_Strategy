@@ -104,7 +104,35 @@ export function replaceV39GachaSave(progress,confirm){
   return writeV39GachaSave(progress)?"saved":"error";
 }
 
-/** Explicit file saves; the legacy browser slot is never loaded automatically. */
+// Keep large rosters and battle snapshots out of the legacy localStorage slot.
+export function openV39GachaAutosave(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("v39-gacha-autosave",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("progress");
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      db.onversionchange=()=>db.close();
+      // Transactions on this store commit in order, including a reset after a pending write.
+      function run(mode,operation){
+        return new Promise((done,fail)=>{
+          const transaction=db.transaction("progress",mode);
+          const action=operation(transaction.objectStore("progress"));
+          transaction.oncomplete=()=>done(action.result);
+          transaction.onabort=()=>fail(transaction.error);
+        });
+      }
+      resolve({
+        read:()=>run("readonly",store=>store.get("current")),
+        write:json=>run("readwrite",store=>store.put(json,"current")),
+        clear:()=>run("readwrite",store=>store.delete("current")),
+        close:()=>db.close()
+      });
+    };
+  });
+}
+
+/** Shared format for browser checkpoints and explicit file saves. */
 export function serializeV39GachaSave(progress){
   const normalized=normalizeV39GachaSave({...progress,version});
   if(!normalized)throw new Error("召喚バトルのセーブデータが無効です。");
@@ -178,13 +206,21 @@ export function parseV39GachaSave(text,{throwOnError=false}={}){
     return null;
   }
 }
-export function downloadV39GachaSave(progress){
+function gachaSaveFilename(name,now=new Date()){
+  const title=String(name??"").trim().replace(/\.json$/i,"")
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g,"").replace(/^[. ]+|[. ]+$/g,"")||"召喚";
+  const pad=value=>String(value).padStart(2,"0");
+  const day=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate());
+  return `${title}_${day}_${pad(now.getHours())}${pad(now.getMinutes())}.json`;
+}
+
+export function downloadV39GachaSave(progress,name){
   const json=serializeV39GachaSave(progress);
   const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
   const link=document.createElement("a");
   try{
     link.href=url;
-    link.download="fantasy-strategy-gacha-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";
+    link.download=gachaSaveFilename(name);
     document.body.append(link);
     link.click();
   }finally{
