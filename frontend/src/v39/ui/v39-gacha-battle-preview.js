@@ -16,8 +16,7 @@ import {MAP_ENTITY_SIZE_RULES,resolveV39GachaFighterImageSize} from "../../lib/m
 import {resolveV39UnitFlightValue} from "../../lib/v39-terrain-traversal.js";
 import {resolveV39CurrentUnitAbilities} from "../../lib/v39-current-unit-abilities.js";
 import defenseFieldImage from "../../../../assets/effect/320×240/シールド.webp";
-import defenseSheet from "../../../../assets/images/background/terrain/防御物_柵と壁.webp";
-import edgeDefenseSheet from "../../../../assets/images/background/terrain/防御物_斜め柵と壁.webp";
+import defenseSheet from "../../../../assets/images/background/terrain/防御物_斜め柵と壁.webp";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
@@ -656,7 +655,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     for(const {structure,tile,width} of defenses){
       const {id,kind,name,hp,maxHp,edge}=structure;
-      const useProfile=kind==="柵"||!!edge;
+      const onEdge=kind==="柵"||!!edge;
       const center=tile+width/2;
       let node=defenseNodes.get(id);
       if(!node){
@@ -665,16 +664,16 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         if(kind==="結界")node.append(createDome(!restoredDefenses.has(id)));
         else{
           const frame=resolveV39GachaDefenseFrame(structure);
-          node.style.backgroundImage=`url("${useProfile?edgeDefenseSheet:defenseSheet}")`;
+          node.style.backgroundImage=`url("${defenseSheet}")`;
           node.style.backgroundPosition=`${(frame%4)*100/3}% ${Math.floor(frame/4)*100/3}%`;
-          node.classList.toggle("v39-gacha-edge-defense",useProfile);
+          node.classList.toggle("v39-gacha-edge-defense",onEdge);
         }
         node.append(document.createElement("b"));
         defenseLayer.append(node);
         defenseNodes.set(id,node);
       }
       node.style.left=`${100*center/tiles.length}%`;
-      if(!useProfile)node.style.width=`${100*width/tiles.length}%`;
+      if(!onEdge)node.style.width=`${100*width/tiles.length}%`;
       if(kind==="結界"){
         const inside=fighters.filter(f=>f.occupiedTiles.some(x=>x>=tile&&x<tile+width));
         const height=Math.max(.7,...inside.map(f=>f.imageSize+f.hover+.12));

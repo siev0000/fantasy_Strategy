@@ -331,12 +331,12 @@
   position:absolute; bottom:0; height:100%; width:10px; transform:translateX(-50%); box-sizing:border-box;
 }
 .v39-gacha-defenses :is([data-kind="壁"],[data-kind="柵"]) {
-  color:#e3eafa; height:auto; aspect-ratio:1; background-size:400% 400%; background-repeat:no-repeat;
+  /* Shared 64 × 160 frames, with two transparent pixels below the base. */
+  color:#e3eafa; height:clamp(30px,calc(var(--v39-gacha-tile-height) * .9),120px);
+  background-size:400% 400%; background-repeat:no-repeat; transform:translate(-50%,1.25%);
 }
 .v39-gacha-defenses .v39-gacha-edge-defense {
-  /* 64 × 160 per frame, with two transparent pixels below the post. */
-  width:clamp(12px,calc(var(--v39-gacha-tile-height) * .36),48px); aspect-ratio:2/5;
-  transform:translate(-50%,1.25%);
+  width:auto; aspect-ratio:2/5;
 }
 .v39-gacha-defenses [data-kind="柵"] { color:#ffd78b; }
 .v39-gacha-defenses [data-kind="結界"] {
