@@ -1,4 +1,16 @@
 {
+  "flightTest": {
+    "allies": [
+      {"race":"ケツァルコアトルス","level":10},
+      {"race":"ホーク","level":10},
+      {"race":"ウルフ","level":10}
+    ],
+    "opponents": [
+      {"race":"ブラキオサウルス","level":10,"skills":["骨壁","TEST_辺の壁","TEST_結界1"]},
+      {"race":"プテラノドン","level":10},
+      {"race":"ウルフ","level":10,"skills":["骨壁","TEST_辺の壁","TEST_結界1"]}
+    ]
+  },
   "defenseTest": {
     "defender": {"name":"防御役","race":"ウルフ","level":10,"skills":["炎の壁","石壁","溶岩の壁","TEST_壁","TEST_辺の壁","骨壁","TEST_結界1","TEST_結界7","検証・双方向遮断結界","TEST_遮断","検証・通常攻撃"]},
     "attacker": {"name":"攻撃役","race":"マンティス","level":10,"skills":["検証・通常攻撃","TEST_貫通","TEST_炸裂","TEST_防御確認攻撃"]},

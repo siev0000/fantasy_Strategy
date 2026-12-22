@@ -43,6 +43,7 @@ import {renderV39CompactHeader} from "./v39-screen-layout.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
 import {createV39GachaGroundEditor,groundEditorMarkup} from "./v39-gacha-ground-editor.js";
+import {bindV39GachaCameraControls} from "./v39-gacha-camera-controls.js";
 
 const minimumFighterSize=resolveV39GachaFighterImageSize({SIZ:100});
 const fieldImages=import.meta.glob("../../../../assets/images/background/*_{地面,背景,設置物1,設置物2,天候}.{webp,png,jpg,jpeg,avif}",{
@@ -179,10 +180,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           <div class="v39-gacha-battle-grid">${Array.from({length:tileCount},(_,i)=>
             `<button type="button" data-v39-battle-tile="${i}" aria-label="${i+1}マス目"></button>`).join("")}</div>
           ${Array.from({length:slots*2},(_,i)=>`<button type="button" data-v39-battle-sprite="${i%2}" class="v39-gacha-battle-unit" aria-label="${i%2?"敵":"味方"}を選択"${multiBattle?" hidden":""}><span class="v39-gacha-battle-image" aria-hidden="true"></span></button>`).join("")}
-          <div class="v39-gacha-defenses" aria-hidden="true"></div>
+          <div class="v39-gacha-defenses"></div>
         </div>
         <div data-layer="weather" aria-hidden="true"></div>
         <div class="v39-gacha-battle-effects" aria-hidden="true"></div>
+        <output class="v39-gacha-defense-info" hidden></output>
         ${allowGroundEditing?'<div class="v39-gacha-ground-guide" aria-hidden="true"></div>':""}
         <div class="v39-gacha-battle-message-bar">
           <div class="v39-gacha-battle-message">
@@ -225,6 +227,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let groundLine=0;
   const world=stage.querySelector(".v39-gacha-battle-world");
   const defenseLayer=world.querySelector(".v39-gacha-defenses");
+  const defenseInfoBar=stage.querySelector(".v39-gacha-defense-info");
+  let inspectedDefense=null;
   const defenseNodes=new Map();
   const restoredDefenses=new Set(checkpoint?.match?.map?.defenseStructures?.map(item=>item.id));
   for(const zone of checkpoint?.match?.map?.damageZones??[])restoredDefenses.add(zone.id);
@@ -249,6 +253,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let cameraView=null;
   let cameraTarget=null;
   let cameraFighters=[];
+  const manualCamera=bindV39GachaCameraControls(stage,{
+    tileCount,mirrored:own===1,currentView:()=>cameraView,showView:showCamera
+  });
   let environmentLayers=[];
   const hud=[...panel.querySelectorAll("[data-v39-gacha-hud-side]")].map(card=>({
     icon:card.querySelector(".v39-gacha-battle-hud-icon"),
@@ -579,7 +586,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     stage.style.setProperty("--v39-gacha-ground-height",`${groundHeight}px`);
     stage.style.setProperty("--v39-gacha-foot-inset",`${footInset}px`);
     world.style.setProperty("--v39-ground-extension",String(Math.max(0,-verticalOffset)));
-    if(groundEditor)stage.style.setProperty("--v39-gacha-ground-guide-y",`${groundLine}px`);
+    stage.style.setProperty("--v39-gacha-ground-guide-y",`${groundLine}px`);
     const worldWidth=tileWidth*tiles.length;
     world.style.setProperty("--v39-gacha-ground-left",`${Math.min(0,-offset)}px`);
     world.style.setProperty("--v39-gacha-ground-right",`${Math.min(0,worldWidth+offset-width)}px`);
@@ -593,16 +600,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
   }
 
+  function showCamera(goal){
+    cancelAnimationFrame(cameraFrame);
+    cameraFrame=0;
+    cameraTarget=goal;
+    drawCamera(goal);
+  }
   function moveCamera(goal,fighters){
     cameraFighters=fighters;
+    const manual=manualCamera(goal);
+    if(manual||!cameraView||motionPreference.matches)return showCamera(manual??goal);
     const keys=["tileWidth","tileHeight","offset"];
-    if(!cameraView||motionPreference.matches){
-      cancelAnimationFrame(cameraFrame);
-      cameraFrame=0;
-      cameraTarget=goal;
-      drawCamera(goal);
-      return;
-    }
     if(cameraTarget&&keys.every(key=>Math.abs(goal[key]-cameraTarget[key])<.01)){
       drawCamera(cameraView);
       return;
@@ -665,8 +673,19 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     return dome;
   }
 
-  function drawDefenses(defenses,tileWidth,fighters){
-    const info=new Map(),lanes=[];
+  function inspectDefense(button){
+    inspectedDefense?.setAttribute("aria-pressed","false");
+    inspectedDefense=button;
+    button?.setAttribute("aria-pressed","true");
+    defenseInfoBar.hidden=!button;
+    defenseInfoBar.textContent=button?.getAttribute("aria-label")??"";
+  }
+  panel.addEventListener("pointerdown",event=>{
+    if(inspectedDefense&&!event.target.closest("[data-inspect-defense]"))inspectDefense(null);
+  },true);
+
+  function drawDefenses(defenses,fighters){
+    const info=new Map();
     const ids=new Set(defenses.map(({structure})=>structure.id));
     for(const [id,node] of defenseNodes){
       if(ids.has(id))continue;
@@ -695,7 +714,13 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           node.style.backgroundImage=`url("${defenseSheet}")`;
           node.style.backgroundPosition=`${(frame%4)*100/3}% ${Math.floor(frame/4)*100/3}%`;
         }
-        if(!visual)node.append(document.createElement("b"));
+        if(!visual){
+          const button=document.createElement("button");
+          button.type="button";
+          button.dataset.inspectDefense="";
+          button.setAttribute("aria-pressed","false");
+          node.append(button);
+        }
         defenseLayer.append(node);
         defenseNodes.set(id,node);
       }
@@ -711,17 +736,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         node.style.height=`max(calc(var(--v39-gacha-tile-width) * ${width/2}),calc(var(--v39-gacha-tile-height) * ${height}))`;
         node.style.maxHeight=`${Math.max(1,groundLine-24)}px`;
       }
-      const label=node.lastElementChild;
-      label.textContent=`${kind} ${hp}`;
-      // Keep nearby labels separated even when the camera fits both teams.
-      let lane=0;
-      while(lanes[lane]?.some(x=>Math.abs(x-center)*tileWidth<56))lane++;
-      (lanes[lane]??=[]).push(center);
-      label.style.bottom=`calc(100% + ${lane*1.65}em)`;
+      const button=node.lastElementChild;
+      const duration=structure.expiresAtTurn?`残り${Math.max(0,structure.expiresAtTurn-match.turn())}ターン`:"期限なし";
+      const description=`${kind}${name&&name!==kind?"（"+name+"）":""} 耐久 ${hp}/${maxHp}　${duration}`;
+      button.disabled=!!attackRow||moveMode;
+      button.setAttribute("aria-label",description);
+      if(button===inspectedDefense)defenseInfoBar.textContent=description;
       for(let x=tile;x<tile+width;x++){
-        info.set(x,(info.get(x)||"")+` ${kind}（${name}）HP ${hp}/${maxHp}`);
+        info.set(x,(info.get(x)||"")+" "+kind);
       }
     }
+    if(inspectedDefense&&(inspectedDefense.disabled||!defenseLayer.contains(inspectedDefense)))inspectDefense(null);
     restoredDefenses.clear();
     return info;
   }
@@ -782,7 +807,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     // Leave room for up to 8px of foot overlap and a 2px gap above the message.
     groundLine=Math.max(1,messageBar.offsetTop-10);
     const view=fitGachaFighters(cameraSubjects,width,height,groundLine);
-    const defenseInfo=drawDefenses(defenses,view.tileWidth,fighters);
+    const defenseInfo=drawDefenses(defenses,fighters);
     moveCamera(view,fighters);
     for(let index=fighters.length;index<displayedUnitIds.length;index++){
       sprites[index].hidden=true;
@@ -1042,6 +1067,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     render();
   }
   stage.addEventListener("click",event=>{
+    const defense=event.target.closest("[data-inspect-defense]");
+    if(defense&&!defense.disabled){
+      inspectDefense(inspectedDefense===defense?null:defense);
+      return;
+    }
     if(isBusy())return;
     const sprite=event.target.closest("[data-v39-battle-sprite]");
     if(sprite){selectFighter(Number(sprite.dataset.v39BattleSprite),displayedUnitIds[sprites.indexOf(sprite)]);return;}

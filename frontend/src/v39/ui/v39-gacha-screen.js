@@ -13,7 +13,7 @@ import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39Gac
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
-import {buildV39GachaDefenseTest,buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
+import {buildV39GachaDefenseTest,buildV39GachaFlightTest,buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
 import baseBackground from "../../../../assets/images/background/scenery/settlement/village/村_背景.webp";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
 import goldReveal from "../../../../assets/effect/アニメーション追記/ガチャ・金色確定-v1.webp";
@@ -465,18 +465,25 @@ function renderBattleTests(){
     <nav class="v39-gacha-box-tabs" aria-label="テストの種類">
       <button type="button" class="v39-choice" data-battle-test="normal" aria-pressed="false">通常テスト戦闘</button>
       <button type="button" class="v39-choice" data-battle-test="defense" aria-pressed="true">壁・柵・結界の検証</button>
+      <button type="button" class="v39-choice" data-battle-test="flight" aria-pressed="false">大型・飛行の検証</button>
     </nav>
     <div data-test-options="normal" hidden>
       <label class="v39-gacha-menu-toggle">先発<select data-v39-gacha-test-fighter></select></label>
       <p>選んだ先発と編成中の仲間で、AIと1戦します。</p>
     </div>
-    <div data-test-options="defense">
+    <div data-test-options="defense flight">
       ${renderBattleMode()}
       <label class="v39-gacha-menu-toggle">敵の操作
         <select data-opponent><option value="manual">手動</option><option value="ai">AI</option></select>
       </label>
+    </div>
+    <div data-test-options="defense">
       <p>防御役で壁・柵・結界を設置します。「骨壁」は柵です。手動では戦場の敵を選んで単体・貫通・炸裂を撃ち比べられます。</p>
       <p>複数戦は双方に防御役・攻撃役・後衛が出撃します。編成や報酬には反映されません。</p>
+    </div>
+    <div data-test-options="flight" hidden>
+      <p>ケツァルコアトルス対ブラキオサウルス。複数戦では味方にホーク、敵にプテラノドン、双方にウルフが加わります。</p>
+      <p>手動で敵のブラキオサウルスを選び、「骨壁」（柵）や壁を設置して飛行と地上の移動を比較できます。編成や報酬には反映されません。</p>
     </div>
     <label class="v39-gacha-menu-toggle">地形<select data-v39-gacha-test-field>
       <optgroup label="通常地形">${fieldConfig.names.map(name=>`<option>${escapeHtml(name)}</option>`).join("")}</optgroup>
@@ -489,7 +496,7 @@ function selectBattleTest(kind){
   for(const button of screen.querySelectorAll("[data-battle-test]"))
     button.setAttribute("aria-pressed",String(button.dataset.battleTest===kind));
   for(const options of screen.querySelectorAll("[data-test-options]"))
-    options.hidden=options.dataset.testOptions!==kind;
+    options.hidden=!options.dataset.testOptions.split(" ").includes(kind);
 }
 
 export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) {
@@ -1100,16 +1107,17 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
   screen.querySelector("[data-v39-gacha-reward]").addEventListener("click",claimPendingReward);
   const startTest=setup.querySelector("[data-start-test]");
   if(testMode){
-    const defense=setup.querySelector('[data-test-options="defense"]');
-    const mode=defense.querySelector("[data-v39-gacha-mode]");
+    const presets=setup.querySelector('[data-test-options="defense flight"]');
+    const mode=presets.querySelector("[data-v39-gacha-mode]");
     mode.value="multi";
     for(const button of setup.querySelectorAll("[data-battle-test]"))
       button.onclick=()=>selectBattleTest(button.dataset.battleTest);
     startTest.onclick=()=>{
       if(entry.pending||setup.dataset.page!=="battleTest"||startTest.disabled)return;
       status.textContent="";
-      startBattle(undefined,defense.hidden?null:{
-        multiBattle:mode.value==="multi",enemyAi:defense.querySelector("[data-opponent]").value==="ai"
+      const kind=setup.querySelector('[data-battle-test][aria-pressed="true"]').dataset.battleTest;
+      startBattle(undefined,kind==="normal"?null:{
+        kind,multiBattle:mode.value==="multi",enemyAi:presets.querySelector("[data-opponent]").value==="ai"
       });
     };
   }
@@ -1138,7 +1146,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     setup.append(dialog);
     dialog.showModal();
   });
-  function startBattle(difficultyId,defenseTest){
+  function startBattle(difficultyId,preset){
     const roster=units;
     const testField=screen.querySelector("[data-v39-gacha-test-field]")?.value;
     const testFighter=screen.querySelector("[data-v39-gacha-test-fighter]")?.value;
@@ -1146,13 +1154,14 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
       ()=>(setup.dataset.page==="battleTest"?!startTest.disabled:!battleButton.disabled&&!battleButton.hidden)
         &&!setup.querySelector("dialog[open]"),
       ({createV39GachaBattlePreview})=>{
-      if(testMode&&defenseTest){
-        const {allies,opponents}=buildV39GachaDefenseTest(defenseTest.multiBattle);
+      if(testMode&&preset){
+        const buildTeams=preset.kind==="flight"?buildV39GachaFlightTest:buildV39GachaDefenseTest;
+        const {allies,opponents}=buildTeams(preset.multiBattle);
         const preview=createV39GachaBattlePreview(allies,allies[0].id,opponents,()=>{
           preview.remove();
           setup.hidden=false;
           startTest.focus({preventScroll:true});
-        },{...defenseTest,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
+        },{...preset,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
         setup.hidden=true;
         screen.append(preview);
         preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});

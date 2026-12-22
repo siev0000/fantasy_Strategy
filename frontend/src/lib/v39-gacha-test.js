@@ -37,8 +37,17 @@ function buildTestUnits(definitions,roster){
 // Build temporary opponents and allies together so their IDs never collide.
 export function buildV39GachaDefenseTest(multiBattle){
   const {defender,attacker,target}=config.defenseTest;
-  const allies=multiBattle?[defender,attacker,target]:[defender];
-  const opponents=multiBattle?[attacker,defender,target]:[attacker];
+  return buildBattleTeams([defender,attacker,target],[attacker,defender,target],multiBattle);
+}
+
+export function buildV39GachaFlightTest(multiBattle){
+  const {allies,opponents}=config.flightTest;
+  return buildBattleTeams(allies,opponents,multiBattle);
+}
+
+function buildBattleTeams(allyRoles,opponentRoles,multiBattle){
+  const allies=multiBattle?allyRoles:allyRoles.slice(0,1);
+  const opponents=multiBattle?opponentRoles:opponentRoles.slice(0,1);
   const roles=[...allies,...opponents];
   const rows=new Map([...getGameDataRows("スキル一覧"),...getV39TestSkillRows()].map(row=>[row.名前,row]));
   const fire=rows.get("炎の壁");
@@ -52,12 +61,14 @@ export function buildV39GachaDefenseTest(multiBattle){
     rows.set(名前,{...wall,名前,素材,対象:"地点"});
   }
   const fighters=buildTestUnits(roles,[]).map((unit,index)=>{
-    const extras=roles[index].skills.map(name=>{
+    const {skills}=roles[index];
+    if(!skills?.length)return unit;
+    const extras=skills.map(name=>{
       const row=rows.get(name);
       if(!row)throw new Error(`検証スキルが見つかりません：${name}`);
       return techniqueFromRow(name,row.対象?row:{...row,対象:row.効果==="結界"?"地点":"相手"});
     });
-    const techniques=[...extras,...unit.techniques.filter(skill=>!roles[index].skills.includes(skill.name))];
+    const techniques=[...extras,...unit.techniques.filter(skill=>!skills.includes(skill.name))];
     return {...unit,techniques,derivedCharacter:{...unit.derivedCharacter,techniques}};
   });
   return {allies:fighters.slice(0,allies.length),opponents:fighters.slice(allies.length)};
