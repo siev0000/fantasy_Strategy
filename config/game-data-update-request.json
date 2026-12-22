@@ -1,9 +1,8 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
-    "CS",
-    "クラス"
+    "出現敵",
+    "画像反転"
   ],
-  "request_id": "blood-cs-class-1797903053752-publish",
-  "review_digest": "f78e54b8422269800ae836afa626a19f1b4cad068b87ddb14d89585d533bf515"
+  "request_id": "enemy-artwork-flip-1797914490101-preview"
 }
