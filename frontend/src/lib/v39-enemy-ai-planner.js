@@ -1,6 +1,6 @@
 import { toFiniteNumber as number } from "./finite-number.js";
 import {getV39ActionBlock,isV39Frenzied,standUpV39Unit} from './v39-control-status.js';
-import {combatHpCost,undeadActionBlock,hasV39Curse} from './v39-undead-effects.js';
+import {resolveV39CombatPayment,matchesV39CurseTarget} from './v39-undead-effects.js';
 import {resolveV39ChargeSpec} from './v39-charge-rules.js';
 import {planV39ChargeAgainstUnit} from './v39-attack-movement.js';
 import { isV39SupportSkill, resolveActionSkillRows, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "./v39-combat-engine.js";
@@ -478,15 +478,25 @@ function explorerMovePlan(state, mapData, enemy, nest, turnNumber, explorerState
 function attackSkillsFor(state, enemy, target, turnNumber, mapData) {
   const cooldowns = state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(enemy.id)] || {};
   const targetDistance = getV39UnitFootprintDistance(enemy,target,mapData,state);
+  const hp=number(enemy.hp??enemy.currentHp);
+  // 同じ位置から同じ相手への射線は、射程を満たした最初の候補で一度だけ調べる。
+  let visible;
+  function hasTargetInSight(){
+    if(visible===undefined){
+      const targets=getV39UnitFootprint(target,mapData,state);
+      visible=getV39UnitFootprint(enemy,mapData,state).some(from=>
+        targets.some(to=>hasV39CaveLineOfSight(mapData,from,to)));
+    }
+    return visible;
+  }
   return resolveActionSkillRows(enemy).filter(skillRow => !isV39SupportSkill(skillRow, enemy)
-    && !undeadActionBlock(enemy,skillRow,state)&&number(enemy.hp??enemy.currentHp)>combatHpCost(enemy,skillRow)
-    && (skillRow.効果!=='呪詛炸裂'||hasV39Curse(target))
+    && !resolveV39CombatPayment(enemy,skillRow,state,hp).block
+    && matchesV39CurseTarget(skillRow,target)
     && !getV39ActionBlock(enemy,turnNumber,'skill',skillRow)
     && resolveAttackApCost(skillRow, enemy) <= number(enemy.ap)
     && (resolveAttackRange(skillRow, enemy, mapData) >= targetDistance
       || (mapData?.grid&&resolveV39ChargeSpec(skillRow)&&planV39ChargeAgainstUnit(state,mapData,enemy,skillRow,target)))
-    && getV39UnitFootprint(enemy,mapData,state).some(from=>getV39UnitFootprint(target,mapData,state)
-      .some(to=>hasV39CaveLineOfSight(mapData,from,to)))
+    && hasTargetInSight()
     && remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber) <= 0);
 }
 

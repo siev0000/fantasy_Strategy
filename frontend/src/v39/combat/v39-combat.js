@@ -1,4 +1,4 @@
-import {combatHpCost,undeadActionBlock,hasV39Curse} from '../../lib/v39-undead-effects.js';
+import {hasV39Curse,matchesV39CurseTarget,resolveV39CombatPayment} from '../../lib/v39-undead-effects.js';
 import {resolveScaleStatValue} from '../../lib/skill-power.js';
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
@@ -1103,9 +1103,8 @@ function unavailableAttackReason(skillName) {
   if (text(unit?.state) === "死亡" || number(unit?.hp, unit?.currentHp) <= 0) return "死亡したキャラクターは攻撃できません";
   const counterBlock = getV39SkillCounterBlock(unit,row);
   if (counterBlock) return counterBlock;
-  const requirement=undeadActionBlock(unit,row,window.getV39GameState({includeWorlds:false}));
-  if(requirement)return requirement;
-  if(number(unit.hp,unit.currentHp)<=combatHpCost(unit,row))return 'HPが不足しています';
+  const payment=resolveV39CombatPayment(unit,row,window.getV39GameState({includeWorlds:false}));
+  if(payment.block)return payment.block;
   const block = getV39ActionBlock(unit,currentV39TurnNumber(),'skill',row);
   if (block === 'HP条件未達') return `${row.条件}で使用できます`;
   if (block) return block + "\u4e2d";
@@ -1171,7 +1170,7 @@ function renderActionPanel() {
     const releasing=timing.pending?.aimAfterCast&&timing.pending.skillName===name&&describeV39Cast(timing.pending,turnNumber).ready;
     const disabled = !row
       || (isV39SlimeSplit(row)&&!splitCountLimit(unit,row))
-      || !!undeadActionBlock(unit,row,panelState)||number(unit.hp,unit.currentHp)<=combatHpCost(unit,row)
+      || !!resolveV39CombatPayment(unit,row,panelState).block
       || (castAttackLocked&&!isV39SupportSkill(row,unit))
       || isV39Frenzied(unit,turnNumber) || !!getV39ActionBlock(unit,turnNumber,'skill',row)
       || isV39UnitWaiting(unit, turnNumber)
@@ -2115,7 +2114,8 @@ function performAttack(target, session = attackSession, options = {}) {
   if (!supportSkill && !transformSpec && !revivalSpec) target=areaScale.impact;
   const primary=session.skillRow.効果==='呪詛炸裂'?cursedEnemies(state,attacker).find(enemy=>v39UnitOccupiesTile(enemy,target,ctx.data,state)):null;
   if(session.skillRow.効果==='呪詛炸裂'&&!primary)return false;
-  if(undeadActionBlock(attacker,session.skillRow,state))return false;
+  const {hpCost,requirement,block:paymentBlock}=resolveV39CombatPayment(attacker,session.skillRow,state);
+  if(requirement)return false;
   const targetFaction = !supportSkill && state.players.find((row) => row.id !== player.id && row?.factionState?.units?.some((unit) =>
     isV39UnitInWorld(unit,state.activeWorldId) && integer(unit?.x) === integer(target.x) && integer(unit?.y) === integer(target.y) && number(unit?.hp, unit?.currentHp) > 0
   ));
@@ -2130,9 +2130,8 @@ function performAttack(target, session = attackSession, options = {}) {
   const targetVillage=!supportSkill&&state.neutralVillages.find(village=>village.defenseUnits?.some(unit=>isV39UnitInWorld(unit,state.activeWorldId)&&number(unit.hp??unit.currentHp)>0&&v39UnitOccupiesTile(unit,target,ctx.data,state)));
   if(targetVillage&&!isV39VillageHostileToPlayer(targetVillage,player.id)){showToast('この村とは敵対していません。村の会話から襲撃を選択してください');return false;}
   const sustained = isV39SustainedSkill(session.skillRow);
-  const hpCost = combatHpCost(attacker,session.skillRow);
-  if (number(attacker.hp,attacker.currentHp) <= hpCost) {
-    showToast('HPが不足しています');
+  if (paymentBlock) {
+    showToast(paymentBlock);
     return false;
   }
   if (!options.apPaid && currentAp(attacker) < apCost) {
@@ -2439,9 +2438,8 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   const villageTarget = neutralVillageGuards(state).find((unit) => text(unit?.id) === text(targetUnitId));
   let targetUnit = playerTarget || enemyTarget || villageTarget;
   if (!ctx || !state || !attacker || !targetUnit || number(attacker?.hp, attacker?.currentHp) <= 0 || number(targetUnit?.hp, targetUnit?.currentHp) <= 0) return false;
-  const hpCost=combatHpCost(attacker,skillRow);
-  if(number(attacker.hp,attacker.currentHp)<=hpCost||undeadActionBlock(attacker,skillRow,state))return false;
-  if(skillRow.効果==='呪詛炸裂'&&!hasV39Curse(targetUnit))return false;
+  const {hpCost,block:paymentBlock}=resolveV39CombatPayment(attacker,skillRow,state);
+  if(paymentBlock||!matchesV39CurseTarget(skillRow,targetUnit))return false;
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   if(isAttackBlockedByCast(state,attacker,skillRow))return false;
   if (!isCounter && remainingV39Turns(resolveV39AttackCooldownDeadline(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)],skillRow),currentV39TurnNumber(state)) > 0) return false;
@@ -2494,7 +2492,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   targetUnit=combatRayUnits(state).find(unit=>v39UnitOccupiesTile(unit,areaScale.impact,ctx.data,state)
     && number(unit.hp,unit.currentHp)>0)||{...areaScale.impact,id:""};
   const stealthBreakTurn = currentV39TurnNumber(state);
-  if(skillRow.効果==='呪詛炸裂'&&!hasV39Curse(targetUnit))return false;
+  if(!matchesV39CurseTarget(skillRow,targetUnit))return false;
   const combatLog = [];
   const exposesDirectTarget = resolveAreaType(skillRow) === "single" && resolveSplashSpec(skillRow).value <= 0;
   if (!suppressEffect && window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
@@ -2639,9 +2637,8 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   const turn=currentV39TurnNumber(state);
   const cooldown=attacker.skillCooldownsByName;
-  const hpCost=combatHpCost(attacker,skillRow);
-  if(number(attacker.hp,attacker.currentHp)<=hpCost||undeadActionBlock(attacker,skillRow,state))return false;
-  if(skillRow.効果==='呪詛炸裂'&&!hasV39Curse(target))return false;
+  const {hpCost,block:paymentBlock}=resolveV39CombatPayment(attacker,skillRow,state);
+  if(paymentBlock||!matchesV39CurseTarget(skillRow,target))return false;
   const deadline=isCounter?cooldown?.[text(skillRow.名前)]:resolveV39AttackCooldownDeadline(cooldown,skillRow);
   if(remainingV39Turns(deadline,turn)>0)return false;
   const defenseApCost=resolveAttackApCost(skillRow,attacker);
@@ -3162,7 +3159,7 @@ function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
   return number(unit.hp,unit.currentHp)>0 && (!timing.pending||releaseCast) && timing.cooldownRemainingTurns<=0
     && !isV39UnitWaiting(unit,turn) && !getV39ActionBlock(unit,turn,'skill',row) && hasV39SkillWeapon(unit,row)
     && !getV39SkillCounterBlock(unit,row) && (releaseCast||currentAp(unit)>=resolveAttackApCost(row,unit))
-    && !undeadActionBlock(unit,row,state)&&number(unit.hp,unit.currentHp)>combatHpCost(unit,row);
+    && !resolveV39CombatPayment(unit,row,state).block;
 }
 
 return {install,executeFactionAttack,targetableTiles,fusionTargets,applyForcedSlimeSplits,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,

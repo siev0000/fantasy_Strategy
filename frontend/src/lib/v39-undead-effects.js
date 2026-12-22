@@ -1,3 +1,4 @@
+import {toFiniteNumber} from './finite-number.js';
 import {getV39PassiveRows,resolveV39PassiveStatusCondition} from './v39-passive-rules.js';
 import {V39_BLOOD_HP,V39_BLOOD_CAP,v39BloodCount} from './v39-skill-counters.js';
 import {getV39UnitFootprintDistance} from './v39-unit-footprint.js';
@@ -8,12 +9,14 @@ import {parseV39TurnCount,resolveV39DeadlineTurn} from './v39-turn-timing.js';
 
 const n=value=>Number(value)||0;
 const living=unit=>n(unit.hp??unit.currentHp)>0;
-const passive=(unit,effect)=>getV39PassiveRows(unit).find(row=>row.効果===effect||row.名前===effect);
+const findPassive=(rows,effect)=>rows.find(row=>row.効果===effect||row.名前===effect);
+const passive=(unit,effect)=>findPassive(getV39PassiveRows(unit),effect);
 const pending=new Set(['凍える指先','壊死の傷痕','腐敗促進','毒性強化','限界突破','神祖の再生力']);
 const support=new Set([...pending,'腐臭拡散','破滅解放','破滅の武装']);
 const hostile=new Set(['生命力吸収','生命枯渇','死者への誘い','破滅の刻印','呪詛炸裂']);
 export const undeadSupport=row=>support.has(row?.効果)?true:hostile.has(row?.効果)?false:undefined;
 export const hasV39Curse=unit=>Object.values(unit?.abilityCurses??{}).some(value=>value>0);
+export const matchesV39CurseTarget=(row,target)=>row.効果!=='呪詛炸裂'||hasV39Curse(target);
 export const activeLimit=(state,id)=>v39UnitTimedEffects(state,id).find(effect=>
   effect.skillName==='限界無視'&&effect.expiresAtTurn>n(state?.timeline?.turnNumber));
 
@@ -32,9 +35,17 @@ export function combatHpCost(unit,row){
   const cost=Math.max(0,n(row?.HP消費));
   if(row?.系統==='血')return cost-bloodCost(unit,row)*V39_BLOOD_HP;
   if(row?.名前!=='限界無視'&&row?.系統!=='破滅')return row?.効果時間==='持続'?cost:0;
-  const discount=Math.abs(n(passive(unit,'破滅の上限')?.消費HP));
-  if(row.名前==='限界無視')return cost+Math.max(0,n(passive(unit,'破滅の力')?.HP消費)-discount);
+  const rows=getV39PassiveRows(unit);
+  const discount=Math.abs(n(findPassive(rows,'破滅の上限')?.消費HP));
+  if(row.名前==='限界無視')return cost+Math.max(0,n(findPassive(rows,'破滅の力')?.HP消費)-discount);
   return Math.max(0,cost-discount);
+}
+
+// 支払い後にHPが1以上残ること。実行時も判定に使った消費量をそのまま使う。
+export function resolveV39CombatPayment(unit,row,state,hp=toFiniteNumber(unit.hp,unit.currentHp)){
+  const requirement=undeadActionBlock(unit,row,state);
+  const hpCost=combatHpCost(unit,row);
+  return {hpCost,requirement,block:requirement||(hp<=hpCost?'HPが不足しています':'')};
 }
 
 const auraFields={死者の指揮官:['防御','精神'],腐臭:['命中','速度'],災厄の腐臭:['防御','精神']};

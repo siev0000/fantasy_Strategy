@@ -112,12 +112,24 @@ export function resolveV39UnitWeatherMovement(unit,map,points=[unit]){
 }
 
 // 1ヘックス移動の共通AP。高低差、飛行、地形移動コストをここで一元判定する。
+function findFearSource(state,sourceId,worldId){
+  const matches=u=>u.id===sourceId&&(u.hp??u.currentHp)>0&&(u.worldId??'surface')===worldId;
+  for(const player of state.players??[]){
+    const source=player.factionState?.units?.find(matches);
+    if(source)return source;
+  }
+  const enemy=state.enemies?.find(matches);
+  if(enemy)return enemy;
+  for(const village of state.neutralVillages??[]){
+    const source=village.defenseUnits?.find(matches);
+    if(source)return source;
+  }
+}
+
 function fearApproachMultiplier(unit,state,from,to){
   const fear=unit?.controlStatuses?.恐怖;
   if(!fear?.sourceId||!(fear.expiresAtTurn>state?.timeline?.turnNumber))return 1;
-  const source=[...(state.players??[]).flatMap(p=>p.factionState?.units??[]),...(state.enemies??[]),
-    ...(state.neutralVillages??[]).flatMap(v=>v.defenseUnits??[])]
-    .find(u=>u.id===fear.sourceId&&(u.hp??u.currentHp)>0&&(u.worldId??'surface')===(unit.worldId??'surface'));
+  const source=findFearSource(state,fear.sourceId,unit.worldId??'surface');
   return source&&getHexDistance(to,source)<getHexDistance(from,source)?1.5:1;
 }
 
