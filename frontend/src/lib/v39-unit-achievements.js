@@ -36,7 +36,7 @@ export function recordV39CombatAchievements(before,after,actor,entries,{support=
     const target=originals.get(entry.targetId);
     if(target&&!entry.friendly&&!(owners.has(actor.id)&&owners.get(actor.id)===owners.get(target.id)))
       delta.criticals+=(entry.hitResults||[]).filter(hit=>hit.hit&&hit.critical===true).length;
-    if(entry.beforeHp>0&&entry.afterHp<=0){
+    if(entry.beforeHp>0&&entry.afterHp<=0&&!entry.revenantDown){
       if(entry.structureKind){walls.add(entry.targetId);continue;}
       if(!target||entry.friendly||(owners.has(actor.id)&&owners.get(actor.id)===owners.get(target.id))||killed.has(target.id))continue;
       killed.add(target.id);delta.kills++;

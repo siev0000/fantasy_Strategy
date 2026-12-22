@@ -645,7 +645,7 @@ watch(
             <h4>スキル</h4>
             <skill-acquired-table
               :skill-names="acquiredSkills"
-              :status-source="unit?.status"
+              :status-source="unit"
               :show-title="false"
               empty-text="取得スキルなし"
               :compact="compact"

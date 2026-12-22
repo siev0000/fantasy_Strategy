@@ -1,4 +1,5 @@
 import {RACE_CLASS_NAME_MAP,TIMED_EFFECT_FIELDS,DAMAGE_TYPE_FIELDS} from "../constants/unitCommon.js";
+import {resolveScaleStatValue} from "./skill-power.js";
 const text=value=>String(value || "").trim();
 export const isV39SquadAction=row=>row?.行動==="A"&&row.効果==="部隊支援"&&["自身","他部隊員","部隊全員"].includes(row.対象);
 export function getV39SquadTargets(source,row,state){
@@ -12,7 +13,7 @@ export function scaleV39SquadSupport(row,source){
   if(row?.効果!=="部隊支援")return row;
   const divisor=row.判定==="指揮"?100:row.追加威力==="指揮"?500:0;
   if(!divisor)return row;
-  const command=Number(source.skillLevels?.指揮??source.status?.指揮)||0;
+  const command=resolveScaleStatValue("指揮",source);
   const scaled={...row};
   for(const [key,value] of Object.entries(row)){
     if(supportFields.has(key)&&typeof value==="number")scaled[key]=Math.round(value*(1+command/divisor));

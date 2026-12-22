@@ -32,6 +32,7 @@ import {isV39SlimeSplit,planV39SlimeSplit,createV39SplitBodies,splitCountLimit,
   isV39SlimeFusion,slimeFusionRange,canV39Reabsorb,reabsorbV39SplitBody,
   V39_FORCED_SPLIT_DAMAGE_RATE,V39_FORCED_SPLIT_EFFECT} from '../../lib/v39-slime-split.js';
 import {getV39PassiveRows} from '../../lib/v39-passive-rules.js';
+import {isV39RevenantDown,v39RevenantDownPatch} from '../../lib/v39-revenant.js';
 import {getV39UnitTestSkillRows} from '../../lib/v39-test-skill-rules.js';
 import {applyV39DerivedCharacterData} from '../unit/v39-character-derived-rules.js';
 import {openV39SplitDialog} from '../ui/v39-split-dialog.js';
@@ -136,7 +137,7 @@ function settleCombatSkillCounters(before, after, attacker, row, entries, {suppo
   if (!support) for (const entry of entries) {
     if (entry.friendly || !entry.targetId || entry.targetId === attacker.id) continue;
     targets.add(entry.targetId);
-    if (entry.beforeHp > 0 && entry.afterHp === 0) defeated.add(entry.targetId);
+    if (entry.beforeHp > 0 && entry.afterHp === 0 && !entry.revenantDown) defeated.add(entry.targetId);
   }
   const actor = ongoing ? attacker : applyV39SkillCounters(attacker,row,resolveV39CounterPassives(attacker,row,isCounter),defeated.size,turn);
   const actorCounters = (support ? actor : markV39SkillCounterCombat(actor,turn)).skillCounters;
@@ -277,11 +278,18 @@ function guardStatePatch(unit, damage, grantedGuard = 0, turnNumber = currentV39
   return { ...patch, ...v39DefenseDamagePatch(unit, damage), ...pilotPatch };
 }
 
-function resolveAppliedAttackDamage({ attacker, target, skillRow, scale = 1, powerScale = 1, friendly = false, isCounter = false, onlyDamageType = "" }) {
+function resolveAppliedAttackDamage(options) {
+  const damage=resolveHitDamage(options);
+  const {target}=options;
+  const down=v39RevenantDownPatch(target,number(target.hp,target.currentHp)-damage.total);
+  return down?{...damage,revenantDown:down}:damage;
+}
+
+function resolveHitDamage({ attacker, target, skillRow, scale = 1, powerScale = 1, friendly = false, isCounter = false, onlyDamageType = "" }) {
   if(Array.isArray(scale)){
     let current=target,merged=null;
     for(const hit of scale){
-      const damage=resolveAppliedAttackDamage({attacker,target:current,skillRow,scale:hit.scale,powerScale,friendly,isCounter,onlyDamageType});
+      const damage=resolveHitDamage({attacker,target:current,skillRow,scale:hit.scale,powerScale,friendly,isCounter,onlyDamageType});
       const protectedIds=hit.protectedId?[hit.protectedId]:[];
       if(!merged)merged={...damage,guardProtectedIds:protectedIds};
       else {
@@ -451,14 +459,17 @@ function replaceNeutralVillageGuards(state, transform) {
 
 function applyDirectDamage(unit, damage, skillRow, { directTarget = false } = {}) {
   if (!damage) return unit;
-  const hp = Math.max(0, number(unit?.hp, unit?.currentHp)-damage.total);
-  const newlyDead = hp <= 0 && text(unit?.state) !== "死亡";
+  const remaining = number(unit?.hp, unit?.currentHp)-damage.total;
+  const down = damage.revenantDown ?? v39RevenantDownPatch(unit,remaining);
+  const hp = Math.max(0, remaining);
+  const newlyDead = !down && hp <= 0 && text(unit?.state) !== "死亡";
   const deathTurn = currentV39TurnNumber();
   return {
     ...unit,
     hp,
     currentHp:hp,
     state:hp <= 0 ? "死亡" : text(unit?.state, "生存"),
+    ...down,
     ...(newlyDead?{regenerationRemainder:0}:{}),
     ...guardStatePatch(unit, damage),
     ...(directTarget ? { lastStealthBreakTurn:deathTurn, lastStealthBreakReason:"direct-target" } : {}),
@@ -517,6 +528,7 @@ function applyChainAttacks(state,patch,map,attacker,skillRow,combatLog,{depth,at
       if(entry){
         entry.hitCount=entry.hitResults.filter(hit=>hit.hit).length+hitCount;
         entry.afterHp=afterHp;
+        if(damage.revenantDown)entry.revenantDown=damage.revenantDown;
         entry.total+=damage.total;
         entry.missCount+=damage.missCount;
         entry.criticalCount=(entry.criticalCount||0)+damage.criticalCount;
@@ -526,7 +538,7 @@ function applyChainAttacks(state,patch,map,attacker,skillRow,combatLog,{depth,at
         combatLog.push({...damage,hitCount,hitResults:hits,targetId:id,targetName:target.name,x:target.x,y:target.y,
           beforeHp,afterHp,maxHp:target.maxHp,friendly:false,chainStage:stage});
       }
-      newHits.push({x:target.x,y:target.y,beforeHp,afterHp,total:damage.total});
+      newHits.push({x:target.x,y:target.y,beforeHp,afterHp,total:damage.total,revenantDown:damage.revenantDown});
       logDamage(attacker,target,row,damage);
       return hitCount>0;
     }
@@ -780,7 +792,7 @@ function combatRayUnits(state) {
 }
 
 function battlefieldCorpses(state){
-  return combatRayUnits(state).filter(unit=>Number.isInteger(unit.x)&&Number.isInteger(unit.y)
+  return combatRayUnits(state).filter(unit=>!isV39RevenantDown(unit)&&Number.isInteger(unit.x)&&Number.isInteger(unit.y)
     &&(['死亡','死体'].includes(text(unit.state))||Number(unit.hp??unit.currentHp)<=0));
 }
 
@@ -1057,7 +1069,7 @@ function resolveRevivalTarget(player, target, revivalSpec) {
   if (!revivalSpec) return { ok:false, reason:"蘇生効果が設定されていません" };
   const unit = (player?.factionState?.units || []).find((candidate) =>
     isV39UnitInWorld(candidate,window.getV39GameState?.({ includeWorlds:false })?.activeWorldId)
-      && (text(candidate?.state) === "死亡" || number(candidate?.hp, candidate?.currentHp) <= 0)
+      && !isV39RevenantDown(candidate) && (text(candidate?.state) === "死亡" || number(candidate?.hp, candidate?.currentHp) <= 0)
       && integer(candidate?.x) === integer(target?.x)
       && integer(candidate?.y) === integer(target?.y)
   );
@@ -2252,19 +2264,12 @@ function performAttack(target, session = attackSession, options = {}) {
   const nextEnemies = state.enemies.map((enemy) => {
     const damage = damageById.get(text(enemy.id));
     if (!damage) return enemy;
-    const hp = Math.max(0, number(enemy?.hp, enemy?.currentHp) - damage.total);
     const directlyTargeted = exposesDirectTarget
       && integer(enemy?.x) === integer(target?.x)
       && integer(enemy?.y) === integer(target?.y);
     return {
-      ...enemy,
-      hp,
-      currentHp:hp,
-      ...(enemyExpRewardedById.has(text(enemy.id)) ? { expRewardedHpDamage:enemyExpRewardedById.get(text(enemy.id)) } : {}),
-      ...guardStatePatch(enemy, damage),
-      state:hp <= 0 ? "死亡" : text(enemy?.state, "生存"),
-      ...(directlyTargeted ? { lastStealthBreakTurn:stealthBreakTurn, lastStealthBreakReason:"direct-target" } : {}),
-      ...deathPatch(enemy, hp)
+      ...applyDirectDamage(enemy,damage,session.skillRow,{directTarget:directlyTargeted}),
+      ...(enemyExpRewardedById.has(text(enemy.id)) ? { expRewardedHpDamage:enemyExpRewardedById.get(text(enemy.id)) } : {})
     };
   });
   const runtime = player.factionState.combatRuntime || {};
@@ -2289,7 +2294,7 @@ function performAttack(target, session = attackSession, options = {}) {
     const targetUnit=player.factionState.units.find(unit=>text(unit.id)===unitId);
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
     const baseMaxHp=number(previousTransformation?.baseMaxHp,targetUnit?.maxHp);
-    const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:Number(adjustedAttacker?.status?.HP)||0,additionalPowerValue:resolveScaleStatValue(session.skillRow.追加威力,{...adjustedAttacker?.skillLevels,...adjustedAttacker?.status})}:{}) };
+    const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:resolveScaleStatValue(session.skillRow.判定 || "HP",adjustedAttacker),additionalPowerValue:resolveScaleStatValue(session.skillRow.追加威力,adjustedAttacker)}:{}) };
     if(squadAction&&session.skillRow.攻撃手段==="武器"){
       nextEffect.skillRow=scaleV39SquadSupport(session.skillRow,adjustedAttacker);
     }
@@ -2304,19 +2309,12 @@ function performAttack(target, session = attackSession, options = {}) {
         if (row.id !== player.id) {
           const damage = foreignDamageById.get(text(unit.id));
           if (!damage) return unit;
-          const hp = Math.max(0, number(unit?.hp, unit?.currentHp)-damage.total);
           const directlyTargeted = exposesDirectTarget
             && integer(unit?.x) === integer(target?.x)
             && integer(unit?.y) === integer(target?.y);
           return {
-            ...unit,
-            hp,
-            currentHp:hp,
-            ...(foreignExpRewardedById.has(text(unit.id)) ? { expRewardedHpDamage:foreignExpRewardedById.get(text(unit.id)) } : {}),
-            ...guardStatePatch(unit, damage),
-            state:hp <= 0 ? "死亡" : text(unit?.state, "生存"),
-            ...(directlyTargeted ? { lastStealthBreakTurn:stealthBreakTurn, lastStealthBreakReason:"direct-target" } : {}),
-            ...deathPatch(unit, hp)
+            ...applyDirectDamage(unit,damage,session.skillRow,{directTarget:directlyTargeted}),
+            ...(foreignExpRewardedById.has(text(unit.id)) ? { expRewardedHpDamage:foreignExpRewardedById.get(text(unit.id)) } : {})
           };
         }
         const own = text(unit.id) === text(attacker.id);
@@ -2535,27 +2533,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
     });
     logDamage(attacker, guard, skillRow, damage);
   }
-  const deathTurn = currentV39TurnNumber(state);
-  const applyHp = (unit, damage, { directTarget = false } = {}) => {
-    if (!damage) return unit;
-    const hp = Math.max(0, number(unit?.hp, unit?.currentHp)-damage.total);
-    const newlyDead = hp <= 0 && text(unit?.state) !== "死亡";
-    return {
-      ...unit,
-      hp,
-      currentHp:hp,
-      state:hp <= 0 ? "死亡" : text(unit?.state, "生存"),
-      ...guardStatePatch(unit, damage),
-      ...(directTarget ? { lastStealthBreakTurn:stealthBreakTurn, lastStealthBreakReason:"direct-target" } : {}),
-      ...(newlyDead ? {
-        diedAtTurn:deathTurn,
-        deadExpireTurn:resolveV39DeadlineTurn(deathTurn, resolveV39CorpseLifetimeTurns(unit)),
-        deathPosition:{ x:integer(unit?.x), y:integer(unit?.y) },
-        deathCause:text(skillRow?.名前),
-        deathTurn
-      } : {})
-    };
-  };
+  const applyHp = (unit, damage, options) => applyDirectDamage(unit,damage,skillRow,options);
   const players = state.players.map((player) => ({
     ...player,
     factionState:{
@@ -2872,6 +2850,7 @@ function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skil
       || state?.enemies?.find(unit => text(unit?.id) === text(targetUnitId))
       || neutralVillageGuards(state).find(unit=>text(unit.id)===text(targetUnitId));
     const owner=state?.players.find(p=>p.id===playerId),caster=owner?.factionState?.units?.find(u=>u.id===attackerId),pending=owner?.factionState?.combatRuntime?.pendingActionsByUnitId?.[attackerId];
+    if(isV39RevenantDown(caster)||isV39RevenantDown(targetUnit))return false;
     const map=activeRuntime()?.data;
     const targetAtFootprint=map&&caster&&targetUnit&&skillRow&&!isV39SlimeFusion(skillRow)
       ? attackTargetTile(map,caster,targetUnit,pending?.skillRow||skillRow,state) : null;

@@ -1,6 +1,7 @@
 import { DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
 import {V39_CONTROL_STATUS_FIELDS,V39_NUMERIC_STATUSES,resolveV39ControlStatusPower,resolveV39NumericStatusPower} from './v39-control-status.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
+import {V39_BODY_WEAPON_BALANCE} from './v39-gameplay-balance.js';
 
 export const DAMAGE_SUM_KEYS = [...DAMAGE_TYPE_FIELDS,'力場'];
 export { SKILL_STATE_KEYS };
@@ -22,11 +23,21 @@ function parseTokenList(text) {
     .filter(Boolean);
 }
 
-export function resolveStatusValue(statusSource, key) {
-  if (!statusSource || !key) return 0;
-  const reverseApp = key === "-APP";
-  const num = toSafeNumber(statusSource[reverseApp ? "APP" : key], 0);
-  return reverseApp && num !== 0 ? -num : num;
+// 戦闘・ユニット表示では使用者全体、クラス選択では平坦なマスタ行を受け取る。
+export function resolveStatusValue(source, key) {
+  if (!source || !key) return 0;
+  const status = source.status ?? source;
+  if (/^lv$/i.test(key)) return 10 * toSafeNumber(source.level ?? source.Lv ?? source.lv ?? status.Lv, 0);
+  const field = key === "-APP" ? "APP" : key;
+  let value = source.skillLevels?.[field] ?? status[field];
+  if (value == null) {
+    if (field === "魔法技術") value = source.skillLevels?.魔術 ?? status.魔術;
+    if (field === "移動速度" || field === "移動") value = status.移動 ?? source.movement;
+    if (field === "最大HP") value = status.HP ?? source.maxHp;
+    if (field === "装甲") value = source.bodyWeaponLevels?.装甲 * V39_BODY_WEAPON_BALANCE.levelDivisor;
+  }
+  const num = toSafeNumber(value, 0);
+  return key === "-APP" && num !== 0 ? -num : num;
 }
 
 export function resolveScaleStatValue(raw, statusSource) {

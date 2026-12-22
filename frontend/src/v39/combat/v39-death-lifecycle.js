@@ -8,6 +8,7 @@ import { isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import { applyV39DerivedCharacterData } from "../unit/v39-character-derived-rules.js";
 import {V39_CORPSE_LIFETIME_BALANCE} from '../../lib/v39-gameplay-balance.js';
 import {resolveV39CorpseExpiry,expireV39GroundCorpses} from '../../lib/v39-corpse-lifetime.js';
+import {isV39RevenantDown} from '../../lib/v39-revenant.js';
 import { releaseV39ExpeditionCargoOnDeath } from "../../lib/v39-expedition-tools.js";
 import {
   resolveV39UnitRaceCategory,
@@ -30,7 +31,7 @@ const DEAD_UNIT_FIELD_TIMEOUT_TURNS = DEFAULT_CORPSE_FIELD_TURNS;
 
 const text = (value, fallback = "") => String(value ?? "").trim() || fallback;
 const coordKey = (unit) => `${Math.floor(number(unit?.x))},${Math.floor(number(unit?.y))}`;
-const isDead = (unit) => text(unit?.state) === "死亡" || number(unit?.hp, unit?.currentHp) <= 0;
+const isDead = (unit) => !isV39RevenantDown(unit)&&(text(unit?.state) === "死亡" || number(unit?.hp, unit?.currentHp) <= 0);
 
 function attachCargoToUnit(units, unitId, cargo) {
   return units.map(unit => text(unit?.id) === text(unitId)
@@ -206,7 +207,7 @@ export function runV39DeathLifecycle(turnNumber = currentV39TurnNumber()) {
     sourceUnits = defeated.units;
     let squads = defeated.squads;
     if (defeated.moved) changed = true;
-    const aliveUnits = sourceUnits.filter((unit) => !isDead(unit)&&isV39UnitInWorld(unit,state.activeWorldId));
+    const aliveUnits = sourceUnits.filter((unit) => !isDead(unit)&&!isV39RevenantDown(unit)&&isV39UnitInWorld(unit,state.activeWorldId));
     const units = [];
     const reserve = [...(Array.isArray(faction?.deadUnitReserve) ? faction.deadUnitReserve : [])];
     const history = [...(Array.isArray(faction?.deathHistory) ? faction.deathHistory : [])];
@@ -251,7 +252,7 @@ export function runV39DeathLifecycle(turnNumber = currentV39TurnNumber()) {
     }));
     const selectedUnitId = units.some((unit) => text(unit.id) === text(faction?.selectedUnitId))
       ? text(faction.selectedUnitId)
-      : text(units.find((unit) => !isDead(unit))?.id, text(units[0]?.id));
+      : text(units.find((unit) => !isDead(unit)&&!isV39RevenantDown(unit))?.id, text(units[0]?.id));
     return { ...player, factionState:{ ...faction, units, squads, deadUnitReserve:reserve, deathHistory:history, selectedUnitId } };
   });
   const normalizedEnemies = state.enemies.map(normalizeUnit);
@@ -264,7 +265,7 @@ export function runV39DeathLifecycle(turnNumber = currentV39TurnNumber()) {
     }
     const collector = isDead(enemy)
       ? players.flatMap(player => player.factionState.units
-        .filter(unit => !isDead(unit) && isV39UnitInWorld(unit,state.activeWorldId) && coordKey(unit) === coordKey(enemy))
+        .filter(unit => !isDead(unit) && !isV39RevenantDown(unit) && isV39UnitInWorld(unit,state.activeWorldId) && coordKey(unit) === coordKey(enemy))
         .map(unit => ({ playerId:player.id, unit }))).at(0)
       : null;
     if (collector) {

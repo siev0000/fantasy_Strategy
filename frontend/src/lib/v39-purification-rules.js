@@ -1,6 +1,7 @@
 import {V39_UNDEAD_SPAWN_BALANCE as balance,V39_FOG_BALANCE} from "./v39-gameplay-balance.js";
 import {resolveV39TerrainNameAt} from "./v39-terrain-location.js";
 import {canV39UnitLeaveOrganicCorpse} from './v39-corpse-types.js';
+import {isV39RevenantDown} from './v39-revenant.js';
 import {resolveV39CitySpecializationModifiers,getV39SelectedCityDefinitions} from './v39-city-specialization-rules.js';
 import {getHexDistance} from './hex-grid.js';
 import {territorySettlementId,getFactionSettlementById,getSelectedSettlement} from './settlement-state.js';
@@ -25,7 +26,7 @@ export function changeV39Purification(map,tileKey,delta) {
 export function applyV39DeathBlade(map,attacker,entries) {
   const names=[...(attacker?.techniques || []).map(row=>row.name || row.名前 || row.source?.名前),...(attacker?.skills || []).map(row=>typeof row==='string'?row:row.name || row.名前),...(attacker?.passiveBaseSkillNames || [])];
   if(!names.includes('死の刃'))return 0;
-  const tiles=new Set(entries.filter(row=>Number(row.beforeHp)>0&&Number(row.afterHp)<=0&&Number(row.total)>0).map(key));
+  const tiles=new Set(entries.filter(row=>!row.revenantDown&&Number(row.beforeHp)>0&&Number(row.afterHp)<=0&&Number(row.total)>0).map(key));
   for(const tile of tiles)changeV39Purification(map,tile,-balance.deathBladePurificationLoss);
   return tiles.size;
 }
@@ -35,7 +36,7 @@ export function advanceV39Purification(map,state,turn,random=Math.random) {
   map.lastPurificationTurn=turn;
   const corpses=new Set(Object.entries(state.groundLootByTile || {}).filter(([,loot])=>Number((loot.cargo || loot)?.resourcesByType?.死体)>=V39_FOG_BALANCE.corpseResourcePerBody).map(([key])=>key));
   const units=[...(state.enemies || []),...(state.players || []).flatMap(player=>player.factionState?.units || []),...(state.neutralVillages || []).flatMap(village=>village.defenseUnits || [])];
-  for(const unit of units)if(canV39UnitLeaveOrganicCorpse(unit)&&(unit.worldId || 'surface')===(state.activeWorldId || 'surface')&&(unit.state==='死亡'||Number(unit.hp ?? unit.currentHp)<=0)
+  for(const unit of units)if(!isV39RevenantDown(unit)&&canV39UnitLeaveOrganicCorpse(unit)&&(unit.worldId || 'surface')===(state.activeWorldId || 'surface')&&(unit.state==='死亡'||Number(unit.hp ?? unit.currentHp)<=0)
     &&(!unit.deadExpireTurn||unit.deadExpireTurn>turn))corpses.add(key(unit));
   for(const tile of corpses)changeV39Purification(map,tile,-balance.corpsePurificationLoss);
   for(const tile of corpses){

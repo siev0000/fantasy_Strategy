@@ -808,6 +808,12 @@ def row_to_skill(
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
     if "カウンター" in parsed:
         raise ValueError("カウンターPは --design-preview または --publish-design で変換")
+    if REVENANT_IMMORTALITY in re.split(r"[/／]", str(parsed.get("効果", ""))):
+        if (action != "P" or parsed.get("効果") != REVENANT_IMMORTALITY
+                or parsed.get("対象", "自身") != "自身" or parsed.keys() - {"対象", "効果"}
+                or _clean_text(row.get(9)) or duplicate_fields or unparsed
+                or any(_clean_text(row.get(col)) not in ("", "0") for col in (6, 7, 15, 16))):
+            raise ValueError("不滅（レヴナント）は自身への消費なしの常時Pとして単独で指定してください")
     frenzy = "狂乱" in re.split(r"[/／]", str(parsed.get("効果", "")))
     if frenzy and action == "P":
         threshold = re.fullmatch(r"HP(\d+(?:\.\d+)?)%以下", str(parsed.get("条件", "")))
@@ -964,6 +970,8 @@ PARTIAL_HELD_DEFINITIONS = {
     "ナイトシェイドの肉体": "Tier:4 物理軽減+25",
     "盾の扱い": "Tier:2 物理ガード+10 魔法ガード+5",
 }
+REVENANT_IMMORTALITY = "不滅（レヴナント）"
+
 # Known unsupported effects, as documented in スキル効果対応状況.md.
 PARTIAL_HELD_EFFECTS = frozenset(("前移動", "すり抜け", "憑依", "アンデッド化", "幻影", "魅了", "支配", "石化", "分身", "分身_影体", "影体_分身_", "眷族_ゾンビ", "眷族_グール"))
 
@@ -1038,6 +1046,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     if duplicates or any(not (t.startswith("(") and t.endswith(")")) for t in unparsed):
         return partial_placeholder(row_no, row, "重複または未解析記法")
     effect_tokens = (set(re.split(r"[/／]", str(parsed.get("効果", "")))) | set(re.split(r"[/／]", _clean_text(row.get(9))))) - {""}
+    if REVENANT_IMMORTALITY in effect_tokens and (trigger or parsed.get("効果") != REVENANT_IMMORTALITY):
+        return partial_placeholder(row_no, row, "不滅（レヴナント）は発動列を空欄にし、効果として単独で指定してください")
     # Existing published vocabulary is only a compatibility baseline, not proof of implementation.
     if action == "P" and trigger and "狂乱" in effect_tokens:
         return partial_placeholder(row_no, row, "狂乱Pの発動列は空欄にしてください")
@@ -1049,7 +1059,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援", "柵", "狂乱"}
+        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援", "柵", "狂乱", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining
@@ -1268,6 +1278,8 @@ def convert(
                                          known_passive_conditions=known_passive_conditions,
                                          known_passive_terrains=known_passive_terrains)
                 if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
+                    if rec.get("効果") == REVENANT_IMMORTALITY:
+                        raise ValueError(f"CS row {row_no}: 不滅（レヴナント）の発動列は空欄にしてください")
                     if rec.get("行動") == "P" and "狂乱" in re.split(r"[/／]", str(rec.get("効果", ""))):
                         raise ValueError(f"CS row {row_no}: 狂乱Pの発動列は空欄にしてください")
                     rec["発動"] = _clean_text(row.get(trigger_col))

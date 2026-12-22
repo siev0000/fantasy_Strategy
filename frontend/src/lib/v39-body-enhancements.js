@@ -36,7 +36,7 @@ export function enhanceBodyAttack(unit,action,state){
   const status={...unit.status},skill={...action};
   let power=0;
   for(const row of rows){
-    const scale=1+resolveScaleStatValue(row.追加威力,{...unit.skillLevels,...unit.status})/500;
+    const scale=1+resolveScaleStatValue(row.追加威力,unit)/500;
     for(const key of actionStats){
       if(row[key]==null)continue;
       status[key]=Math.max(0,(Number(status[key])||0)*(1+percentChange(row[key])/100)+(Number(row[key])||0));

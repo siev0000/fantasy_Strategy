@@ -1,4 +1,4 @@
-import {resolveScaleStatValue} from "./skill-power.js";
+import {computeSkillScaledTriplet} from "./skill-power.js";
 import {V39_WEAPON_PHYSICAL_TYPES} from "./v39-weapon-physical-power.js";
 
 export const V39_GENERATED_WEAPON_SLOTS = ["武器1","武器2",""];
@@ -19,9 +19,7 @@ export function canV39PlaceGeneratedWeapon(unit,slot) {
 
 export function createV39GeneratedWeapon(row, caster, slot) {
   if (!canV39PlaceGeneratedWeapon(caster,slot)) return null;
-  const values = {...caster.skillLevels,...caster.status};
-  const multiplier = (1+resolveScaleStatValue(row.判定,values)/100)
-    * (1+resolveScaleStatValue(row.追加威力,values)/500);
+  const {multiplier} = computeSkillScaledTriplet(row,caster);
   const damage = Object.fromEntries(V39_WEAPON_PHYSICAL_TYPES.map(key=>[
     key,Math.max(0,Number(((Number(row[key]) || 0)*multiplier).toFixed(6)))
   ]));

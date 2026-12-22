@@ -8,6 +8,7 @@ import {V39_CONTROL_STATUS_FIELDS,V39_ELEMENTAL_CONTROL_RESISTANCES,resolveV39Co
 import {V39_NUMERIC_STATUSES,resolveV39NumericStatusPower,addV39NumericStatus,recoverV39NumericStatus,readV39NumericStatus,resolveV39MaxAp,clearV39WeakerStatuses} from './v39-control-status.js';
 import {addV39Restraint,tickV39Restraint,inspectV39Restraint,reconcileV39RestraintLinks} from './v39-restraint.js';
 import {resolveV39CurrentUnitAbilities} from './v39-current-unit-abilities.js';
+import {isV39RevenantDown,v39RevenantDownPatch,regenerateV39Revenant} from './v39-revenant.js';
 import {addV39PeriodicStatus,tickV39PeriodicStatus,recoverV39PeriodicPoison,resolveV39PeriodicDamage} from './v39-periodic-status.js';
 import {createV39GuardLink} from './v39-unit-guarding.js';
 import {parseV39TurnCount,resolveV39DeadlineTurn} from './v39-turn-timing.js';
@@ -96,6 +97,8 @@ function context(state,map){
   for(const village of state.neutralVillages||[])for(const unit of village.defenseUnits||[])units.set(text(unit.id),unit);
   const logs=[];
   const setHp=(unit,value,cause)=>{
+    const down=v39RevenantDownPatch(unit,value);
+    if(down)return {...unit,...down};
     const next=Math.min(Number(unit.maxHp??unit.status?.HP)||hp(unit),Math.max(0,value));
     return {...unit,hp:next,currentHp:next,...(next<=0 && hp(unit)>0?{state:'死亡',regenerationRemainder:0,deathTurn:turn,
       deathPosition:{x:unit.x,y:unit.y},deathCause:cause,corpseRemainTurns:resolveV39CorpseLifetimeTurns(unit)}:{})};
@@ -335,7 +338,10 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     if(lost){event('被ダメージ',id,attacker.id,lost);event('ダメージ付与',attacker.id,id,lost);}
     const chainDamageType=entry.hitResults?.[0]?.chainDamageType;
     if(id!==attacker.id)drainDamage+=lost;
-    if(Number(entry.afterHp)<=0){event('撃破',attacker.id,id);continue;}
+    if(Number(entry.afterHp)<=0){
+      if(!isV39RevenantDown(committed))event('撃破',attacker.id,id);
+      continue;
+    }
     if(chainDamageType){
       if(chainDamageType==="炎" && target.controlStatuses?.凍結)storeTarget(thaw(target));
       continue;
@@ -526,43 +532,56 @@ export function advanceV39SkillTriggerTurn(state,turn,{random=Math.random,map}={
   }
   let changed=false;
   for(const [id,unit] of ctx.units){
-    if(!alive(unit)||Number(unit.lastSkillTriggerTurn)>=turn)continue;
-    const canRegenerate=(unit.worldId||'surface')===(state.activeWorldId||'surface')&&Number(unit.starvationStage||0)<3
-      &&(unit.status?.再生||timedRegeneration.has(id)||unit.techniques?.some(row=>Number((row.source??row).再生)>0));
+    const down=isV39RevenantDown(unit);
+    if((!alive(unit)&&!down)||Number(unit.lastSkillTriggerTurn)>=turn)continue;
+    const inBattle=(unit.worldId||'surface')===(state.activeWorldId||'surface')||(down&&unit.worldId==='gacha-reserve');
+    // Dynamically assigned passives are not included in the class's base status.
+    const extraRegen=unit.testOnly?getV39UnitTestTechniques(unit).reduce((sum,{source})=>
+      source.行動==='P'&&!source.発動&&!source.条件&&!unit.passiveBaseSkillNames?.includes(source.名前)
+        ?sum+(Number(source.再生)||0):sum,0):0;
+    const canRegenerate=inBattle&&Number(unit.starvationStage||0)<3
+      &&(down||extraRegen||unit.status?.再生||timedRegeneration.has(id)||unit.techniques?.some(row=>Number((row.source??row).再生)>0));
     const current=canRegenerate||unit.restraint||unit.periodicDamage?.some(effect=>effect.kind==='毒')
       ?resolveV39CurrentUnitAbilities(unit,{state:ctx.state,mapData:map}):unit;
-    const regeneration=canRegenerate?Math.max(0,Number(current.status?.再生)||0):0;
+    const regeneration=canRegenerate?Math.max(0,(Number(current.status?.再生)||0)+extraRegen):0;
     if(!regeneration&&!unit.controlStatuses?.凍結&&!unit.controlStatuses?.狂乱&&!(unit.controlStatuses?.感電?.expiresAtTurn>turn)
       &&!unit.restraint&&!unit.bleeding&&!unit.periodicDamage?.length
       &&!getV39TriggeredSkills(unit).some(row=>['ターン開始','ターン終了'].includes(row.発動)))continue;
     changed=true;let next={...unit,lastSkillTriggerTurn:turn};
+    if(down){
+      ctx.units.set(id,regenerate(advanceV39ControlStatuses(next,turn),regeneration));
+      continue;
+    }
     events.push({name:'ターン終了',ownerId:id,sourceId:id,cause:'ターン'});
     next=tickV39Restraint(next,turn,current.status);
     next=advanceV39ControlStatuses(next,turn);
     const tick=tickV39Bleeding(next,turn);next=tick.unit;
     const periodic=tickV39PeriodicStatus(next,turn,current);next=periodic.unit;
     const entries=[{kind:'出血',damage:tick.damage},...periodic.entries].filter(entry=>entry.damage>0);
-    const beforeHp=hp(next), damage=Math.min(beforeHp,Math.round(entries.reduce((sum,entry)=>sum+entry.damage,0)));
+    const beforeHp=hp(next), damage=Math.round(entries.reduce((sum,entry)=>sum+entry.damage,0));
     if(damage>0){
       const status=[...new Set(entries.map(entry=>entry.kind))].join('・');
       next=ctx.setHp(next,beforeHp-damage,status);
       ctx.logs.push({kind:status==='出血'?'bleeding-damage':'periodic-damage',status,targetId:id,
         damage:beforeHp-hp(next),beforeHp,afterHp:hp(next),entries,...(status==='出血'?{value:next.bleeding?.value||0}:{})});
     }
-    if(regeneration>0&&alive(next)&&hp(next)<Number(next.maxHp??next.status?.HP)){
-      // Carry points in units of 1/30 HP so three ticks of 10 give exactly one HP.
-      const points=regeneration+(next.regenerationRemainder??0);
-      next={...next,regenerationRemainder:points%30};
-      const healing=Math.floor(points/30);
-      const before=hp(next);
-      next=ctx.setHp(next,before+reduceV39BlockedHealing(next,healing),'再生');
-      if(hp(next)>before)ctx.logs.push({kind:'trigger',event:'ターン開始',skill:'再生',actorId:id,targetId:id,healing:hp(next)-before});
-    }
+    if(alive(next))next=regenerate(next,regeneration);
     ctx.units.set(id,next);
     events.push({name:'ターン開始',ownerId:id,sourceId:id,cause:'ターン'});
   }
   executeEvents(ctx,events,random,{map});
   return {state:reconcileV39RestraintLinks(state,ctx.finish()),logs:ctx.logs,events,changed};
+
+  function regenerate(unit,power){
+    const before=Number(unit.hp??unit.currentHp);
+    if(!(power>0)||before>=Number(unit.maxHp??unit.status?.HP))return unit;
+    // Carry the same 1/30 HP remainder across the zero boundary.
+    const points=power+(unit.regenerationRemainder??0);
+    const healing=reduceV39BlockedHealing(unit,Math.floor(points/30));
+    const next=isV39RevenantDown(unit)?regenerateV39Revenant(unit,healing):ctx.setHp(unit,before+healing,'再生');
+    if(next.hp>before)ctx.logs.push({kind:'trigger',event:'ターン開始',skill:'再生',actorId:unit.id,targetId:unit.id,healing:next.hp-before});
+    return {...next,regenerationRemainder:points%30};
+  }
 }
 
 export function dispatchV39SkillTriggerEvents(state,events,{random=Math.random,map}={}){

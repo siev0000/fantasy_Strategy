@@ -1,6 +1,7 @@
 import {resolveV39DisasterRule} from './v39-disaster-rules.js';
 import {getV39HazardRule,isV39HazardFlightAvoided} from './v39-hazard-zones.js';
 import {computeAttackDamage,applyV39GuardToDamage} from './v39-combat-engine.js';
+import {v39RevenantDownPatch} from './v39-revenant.js';
 
 export function resolveV39DisasterDamage(event,mode='stationary') {
   const rule=resolveV39DisasterRule(event.disasterId);
@@ -45,8 +46,9 @@ function applySingleDisasterDamage(unit,spec,turn,source='災害',random=Math.ra
     ...(unit.barrier?{barrier:{...unit.barrier,remaining:defense.barrierRemaining}}:{})}:{};
   if(damage<=0&&!defense)return {unit,entry:null};
   const cause=result.sourceName||source;
-  return {unit:{...unit,...protection,hp:nextHp,currentHp:nextHp,...(nextHp<=0?{state:'死亡',deathCause:cause,deathTurn:turn}:{})},
-    entry:damage>0?{unitId:unit.id,targetId:unit.id,name:unit.name,damage,total:damage,maxHp,beforeHp:hp,afterHp:nextHp,source:cause,disasterId:result.disasterId,x:unit.x,y:unit.y,hits:[damage],detail:result.detail}:null};
+  const down=v39RevenantDownPatch(unit,hp-result.total);
+  return {unit:{...unit,...protection,hp:nextHp,currentHp:nextHp,...(down??(nextHp<=0?{state:'死亡',deathCause:cause,deathTurn:turn}:{}))},
+    entry:damage>0?{unitId:unit.id,targetId:unit.id,name:unit.name,damage,total:damage,maxHp,beforeHp:hp,afterHp:nextHp,...(down?{revenantDown:down}:{}),source:cause,disasterId:result.disasterId,x:unit.x,y:unit.y,hits:[damage],detail:result.detail}:null};
 }
 
 export function applyV39DisasterDamage(unit,spec,turn,source='災害',random=Math.random){

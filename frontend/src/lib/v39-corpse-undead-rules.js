@@ -5,9 +5,10 @@ import { getHexNeighborCoords } from "./hex-grid.js";
 import {buildV39UndeadInheritance} from './v39-undead-inheritance.js';
 import {canV39SpeciesBecomeUndead} from './v39-undead-species-rules.js';
 import {canV39UnitLeaveOrganicCorpse} from './v39-corpse-types.js';
+import {isV39RevenantDown} from './v39-revenant.js';
 
 const keyOf = unit => `${unit.x},${unit.y}`;
-const dead = unit => unit?.state === "死亡" || Number(unit?.hp ?? unit?.currentHp) <= 0;
+const dead = unit => !isV39RevenantDown(unit)&&(unit?.state === "死亡" || Number(unit?.hp ?? unit?.currentHp) <= 0);
 const corpseAmount = loot => Math.max(0, Number((loot?.cargo || loot)?.resourcesByType?.死体) || 0);
 
 // Corpses can belong to anyone. Living targets must belong to the caster.

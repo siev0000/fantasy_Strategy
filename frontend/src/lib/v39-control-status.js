@@ -1,6 +1,7 @@
 import {getV39SkillCounterBlock} from './v39-skill-counters.js';
 import {isV39SupportSkill} from './v39-combat-engine.js';
 import {resolveV39PassiveStatusCondition} from './v39-passive-rules.js';
+import {isV39RevenantDown} from './v39-revenant.js';
 
 export const V39_CONTROL_STATUS_FIELDS = {
   睡眠:['精神攻撃','精神'],
@@ -160,6 +161,7 @@ export function hasV39ControlStatus(unit, kind, turn) {
 }
 
 export function getV39ActionBlock(unit, turn, action, row) {
+  if (isV39RevenantDown(unit)) return '不滅再生中';
   if (unit?.knockedDown && action !== 'passive') return '転倒';
   if (unit?.staggeredTurn === turn && unit?.staggeredTurn != null && Number(unit.ap ?? unit.currentAp) <= 0) return '怯み';
   if (hasV39ControlStatus(unit,'睡眠',turn)) return '睡眠';

@@ -127,7 +127,7 @@ const detailRows = computed(() => {
     const familyRaw = toDisplayValue(row?.系統);
     const actionType = resolveActionType(row?.行動);
     const scaled = computeSkillScaledTriplet(row, props.statusSource);
-    const unit={status:props.statusSource};
+    const unit=props.statusSource?.status ? props.statusSource : {status:props.statusSource};
     const actionShort = actionType === "passive" ? "P" : "A";
     return {
       name,

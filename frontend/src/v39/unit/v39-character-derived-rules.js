@@ -1,4 +1,5 @@
 import {getV39UnitMonsterSkills} from '../../lib/v39-monster-skills.js';
+import {isV39RevenantDown} from '../../lib/v39-revenant.js';
 import {combineV39Resistance,isV39FlatReduction,mergeV39Resistances,normalizeV39ReductionFields} from '../../lib/v39-reduction-keys.js';
 import {applyAbilityDamage} from '../../lib/v39-ability-damage.js';
 import { getGameDataRows, classData as classDb, skillData as skillDb, testClassData as testClassDb, testSkillData as testSkillDb } from "../../lib/game-data-registry.js";
@@ -471,7 +472,7 @@ export function applyV39DerivedCharacterData(unit = {}) {
   if(unit.summonGrowth?.hpMultiplier>0)status.HP=Math.max(1,Math.round(number(status.HP)*unit.summonGrowth.hpMultiplier));
   const maxHp=number(status.HP,derived.maxHp),oldMax=Number(unit.maxHp??unit.status?.HP),currentHp=Number(unit.hp??unit.currentHp);
   let hpPatch={};
-  if(oldMax>0&&Number.isFinite(currentHp)&&oldMax!==maxHp){
+  if(oldMax>0&&Number.isFinite(currentHp)&&oldMax!==maxHp&&!isV39RevenantDown(unit)){
     const hp=currentHp<=0||unit.state==='死亡'?0:Math.max(0,Math.min(maxHp,Math.round(maxHp*Math.min(1,currentHp/oldMax))));
     hpPatch={hp,currentHp:hp};
   }

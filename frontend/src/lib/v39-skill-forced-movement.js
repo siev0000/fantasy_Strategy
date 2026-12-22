@@ -10,7 +10,7 @@ export function resolveV39SkillForcedMovement(skillRow,attacker,map){
   const actor=applyV39TerrainModifiers(attacker,map);
   const adjusted=applyV39PassiveCombatSkills(actor,skillRow);
   const amount=numeric(adjusted.skillRow.体幹);
-  const power=amount==null?resolveAttackPower(skillRow,actor):computeSkillScaledTriplet({...adjusted.skillRow,全威力:amount},adjusted.attacker.status).power;
+  const power=amount==null?resolveAttackPower(skillRow,actor):computeSkillScaledTriplet({...adjusted.skillRow,全威力:amount},adjusted.attacker).power;
   if(power<=0)return null;
   return {power,direction:defaults.effects[effect]||defaults.direction,origin:{x:attacker.x,y:attacker.y},source:skillRow.名前||'強制移動'};
 }

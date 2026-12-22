@@ -32,7 +32,7 @@ export function skillModifiers(row,unit){
       for(const [key,n] of Object.entries(group))add(key,n,key==="回避低下軽減");
     }
   }else if(body||weapon||squad||row.効果時間&&isV39SupportSkill(row,unit)){
-    const scale=1+resolveScaleStatValue(row.追加威力,{...unit.skillLevels,...unit.status})/500;
+    const scale=1+resolveScaleStatValue(row.追加威力,unit)/500;
     const hits=resolveV39AttackCountSpec(row);
     if(body){
       for(const [key,value] of bodyEnhancementEntries(row)){
@@ -46,7 +46,7 @@ export function skillModifiers(row,unit){
     if(weapon&&squad){
       for(const key of [...DAMAGE_TYPE_FIELDS,"威力"])add(key,scaled[key]);
     }else if(weapon){
-      add("物理",Number(row.物理)*(1+(Number(unit.status?.HP)||0)/100));
+      add("物理",Number(row.物理)*(1+resolveScaleStatValue(row.判定 || "HP",unit)/100));
       if(["add","fixed","multiply"].includes(hits.kind)){
         add("威力",Number(row.威力)*scale);
         const multiplier=resolveSkillAllPowerMultiplier(row);

@@ -84,7 +84,7 @@ function techMeta(technique) {
   const row=technique?.row;
   if(!row)return "";
   const unit=member.value;
-  const scaled=computeSkillScaledTriplet(row,unit?.status);
+  const scaled=computeSkillScaledTriplet(row,unit);
   const ap=text(row.AP消費??row.apCost??row.AP);
   const range=text(row.射程??row.range);
   return [

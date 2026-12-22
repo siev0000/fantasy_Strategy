@@ -30,7 +30,7 @@ import {
   resolveV39TileTransformWaitTurns,
   validateV39TileTransformEffect
 } from "../lib/v39-tile-transform.js";
-import { computeSkillScaledTriplet } from "../lib/skill-power.js";
+import { computeSkillScaledTriplet, resolveScaleStatValue } from "../lib/skill-power.js";
 import {
   resolveV39UnitExpNeed,
   resolveV39UnitExpProgress,
@@ -1047,7 +1047,7 @@ function resolveWeaponSkillRowByNameForUnit(skillNameRaw, unit) {
 }
 
 const ownFactionAttackPanelSkillRows = computed(() => {
-  const statusSource = ownFactionAttackPanelUnit.value?.status || null;
+  const statusSource = ownFactionAttackPanelUnit.value;
   const weaponRows = resolveWeaponAttackRowsForUnit(ownFactionAttackPanelUnit.value, statusSource);
   const mainWeaponSkillRow = resolvePrimaryWeaponBaseSkillRowForUnit(ownFactionAttackPanelUnit.value);
   const skillRows = ownFactionAttackPanelSkillNames.value.map(name => {
@@ -20527,34 +20527,8 @@ function logDamageFormulaDebug(options = {}) {
   const totalDamage = Math.max(0, Math.floor(toSafeNumber(detail?.total, 0)));
   const hits = Array.isArray(detail?.hits) ? detail.hits.map(hit => Math.max(0, Math.floor(toSafeNumber(hit, 0)))) : [];
   const judgeRaw = nonEmptyText(skillRow?.判定);
-  const judgeTokens = judgeRaw
-    .split(/[\s/／・,，]+/)
-    .map(nonEmptyText)
-    .filter(Boolean);
-  let judgeStatusName = "";
-  let judgeStatusValue = Number.NaN;
-  if (judgeRaw) {
-    const direct = Number(judgeRaw);
-    if (Number.isFinite(direct)) {
-      judgeStatusName = "固定値";
-      judgeStatusValue = direct;
-    } else {
-      const statusSource = attackerUnit?.status || null;
-      for (const token of judgeTokens) {
-        const value = toSafeNumber(statusSource?.[token], Number.NaN);
-        if (Number.isFinite(value) && value !== 0) {
-          judgeStatusName = token;
-          judgeStatusValue = value;
-          break;
-        }
-      }
-      if (!judgeStatusName && judgeTokens.length) {
-        const fallbackToken = judgeTokens[0];
-        judgeStatusName = fallbackToken;
-        judgeStatusValue = toSafeNumber(statusSource?.[fallbackToken], 0);
-      }
-    }
-  }
+  const judgeStatusName = judgeRaw && Number.isFinite(Number(judgeRaw)) ? "固定値" : judgeRaw;
+  const judgeStatusValue = judgeRaw ? resolveScaleStatValue(judgeRaw, attackerUnit) : Number.NaN;
   console.info("[ダメージ計算]", {
     攻撃者: attacker,
     対象: target,
@@ -20578,15 +20552,14 @@ function resolveSkillAttackPowerValue(skillRow, attackerUnit, options = {}) {
   if (!skillRow || typeof skillRow !== "object") {
     return Math.max(0, Math.floor(toSafeNumber(attackerUnit?.status?.攻撃, 0)));
   }
-  const statusSource = attackerUnit?.status || null;
-  const scaled = computeSkillScaledTriplet(skillRow, statusSource);
+  const scaled = computeSkillScaledTriplet(skillRow, attackerUnit);
   let power = Math.max(0, Math.floor(toSafeNumber(scaled?.power, 0)));
   if (isWeaponAttackStyleText(skillRow?.攻撃手段)) {
     const weaponRow = options?.weaponRow && typeof options.weaponRow === "object"
       ? options.weaponRow
       : resolvePrimaryWeaponBaseSkillRowForUnit(attackerUnit);
     if (weaponRow) {
-      const weaponScaled = computeSkillScaledTriplet(weaponRow, statusSource);
+      const weaponScaled = computeSkillScaledTriplet(weaponRow, attackerUnit);
       power += Math.max(0, Math.floor(toSafeNumber(weaponScaled?.power, 0)));
     }
   }
@@ -24111,7 +24084,7 @@ watch(() => props.characterCommand, command => {
         <h3>{{ footerUnitSkillModalUnit?.name || "ユニット" }} スキル一覧</h3>
         <skill-acquired-table
           :skill-names="footerUnitSkillModalSkillNames"
-          :status-source="footerUnitSkillModalUnit?.status || null"
+          :status-source="footerUnitSkillModalUnit"
           :show-title="false"
           :compact="true"
           :show-family-icon="true"

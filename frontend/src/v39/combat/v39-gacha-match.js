@@ -8,6 +8,7 @@ import {getV39NewSkillNames,grantV39UnitExperience,resolveV39GachaDefeatReward} 
 
 import {getV39UnitFootprint,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
+import {isV39RevenantDown} from '../../lib/v39-revenant.js';
 import {applyV39GuardToDamage,applyV39PassiveCombatSkills,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,
   resolveAttackApCost,resolveAttackPower,resolveAttackRows,resolveSkillGuard,resolveSkillHealing,resolveSkillTimedModifiers,
   resolveV39StateInfliction} from '../../lib/v39-combat-engine.js';
@@ -101,7 +102,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const initialIds=new Set(roster.map(unit=>unit.id));
   const originalOpponents=new Map(opponents.map(unit=>[unit.id,unit]));
   const rewardedDefeats=new Set(savedMatch?.rewardedDefeats??(savedMatch?.state.players[1].factionState.units??[])
-    .filter(unit=>originalOpponents.has(unit.id)&&!alive(unit)).map(unit=>unit.id));
+    .filter(unit=>originalOpponents.has(unit.id)&&!alive(unit)&&!isV39RevenantDown(unit)).map(unit=>unit.id));
   const update=patch=>{
     const previous=state;
     if(patch.players)patch.players=patch.players.map((player,side)=>{
@@ -137,9 +138,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   if(savedMatch?.map)Object.assign(map,savedMatch.map);
   const announcedSummaries=new Set();
   function awardDefeatExperience(previous){
-    const aliveBefore=new Set(faction(1,previous).units.filter(alive).map(enemy=>enemy.id));
-    const defeated=faction(1).units.filter(enemy=>originalOpponents.has(enemy.id)
-      &&aliveBefore.has(enemy.id)&&!alive(enemy)&&!rewardedDefeats.has(enemy.id));
+    const opponents=faction(1).units;
+    const wiped=!opponents.some(alive);
+    const aliveBefore=new Set(faction(1,previous).units.filter(unit=>alive(unit)||isV39RevenantDown(unit)).map(enemy=>enemy.id));
+    const defeated=opponents.filter(enemy=>originalOpponents.has(enemy.id)
+      &&aliveBefore.has(enemy.id)&&!alive(enemy)&&(wiped||!isV39RevenantDown(enemy))&&!rewardedDefeats.has(enemy.id));
     if(!defeated.length)return;
     const party=faction(0);
     const baseRewards=defeated.map(enemy=>resolveV39GachaDefeatReward(originalOpponents.get(enemy.id)));
@@ -671,6 +674,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
 
   function nextTurn(){
+    if([0,1].some(side=>!faction(side).units.some(alive)))return;
     const before=turn(),next=before+1;
     endFactionTurn(0);
     endFactionTurn(1);
@@ -689,6 +693,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     map.defenseStructures=pruneV39DefenseStructures(map.defenseStructures,next);
     update({players:advanceV39FactionPersonalDefenses(state.players,next)});
     combat.resolvePendingActions(next);
+    if([0,1].some(side=>!faction(side).units.some(alive)))return;
     update({players:state.players.map(player=>({...player,factionState:{...player.factionState,units:player.factionState.units.map(unit=>{
       const restored=restoreV39CombatUnitForTurn(unit,player.factionState,player.id,state,before,next,{reserve:isReserve(unit),naturalHpRecovery:false});
       if(restored.gachaChargeEvasion?.expiresAtTurn<=next){
