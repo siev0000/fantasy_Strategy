@@ -106,6 +106,12 @@ export function getV39EffectImageSource(name) {
   return sources.get(name) || null;
 }
 
+export function getV39MagicSheetClip(file) {
+  const sheet=magicSheetsByFile.get(file);
+  const src=magicSheetImages[`../../../../assets/effect/${file}`];
+  return sheet&&src?{...sheet,src}:null;
+}
+
 export function resolveV39AttackPreview(row,attackCount=resolveV39AttackEffectCount([],row.攻撃回数)) {
   const effect=resolveV39CombatEffect(row,{},getV39EffectCategories(),getV39EffectAttributes(),{attackCount});
   const descriptor=resolveV39EffectPlaybackDescriptor(effect.effectName,effect.settings);

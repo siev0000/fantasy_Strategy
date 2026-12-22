@@ -40,6 +40,11 @@ export function buildV39GachaDefenseTest(multiBattle){
   const opponents=multiBattle?[attacker,defender,target]:[attacker];
   const roles=[...allies,...opponents];
   const rows=new Map([...getGameDataRows("スキル一覧"),...getV39TestSkillRows()].map(row=>[row.名前,row]));
+  // Only the temporary defense roster uses these two variants of the one-tile wall.
+  const wall=rows.get("TEST_壁");
+  if(wall)for(const [名前,素材] of [["石壁","石"],["溶岩の壁","溶岩"]]){
+    rows.set(名前,{...wall,名前,素材,対象:"地点"});
+  }
   const fighters=buildTestUnits(roles,[]).map((unit,index)=>{
     const extras=roles[index].skills.map(name=>{
       const row=rows.get(name);

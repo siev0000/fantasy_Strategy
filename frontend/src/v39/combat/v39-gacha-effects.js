@@ -147,9 +147,9 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
           if(!closed)await announceAttack(request);
           if(!closed)await beforeAttack?.(request);
         }
-        // The persistent dome plays its own opening frames, without a second full shield.
-        const dome=request?.fitArea&&resolveV39DefenseKind(request.skillRow)==="結界";
-        if(dome&&!entries.length)return;
+        // Grounded structures play their own opening frames. Keep impacts and damage popups.
+        const grounded=request?.groundWall||(request?.fitArea&&resolveV39DefenseKind(request.skillRow)==="結界");
+        if(grounded&&!entries.length&&!detail?.obstruction)return;
         if(closed||(!request&&!entries.length&&!detail?.obstruction)||!await ensureScene()||closed)return;
         game.loop.wake();
         const popups=[];
@@ -172,7 +172,7 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
           if(Number.isFinite(obstruction?.x)&&Number.isFinite(obstruction.y))
             showOutcomePopup(scene,tileCenter(obstruction),obstruction.message,waitUntil);
         };
-        if(request&&!dome){
+        if(request&&!grounded){
           try{
             const fighterGeometry=fighterEffectGeometry(resolveFighter?.(request.attacker?.id),view);
             const targetId=entries.find(entry=>entry.targetId!=null&&entry.targetId!==request.attacker?.id)?.targetId;

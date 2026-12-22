@@ -20,6 +20,8 @@ import defenseSheet from "../../../../assets/images/background/terrain/防御物
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
+import {appendV39GachaWallClip,hasV39GachaWallClip} from "../combat/v39-gacha-wall-effects.js";
+import {parseV39TurnCount} from "../../lib/v39-turn-timing.js";
 import {describeV39Cast,getV39UnitCast} from "../../lib/v39-casting-rules.js";
 import {V39_CAST_RING,castRingStyle,renderV39CastSymbol} from "../../lib/v39-cast-symbol.js";
 import {createV39CombatVisualHp} from "../../lib/v39-combat-visual-state.js";
@@ -224,6 +226,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const defenseLayer=world.querySelector(".v39-gacha-defenses");
   const defenseNodes=new Map();
   const restoredDefenses=new Set(checkpoint?.match?.map?.defenseStructures?.map(item=>item.id));
+  let wallVisuals=checkpoint?.wallVisuals??[];
+  for(const wall of wallVisuals)restoredDefenses.add(wall.id);
   const tiles=[...stage.querySelectorAll("[data-v39-battle-tile]")];
   const sprites=[...stage.querySelectorAll("[data-v39-battle-sprite]")];
   if(own===1){
@@ -400,7 +404,21 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     gameSettings:window.getV39GameSettings?.(),
     multiBattle,
     exploration,
-    playEffect:effects.play,
+    playEffect(request,context){
+      const row=request.skillRow;
+      if(!hasV39GachaWallClip(row?.名前))return effects.play(request,context);
+      // Use only the tiles actually reached, not the unobstructed aiming preview.
+      if(!request.fitArea&&request.areaTiles?.length){
+        const xs=request.areaTiles.map(tile=>tile.x);
+        const tile=Math.min(...xs),width=Math.max(...xs)-tile+1;
+        const id=`visual-${row.名前}-${tile}-${width}`;
+        wallVisuals=wallVisuals.filter(wall=>wall.id!==id);
+        defenseNodes.get(id)?.remove();
+        defenseNodes.delete(id);
+        wallVisuals.push({id,name:row.名前,tile,width,expiresAtTurn:match.turn()+parseV39TurnCount(row.効果時間,1)});
+      }
+      return effects.play({...request,groundWall:true},context);
+    },
     onMovement(side,path,destination,{charge,unitId}={}){
       if(path.length<2)return;
       const index=multiBattle?displayedUnitIds.indexOf(unitId??match.active(side).id):side;
@@ -514,7 +532,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   openingPending??=enemyAi&&firstSide===1;
 
   function battleSnapshot(){
-    return {match:match.snapshot(),openingPending,field:fieldSelect.value,period:periodSelect.value,
+    return {match:match.snapshot(),openingPending,wallVisuals:[...wallVisuals],field:fieldSelect.value,period:periodSelect.value,
       weather:weatherSelect.value,chargeUnits:[...chargeUnits],history:[...historyEntries],message:log.textContent};
   }
   function saveCheckpoint(){
@@ -653,27 +671,34 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       node.remove();
       defenseNodes.delete(id);
     }
-    for(const {structure,tile,width} of defenses){
+    for(const {structure,tile,width,visual} of defenses){
       const {id,kind,name,hp,maxHp,edge}=structure;
       const onEdge=kind==="柵"||!!edge;
       const center=tile+width/2;
       let node=defenseNodes.get(id);
+      // The same caster can replace a wall with another material on the same turn.
+      if(node&&node.dataset.name!==name){node.remove();node=null;}
       if(!node){
         node=document.createElement("span");
-        node.dataset.kind=kind;
+        node.dataset.name=name;
+        node.dataset.kind=visual?"壁":kind;
+        node.classList.toggle("v39-gacha-edge-defense",onEdge);
         if(kind==="結界")node.append(createDome(!restoredDefenses.has(id)));
+        else if((visual||kind==="壁")&&hasV39GachaWallClip(name)){
+          appendV39GachaWallClip(node,name,restoredDefenses.has(id),motionPreference.matches);
+        }
         else{
           const frame=resolveV39GachaDefenseFrame(structure);
           node.style.backgroundImage=`url("${defenseSheet}")`;
           node.style.backgroundPosition=`${(frame%4)*100/3}% ${Math.floor(frame/4)*100/3}%`;
-          node.classList.toggle("v39-gacha-edge-defense",onEdge);
         }
-        node.append(document.createElement("b"));
+        if(!visual)node.append(document.createElement("b"));
         defenseLayer.append(node);
         defenseNodes.set(id,node);
       }
       node.style.left=`${100*center/tiles.length}%`;
       if(!onEdge)node.style.width=`${100*width/tiles.length}%`;
+      if(visual)continue;
       if(kind==="結界"){
         const inside=fighters.filter(f=>f.occupiedTiles.some(x=>x>=tile&&x<tile+width));
         const height=Math.max(.7,...inside.map(f=>f.imageSize+f.hover+.12));
@@ -727,6 +752,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         const tile=Math.min(...xs);
         return {structure,tile,width:Math.max(...xs)-tile+1,imageSize:0};
       });
+    wallVisuals=wallVisuals.filter(wall=>wall.expiresAtTurn>match.turn());
+    for(const wall of wallVisuals){
+      defenses.push({structure:wall,tile:wall.tile,width:wall.width,visual:true,imageSize:0});
+    }
     const cameraSubjects=[...fighters,...defenses];
     const plannedPath=attackRow&&attackPreview?.row===attackRow?attackPreview.path:[];
     if(plannedPath.length>1)cameraSubjects.push({tile:plannedPath.at(-1),width:1,imageSize:0});
@@ -1174,7 +1203,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
             // The wire format loses the shared entry array used to pair a hit with its log.
             const logEntry=events.find(item=>item.type==="log"&&item.effect===event.index);
             if(logEntry)event.request.hitEntries=logEntry.entry.entries;
-            effects.play(event.request,{state:match.state,mapData:match.map});
+            presentation.playEffect(event.request,{state:match.state,mapData:match.map});
           }
           if(event.type==="log")presentation.onCombatLog(event.entry,event.turn);
         }
