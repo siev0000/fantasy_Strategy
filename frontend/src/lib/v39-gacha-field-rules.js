@@ -55,7 +55,7 @@ export function fitGachaFighters(fighters,width,height,groundLine=height) {
   const left=Math.min(...spans.map(span=>span.left));
   const right=Math.max(...spans.map(span=>span.right));
   const visibleWidth=Math.max(3*tileWidthRatio,right-left+tileWidthRatio);
-  const tallest=Math.max(...fighters.map(fighter=>fighter.imageSize));
+  const tallest=Math.max(...fighters.map(fighter=>fighter.imageSize+(fighter.hover??0)));
   const tileHeight=Math.min(width/visibleWidth,height/(tallest*1.025+1.1),
     tallest>0?groundLine/(tallest*1.025):Infinity);
   const tileWidth=tileHeight*tileWidthRatio;

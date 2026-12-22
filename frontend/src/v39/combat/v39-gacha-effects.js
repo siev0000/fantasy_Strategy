@@ -1,4 +1,5 @@
 import {getGameAudioController} from "../../lib/audio-player.js";
+import {resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
 import {HEX_TILE_CONFIG} from "../../lib/phaser-map-panel-config.js";
 import {MAP_ENTITY_SIZE_RULES,resolveV39GachaFighterImageSize} from "../../lib/map-entity-size-rules.js";
 import {V39AreaEffectPlayer} from "../../lib/v39-area-effect-player.js";
@@ -39,7 +40,7 @@ function fighterEffectGeometry(fighter,view){
   const spriteWidth=size*view.tileHeight/view.tileWidth;
   const dx=(x-.5)*spriteWidth;
   const inset=(view.footInset??view.tileHeight*.07)/view.tileHeight;
-  const bottom=HEX_TILE_CONFIG.height/2+(.5+inset)*HEX_TILE_CONFIG.width;
+  const bottom=HEX_TILE_CONFIG.height/2+(.5+inset-(fighter.hover??0))*HEX_TILE_CONFIG.width;
   return {
     mouthToward:target=>({x:center+(target.x<center?-dx:dx),y:bottom-y*size}),
     torso:{x:center,y:bottom-size/2},
@@ -146,6 +147,9 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
           if(!closed)await announceAttack(request);
           if(!closed)await beforeAttack?.(request);
         }
+        // The persistent dome plays its own opening frames, without a second full shield.
+        const dome=request?.fitArea&&resolveV39DefenseKind(request.skillRow)==="結界";
+        if(dome&&!entries.length)return;
         if(closed||(!request&&!entries.length&&!detail?.obstruction)||!await ensureScene()||closed)return;
         game.loop.wake();
         const popups=[];
@@ -168,7 +172,7 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
           if(Number.isFinite(obstruction?.x)&&Number.isFinite(obstruction.y))
             showOutcomePopup(scene,tileCenter(obstruction),obstruction.message,waitUntil);
         };
-        if(request){
+        if(request&&!dome){
           try{
             const fighterGeometry=fighterEffectGeometry(resolveFighter?.(request.attacker?.id),view);
             const targetId=entries.find(entry=>entry.targetId!=null&&entry.targetId!==request.attacker?.id)?.targetId;

@@ -112,6 +112,7 @@ export function createV39DefenseStructure(map, center, row, caster, turn, facing
   return {
     id:`defense-${caster.id}-${turn}-${center.x}-${center.y}-${kind}-${facing}`,
     kind, name:String(row?.名前 || kind), ownerId:caster.ownerPlayerId || caster.playerId || "",
+    ...(row?.素材&&kind!=="結界"?{material:String(row.素材)}:{}),
     x:center.x, y:center.y, hp, maxHp:hp, height:V39_DEFENSE_BALANCE.wallHeight,
     allowOutgoingAttacks:kind === '結界' && !String(row?.効果||'').split(/[\s/／,:：]+/).includes('外向攻撃不可'),
     barrierAttached:kind === "壁" && /障壁/u.test(String(row?.効果 || "")),

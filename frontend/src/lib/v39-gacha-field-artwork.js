@@ -1,3 +1,13 @@
+// Rows 1–2 are open fences, rows 3–4 solid walls. Old saves carry the skill name only.
+const defenseMaterials=[
+  [/植物|茨|蔦|つる|棘/,1],[/骨/,2],[/溶岩|マグマ/,4],[/氷|凍/,5],
+  [/樹木|大木|丸太|樹皮|樹壁/,6],[/泥|粘土/,7],[/^石$|岩石|石壁|石柵|岩壁|岩柵/,3]
+];
+export function resolveV39GachaDefenseFrame({kind,name,material}){
+  const index=defenseMaterials.find(([pattern])=>pattern.test(material||name||""))?.[1]??0;
+  return index+(kind==="壁"?8:0);
+}
+
 function gachaBackgroundUrl(parts,baseUrl) {
   const base=baseUrl.endsWith("/")?baseUrl:baseUrl+"/";
   return base+"assets/images/background/"+parts.map(encodeURIComponent).join("/");

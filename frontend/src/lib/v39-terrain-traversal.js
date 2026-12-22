@@ -89,7 +89,7 @@ export function resolveV39UnitMovementValue(unit,{minimum=1}={}) {
   return V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile;
 }
 
-function resolveV39UnitFlightValue(unit) {
+export function resolveV39UnitFlightValue(unit) {
   const candidates = [unit?.status?.飛行, unit?.飛行, unit?.skillLevels?.飛行];
   for (const value of candidates) {
     if (value === null || value === undefined || value === "") continue;
