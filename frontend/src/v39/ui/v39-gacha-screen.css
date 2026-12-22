@@ -334,7 +334,9 @@
   color:#e3eafa; height:auto; aspect-ratio:1; background-size:400% 400%; background-repeat:no-repeat;
 }
 .v39-gacha-defenses .v39-gacha-edge-defense {
-  width:clamp(16px,calc(var(--v39-gacha-tile-width) * .66),64px); aspect-ratio:3/4;
+  /* 64 × 160 per frame, with two transparent pixels below the post. */
+  width:clamp(12px,calc(var(--v39-gacha-tile-height) * .36),48px); aspect-ratio:2/5;
+  transform:translate(-50%,1.25%);
 }
 .v39-gacha-defenses [data-kind="柵"] { color:#ffd78b; }
 .v39-gacha-defenses [data-kind="結界"] {
