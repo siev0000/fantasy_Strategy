@@ -23,3 +23,23 @@ export function lookupKey(value) {
     .toLowerCase()
     .replace(/[\s　_\-・=./\\]+/g, "");
 }
+
+// 専用シートの一覧と名前検索。別シートの個別指定は一覧には含めない。
+export function createMonsterSheetLookup(sheets, extra = []) {
+  const entries = Object.freeze(Object.entries(sheets).flatMap(([fileName,names]) =>
+    names.map((name,index) => Object.freeze({name,fileName,slotNumber:index+1,sizeByLevel:false}))));
+  const byName = new Map(entries.map(row => [row.name,row]));
+  for (const row of extra) byName.set(row.name,Object.freeze({...row,sizeByLevel:false}));
+
+  function resolve(unit = {}) {
+    const names = [unit.strongFusionResultName,unit.fusionGrowth?.recipeName,
+      unit.種族名,unit.speciesName,unit.enemyName,unit.name,unit.displayName,
+      unit.race,unit.種族,unit.raceName,unit.className,unit.サブクラス];
+    for (const name of names) {
+      const reference = byName.get(text(name));
+      if (reference) return reference;
+    }
+    return null;
+  }
+  return {entries,resolve};
+}

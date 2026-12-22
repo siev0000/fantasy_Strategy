@@ -1,6 +1,4 @@
 import { text, normalizedPath, pathStem, lookupKey } from "./artwork-path.js";
-import {getGameDataRows} from "./game-data-registry.js";
-import {withArtworkFlip} from "./artwork-flip.js";
 import {
   DEFAULT_ICON_NAME,
   DEFAULT_ICON_SRC,
@@ -10,7 +8,7 @@ import {
 import { MAP_SETTLEMENT_MARKER_CONFIG } from "./phaser-map-panel-config.js";
 import { resolveVillageScaleDefinition } from "../composables/villageCoreUtils.js";
 import { resolveFactionUnitArtworkName } from "../constants/factionUnitArtwork.js";
-import { isV39SpawnArtworkSource, resolveEncounterArtwork, resolveMonsterSheetArtwork } from "./monster-sheet-artwork.js";
+import { isV39SpawnArtworkSource, resolveEncounterArtwork, resolveMonsterSheetArtwork, withV39ArtworkFlip } from "./monster-sheet-artwork.js";
 import {resolveUndeadArtworkReference} from './undead-artwork-config.js';
 import { resolveFactionUnitSheetFrame, resolveUnitBaseArtworkClass } from "./unit-sheet-artwork.js";
 
@@ -61,13 +59,13 @@ const unitArtworkRows = artworkRows(rawUnitArtworkModules, "units");
 
 function result(row, type) {
   if (!row) return null;
-  return withArtworkFlip({
+  return withV39ArtworkFlip({
     type,
     src: row.src,
     textureKey: `v39-${type}:${row.relativeKey}`,
     name: row.stem,
     sourcePath:`${type === "enemy" ? "illust" : "units"}/${row.relativePath}`
-  }, getGameDataRows("画像反転"));
+  });
 }
 
 function findByStem(rows, candidates) {
@@ -108,7 +106,7 @@ function resolveUnitSheetArtwork(unit) {
   if (!frame?.src) return null;
 
   const sheetKey = lookupKey(frame.sourcePath || frame.raceName || "unit-sheet");
-  return withArtworkFlip({
+  return withV39ArtworkFlip({
     type:"unit-sheet",
     src:frame.src,
     textureKey:`v39-unit-sheet:${sheetKey}`,
@@ -122,7 +120,7 @@ function resolveUnitSheetArtwork(unit) {
       columns:frame.columns,
       rows:frame.rows
     }
-  }, getGameDataRows("画像反転"));
+  });
 }
 
 export function resolveUnitImageArtwork(unit) {

@@ -37,8 +37,11 @@
 | --- | --- |
 | 数値変換 | [finite-number.js](../../frontend/src/lib/finite-number.js) の `toFiniteNumber`。JavaScriptの変換結果が有限なら採用し、変換できない入力には呼び出し元指定の値を返す（省略時は0）。空文字と `null` は0。 |
 | 表示文字列のHTMLエスケープ | [escape-html.js](../../frontend/src/lib/escape-html.js) |
-| ユニット・モンスター・マップ画像名の照合 | [artwork-path.js](../../frontend/src/lib/artwork-path.js) |
-| 六角形の大きさ・中心・頂点 | [field-tile-geometry.js](../../frontend/src/lib/field-tile-geometry.js) |
+| エフェクト設定 | [v39-effect-setting-values.js](../../frontend/src/lib/v39-effect-setting-values.js) で数値・色・グラデーションと保存処理を共用。[v39-effect-settings.js](../../frontend/src/lib/v39-effect-settings.js) で画像名と連続再生の参照先を照合する。個別の既定値と旧データ移行は各設定に残す。 |
+| エフェクト設定の書き出し | [v39-effect-settings.js の画面処理](../../frontend/src/v39/ui/v39-effect-settings.js) の `downloadV39EffectSettings`。個別・複合設定の内容とファイル名は呼び出し側が指定する。 |
+| 画像名とシートの枠 | [artwork-path.js](../../frontend/src/lib/artwork-path.js) の `createMonsterSheetLookup` は魔獣・妖怪で共用。出現敵の優先判定は [monster-sheet-artwork.js](../../frontend/src/lib/monster-sheet-artwork.js)、反転の優先順位は [artwork-flip.js](../../frontend/src/lib/artwork-flip.js) に集約。 |
+| 六角形とマップの寸法 | [field-tile-geometry.js](../../frontend/src/lib/field-tile-geometry.js) の `fieldWorldSize` を描画・ズーム・静的レイヤーで共用。描画用キャッシュの整数への丸めは呼び出し側で行う。 |
+| 移動範囲 | [v39-unit-movement.js](../../frontend/src/v39/unit/v39-unit-movement.js) の `buildReachablePlan`。参加者の検索表は探索ごとに作り、消費APが非負であることを利用して到達コストが改善しない経路を省く。 |
 | 戦闘演出の表示位置とフィールドシーンの取得 | [v39-combat-tile-center.js](../../frontend/src/v39/combat/v39-combat-tile-center.js)、[v39-field-scene.js](../../frontend/src/v39/map/v39-field-scene.js) |
 | 地形生成の海岸平滑化と侵食 | [island-coastline.js](../../frontend/src/lib/island-coastline.js) |
 

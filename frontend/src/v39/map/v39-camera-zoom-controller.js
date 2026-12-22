@@ -1,4 +1,4 @@
-import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
+import { fieldWorldSize } from "../../lib/field-tile-geometry.js";
 import { resolveEffectiveMaxZoomFactor } from "../../lib/map-camera-zoom-rules.js";
 
 const pointers = new Map();
@@ -46,16 +46,7 @@ function maxZoom(scene) {
 function worldSize() {
   const runtime = window.__v39FieldRuntime;
   const data = runtime?.mapData;
-  const width = Number(HEX_TILE_CONFIG?.width) || 40;
-  const height = Number(HEX_TILE_CONFIG?.height) || 48;
-  const rowStep = Number(HEX_TILE_CONFIG?.rowStep) || 36;
-  const oddRowOffsetX = Number(HEX_TILE_CONFIG?.oddRowOffsetX) || width / 2;
-  const w = Math.max(1, Number(data?.w ?? runtime?.mapWidth) || 1);
-  const h = Math.max(1, Number(data?.h ?? runtime?.mapHeight) || 1);
-  return {
-    width: (w * width) + oddRowOffsetX + 2,
-    height: ((h - 1) * rowStep) + height + 2
-  };
+  return fieldWorldSize(data?.w ?? runtime?.mapWidth, data?.h ?? runtime?.mapHeight);
 }
 
 function clampCamera(scene) {

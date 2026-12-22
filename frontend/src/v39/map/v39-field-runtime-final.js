@@ -1,4 +1,4 @@
-import { tileMetrics, tileCenter, flatHexPoints as hexPoints } from "../../lib/field-tile-geometry.js";
+import { fieldWorldSize, tileMetrics, tileCenter, flatHexPoints as hexPoints } from "../../lib/field-tile-geometry.js";
 import {captureV39PointerTap,isV39ShortPointerTap} from '../../lib/v39-pointer-tap-selection.js';
 import {V39_MAP_FRAME_ALPHA} from '../../lib/map-entity-size-rules.js';
 import {v39UnitOccupiesTile} from '../../lib/v39-unit-footprint.js';
@@ -110,13 +110,7 @@ function ensureSnowStateMaps(data) {
 }
 
 function worldSize(data = currentData) {
-  const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
-  const w = Math.max(1, Number(data?.w) || 1);
-  const h = Math.max(1, Number(data?.h) || 1);
-  return {
-    width: (w * width) + oddRowOffsetX + 2,
-    height: ((h - 1) * rowStep) + height + 2
-  };
+  return fieldWorldSize(data?.w, data?.h);
 }
 
 function colorNumber(hex) {

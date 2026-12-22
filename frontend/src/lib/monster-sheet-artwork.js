@@ -83,6 +83,12 @@ const namedMonsterArtworkReferences = new Map();
 const monsterSheetReferenceByRace = new Map();
 const canonicalRaceReferences = new Set();
 const monsterSheetReferenceByDefinitionId = new Map();
+const fallbackFlipRules = getGameDataRows("画像反転");
+const monsterFlipRules = monsterArtworkRows.filter(row => typeof row.反転表示 === "boolean");
+
+export function withV39ArtworkFlip(artwork) {
+  return withArtworkFlip(artwork, fallbackFlipRules);
+}
 
 for (const row of monsterArtworkRows) {
   const name = text(row?.種族名);
@@ -428,9 +434,8 @@ function resolveReferenceArtwork(reference, enemy = null, grid = null) {
       ...(layout ? {integerBounds:true} : {})
     }
   };
-  const fallbackRules = getGameDataRows("画像反転");
-  return grid ? withArtworkFlip(artwork, fallbackRules)
-    : withMonsterArtworkFlip(artwork, fallbackRules, monsterArtworkRows);
+  return grid ? withV39ArtworkFlip(artwork)
+    : withMonsterArtworkFlip(artwork, fallbackFlipRules, monsterFlipRules);
 }
 
 export function resolveMonsterSheetArtwork(enemy = {}) {
@@ -462,11 +467,11 @@ export function resolveNamedUnitSheetFrame(fileName, slotNumber) {
 export function resolveNamedUnitSingleImage(fileName) {
   const sheet = findSheet(fileName);
   if (!sheet) return null;
-  return withArtworkFlip({
+  return withV39ArtworkFlip({
     type:"named-unit",
     src:sheet.src,
     textureKey:`v39-named-unit:${lookupKey(sheet.fileName)}`,
     name:sheet.stem,
     sourcePath:sheet.sourcePath
-  }, getGameDataRows("画像反転"));
+  });
 }

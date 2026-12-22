@@ -973,17 +973,26 @@ function previewCurrentEffectOnMap() {
   });
 }
 
-function exportJson() {
-  const payload = { ...getV39EffectSettingsSnapshot(), unitMotions:unitMotionSnapshot(), exportedAt:new Date().toISOString() };
+export function downloadV39EffectSettings(fileName, snapshot) {
+  const payload = { ...snapshot, exportedAt:new Date().toISOString() };
   const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type:"application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = "v39-effect-settings.json";
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
+  const url = URL.createObjectURL(blob);
+  try {
+    anchor.href = url;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+  } finally {
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+}
+
+function exportJson() {
+  downloadV39EffectSettings("v39-effect-settings.json", {
+    ...getV39EffectSettingsSnapshot(), unitMotions:unitMotionSnapshot()
+  });
   setStatus(`JSONを書き出しました。変更済み ${settingCount()}件`);
 }
 

@@ -94,7 +94,7 @@ function closestReachableTarget(plan, start, desired) {
   return candidates[0] || null;
 }
 
-function moveFormationOneStep(data, formation, from, to, worldWrapEnabled, group, occupied) {
+function moveFormationOneStep(data, formation, from, to, worldWrapEnabled, group, occupied, membersById) {
   if (group.followFormation) return advanceV39CaveFormation({...data,worldWrapEnabled}, formation, to, group, occupied);
   const w = Math.max(0, integer(data?.w));
   const h = Math.max(0, integer(data?.h));
@@ -104,7 +104,6 @@ function moveFormationOneStep(data, formation, from, to, worldWrapEnabled, group
     return x === to.x && y === to.y;
   });
   if (directionIndex < 0) return null;
-  const membersById = new Map((group?.participants || []).map(member => [unitId(member), member]));
   const nextFormation = formation.map(position => {
     const raw = getHexOffsetNeighbors(position.x, position.y)[directionIndex];
     return {
@@ -124,8 +123,7 @@ function moveFormationOneStep(data, formation, from, to, worldWrapEnabled, group
   return nextFormation;
 }
 
-function movementStepCostForGroup(data, formation, nextFormation, group, occupied, state) {
-  const membersById = new Map((Array.isArray(group?.participants) ? group.participants : []).map(member => [unitId(member), member]));
+function movementStepCostForGroup(data, formation, nextFormation, membersById, occupied, state) {
   if (!formation.length || formation.length !== nextFormation.length) return Number.POSITIVE_INFINITY;
   let cost = 0, previous=formation;
   for(const frame of nextFormation.transitionFrames||[nextFormation]) {
@@ -178,6 +176,7 @@ export function buildReachablePlan(data, group, apBudget, options = {}) {
   const queue = [{ x:sx, y:sy, cost:0 }];
   const worldWrapEnabled = isWorldWrapEnabled(data);
   const movementState=options.state??window.getV39GameState?.({includeWorlds:false});
+  const membersById = new Map(group.participants.map(member => [unitId(member), member]));
   const {blocked:occupied,stopBlocked}=collectV39MovementOccupancy(movementState,group?.occupancyParticipantIds??group?.participantIds,data, {
     isVisible:options.isVisible??(unit=>window.isV39TileInCurrentVision?.(unit.x,unit.y)===true
       &&window.isV39EntityDetected?.(unit)===true)
@@ -195,20 +194,22 @@ export function buildReachablePlan(data, group, apBudget, options = {}) {
     const currentFormation = formations.get(currentKey) || [];
 
     for (const next of getHexNeighborCoordsBySize(w, h, current.x, current.y, worldWrapEnabled)) {
-      let nextFormation = moveFormationOneStep(data, currentFormation, current, next, worldWrapEnabled, group, occupied);
+      const key = coordKey(next.x, next.y);
+      const best = costs.get(key);
+      // 移動コストは非負。同額以下の経路があれば、隊形や地形の再計算は不要。
+      if (best <= current.cost) continue;
+      let nextFormation = moveFormationOneStep(data, currentFormation, current, next, worldWrapEnabled, group, occupied, membersById);
       if (!nextFormation) continue;
-      let stepCost = movementStepCostForGroup(data, currentFormation, nextFormation, group, occupied, movementState);
+      let stepCost = movementStepCostForGroup(data, currentFormation, nextFormation, membersById, occupied, movementState);
       // 前2人への展開で追加APが足りない場合も、通常の1歩は進める。
       if(current.cost+stepCost>budget&&nextFormation.transitionFrames){
         nextFormation=nextFormation.transitionFrames[0];
-        stepCost=movementStepCostForGroup(data,currentFormation,nextFormation,group,occupied,movementState);
+        stepCost=movementStepCostForGroup(data,currentFormation,nextFormation,membersById,occupied,movementState);
       }
       if (!Number.isFinite(stepCost) || stepCost < 0) continue;
       const nextCost = current.cost + stepCost;
       if (nextCost > budget) continue;
-      const key = coordKey(next.x, next.y);
-      const best = costs.get(key);
-      if (Number.isFinite(best) && best <= nextCost) continue;
+      if (best <= nextCost) continue;
       costs.set(key, nextCost);
       parents.set(key, currentKey);
       formations.set(key, nextFormation);

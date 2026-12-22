@@ -1,23 +1,14 @@
 import { normalizeV39EffectTransform } from "./v39-effect-transform.js";
-import { normalizeV39EffectSequence, migrateV39EffectTransformsToSteps, normalizeV39DecorationTransform } from './v39-effect-sequence.js';
+import { normalizeV39EffectSequence, normalizeV39DecorationTransform } from './v39-effect-sequence.js';
 import categoryDefaults from "../../../config/v39-effect-categories.json";
 import compositeDefaults from "../../../config/v39-effect-composite-defaults.json";
-import { getV39EffectSettingsCatalog } from "./v39-effect-settings.js";
+import { resolveV39CatalogEffect, normalizeV39CatalogSequence, migrateV39CatalogTransforms } from "./v39-effect-settings.js";
+import { text, clamp, readEffectSettings, writeEffectSettings } from "./v39-effect-setting-values.js";
 
 const STORAGE_KEY = "v39-effect-category-settings-v1";
 const SCHEMA = "v39-effect-category-settings";
 const VERSION = 13;
 let customCategories = [];
-
-function text(value, fallback = "") {
-  return String(value ?? "").trim() || fallback;
-}
-
-function clamp(value, min, max, fallback) {
-  const parsed = Number(value);
-  const safe = Number.isFinite(parsed) ? parsed : fallback;
-  return Math.max(min, Math.min(max, safe));
-}
 
 function timingSetting(raw={}) {
   const shakeStartPercent=Math.round(clamp(raw.shakeStartPercent,0,100,0));
@@ -29,8 +20,7 @@ function timingSetting(raw={}) {
   };
 }
 
-function defaults() {
-  const predefined = (Array.isArray(categoryDefaults) ? categoryDefaults : [])
+const predefined = (Array.isArray(categoryDefaults) ? categoryDefaults : [])
     .map(item => ({
       id:text(item?.id),
       group:item?.group === "support" ? "support" : "attack",
@@ -40,6 +30,8 @@ function defaults() {
       defaultEffect:text(item?.defaultEffect)
     }))
     .filter(item => item.id && item.name && item.defaultEffect);
+
+function defaults() {
   return [...predefined, ...customCategories];
 }
 
@@ -60,7 +52,7 @@ function defaultSetting(category) {
   return {
     ...normalizeV39EffectTransform(saved),
     decorationTransform:normalizeV39DecorationTransform(saved.decorationTransform),
-    sequenceSteps:normalizeV39EffectSequence(saved.sequenceSteps,getV39EffectSettingsCatalog()),
+    sequenceSteps:normalizeV39CatalogSequence(saved.sequenceSteps),
     orientToAttack:saved.orientToAttack === true,
     baseEffect:text(saved.baseEffect, category.defaultEffect),
     scaleMultiplierPercent:Math.round(clamp(saved.scaleMultiplierPercent, 10, 400, 100)),
@@ -68,17 +60,15 @@ function defaultSetting(category) {
   };
 }
 
-function normalizeSetting(category, raw = {}) {
-  const standard = defaultSetting(category);
+function normalizeSetting(raw, standard) {
   raw = { ...standard, ...raw };
-  const catalog = new Set(getV39EffectSettingsCatalog());
   const rawBase = text(raw.baseEffect ?? raw.effectName, standard.baseEffect);
   return {
     ...normalizeV39EffectTransform(raw),
     decorationTransform:normalizeV39DecorationTransform(raw.decorationTransform),
-    sequenceSteps:normalizeV39EffectSequence(raw.sequenceSteps,getV39EffectSettingsCatalog()),
+    sequenceSteps:normalizeV39CatalogSequence(raw.sequenceSteps),
     orientToAttack:raw.orientToAttack === true,
-    baseEffect:catalog.size && !catalog.has(rawBase) ? standard.baseEffect : rawBase,
+    baseEffect:resolveV39CatalogEffect(rawBase, standard.baseEffect),
     scaleMultiplierPercent:Math.round(clamp(raw.scaleMultiplierPercent, 10, 400, 100)),
     ...timingSetting(raw)
   };
@@ -105,8 +95,7 @@ function splitLegacyClawFang(settings) {
 
 function readState() {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const parsed = readEffectSettings(STORAGE_KEY);
     customCategories = normalizeCustomCategories(parsed.customCategories);
     if (parsed.settings && typeof parsed.settings === "object" && !Array.isArray(parsed.settings)) {
       return splitLegacyClawFang(Object.fromEntries(Object.entries(parsed.settings).map(([id, raw]) => [id, {
@@ -131,33 +120,32 @@ function readState() {
 let overrides = readState();
 
 function persist() {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version:VERSION, settings:overrides, customCategories }));
-  } catch (error) {
-    console.warn("[エフェクトカテゴリ設定] localStorage保存に失敗しました", error);
-  }
+  writeEffectSettings(STORAGE_KEY, { version:VERSION, settings:overrides, customCategories }, "エフェクトカテゴリ設定");
 }
 
 function categoryDefinition(categoryId) {
   const id = text(categoryId);
-  return defaults().find(item => item.id === id) || null;
+  return predefined.find(item => item.id === id) || customCategories.find(item => item.id === id) || null;
 }
 
-export function getV39EffectCategories() {
-  return defaults().map(category => {
-    const standard = defaultSetting(category);
-    const setting = normalizeSetting(category, overrides[category.id] || standard);
-    return migrateV39EffectTransformsToSteps({ ...category, ...setting, effectName:setting.baseEffect,
-      customized:!sameSetting(setting, standard),
-      artworkCustomized:setting.baseEffect!==standard.baseEffect
-        ||setting.sequenceSteps.some(step=>step.effectName!==setting.baseEffect)
-    },getV39EffectSettingsCatalog());
+function resolveCategory(category, standard = defaultSetting(category)) {
+  const setting = normalizeSetting(overrides[category.id], standard);
+  return migrateV39CatalogTransforms({
+    ...category, ...(category.aliases ? {aliases:[...category.aliases]} : {}),
+    ...setting, effectName:setting.baseEffect,
+    customized:!sameSetting(setting, standard),
+    artworkCustomized:setting.baseEffect!==standard.baseEffect
+      ||setting.sequenceSteps.some(step=>step.effectName!==setting.baseEffect)
   });
 }
 
+export function getV39EffectCategories() {
+  return defaults().map(category => resolveCategory(category));
+}
+
 export function getV39EffectCategory(categoryId) {
-  const id = text(categoryId);
-  return getV39EffectCategories().find(category => category.id === id) || null;
+  const category = categoryDefinition(categoryId);
+  return category ? resolveCategory(category) : null;
 }
 
 export function addV39EffectCategory(baseEffect = "斬撃") {
@@ -189,15 +177,15 @@ export function updateV39EffectCategory(categoryId, patch = {}) {
   const category = categoryDefinition(categoryId);
   if (!category) return null;
   const rawPatch = typeof patch === "string" ? { baseEffect:patch } : (patch || {});
-  const current = getV39EffectCategory(category.id) || { ...category, ...defaultSetting(category) };
-  const setting = normalizeSetting(category, { ...current, ...rawPatch });
   const standard = defaultSetting(category);
+  const current = resolveCategory(category, standard);
+  const setting = normalizeSetting({ ...current, ...rawPatch }, standard);
   const next = { ...overrides };
   if (sameSetting(setting, standard)) delete next[category.id];
   else next[category.id] = setting;
   overrides = next;
   persist();
-  const updated = getV39EffectCategory(category.id);
+  const updated = resolveCategory(category, standard);
   window.dispatchEvent(new CustomEvent("v39:effect-category-settings-changed", { detail:{ category:updated, reason:"update" } }));
   return updated;
 }
@@ -231,7 +219,7 @@ export function getV39EffectCategorySettingsSnapshot() {
       orientToAttack:category.orientToAttack,
       baseEffect:category.baseEffect,
       decorationTransform:normalizeV39DecorationTransform(category.decorationTransform),
-      sequenceSteps:normalizeV39EffectSequence(category.sequenceSteps,getV39EffectSettingsCatalog()),
+      sequenceSteps:normalizeV39CatalogSequence(category.sequenceSteps),
       scaleMultiplierPercent:category.scaleMultiplierPercent,
       ...timingSetting(category)
     };
@@ -253,8 +241,9 @@ export function importV39EffectCategorySettings(input) {
   for (const category of defaults()) {
     const raw = source[category.id];
     if (!raw) continue;
-    const setting = normalizeSetting(category, raw);
-    if (!sameSetting(setting, defaultSetting(category))) next[category.id] = setting;
+    const standard = defaultSetting(category);
+    const setting = normalizeSetting(raw, standard);
+    if (!sameSetting(setting, standard)) next[category.id] = setting;
     importedCount += 1;
   }
   for (const id of Object.keys(source)) if (!categoryDefinition(id)) skippedCount += 1;

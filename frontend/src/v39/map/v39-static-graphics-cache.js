@@ -1,4 +1,4 @@
-import { HEX_TILE_CONFIG } from "../../lib/phaser-map-panel-config.js";
+import { fieldWorldSize } from "../../lib/field-tile-geometry.js";
 import {resolveV39MapQuality} from '../../lib/v39-map-quality.js';
 
 const CACHE_NAME_SUFFIX = "-cache";
@@ -11,16 +11,8 @@ function cacheNameFor(sourceName) {
 }
 
 function resolveWorldSize(data) {
-  const width = Number(HEX_TILE_CONFIG?.width) || 40;
-  const height = Number(HEX_TILE_CONFIG?.height) || 48;
-  const rowStep = Number(HEX_TILE_CONFIG?.rowStep) || 36;
-  const oddRowOffsetX = Number(HEX_TILE_CONFIG?.oddRowOffsetX) || width / 2;
-  const w = Math.max(1, Math.floor(Number(data?.w) || 1));
-  const h = Math.max(1, Math.floor(Number(data?.h) || 1));
-  return {
-    width:Math.ceil((w * width) + oddRowOffsetX + 2),
-    height:Math.ceil(((h - 1) * rowStep) + height + 2)
-  };
+  const size = fieldWorldSize(Math.floor(data?.w), Math.floor(data?.h));
+  return { width:Math.ceil(size.width), height:Math.ceil(size.height) };
 }
 
 function supportsCache(scene, size) {

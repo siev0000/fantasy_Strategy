@@ -8,6 +8,17 @@ export function tileMetrics() {
   return { width, height, rowStep, oddRowOffsetX };
 }
 
+// 奇数行のずれと描画端の余白を、フィールド・カメラ・静的レイヤーで揃える。
+export function fieldWorldSize(columns, rows) {
+  const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
+  const w = Math.max(1, Number(columns) || 1);
+  const h = Math.max(1, Number(rows) || 1);
+  return {
+    width: (w * width) + oddRowOffsetX + 2,
+    height: ((h - 1) * rowStep) + height + 2
+  };
+}
+
 export function tileCenter(x, y) {
   const { width, height, rowStep, oddRowOffsetX } = tileMetrics();
   return {

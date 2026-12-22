@@ -4,9 +4,10 @@ export const V39_EFFECT_SEQUENCE_LIMIT = 16;
 const bounded = (value, min, max, fallback) => Number.isFinite(Number(value))
   ? Math.min(max, Math.max(min, Number(value))) : fallback;
 
-export function normalizeV39EffectSequence(raw, catalog = []) {
-  const available = new Set(catalog);
-  return (Array.isArray(raw) ? raw : []).slice(0, V39_EFFECT_SEQUENCE_LIMIT).map(step => ({
+export function normalizeV39EffectSequence(raw, catalog) {
+  if (!Array.isArray(raw) || !raw.length) return [];
+  const available = catalog == null || catalog instanceof Set ? catalog : new Set(catalog);
+  return raw.slice(0, V39_EFFECT_SEQUENCE_LIMIT).map(step => ({
     effectName:String(typeof step === 'string' ? step : step?.effectName || '').trim(),
     scalePercent:bounded(step?.scalePercent, 10, 400, 100),
     scaleXPercent:bounded(step?.scaleXPercent, 10, 400, 100),
@@ -18,7 +19,7 @@ export function normalizeV39EffectSequence(raw, catalog = []) {
     rotationDeg:bounded(step?.rotationDeg, -180, 180, 0),
     offsetX:bounded(step?.offsetX, -V39_EFFECT_STEP_OFFSET_LIMIT, V39_EFFECT_STEP_OFFSET_LIMIT, 0),
     offsetY:bounded(step?.offsetY, -V39_EFFECT_STEP_OFFSET_LIMIT, V39_EFFECT_STEP_OFFSET_LIMIT, 0)
-  })).filter(step => step.effectName && (!available.size || available.has(step.effectName)));
+  })).filter(step => step.effectName && (!available?.size || available.has(step.effectName)));
 }
 
 export function resolveV39EffectSequence(setting = {}) {

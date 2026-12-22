@@ -7,7 +7,7 @@ import {
   getV39MagicEffectSpells,getV39MagicEffectSetting,getV39MagicEffectSnapshot,normalizeV39MagicEffect,
   prepareV39MagicEffectImport,resetV39MagicEffectSetting,updateV39MagicEffectSetting
 } from "../../lib/v39-magic-effect-settings.js";
-import { configureV39EffectSettingsEditor, selectV39EffectSettingsProxy,setV39EffectAttackPreview,setV39EffectPreviewSpeed } from "./v39-effect-settings.js";
+import { configureV39EffectSettingsEditor, downloadV39EffectSettings, selectV39EffectSettingsProxy,setV39EffectAttackPreview,setV39EffectPreviewSpeed } from "./v39-effect-settings.js";
 import { activateV39EffectAttackList, installV39EffectAttackList } from "./v39-effect-attack-list.js";
 import { installV39EffectSettingsUiState } from "./v39-effect-settings-ui-state.js";
 import {
@@ -617,16 +617,9 @@ function exportCompositeJson() {
     version:COMPOSITE_VERSION,
     categories:categorySnapshot.categories,
     attributes:attributeSnapshot.attributes,
-    spells:getV39MagicEffectSnapshot(),
-    exportedAt:new Date().toISOString()
+    spells:getV39MagicEffectSnapshot()
   };
-  const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type:"application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = "v39-effect-composite-settings.json";
-  anchor.click();
-  URL.revokeObjectURL(url);
+  downloadV39EffectSettings("v39-effect-composite-settings.json", payload);
   setStatus(`カテゴリ ${Object.keys(payload.categories).length}件 / 属性 ${Object.keys(payload.attributes).length}件 / 魔法 ${Object.keys(payload.spells).length}件を書き出しました。`);
 }
 

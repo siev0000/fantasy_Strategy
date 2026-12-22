@@ -1,4 +1,6 @@
-import { getV39EffectSettingsCatalog } from "./v39-effect-settings.js";
+import { resolveV39CatalogEffect } from "./v39-effect-settings.js";
+import { text, clamp, color, normalizeGradientDirection, normalizeGradientMotionMode,
+  readEffectSettings, writeEffectSettings } from "./v39-effect-setting-values.js";
 import compositeDefaults from "../../../config/v39-effect-composite-defaults.json";
 
 const STORAGE_KEY = "v39-effect-attribute-settings-v1";
@@ -33,27 +35,10 @@ const ATTRIBUTE_DEFAULT_COLORS = Object.freeze({
   "物質":["#8C8C8C", "#E0E0E0"],
   "強化":["#FF9E3D", "#FFF1A8"]
 });
-const DIRECTIONS = new Set(["up", "down", "left", "right"]);
-const MOTION_MODES = new Set(["fixed", "scroll", "wave"]);
 
 let attributeNames = Object.keys(compositeDefaults.attributes);
 let attributesLoaded = false;
 let overrides = readState();
-
-function text(value, fallback = "") {
-  return String(value ?? "").trim() || fallback;
-}
-
-function clamp(value, min, max, fallback) {
-  const parsed = Number(value);
-  const safe = Number.isFinite(parsed) ? parsed : fallback;
-  return Math.max(min, Math.min(max, safe));
-}
-
-function color(value, fallback = "") {
-  const body = text(value).replace(/^#/, "");
-  return /^[0-9a-f]{6}$/i.test(body) ? `#${body.toUpperCase()}` : fallback;
-}
 
 function defaultSetting(attributeName = "") {
   const [gradientColorA, gradientColorB] = ATTRIBUTE_DEFAULT_COLORS[attributeName]
@@ -75,25 +60,21 @@ function defaultSetting(attributeName = "") {
   };
 }
 
-function normalizeSetting(raw = {}, attributeName = "") {
-  const base = defaultSetting(attributeName);
+function normalizeSetting(raw, base) {
   raw = { ...base, ...raw };
-  const catalog = new Set(getV39EffectSettingsCatalog());
   const rawDecoration = text(raw.decorationEffect);
   const start = clamp(raw.gradientStartPercent, 0, 100, base.gradientStartPercent);
   const end = clamp(raw.gradientEndPercent, 0, 100, base.gradientEndPercent);
-  const direction = text(raw.gradientDirection).toLowerCase();
-  const motion = text(raw.gradientMotionMode).toLowerCase();
   return {
     grayscaleBase:raw.grayscaleBase !== false,
     brightnessPercent:Math.round(clamp(raw.brightnessPercent,0,200,100)),
-    decorationEffect:rawDecoration && catalog.size && !catalog.has(rawDecoration) ? "" : rawDecoration,
+    decorationEffect:resolveV39CatalogEffect(rawDecoration),
     tint:color(raw.tint, ""),
     gradientEnabled:raw.gradientEnabled === true,
     gradientColorA:color(raw.gradientColorA, base.gradientColorA),
     gradientColorB:color(raw.gradientColorB, base.gradientColorB),
-    gradientDirection:DIRECTIONS.has(direction) ? direction : "up",
-    gradientMotionMode:MOTION_MODES.has(motion) ? motion : "fixed",
+    gradientDirection:normalizeGradientDirection(raw.gradientDirection),
+    gradientMotionMode:normalizeGradientMotionMode(raw.gradientMotionMode),
     gradientStartPercent:Math.min(start, end),
     gradientEndPercent:Math.max(start, end),
     colorStrengthPercent:Math.round(clamp(raw.colorStrengthPercent, 0, 100, base.colorStrengthPercent)),
@@ -106,24 +87,12 @@ function sameSetting(a, b) {
 }
 
 function readState() {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    const source = parsed.settings && typeof parsed.settings === "object" && !Array.isArray(parsed.settings)
-      ? parsed.settings
-      : {};
-    return { ...source };
-  } catch {
-    return {};
-  }
+  const { settings } = readEffectSettings(STORAGE_KEY);
+  return settings && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
 }
 
 function persist() {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version:VERSION, settings:overrides }));
-  } catch (error) {
-    console.warn("[エフェクト属性設定] localStorage保存に失敗しました", error);
-  }
+  writeEffectSettings(STORAGE_KEY, { version:VERSION, settings:overrides }, "エフェクト属性設定");
 }
 
 function dataUrl() {
@@ -162,31 +131,32 @@ export async function loadV39EffectAttributes() {
   return getV39EffectAttributes();
 }
 
+function resolveAttribute(name, standard = defaultSetting(name)) {
+  const setting = normalizeSetting(overrides[name], standard);
+  return { name, ...setting, customized:!sameSetting(setting, standard) };
+}
+
 export function getV39EffectAttributes() {
-  return attributeNames.map(name => {
-    const standard = defaultSetting(name);
-    const setting = normalizeSetting(overrides[name] || standard, name);
-    return { name, ...setting, customized:!sameSetting(setting, standard) };
-  });
+  return attributeNames.map(name => resolveAttribute(name));
 }
 
 export function getV39EffectAttribute(attributeName) {
   const name = text(attributeName);
-  return getV39EffectAttributes().find(attribute => attribute.name === name) || null;
+  return attributeNames.includes(name) ? resolveAttribute(name) : null;
 }
 
 export function updateV39EffectAttribute(attributeName, patch = {}) {
   const name = text(attributeName);
   if (!attributeNames.includes(name)) return null;
-  const current = getV39EffectAttribute(name) || { name, ...defaultSetting(name) };
-  const setting = normalizeSetting({ ...current, ...(patch || {}) }, name);
   const standard = defaultSetting(name);
+  const current = resolveAttribute(name, standard);
+  const setting = normalizeSetting({ ...current, ...(patch || {}) }, standard);
   const next = { ...overrides };
   if (sameSetting(setting, standard)) delete next[name];
   else next[name] = setting;
   overrides = next;
   persist();
-  const updated = getV39EffectAttribute(name);
+  const updated = resolveAttribute(name, standard);
   window.dispatchEvent(new CustomEvent("v39:effect-attribute-settings-changed", { detail:{ attribute:updated, reason:"update" } }));
   return updated;
 }
@@ -238,8 +208,9 @@ export function importV39EffectAttributeSettings(input) {
       skippedCount += 1;
       continue;
     }
-    const setting = normalizeSetting(raw, name);
-    if (!sameSetting(setting, defaultSetting(name))) next[name] = setting;
+    const standard = defaultSetting(name);
+    const setting = normalizeSetting(raw, standard);
+    if (!sameSetting(setting, standard)) next[name] = setting;
     importedCount += 1;
   }
   overrides = next;

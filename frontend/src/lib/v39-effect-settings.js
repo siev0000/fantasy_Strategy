@@ -1,4 +1,8 @@
 import { normalizeV39EffectTransform } from "./v39-effect-transform.js";
+import {
+  text, clamp as clampNumber, color, normalizeGradientDirection, normalizeGradientMotionMode,
+  GRADIENT_DIRECTIONS, GRADIENT_MOTION_MODES, readEffectSettings, writeEffectSettings
+} from "./v39-effect-setting-values.js";
 import { normalizeV39EffectSequence, resolveV39EffectSequence, migrateV39EffectTransformsToSteps, normalizeV39DecorationTransform } from './v39-effect-sequence.js';
 const STORAGE_KEY = "v39-effect-settings-v1";
 const SCHEMA_NAME = "v39-effect-settings";
@@ -7,69 +11,24 @@ const SCALE_MIN = 10;
 const SCALE_MAX = 400;
 const GRADIENT_SPEED_MIN = 0;
 const GRADIENT_SPEED_MAX = 500;
-const GRADIENT_DIRECTIONS = Object.freeze(["up", "down", "left", "right"]);
-const GRADIENT_MOTION_MODES = Object.freeze(["fixed", "scroll", "wave"]);
 const DEFAULT_GRADIENT_COLOR_A = "#FF3B1F";
 const DEFAULT_GRADIENT_COLOR_B = "#FFD54A";
 const DEFAULT_GRADIENT_DIRECTION = "up";
 const DEFAULT_GRADIENT_MOTION_MODE = "fixed";
 const DEFAULT_GRADIENT_SPEED = 80;
 
-let effectCatalog = [];
 let effectCatalogSet = new Set();
 let effectCatalogAliases = new Map();
 const editorProxies = new Map();
 let state = loadState();
 
-function text(value, fallback = "") {
-  const normalized = String(value ?? "").trim();
-  return normalized || fallback;
-}
-
-function clampNumber(value, min, max, fallback) {
-  const parsed = Number(value);
-  const safe = Number.isFinite(parsed) ? parsed : fallback;
-  return Math.max(min, Math.min(max, safe));
-}
-
-function normalizeTint(value) {
-  const body = text(value).replace(/^#/, "");
-  return /^[0-9a-f]{6}$/i.test(body) ? `#${body.toUpperCase()}` : "";
-}
-
-function normalizeGradientColor(value, fallback) {
-  return normalizeTint(value) || fallback;
-}
-
-function normalizeGradientDirection(value) {
-  const direction = text(value, DEFAULT_GRADIENT_DIRECTION).toLowerCase();
-  return GRADIENT_DIRECTIONS.includes(direction) ? direction : DEFAULT_GRADIENT_DIRECTION;
-}
-
-function normalizeGradientMotionMode(value) {
-  const mode = text(value, DEFAULT_GRADIENT_MOTION_MODE).toLowerCase();
-  return GRADIENT_MOTION_MODES.includes(mode) ? mode : DEFAULT_GRADIENT_MOTION_MODE;
-}
-
 function loadState() {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { effects:{} };
-    const effects = parsed.effects && typeof parsed.effects === "object" && !Array.isArray(parsed.effects)
-      ? parsed.effects
-      : {};
-    return { effects:{ ...effects } };
-  } catch {
-    return { effects:{} };
-  }
+  const { effects } = readEffectSettings(STORAGE_KEY);
+  return { effects:effects && typeof effects === "object" && !Array.isArray(effects) ? effects : {} };
 }
 
 function persistState() {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version:SCHEMA_VERSION, effects:state.effects }));
-  } catch (error) {
-    console.warn("[エフェクト設定] localStorage保存に失敗しました", error);
-  }
+  writeEffectSettings(STORAGE_KEY, { version:SCHEMA_VERSION, effects:state.effects }, "エフェクト設定");
 }
 
 function defaultSetting(effectName) {
@@ -101,25 +60,25 @@ function normalizeSetting(effectName, rawSetting = {}) {
   const defaults = defaultSetting(effectName);
   const rawBase = text(rawSetting?.baseEffect, defaults.baseEffect);
   const rawDecoration = text(rawSetting?.decorationEffect);
-  const baseEffect = effectCatalogSet.size > 0 && !effectCatalogSet.has(rawBase) ? defaults.baseEffect : rawBase;
-  const decorationEffect = rawDecoration && effectCatalogSet.size > 0 && !effectCatalogSet.has(rawDecoration) ? "" : rawDecoration;
+  const baseEffect = resolveV39CatalogEffect(rawBase, defaults.baseEffect);
+  const decorationEffect = resolveV39CatalogEffect(rawDecoration);
   const oldHeight = clampNumber(rawSetting?.gradientHeightPercent, 0, 100, 50);
   const start = clampNumber(rawSetting?.gradientStartPercent, 0, 100, Math.max(0, oldHeight - 50));
   const end = clampNumber(rawSetting?.gradientEndPercent, 0, 100, Math.min(100, oldHeight + 50));
-  return migrateV39EffectTransformsToSteps({
+  return migrateV39CatalogTransforms({
     grayscaleBase:rawSetting?.grayscaleBase === true,
     brightnessPercent:Math.round(clampNumber(rawSetting?.brightnessPercent,0,200,100)),
     effectName:defaults.effectName,
     baseEffect,
     decorationEffect,
-    sequenceSteps:normalizeV39EffectSequence(rawSetting.sequenceSteps,effectCatalog),
+    sequenceSteps:normalizeV39CatalogSequence(rawSetting.sequenceSteps),
     decorationTransform:normalizeV39DecorationTransform(rawSetting.decorationTransform),
-    tint:normalizeTint(rawSetting?.tint),
+    tint:color(rawSetting?.tint),
     ...normalizeV39EffectTransform(rawSetting),
     orientToAttack:rawSetting?.orientToAttack === true,
     gradientEnabled:rawSetting?.gradientEnabled === true,
-    gradientColorA:normalizeGradientColor(rawSetting?.gradientColorA, DEFAULT_GRADIENT_COLOR_A),
-    gradientColorB:normalizeGradientColor(rawSetting?.gradientColorB, DEFAULT_GRADIENT_COLOR_B),
+    gradientColorA:color(rawSetting?.gradientColorA, DEFAULT_GRADIENT_COLOR_A),
+    gradientColorB:color(rawSetting?.gradientColorB, DEFAULT_GRADIENT_COLOR_B),
     gradientDirection:normalizeGradientDirection(rawSetting?.gradientDirection),
     gradientMotionMode:normalizeGradientMotionMode(rawSetting?.gradientMotionMode),
     gradientStartPercent:Math.min(start, end),
@@ -133,7 +92,7 @@ function normalizeSetting(effectName, rawSetting = {}) {
     )),
     scaleMultiplierPercent:Math.round(clampNumber(rawSetting?.scaleMultiplierPercent, SCALE_MIN, SCALE_MAX, 100)),
     customized:true
-  },effectCatalog);
+  });
 }
 
 function isDefaultSetting(setting) {
@@ -161,7 +120,7 @@ function serializableSetting(setting) {
     grayscaleBase:setting.grayscaleBase === true,brightnessPercent:setting.brightnessPercent,
     baseEffect:setting.baseEffect,
     decorationTransform:normalizeV39DecorationTransform(setting.decorationTransform),
-    sequenceSteps:normalizeV39EffectSequence(setting.sequenceSteps,effectCatalog),
+    sequenceSteps:normalizeV39CatalogSequence(setting.sequenceSteps),
     decorationEffect:setting.decorationEffect,
     tint:setting.tint,
     ...normalizeV39EffectTransform(setting),
@@ -190,8 +149,7 @@ function emitChanged(detail = {}) {
 }
 
 export function setV39EffectSettingsCatalog(names = [], aliases = []) {
-  effectCatalog = [...new Set((Array.isArray(names) ? names : []).map(name => text(name)).filter(Boolean))];
-  effectCatalogSet = new Set(effectCatalog);
+  effectCatalogSet = new Set((Array.isArray(names) ? names : []).map(name => text(name)).filter(Boolean));
   effectCatalogAliases = new Map();
   const ambiguous = new Set();
   for (const [rawAlias,name] of aliases) {
@@ -218,7 +176,20 @@ export function hasV39EffectCatalog() {
 }
 
 export function getV39EffectSettingsCatalog() {
-  return [...effectCatalog];
+  return [...effectCatalogSet];
+}
+
+// 外部へ可変のSetを渡さず、登録前は元の名前を保持する。
+export function resolveV39CatalogEffect(name, fallback = "") {
+  return effectCatalogSet.size && !effectCatalogSet.has(name) ? fallback : name;
+}
+
+export function normalizeV39CatalogSequence(steps) {
+  return normalizeV39EffectSequence(steps, effectCatalogSet);
+}
+
+export function migrateV39CatalogTransforms(setting) {
+  return migrateV39EffectTransformsToSteps(setting, effectCatalogSet);
 }
 
 export function registerV39EffectEditorProxy(name, baseEffect) {

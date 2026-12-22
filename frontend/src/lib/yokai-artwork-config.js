@@ -1,3 +1,5 @@
+import {createMonsterSheetLookup} from './artwork-path.js';
+
 // Image references only; unit abilities and fusion recipes remain sheet-managed.
 // Four columns by three rows, numbered left to right from the top.
 const sheets = {
@@ -13,19 +15,8 @@ const sheets = {
   ]
 };
 
-export const YOKAI_ARTWORK_ENTRIES = Object.freeze(Object.entries(sheets).flatMap(([fileName,names])=>
-  names.map((name,index)=>Object.freeze({name,fileName,slotNumber:index+1,sizeByLevel:false}))));
-const byName = new Map(YOKAI_ARTWORK_ENTRIES.map(row=>[row.name,row]));
-// The nine-headed bird is on the general monster sheet, outside the two yokai sheets.
-byName.set('鬼車',Object.freeze({name:'鬼車',fileName:'モンスター_ユニット集2.webp',slotNumber:8,sizeByLevel:false}));
-
-export function resolveYokaiArtworkReference(unit={}) {
-  const names=[unit.strongFusionResultName,unit.fusionGrowth?.recipeName,
-    unit.種族名,unit.speciesName,unit.enemyName,unit.name,unit.displayName,
-    unit.race,unit.種族,unit.raceName,unit.className,unit.サブクラス];
-  for(const name of names){
-    const reference=byName.get(String(name??'').trim());
-    if(reference)return reference;
-  }
-  return null;
-}
+const yokaiSheets=createMonsterSheetLookup(sheets,[
+  {name:'鬼車',fileName:'モンスター_ユニット集2.webp',slotNumber:8}
+]);
+export const YOKAI_ARTWORK_ENTRIES=yokaiSheets.entries;
+export const resolveYokaiArtworkReference=yokaiSheets.resolve;
