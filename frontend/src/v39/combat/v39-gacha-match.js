@@ -73,7 +73,7 @@ function makePlayer(id,units,selectedId,start){
 
 export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false,multiBattle=false}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
-  const map={w:gachaFieldTiles(multiBattle),h:1,worldWrapEnabled:false,defenseStructures:[],
+  const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],
     getGachaSquadState:()=>state,
     attackRangeMultiplier:V39_CAVE_BALANCE.attackRangeMultiplier,attackFromAnchor:true,
     resolveUnitSiz(unit,snapshot=state){
@@ -258,6 +258,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(!step)return false;
     combat.clearPendingAction(playerKeys[side],active(side).id,'move');
     writeFaction(side,{...faction(side),units:step.next.units,squads:step.next.squads});
+    refillAfterReposition();
     onMovement?.(side,step.path,step.x);
     report('移動 AP-'+step.cost);
     return true;
@@ -385,22 +386,34 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
 
   let firstSide=savedMatch?.firstSide??null;
-  // Each side fills its own half from the front, leaving space between bodies when possible.
+  // Shift the boundary for large bodies before sending any rear units to reserve.
   function deployTeams(){
-    const half=map.w/2;
-    for(const side of [0,1]){
+    const teams=[0,1].map(side=>{
       const owner=faction(side);
       const team=owner.units.filter(unit=>alive(unit)&&resolveV39MountedPair(owner,unit.id)?.mount.id!==unit.id)
         .slice(0,V39_GACHA_DEPLOY_LIMIT);
       const widths=team.map(unit=>footprint(resolveV39MountedPair(owner,unit.id)?.mount??unit).length);
-      const spare=half-widths.reduce((sum,width)=>sum+width,0);
+      return {team,widths,total:widths.reduce((sum,width)=>sum+width,0)};
+    });
+    const [leftTeam,rightTeam]=teams;
+    while(leftTeam.total+rightTeam.total>map.w){
+      // If both sides span the same width, free the wider rear slot first.
+      const larger=(leftTeam.total-rightTeam.total||leftTeam.widths.at(-1)-rightTeam.widths.at(-1))>0
+        ?leftTeam:rightTeam;
+      larger.team.pop();
+      larger.total-=larger.widths.pop();
+    }
+    const boundary=Math.max(leftTeam.total,Math.min(map.w/2,map.w-rightTeam.total));
+    for(const [side,{team,widths,total}] of teams.entries()){
+      const owner=faction(side);
+      const spare=(side?map.w-boundary:boundary)-total;
       const front=Math.min(2,spare);
       const spacing=team.length>1?Math.min(1,Math.floor((spare-front)/(team.length-1))):0;
       let distance=front;
       const anchors=new Map();
       team.forEach((unit,index)=>{
         const width=widths[index];
-        const left=side?half+distance:half-distance-width;
+        const left=side?boundary+distance:boundary-distance-width;
         const x=left+gachaFootprintLeftOffset(width);
         anchors.set(unit.id,x);
         if(unit.mountId)anchors.set(unit.mountId,x);
@@ -511,6 +524,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       .filter(unit=>unit.worldId===worldId&&alive(unit)&&!exclude.includes(unit.id))
       .flatMap(unit=>footprint(unit).map(tile=>tile.x))));
     const body=resolveV39MountedPair(faction(side),incoming.id)?.mount??incoming;
+    if(map.w-blocked.size<footprint(body).length)return null;
     const positions=Array.from({length:map.w},(_,x)=>x)
       .filter(x=>!nearbyOnly||Math.abs(x-origin)<=1)
       .sort((a,b)=>Math.abs(a-origin)-Math.abs(b-origin)||(side?b-a:a-b));
@@ -523,11 +537,16 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return null;
   }
 
+  function refillAfterReposition(){
+    if(multiBattle)for(const side of [0,1])refill(side,state);
+  }
+
   function refill(side,previous){
     const before=deployed(side,previous);
     const origins=before.filter(unit=>!faction(side).units.some(next=>next.id===unit.id&&alive(next))).map(unit=>unit.x);
     const team=deployed(side);
-    if(!origins.length&&team.length===before.length&&team.every(unit=>before.some(old=>old.id===unit.id))
+    const waiting=team.length<V39_GACHA_DEPLOY_LIMIT&&faction(side).units.some(unit=>unit.worldId===reserveWorldId&&alive(unit));
+    if(!waiting&&!origins.length&&team.length===before.length&&team.every(unit=>before.some(old=>old.id===unit.id))
       &&alive(active(side))&&active(side).worldId===worldId)return;
     // A revived unit cannot occupy a slot or tile already taken by a replacement.
     const priorIds=new Set(before.map(unit=>unit.id));
@@ -603,6 +622,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     writeFaction(side,{...latest,selectedUnitId:id,lastSwapTurn:cost?turn():latest.lastSwapTurn,
       units:latest.units.map(unit=>incomingIds.has(unit.id)?{...unit,x,y:0,position:[x,0],worldId}
         :outgoingIds.has(unit.id)?setAp({...unit,x:-1,y:0,position:[-1,0],worldId:reserveWorldId},unitCurrentAp(unit)-(unit.id===outgoing.id?cost:0)):unit)});
+    refillAfterReposition();
     report(`${incoming.name}が出撃${cost?` / AP-${cost}`:''}`);
     return true;
   }

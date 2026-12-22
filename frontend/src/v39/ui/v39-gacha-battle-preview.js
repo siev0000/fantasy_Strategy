@@ -116,7 +116,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   multiBattle=false,
   round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
 }={}) {
-  const tileCount=gachaFieldTiles(multiBattle);
+  const tileCount=gachaFieldTiles(multiBattle,checkpoint?.match?.map?.w);
   const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
   let opponentActing=false;
   let closed=false;

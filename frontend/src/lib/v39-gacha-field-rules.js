@@ -1,5 +1,7 @@
 export const V39_GACHA_FIELD_TILES=12;
-export const gachaFieldTiles=multiBattle=>multiBattle?24:V39_GACHA_FIELD_TILES;
+// Keep the coordinates of an in-progress battle, including walls and pending targets.
+export const gachaFieldTiles=(multiBattle,savedWidth)=>multiBattle
+  ?(savedWidth===24?24:18):V39_GACHA_FIELD_TILES;
 export const V39_GACHA_DEPLOY_LIMIT=3;
 const tileWidthRatio=.7;
 
