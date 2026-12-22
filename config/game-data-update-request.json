@@ -1,8 +1,9 @@
 {
-  "mode": "preview",
+  "mode": "publish",
   "sheets": [
     "CS",
     "クラス"
   ],
-  "request_id": "blood-cs-class-1797903053752-preview"
+  "request_id": "blood-cs-class-1797903053752-publish",
+  "review_digest": "f78e54b8422269800ae836afa626a19f1b4cad068b87ddb14d89585d533bf515"
 }
