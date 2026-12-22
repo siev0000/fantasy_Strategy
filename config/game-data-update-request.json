@@ -1,10 +1,8 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
     "CS",
-    "クラス",
-    "出現敵"
+    "クラス"
   ],
-  "request_id": "enemy-equipment-1797855145195-publish",
-  "review_digest": "9d2376eccfce072bd59bd07e1c74a25c86908465ae8b15ef99f0909a65dd3b40"
+  "request_id": "blood-cs-class-1797903053752-preview"
 }
