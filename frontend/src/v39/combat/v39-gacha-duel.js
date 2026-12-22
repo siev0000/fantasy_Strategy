@@ -31,6 +31,7 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
   if(frame){
     if(frame.finished||!command)return null;
     const {type,tile,name,id}=command;
+    if(match.frenzied(side)&&type!=="end")return null;
     if(!living(match.active(side))&&type!=="swap")return null;
     if(type==="end"){
       match.endFactionTurn(actor);
@@ -50,6 +51,7 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
       if(!Number.isInteger(tile)||!row||!match.canAim(side,row)||!match[type](side,row,tile,command.shares,command.targetUnitId))return null;
     }else return null;
   }
+  if(match.needsFrenzyTurn(actor))match.frenzyTurn(actor);
   const finished=[0,1].some(index=>!match.faction(index).units.some(living));
   // A defeated unit is replaced by its owner before the interrupted turn resumes.
   const replacement=[actor,1-actor].find(index=>!living(match.active(index)));

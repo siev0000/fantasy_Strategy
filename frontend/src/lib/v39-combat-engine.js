@@ -1,3 +1,4 @@
+import {undeadSupport,nextAttackEffects,doomMultiplier} from './v39-undead-effects.js';
 import {getV39EffectiveEquipment,isV39WeaponGeneration,normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
 import {resolveV39WeaponPhysicalPower} from "./v39-weapon-physical-power.js";
 import {resolveV39PoisonDamageRate} from './v39-periodic-status.js';
@@ -23,6 +24,7 @@ import {applyV39SizChangeToDerived} from './v39-siz-status-rules.js';
 import { getV39PassiveRows, matchV39PassiveCondition, resolveV39PassiveContext } from "./v39-passive-rules.js";
 import { resolveV39BodyAttackBaseAp, resolveV39BodyWeaponAttackRows, resolveV39BodyWeaponBasePower } from "./v39-body-weapon-rules.js";
 import { DAMAGE_TYPE_FIELDS, TIMED_EFFECT_FIELDS, SKILL_LEVEL_FIELDS, RESISTANCE_FIELDS } from "../constants/unitCommon.js";
+import {collectV39TimedModifier} from './v39-timed-modifiers.js';
 import {V39_TERRAIN_DESTRUCTION_RULES} from './v39-terrain-destruction.js';
 import {getV39DisasterFieldAt} from './v39-disaster-dynamics.js';
 import {resolveV39StormShotPowerLoss,resolveV39ColdWaveShotPowerLoss} from './v39-storm-effects.js';
@@ -231,7 +233,7 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
     for(const row of attacker.squadWeaponSupport||[])grants.set(row.名前,row);
     for(const effect of attacker.timedWeaponEnhancements||[]){
       const row=effect.skillRow;
-      if(isV39SquadAction(row)&&row.攻撃手段==="武器")grants.set(row.名前,row);
+      if((isV39SquadAction(row)||row?.効果==='破滅の武装')&&row.攻撃手段==="武器")grants.set(row.名前,row);
     }
     if(grants.size){
       action={...action,__squadWeaponApplied:true};
@@ -242,6 +244,10 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
           if(toSafeNumber(action.全威力,null)!==null)action.全威力=number(action.全威力)+number(row[key]);
         }
         action.__timedWeaponFlatPower=number(action.__timedWeaponFlatPower)+number(row.威力);
+        if(row.効果==='破滅の武装'){
+          action.呪い=number(action.呪い)+number(row.呪い);
+          action.__doomCurse=number(row.呪い);
+        }
       }
     }
   }
@@ -259,6 +265,14 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
         __timedWeaponFlatPower:number(action.__timedWeaponFlatPower)+number(row.威力)*scale,
         ...(multiplier===null?{}:{__allPowerMultiplier:(resolveSkillAllPowerMultiplier(action)??1)*multiplier})};
     }
+  }
+  if(!action.__nextEffects){
+    const keys=nextAttackEffects(attacker,action);
+    if(keys.length)action={...action,__nextEffects:keys};
+  }
+  if(attacker?.releaseHit&&actualWeapon&&!action.__releaseHit&&!action.身体武器&&!action.無刀元
+    &&!['自身','自分','味方'].includes(action.対象)){
+    action={...action,攻撃回数:Math.max(1,number(action.攻撃回数))+1,__releaseHit:true};
   }
   const psychic=!action.身体武器&&!action.無刀元&&action.攻撃手段!=="素手"&&isV39WeaponAttackMethod(action.攻撃手段)
     &&(!action.判定||action.判定==="攻撃")&&result.rows.some(p=>p.名前==="念動武装")
@@ -289,6 +303,7 @@ export function buildWeaponAttackRow(item) {
     毒:number(enchantAttack.毒),
     光:number(enchantAttack.光),
     闇:number(enchantAttack.闇),
+    音:number(enchantAttack.音),
     出血:number(enchantAttack.出血),
     怯み:number(enchantAttack.怯み),
     呪い:number(enchantAttack.呪い),
@@ -463,6 +478,7 @@ export function resolveSkillTimedModifiers(skillRow,unit) {
 }
 
 export function isV39TimedWeaponEnhancement(skillRow) {
+  if(skillRow?.効果==='破滅の武装')return true;
   if(isV39SquadAction(skillRow))return skillRow.攻撃手段==="武器";
   return text(skillRow?.攻撃手段)==='武器' && (number(skillRow?.物理)>0
     || ["add","fixed","multiply"].includes(resolveV39AttackCountSpec(skillRow).kind))
@@ -492,8 +508,7 @@ export function applyV39ActiveCombatEffects(unit, effects) {
       resistances[key]=combineV39Resistance(key,resistances[key],value);
       continue;
     }
-    if(effect.stackGroup==='oneTurn'||effect.stackGroup==='transformation'||effect.stackGroup==='狂乱')stacked[key]=number(stacked[key])+number(value);
-    else persistent[key]=persistent[key]===undefined?number(value):Math.max(persistent[key],number(value));
+    collectV39TimedModifier(persistent,stacked,effect.stackGroup,key,value);
   }
   for(const key of new Set([...Object.keys(persistent),...Object.keys(stacked)])){
     if(key==='装甲'){
@@ -503,12 +518,23 @@ export function applyV39ActiveCombatEffects(unit, effects) {
       continue;
     }
     const target=RESISTANCE_FIELDS.includes(key)?resistances:SKILL_LEVEL_FIELDS.includes(key)?skillLevels:status;
+    if(key==='移動'){
+      status.移動=Math.max(0,number(status.移動??unit.移動??unit.movement??unit.moveRange??unit.move,V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile)+number(persistent[key])+number(stacked[key]));
+      continue;
+    }
     target[key]=number(target[key])+number(persistent[key])+number(stacked[key]);
   }
   return { ...unit, status, resistances,skillLevels };
 }
 
+export function isV39MovementDebuff(row){
+  return number(row?.移動)<0 && !!row.効果時間 && !['自身','自分','味方','他部隊員','部隊全員'].includes(text(row.対象));
+}
+
 export function isV39SupportSkill(skillRow, attacker) {
+  const support=undeadSupport(skillRow);
+  if(support!==undefined)return support;
+  if(isV39MovementDebuff(skillRow))return false;
   if(hasV39SkillEffect(skillRow,'狂乱')&&['自身','自分','味方'].includes(text(skillRow.対象)))return true;
   if(isV39SquadAction(skillRow))return true;
   return isBodyEnhancement(skillRow) || isV39WeaponGeneration(skillRow) || isV39TimedWeaponEnhancement(skillRow) || !!resolveV39TransformationSpec(skillRow) || (hasV39SkillEffect(skillRow,"魂回収") && resolveAttackPower(skillRow,attacker)<=0) || hasV39SkillEffect(skillRow,"アンデッド化") || hasV39SkillEffect(skillRow,"遮断") || hasV39SkillEffect(skillRow,"守護") || !!resolveV39DefenseKind(skillRow) || !!resolveV39RevivalSpec(skillRow)
@@ -637,6 +663,7 @@ export function resolveSplashSpec(skillRow) {
 }
 
 export function resolveAreaType(skillRow) {
+  if(skillRow?.範囲==='半径1'&&skillRow.名前==='死者の号令')return 'circle';
   if (isV39PlacedDefense(resolveV39DefenseKind(skillRow))) return "single";
   const area = text(skillRow?.範囲).replace(/\s+/g, "");
   if (!area || ["-", "なし", "無し", "単体"].includes(area)) return "single";
@@ -663,7 +690,10 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
   if (isV39WeaponGeneration(skillRow)||isBodyEnhancement(skillRow)||isV39TimedWeaponEnhancement(skillRow)) return 0;
   const adjusted = options.resolvedContext?{attacker,skillRow}:applyV39PassiveCombatSkills(attacker, skillRow, options);
   const onlyDamageType = options.onlyDamageType;
-  const effectiveSkill = Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType?{...adjusted.skillRow,毒:0}:adjusted.skillRow;
+  let effectiveSkill = Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType?{...adjusted.skillRow,毒:0}:adjusted.skillRow;
+  if(!onlyDamageType&&effectiveSkill.効果==='呪詛炸裂'){
+    effectiveSkill={...effectiveSkill,全威力:resolveSkillBasePower(effectiveSkill)+number(effectiveSkill.呪い)};
+  }
   // An inherited weapon attack does not become poison-only just because a P adds poison.
   const inheritedBase=resolveAttackBase(effectiveSkill,adjusted.attacker);
   const inheritedAttack=isAdditiveAttack(effectiveSkill,inheritedBase)&&!!(inheritedBase.row||inheritedBase.bodyPower);
@@ -843,7 +873,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const settings = gameSettings ?? (state === undefined ? undefined : state?.gameSettings ?? {});
   if(state===undefined)state=globalThis.window?.getV39GameState?.({includeWorlds:false});
   const fieldMap=mapData===undefined?globalThis.window?.__v39FieldRuntime?.mapData:mapData;
-  const damageMultiplier=resolveV39DamageMultiplier(settings);
+  const damageMultiplier=resolveV39DamageMultiplier(settings)*doomMultiplier(state,target,skillRow);
   if(hasV39CityAuraSources()||attacker?.cityAuraSkillNames?.length||target?.cityAuraSkillNames?.length){
     attacker=applyV39TerrainModifiers(attacker,fieldMap,state);
     target=applyV39TerrainModifiers(target,fieldMap,state);

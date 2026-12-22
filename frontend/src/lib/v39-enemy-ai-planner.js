@@ -1,5 +1,6 @@
 import { toFiniteNumber as number } from "./finite-number.js";
-import {getV39ActionBlock,standUpV39Unit} from './v39-control-status.js';
+import {getV39ActionBlock,isV39Frenzied,standUpV39Unit} from './v39-control-status.js';
+import {combatHpCost,undeadActionBlock,hasV39Curse} from './v39-undead-effects.js';
 import {resolveV39ChargeSpec} from './v39-charge-rules.js';
 import {planV39ChargeAgainstUnit} from './v39-attack-movement.js';
 import { isV39SupportSkill, resolveActionSkillRows, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "./v39-combat-engine.js";
@@ -172,16 +173,17 @@ function selectEnemyTarget(state, enemy, targets, turnNumber, mapData) {
   const center = territoryCenter(enemy, nest);
   const limit = pursuitLimit(enemy, nest, mapData);
   const inPursuitArea = target => distance(target, center) <= limit;
+  const frenzy=isV39Frenzied(enemy,turnNumber);
   const defense = nest
     ? targets.filter(target => distance(target, nest) <= 1).sort((a, b) => distance(enemy, a)-distance(enemy, b))[0]
     : null;
-  if (defense) return defense;
+  if (!frenzy&&defense) return defense;
   const canRetaliate = enemy?.aggressive === true || V39_ENEMY_AI_CONFIG.passiveRetaliatesWhenAttacked;
   const remembered = canRetaliate
     ? targets.find(target => text(target?.id) === text(enemy?.aggroTargetUnitId))
     : null;
-  if (remembered && inPursuitArea(remembered)) return remembered;
-  if (enemy?.aggressive !== true && !nest) return null;
+  if (!frenzy&&remembered && inPursuitArea(remembered)) return remembered;
+  if (!frenzy&&enemy?.aggressive !== true && !nest) return null;
   const targetsByTile = new Map();
   for (const target of targets) {
     const key = coordKey(target?.x, target?.y);
@@ -206,7 +208,7 @@ function selectEnemyTarget(state, enemy, targets, turnNumber, mapData) {
     })) continue;
     visible.push(...group);
   }
-  const candidates = enemy?.aggressive === true
+  const candidates = frenzy ? visible : enemy?.aggressive === true
     ? visible.filter(inPursuitArea)
     : visible.filter(target => distance(target, center) <= territoryRadius(enemy, nest));
   return candidates.sort((a, b) => distance(enemy, a)-distance(enemy, b))[0] || null;
@@ -477,6 +479,8 @@ function attackSkillsFor(state, enemy, target, turnNumber, mapData) {
   const cooldowns = state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(enemy.id)] || {};
   const targetDistance = getV39UnitFootprintDistance(enemy,target,mapData,state);
   return resolveActionSkillRows(enemy).filter(skillRow => !isV39SupportSkill(skillRow, enemy)
+    && !undeadActionBlock(enemy,skillRow,state)&&number(enemy.hp??enemy.currentHp)>combatHpCost(enemy,skillRow)
+    && (skillRow.効果!=='呪詛炸裂'||hasV39Curse(target))
     && !getV39ActionBlock(enemy,turnNumber,'skill',skillRow)
     && resolveAttackApCost(skillRow, enemy) <= number(enemy.ap)
     && (resolveAttackRange(skillRow, enemy, mapData) >= targetDistance
@@ -576,21 +580,22 @@ export function planNextEnemyAction(state, mapData, turnNumber) {
   const inspection = inspectEnemyAiState(state, id, turnNumber, mapData);
   const targets = targetsFor(state, enemy);
   const nest = nestFor(state, enemy);
+  const frenzy=isV39Frenzied(enemy,turnNumber);
   const hpRate = number(enemy?.hp, enemy?.currentHp) / Math.max(1, number(enemy?.maxHp, enemy?.status?.HP || 1));
   const activeFlee = enemy?.fleeState?.active === true;
   const observedExplorerState = observeForExplorer(state, mapData, enemy, turnNumber);
   let action = null;
 
-  if (enemy?.territoryAssaultOnly === true) action = rebelTerritoryPlan(state, mapData, enemy, turnNumber);
+  if (!frenzy&&enemy?.territoryAssaultOnly === true) action = rebelTerritoryPlan(state, mapData, enemy, turnNumber);
 
   const fleeThreshold = resolveV39EnemyFleeHpRate(enemy);
-  if (!action && enemy?.neverFlee !== true && nest && (activeFlee || hpRate <= fleeThreshold)) {
+  if (!frenzy&&!action && enemy?.neverFlee !== true && nest && (activeFlee || hpRate <= fleeThreshold)) {
     if (distance(enemy, nest) <= 1) {
       if (activeFlee) action = waitPlan(enemy, turnNumber, { fleeState:null });
     } else {
       action = movePlan(state, mapData, enemy, nest, turnNumber, "toward", 1, { fleeState:{ active:true, type:"nest", startedAtTurn:turnNumber } }) || waitPlan(enemy, turnNumber);
     }
-  } else if (!action && enemy?.neverFlee !== true && !nest && (activeFlee || hpRate <= fleeThreshold)) {
+  } else if (!frenzy&&!action && enemy?.neverFlee !== true && !nest && (activeFlee || hpRate <= fleeThreshold)) {
     if (!activeFlee) {
       const target = [...targets].sort((a, b) => distance(enemy, a)-distance(enemy, b))[0] || null;
       action = target
@@ -606,7 +611,7 @@ export function planNextEnemyAction(state, mapData, turnNumber) {
     }
   }
 
-  if (!action && nest && enemy?.cargoFull === true) {
+  if (!frenzy&&!action && nest && enemy?.cargoFull === true) {
     const returning = observedExplorerState
       ? { ...observedExplorerState, mode:"return" }
       : normalizeV39EnemyExplorerState({ active:true, mode:"return", nestId:text(nest.id) });
@@ -616,6 +621,7 @@ export function planNextEnemyAction(state, mapData, turnNumber) {
   }
 
   const target = action ? null : selectEnemyTarget(state, enemy, targets, turnNumber, mapData);
+  if(frenzy&&!target)return waitPlan(enemy,turnNumber);
   if (!action && !target) {
     const food = corpseFoodTargetFor(state, enemy, mapData, turnNumber, target);
     if (food) action = food.targetDistance<=1

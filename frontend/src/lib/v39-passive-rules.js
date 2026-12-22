@@ -26,6 +26,12 @@ const actionFields=new Set([...DAMAGE_TYPE_FIELDS,...SKILL_STATE_KEYS.filter(key
 
 const passiveStatusKinds=new Set(['狂乱']);
 const hpThreshold=/^HP(\d+(?:\.\d+)?)%以下$/;
+// 対象外の条件は null。A は発動時、P は能力の再計算時に判定する。
+export function matchesV39HpThreshold(unit,condition){
+  const hp=text(condition).match(hpThreshold);
+  if(!hp)return null;
+  return Number(unit?.hp??unit?.currentHp)<=Number(unit?.maxHp??unit?.status?.HP)*Number(hp[1])/100;
+}
 function passiveStatuses(row){
   if(!hpThreshold.test(text(row.条件))||row.発動||row.効果時間)return [];
   return text(row.効果).split(/[/／]/).filter(kind=>passiveStatusKinds.has(kind));
@@ -47,6 +53,7 @@ export function getV39PassiveRows(unit) {
     if (text(row.行動).toUpperCase()==="P") rows.set(text(row.名前||technique.name),row);
   }
   for(const row of getV39UnitTestSkillRows(unit)){
+    if(row?.行動==='P'&&(row.条件==='限界無視'||['死者の指揮官','腐臭','災厄の腐臭','破滅の代償','破滅の上限','血の不滅','血の強欲','血の狂乱/狂乱'].includes(row.効果)))rows.set(text(row.名前),row);
     if(text(row?.行動).toUpperCase()==='P'&&(row.効果==='不滅（レヴナント）'||row.段階補正||passiveStatuses(row).length||text(row?.条件)==='変身中'||row.加算カウンター||row.撃破時カウンター||['念動武装','無刀'].includes(row.名前)))rows.set(text(row.名前),row);
   }
   return [...rows.values()];
@@ -80,8 +87,8 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
   }
   if (condition==="ガード時") return {matches:isCounter};
   if (condition===text(action?.名前)||condition===actual) return {matches:true};
-  const hp=condition.match(hpThreshold);
-  if (hp) return {matches:Number(unit.hp??unit.currentHp)<=Number(unit.maxHp??unit.status?.HP)*Number(hp[1])/100};
+  const hp=matchesV39HpThreshold(unit,condition);
+  if (hp!==null) return {matches:hp};
   if (skillNames.has(condition)||bodyFields.has(condition)) return {matches:false};
   // 未知の条件は無条件化しない。隣接・不意打ちは専用の状況判定が必要。
   return {matches:false,unsupportedCondition:condition};

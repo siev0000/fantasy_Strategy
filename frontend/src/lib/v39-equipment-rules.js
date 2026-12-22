@@ -747,7 +747,7 @@ function equipmentEnchantmentOptions(player, village, item, turnNumber, count = 
   });
 }
 
-const enchantAttackFields = ["物理", "切断", "貫通", "打撃", "魔法", "射撃", "炎", "氷", "雷", "毒", "光", "闇", "出血", "怯み", "呪い", "盲目", "幻覚", "拘束"];
+const enchantAttackFields = ["物理", "切断", "貫通", "打撃", "魔法", "射撃", "炎", "氷", "雷", "毒", "光", "闇", "音", "出血", "怯み", "呪い", "盲目", "幻覚", "拘束"];
 
 export function describeV39EnchantmentEffects(row) {
   return [...new Set([...enchantAttackFields, "全威力", "ガード", "Cr率", "Cr威力", "射程", "射程補正", "攻撃回数", ...STATUS_FIELDS, ...SKILL_LEVEL_FIELDS, ...RESISTANCE_FIELDS])]

@@ -1,3 +1,4 @@
+import {v39UnitTimedEffects} from './v39-timed-modifiers.js';
 import {COMBAT_STATUS_FIELDS,SKILL_LEVEL_FIELDS} from '../constants/unitCommon.js';
 const fields=new Set([...COMBAT_STATUS_FIELDS,...SKILL_LEVEL_FIELDS,'移動','飛行']);
 const n=value=>Math.max(0,Number(value)||0);
@@ -10,8 +11,10 @@ export function addAbilityDamage(unit,key,amount,{curse=false,poison=false}={}){
   const bucket=poison?'abilityPoison':curse?'abilityCurses':'abilityDamage';
   return {...unit,[bucket]:{...unit[bucket],[key]:n(unit[bucket]?.[key])+amount}};
 }
-export function reduceV39BlockedHealing(unit, amount){
-  return Math.max(0,n(amount)-n(unit?.abilityCurses?.回復阻害));
+export function reduceV39BlockedHealing(unit, amount, state){
+  // Regeneration uses its own loss before the 1/30 conversion.
+  const loss=state?v39UnitTimedEffects(state,unit.id).reduce((sum,e)=>sum+(e.expiresAtTurn>state.timeline.turnNumber?n(e.healingLoss):0),0):0;
+  return Math.max(0,n(amount)-loss-n(unit?.abilityCurses?.回復阻害));
 }
 export function recoverAbilityDamage(unit,amount,{curse=false,poison=false}={}){
   if(!(amount>0))return unit;

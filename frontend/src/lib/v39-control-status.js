@@ -1,10 +1,12 @@
 import {getV39SkillCounterBlock} from './v39-skill-counters.js';
 import {isV39SupportSkill} from './v39-combat-engine.js';
-import {resolveV39PassiveStatusCondition} from './v39-passive-rules.js';
+import {matchesV39HpThreshold,resolveV39PassiveStatusCondition} from './v39-passive-rules.js';
 import {isV39RevenantDown} from './v39-revenant.js';
+import {resolveV39RetreatPercent} from './v39-charge-rules.js';
 
 export const V39_CONTROL_STATUS_FIELDS = {
   睡眠:['精神攻撃','精神'],
+  恐怖:['精神攻撃'],
   沈黙:['魔法'],
   感電:['雷'],
   凍結:['氷']
@@ -83,7 +85,7 @@ export function clearV39WeakerStatuses(unit,power) {
 }
 
 export function resolveV39ControlStatusPower(row, effects, kind) {
-  if (!effects.includes(kind)) return 0;
+  if (!effects.includes(kind) && !(kind==='恐怖' && !effects.some(Boolean))) return 0;
   return Math.max(0, ...V39_CONTROL_STATUS_FIELDS[kind].map(key => Number(row[key]) || 0));
 }
 
@@ -94,7 +96,7 @@ export function resolveV39NumericStatusPower(row,effects,kind) {
   return value(kind);
 }
 
-export function addV39ControlStatus(unit, kind, amount, turn) {
+export function addV39ControlStatus(unit, kind, amount, turn, sourceId) {
   if (amount <= 0) return unit;
   const previous = unit.controlStatuses?.[kind];
   const accumulated = (previous?.value || 0) + amount;
@@ -108,6 +110,7 @@ export function addV39ControlStatus(unit, kind, amount, turn) {
     : previous?.expiresAtTurn || 0;
   const remainder = accumulated % pointsPerTurn;
   const status = {...previous,value:turns?0:remainder,expiresAtTurn};
+  if(kind==='恐怖'&&turns)status.sourceId=sourceId;
   if(kind==='感電'&&turns&&!active)status.startedAtTurn=turn;
   const next = {...unit,controlStatuses:{...unit.controlStatuses,[kind]:status}};
   if(turns&&remainder>0){
@@ -160,6 +163,10 @@ export function hasV39ControlStatus(unit, kind, turn) {
     || !!resolveV39PassiveStatusCondition(unit,kind);
 }
 
+export function isV39Frenzied(unit,turn){
+  return Number(unit?.hp??unit?.currentHp)>0&&hasV39ControlStatus(unit,'狂乱',turn);
+}
+
 export function getV39ActionBlock(unit, turn, action, row) {
   if (isV39RevenantDown(unit)) return '不滅再生中';
   if (unit?.knockedDown && action !== 'passive') return '転倒';
@@ -167,8 +174,9 @@ export function getV39ActionBlock(unit, turn, action, row) {
   if (hasV39ControlStatus(unit,'睡眠',turn)) return '睡眠';
   const magic=row?.攻撃手段 === '魔法' || row?.判定 === '魔力' || Number(row?.魔法) > 0;
   if (action !== 'move' && hasV39ControlStatus(unit,'沈黙',turn) && magic) return '沈黙';
-  if (action==='skill' && hasV39ControlStatus(unit,'狂乱',turn)
-      && (magic || isV39SupportSkill(row,unit))) return '狂乱';
+  if (action==='skill' && isV39Frenzied(unit,turn)
+      && (magic || isV39SupportSkill(row,unit) || resolveV39RetreatPercent(row) || ['自身','自分','味方'].includes(row?.対象))) return '狂乱';
+  if (action==='skill' && matchesV39HpThreshold(unit,row?.条件)===false) return 'HP条件未達';
   return action === 'skill' ? getV39SkillCounterBlock(unit, row) : '';
 }
 

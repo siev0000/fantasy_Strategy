@@ -9,7 +9,7 @@ BASE = {}
 for fields, values in (
     ("HP MP ST 攻撃 防御 魔力 精神 速度 命中 SIZ APP", (10, 15, 20, 25)),
     ("指揮 威圧 騙す 変装 看破 索敵 隠密 早業 軽業 飛行 遊泳 鑑定 知識 装置 制作 芸術 統治 交渉 魔術 信仰 農業 林業 漁業 鉱業 技術 工業", (20, 30, 40, 50)),
-    ("物理軽減 魔法軽減 遠隔軽減 切断耐性 貫通耐性 打撃耐性 炎耐性 氷耐性 雷耐性 毒耐性 光耐性 闇耐性 精神耐性 盲目耐性 怯み耐性 出血耐性 拘束耐性 幻覚耐性 体幹耐性", (10, 15, 20, 25)),
+    ("物理軽減 魔法軽減 遠隔軽減 切断耐性 貫通耐性 打撃耐性 炎耐性 氷耐性 雷耐性 毒耐性 光耐性 闇耐性 音耐性 精神耐性 盲目耐性 怯み耐性 出血耐性 拘束耐性 幻覚耐性 体幹耐性", (10, 15, 20, 25)),
     ("再生", (15, 30, 45, 60)),
     ("装甲", (20, 30, 40, 50)),
     ("威力 ガード 回復", (2, 3, 4, 5)),
@@ -22,7 +22,7 @@ for fields, values in (
 
 # Fixed attribute/status grants: condition-inclusive design bases, P only.
 # The non-established tiers remain provisional for migration previews.
-GRANT_FIELDS = frozenset("切断 貫通 打撃 炎 氷 雷 毒 光 闇 力場 精神攻撃 盲目 怯み 出血 拘束 幻覚 燃焼 呪い".split())
+GRANT_FIELDS = frozenset("切断 貫通 打撃 炎 氷 雷 毒 光 闇 音 力場 精神攻撃 盲目 怯み 出血 拘束 幻覚 燃焼 呪い".split())
 GRANT_PARTS = frozenset("牙 爪 角 尾 翼 糸".split())
 GRANT_BASE = {"part": (20, 25, 30, 40), "body": (10, 15, 20, 25)}
 

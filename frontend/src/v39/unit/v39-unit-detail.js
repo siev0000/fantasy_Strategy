@@ -161,7 +161,7 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   const frenzyTurns=Math.max(0,Number(unit?.controlStatuses?.狂乱?.expiresAtTurn??0)-turn);
   if(frenzyCondition||frenzyTurns){
     const sources=[frenzyCondition,frenzyTurns?`残り${frenzyTurns}T`:''].filter(Boolean);
-    debuffs.push(['狂乱',`${sources.join('・')} / 攻撃・速度+10% 命中−15% 物理・魔法軽減+10 魔法・回復・支援不可`]);
+    debuffs.push(['狂乱',`${sources.join('・')} / 攻撃・速度+10% 命中−15% 物理・魔法軽減+10 自動追跡・攻撃 魔法・回復・支援不可`]);
   }
   for(const [kind,effect] of Object.entries(unit?.controlStatuses||{})){
     if(kind==='狂乱')continue;
@@ -170,7 +170,8 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
       continue;
     }
     const turns=Math.max(0,Number(effect.expiresAtTurn)-turn);
-    if(turns||effect.value)debuffs.push([kind,`${turns?`残り${turns}T / `:''}蓄積 ${effect.value}/100`]);
+    const penalty=kind==='恐怖'&&turns?' / 付与者への接近AP+50% 命中・精神−20%':'';
+    if(turns||effect.value)debuffs.push([kind,`${turns?`残り${turns}T / `:''}蓄積 ${effect.value}/100${penalty}`]);
   }
   for(const [bucket,label]of [['abilityDamage','能力ダメージ'],['abilityCurses','呪い'],['abilityPoison','毒による低下']])for(const [key,value]of Object.entries(unit?.[bucket]||{}))if(Number(value)>0)debuffs.push([label+'：'+key,'-'+value]);
   for(const kind of ['毒','燃焼']){

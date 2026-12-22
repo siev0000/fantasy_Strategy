@@ -1,6 +1,8 @@
+import {undeadCombatEffects} from './v39-undead-effects.js';
 import {applyV39RestraintPenalties} from './v39-restraint.js';
 import {hasV39ControlStatus} from './v39-control-status.js';
 import {applyV39ActiveCombatEffects} from './v39-combat-engine.js';
+import {v39UnitTimedEffects} from './v39-timed-modifiers.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import {applyV39TransformationPassives,applyV39DamageStackBonuses} from './v39-passive-rules.js';
 import {resolveV39BodyType,resolveV39UnitBaseBodyType} from './v39-body-types.js';
@@ -13,8 +15,7 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
   const state=options.state===undefined?(typeof api?.getV39GameState==='function'?api.getV39GameState({includeWorlds:false}):undefined):options.state;
   const mapData=options.mapData===undefined?api?.__v39FieldRuntime?.mapData:options.mapData;
   const temporaryEffects=options.temporaryEffects!==false;
-  const player=state?.players?.find(p=>p.factionState?.units?.some(row=>row.id===unit.id));
-  const effects=player?.factionState?.combatRuntime?.activeEffectsByUnitId?.[unit.id]||state?.enemyCombatRuntime?.activeEffectsByEnemyId?.[unit.id]||[];
+  const effects=v39UnitTimedEffects(state,unit.id);
   const turn=n(state?.timeline?.turnNumber);
   const currentEffects=temporaryEffects?effects.filter(effect=>!effect.expiresAtTurn||effect.expiresAtTurn>turn):[];
   if(temporaryEffects&&hasV39ControlStatus(unit,'狂乱',turn)){
@@ -23,7 +24,14 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
       攻撃:delta('攻撃',10),速度:delta('速度',10),命中:-delta('命中',15),物理軽減:10,魔法軽減:10
     }});
   }
+  if(temporaryEffects&&hasV39ControlStatus(unit,'恐怖',turn)){
+    currentEffects.push({stackGroup:'恐怖',modifiers:{
+      命中:-Math.round(n(unit.status?.命中)*.2),精神:-Math.round(n(unit.status?.精神)*.2)
+    }});
+  }
+  if(temporaryEffects)undeadCombatEffects(unit,state,mapData,currentEffects);
   const active=applyV39ActiveCombatEffects(unit,currentEffects);
+  active.releaseHit=!!currentEffects.find(effect=>effect.skillName==='限界無視')?.releaseHit;
   const transformation=temporaryEffects?effects.find(effect=>effect?.stackGroup==='transformation'&&Number(effect?.expiresAtTurn)>turn):null;
   active.activeTransformationSystem=transformation?.system||'';
   active.bodyType=resolveV39BodyType(transformation?.bodyType)??resolveV39UnitBaseBodyType(unit);

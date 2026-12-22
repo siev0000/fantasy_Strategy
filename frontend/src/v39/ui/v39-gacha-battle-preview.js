@@ -272,7 +272,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const chargeEnabled=()=>chargeUnits.has(match.active(selected).id);
   const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||resolveV39DefenseKind(row)==="柵";
   const usesCharge=row=>!!row&&!usesDirectSelection(row)&&(chargeEnabled()||!!resolveV39ChargeSpec(row));
-  const canControl=side=>duel?side===own&&myTurn():!enemyAi||side===0;
+  const canControl=side=>!match.frenzied(side)&&(duel?side===own&&myTurn():!enemyAi||side===0);
   const attackActions=()=>canControl(selected)
     ? (chargeEnabled()?[...match.chargeActions(selected),...match.actions(selected).filter(usesDirectSelection)]:match.actions(selected)).filter(row=>match.canAim(selected,row))
     : [];
@@ -331,6 +331,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(onVictory&&!victoryShown&&!busy&&finished())queueMicrotask(openVictoryWhenReady);
     if(enemyAi&&panel.isConnected&&!busy&&!finished()&&!living(match.active(1))){
       queueMicrotask(replaceOpponent);
+    }
+    if(!duel&&!openingPending&&panel.isConnected&&!busy&&!finished()){
+      const side=(enemyAi?[0]:[0,1]).find(match.needsFrenzyTurn);
+      if(side!==undefined)queueMicrotask(()=>void runFrenzy(side));
     }
   };
   const motionOffset=delta=>`calc(var(--v39-gacha-tile-width) * ${delta}) 0px`;
@@ -680,7 +684,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   function renderBasicActions(unit,reserve){
     if(reserve){
-      const reason=finished()?"戦闘終了":!living(reserve)?"戦闘不能":!myTurn()?"自分の手番を待っています":match.swapPosition(own,reserve)===null?"交代に必要なAPまたは配置先がありません":"";
+      const reason=finished()?"戦闘終了":!living(reserve)?"戦闘不能":!myTurn()?"自分の手番を待っています":match.frenzied(own)?"狂乱中は交代できません":match.swapPosition(own,reserve)===null?"交代に必要なAPまたは配置先がありません":"";
       const unavailable=!!reason;
       const pair=resolveV39MountedPair(match.faction(own),match.active(own).id);
       const ridingPartner=pair&&[pair.rider.id,pair.mount.id].includes(reserve.id);
@@ -689,7 +693,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     if(!moveMode){
       const disabled=finished()||!living(unit)||!canControl(selected);
-      return '<div class="v39-gacha-basic-actions">'+(disabled?(finished()?'戦闘終了':!living(unit)?'戦闘不能':selected!==own?'敵の情報を閲覧中':'手番・通信を待っています'):'')
+      return '<div class="v39-gacha-basic-actions">'+(disabled?(finished()?'戦闘終了':!living(unit)?'戦闘不能':match.frenzied(selected)?'狂乱中は自動で行動します':selected!==own?'敵の情報を閲覧中':'手番・通信を待っています'):'')
         +actionRow('move','移動','',{disabled})
         +actionRow('charge','突撃',chargeEnabled()?'ON':'OFF',{disabled,pressed:chargeEnabled()})
         +(resolveV39MountedPair(match.faction(selected),unit.id)?actionRow('dismount','降車','AP 0',{disabled}):'')
@@ -926,6 +930,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       detail.querySelector(".squad-detail-tab-panel").scrollTop=scroll;
     }
     const action=event.target.closest("[data-basic-action-option]")?.dataset.basicActionOption;
+    if(action&&match.frenzied(selected))return;
     if(action==="dismount"){
       if(duel){sendAction({type:"dismount"});return;}
       if(match.dismount(selected)){clearAction();saveCheckpoint();render();}
@@ -968,6 +973,26 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(incoming&&match.swap(1,incoming.id)){render();saveCheckpoint();}
   }
 
+  async function presentAutoAction(){
+    render();
+    await effects.waitForIdle();
+    await Promise.allSettled([...motions.values()].map(animation=>animation.finished));
+    return !closed&&!finished();
+  }
+
+  async function runFrenzy(side){
+    if(closed||finished()||isBusy()||!match.needsFrenzyTurn(side))return;
+    opponentActing=true;
+    try{
+      clearAction();
+      syncControls();
+      await match.frenzyTurn(side,presentAutoAction);
+    }finally{
+      opponentActing=false;
+      if(!closed){render();saveCheckpoint();}
+    }
+  }
+
   async function advanceBattleTurn({opening=false}={}){
     if(closed||finished()||isBusy()||enemyAi&&!living(match.active(0)))return;
     clearAction();
@@ -977,12 +1002,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     opponentActing=true;
     syncControls();
     try{
-      await match.opponentTurn(async()=>{
-        render();
-        await effects.waitForIdle();
-        await Promise.allSettled([...motions.values()].map(animation=>animation.finished));
-        return !closed&&!finished();
-      });
+      await match.opponentTurn(presentAutoAction);
       if(!opening&&!closed&&!finished())match.nextTurn();
     }finally{
       opponentActing=false;

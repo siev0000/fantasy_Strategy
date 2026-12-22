@@ -15,7 +15,7 @@ export const RACE_CLASS_NAME_MAP = Object.freeze(Object.fromEntries(raceClassEnt
 export const STATUS_FIELDS = Object.freeze(["HP", "攻撃", "防御", "魔力", "精神", "速度", "命中", "SIZ", "APP"]);
 export const STATUS_GROWTH_FIELDS = Object.freeze(["HP", "攻撃", "防御", "魔力", "精神", "速度", "命中", "APP"]);
 export const COMBAT_STATUS_FIELDS = Object.freeze(["HP", "MP", "ST", "攻撃", "防御", "魔力", "精神", "速度", "命中", "SIZ", "APP", "Cr率", "Cr威力", "耐性貫通", "再生"]);
-export const DAMAGE_TYPE_FIELDS = Object.freeze(["物理", "魔法", "射撃", "切断", "貫通", "打撃", "炎", "氷", "雷", "毒", "光", "闇"]);
+export const DAMAGE_TYPE_FIELDS = Object.freeze(["物理", "魔法", "射撃", "切断", "貫通", "打撃", "炎", "氷", "雷", "毒", "光", "闇", "音"]);
 export const SKILL_STATE_KEYS = Object.freeze(["精神", "盲目", "怯み", "出血", "拘束", "幻覚"]);
 
 // Keep legacy mechanics until their replacement is specified; do not equate production or crafting skills by guesswork.
@@ -38,6 +38,7 @@ export const RESISTANCE_FIELDS = Object.freeze([
   "毒耐性",
   "光耐性",
   "闇耐性",
+  "音耐性",
   "精神耐性",
   "盲目耐性",
   "怯み耐性",
@@ -52,6 +53,7 @@ export const EQUIPMENT_SLOT_KEYS = Object.freeze(["武器1", "武器2", "頭", "
 
 export const TIMED_EFFECT_FIELDS = Object.freeze([
   ...COMBAT_STATUS_FIELDS,
+  "移動",
   ...SKILL_LEVEL_FIELDS,
   ...RESISTANCE_FIELDS
 ]);

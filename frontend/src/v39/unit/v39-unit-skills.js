@@ -45,7 +45,7 @@ function techniqueSource(technique) {
 
 const BODY_ATTACK_METHODS = new Set(["素手", "蹴り", "角", "牙", "爪", "翼", "尾", "吐息", "針","眼","肉体"]);
 const weapons=new Set(["武器","弓","銃","剣","槍","斧","鈍器","近接武器"]);
-const elements=["炎","氷","雷","毒","光","闇","水","風","地","力場"];
+const elements=["炎","氷","雷","毒","光","闇","音","水","風","地","力場"];
 function sheetIcon(name){
   const number=sheet.numbers[name];
   if(!Number.isInteger(number))return "";
@@ -72,6 +72,7 @@ function techniqueIconMarkup(source,unit,effects,power,guard,healing) {
   else if(guard>0&&!power)kind="防御";
   else if(method==="魔法"){
     kind=elements.reduce((best,key)=>Number(source[key])>(Number(source[best])||0)?key:best,"")||"魔法";
+    if(kind==="音")kind="音波";
   }else if(method==="武器"||method==="近接武器"){
     const weapon=source.装備元||equippedWeaponForMethod(unit,"武器");
     const type=[weapon?.source?.武器分類,weapon?.source?.装備名,weapon?.name].join(" ");

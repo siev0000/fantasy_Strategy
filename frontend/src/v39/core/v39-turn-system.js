@@ -168,7 +168,7 @@ export function recoverUnitHp(unit, faction, playerId, state, activityTurn, enem
       && `${Math.floor(number(row?.x))},${Math.floor(number(row?.y))}` === key)
     : null;
   const nestRecovery = number(nest?.recoveryPercent ?? nest?.回復補正 ?? nest?.回復);
-  const recovered = reduceV39BlockedHealing(unit,Math.floor(Math.max(1, Math.floor(maxHp * ((5 + featureRecovery + facilityRecovery + nestRecovery) / 100)))*v39HazardRecoveryFromState(state,unit)));
+  const recovered = reduceV39BlockedHealing(unit,Math.floor(Math.max(1, Math.floor(maxHp * ((5 + featureRecovery + facilityRecovery + nestRecovery) / 100)))*v39HazardRecoveryFromState(state,unit)),state);
   const nextHp = naturalHpRecovery ? Math.min(maxHp, hp + recovered) : hp;
   return reduceV39Bleeding(recoverAbilityDamage({ ...unit, hp:nextHp, currentHp:nextHp },recovered),recovered);
 }

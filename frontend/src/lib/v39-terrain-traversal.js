@@ -1,4 +1,6 @@
 import {isV39GrappleMovementBlocked} from './v39-restraint.js';
+import {timedMovementBonus} from './v39-timed-modifiers.js';
+import {getHexDistance} from './hex-grid.js';
 import { getGameDataRows, normalizeGameDataReference, readGameDataNumber } from "./game-data-registry.js";
 import {v39HazardMovementMultiplier} from './v39-hazard-zones.js';
 import {resolveV39CityRoadAtTile} from './v39-city-development.js';
@@ -110,6 +112,15 @@ export function resolveV39UnitWeatherMovement(unit,map,points=[unit]){
 }
 
 // 1ヘックス移動の共通AP。高低差、飛行、地形移動コストをここで一元判定する。
+function fearApproachMultiplier(unit,state,from,to){
+  const fear=unit?.controlStatuses?.恐怖;
+  if(!fear?.sourceId||!(fear.expiresAtTurn>state?.timeline?.turnNumber))return 1;
+  const source=[...(state.players??[]).flatMap(p=>p.factionState?.units??[]),...(state.enemies??[]),
+    ...(state.neutralVillages??[]).flatMap(v=>v.defenseUnits??[])]
+    .find(u=>u.id===fear.sourceId&&(u.hp??u.currentHp)>0&&(u.worldId??'surface')===(unit.worldId??'surface'));
+  return source&&getHexDistance(to,source)<getHexDistance(from,source)?1.5:1;
+}
+
 export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, unit = null, movementState = null) {
   const fromXValue = Math.floor(Number(fromX));
   const fromYValue = Math.floor(Number(fromY));
@@ -126,6 +137,8 @@ export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, 
       if (mover && !canV39EnterFactionTerritory(state,mover.id,owner,{unitId:unit.id,fromKey:`${fromXValue},${fromYValue}`})) return Number.POSITIVE_INFINITY;
     }
   }
+  const bonus=timedMovementBonus(state,unit?.id);
+  if(bonus)unit={...unit,status:{...unit.status,移動:Math.max(0,resolveV39UnitMovementValue(unit,{minimum:0})+bonus)}};
   if(unit)unit=applyV39CityAura({...unit,x:fromXValue,y:fromYValue},state,resolveV39TileTerrainName(mapData,fromXValue,fromYValue));
   const weatherMovement=resolveV39UnitWeatherMovement(unit,mapData,[{x:fromXValue,y:fromYValue},{x:toXValue,y:toYValue}]);
   if(unit&&(weatherMovement.movementReduction>0||weatherMovement.flightReduction>0||weatherMovement.stormFlightLoss>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityMovementLoss>0||weatherMovement.gravityFlightBlocked))unit={...unit,飛行:weatherMovement.flight,
@@ -151,7 +164,9 @@ export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, 
   const wallMultiplier=1+resolveV39FriendlyWallMovePercent(mapData,{x:fromXValue,y:fromYValue},{x:toXValue,y:toYValue},
     {ownerId,isFriendlyOwner:other=>!!state&&hasV39ActiveTreaty(state,ownerId,other,'alliance')})/100;
   const spatialPercent=resolveV39SpatialDistortionPercent(unit,state,{x:fromXValue,y:fromYValue})??100;
-  return cargoSpeed<=0?Number.POSITIVE_INFINITY:Math.max(0, Math.ceil(terrain.multiplier * v39HazardMovementMultiplier(mapData,unit,toXValue,toYValue) * resolveV39BaseMoveApCost(resolveV39UnitMovementValue(unit),mapData)/cargoSpeed*wallMultiplier*spatialPercent/100));
+  if(cargoSpeed<=0)return Number.POSITIVE_INFINITY;
+  const cost=Math.ceil(terrain.multiplier * v39HazardMovementMultiplier(mapData,unit,toXValue,toYValue) * resolveV39BaseMoveApCost(resolveV39UnitMovementValue(unit),mapData)/cargoSpeed*wallMultiplier*spatialPercent/100);
+  return Math.max(0,Math.ceil(cost*fearApproachMultiplier(unit,state,{x:fromXValue,y:fromYValue},{x:toXValue,y:toYValue})));
 }
 
 export function resolveV39FootprintStepCost(map, unit, from, to, state) {

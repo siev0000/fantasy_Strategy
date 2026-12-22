@@ -68,10 +68,10 @@ BARE_PREFIX_KEYS = sorted({
     "魔法貫通", "物理軽減", "魔法軽減", "遠隔軽減", "物理ガード", "魔法ガード",
     "Cr率耐性", "Cr威力耐性", "Cr耐性", "Cr率", "Cr威力",
     "射撃耐性", "切断耐性", "貫通耐性", "打撃耐性", "炎耐性", "氷耐性",
-    "雷耐性", "毒耐性", "光耐性", "闇耐性", "精神耐性", "盲目耐性",
+    "雷耐性", "毒耐性", "光耐性", "闇耐性", "音耐性", "精神耐性", "盲目耐性",
     "怯み耐性", "出血耐性", "拘束耐性", "幻覚耐性", "疲労耐性", "支配耐性",
     "全威力", "威力", "ガード", "物理", "魔法", "射撃", "切断", "貫通",
-    "打撃", "炎", "氷", "雷", "毒", "燃焼", "呪い", "光", "闇", "精神攻撃", "盲目",
+    "打撃", "炎", "氷", "雷", "毒", "燃焼", "呪い", "光", "闇", "音", "精神攻撃", "盲目",
     "怯み", "出血", "拘束", "幻覚", "回復", "HP", "MP", "ST",
     "攻撃", "防御", "魔力", "魔防", "精神", "速度", "命中", "SIZ",
     "指揮", "威圧", "看破", "知覚", "早業", "技術", "隠密", "索敵",
@@ -426,7 +426,7 @@ def normalize_action(value: Any) -> str:
 
 
 # Keep these attack components aligned with DAMAGE_SUM_KEYS in skill-power.js.
-ATTACK_POWER_FIELDS = ("物理", "魔法", "射撃", "切断", "貫通", "打撃", "炎", "氷", "雷", "毒", "光", "闇", "力場")
+ATTACK_POWER_FIELDS = ("物理", "魔法", "射撃", "切断", "貫通", "打撃", "炎", "氷", "雷", "毒", "光", "闇", "音", "力場")
 
 
 def _power_number(value: Any) -> Optional[float]:
@@ -497,7 +497,7 @@ def project_cs_row(row, headers):
 
 # Explicit allocation mode uses the same validated table for staging and publishing.
 DESIGN_FIELDS = frozenset(ATTACK_POWER_FIELDS) | frozenset(
-    "威力 音 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
+    "威力 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
 )
 DESIGN_BASE = {"独立": (40, 50, 70, 90), "加算": (20, 25, 35, 45), "牽制": (20, 25, 35, 45)}
 MAGIC_BASE = (50, 75, 85, 100, 110, 125, 135)
@@ -594,7 +594,7 @@ def design_blast_multiplier(shape, radius):
     return rate
 
 
-def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None, power_table=None):
+def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost=0, ap=None, power_table=None):
     """Return staging fields and calculation audit. Never infer a missing Tier or Rank."""
     from decimal import Decimal, ROUND_HALF_UP
     out = dict(parsed)
@@ -627,12 +627,13 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
         base = table[mode][tier - 1]
     else:
         raise ValueError(f"unknown attack type: {mode!r}")
-    # Recovery on drain skills is a separate fixed value, not an attack allocation.
-    invalid_parts = {k: v for k, v in out.items() if k in DESIGN_FIELDS
+    # Only 生命力吸収 splits its attack budget between damage and healing.
+    fields = DESIGN_FIELDS | {"回復"} if out.get("効果") == "生命力吸収" else DESIGN_FIELDS
+    invalid_parts = {k: v for k, v in out.items() if k in fields
                      and type(v) in (int, float) and (not math.isfinite(v) or v < 0)}
     if invalid_parts:
         raise ValueError(f"invalid negative or non-finite allocation: {invalid_parts!r}")
-    parts = {k: v for k, v in out.items() if k in DESIGN_FIELDS
+    parts = {k: v for k, v in out.items() if k in fields
              and type(v) in (int, float) and v > 0}
     if not parts or sum(Decimal(str(v)) for v in parts.values()) != 100:
         raise ValueError(f"allocation must total 100: {parts!r}")
@@ -758,6 +759,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
             warn(f"unconfirmed effect correction: {effect}")
     for _, multiplier in factors:
         total *= multiplier
+    total += Decimal(str(hp_cost or 0)) / 2
     for key, allocation in parts.items():
         out[key] = int((total * Decimal(str(allocation)) / 100 * component_factors.get(key, Decimal(1)))
                        .quantize(Decimal(1), rounding=ROUND_HALF_UP))
@@ -778,6 +780,93 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, ap=None
     return out, " ".join(tokens), {"source": detail, "tier": tier, "base": base,
         "allocation": parts, "factors": [(name, str(value)) for name, value in factors],
         "power": {k: out[k] for k in parts}, "warnings": warnings}
+
+
+# Only convert effect-specific allocations whose recipients and timing are known.
+# Do not treat every enemy debuff as a negative permanent passive.
+UNDEAD_ALLOCATIONS = {
+    "死者の号令": ("A", "攻撃 命中"),
+    "死者の指揮官": ("P", "防御 精神"),
+    "腐臭": ("P", "命中 速度"),
+    "災厄の腐臭": ("P", "防御 精神"),
+    "破滅の代償": ("P", "攻撃"),
+    "破滅の力": ("P", "命中"),
+    "朽ちる力": ("P", "呪い/防御"),
+    "破滅の王": ("P", "攻撃 速度 威圧"),
+    "破滅の武装": ("A", "闇 呪い"),
+    "血の狂乱": ("P", "攻撃 速度 防御"),
+    "凍える指先": ("A", "速度低下"),
+    "生命枯渇": ("A", "回復量低下 再生低下"),
+    "死者への誘い": ("A", "恐怖 移動低下"),
+    "壊死の傷痕": ("A", "回復量低下"),
+    "毒性強化": ("A", "毒"),
+    "腐敗促進": ("A", "毒 防御低下"),
+    "限界突破": ("A", "速度 命中"),
+    "破滅の刻印": ("A", "破滅被ダメージ"),
+}
+UNDEAD_EFFECTS = set(UNDEAD_ALLOCATIONS) | {
+    "生命力吸収", "呪詛炸裂", "破滅解放", "破滅の上限", "腐臭拡散", "血の不滅", "血の強欲", "神祖の再生力", "血の回収"
+}
+
+# Fixed amounts per 100 allocation. Regeneration is measured in 1/30 HP.
+UNDEAD_LOSS_BASE = {"回復量低下": (20, 30, 40, 50), "再生低下": (30, 60, 90, 120)}
+
+
+def undead_allocation_key(name, parsed):
+    effect = str(parsed.get("効果", "")).split("/")[0]
+    if not effect and name == "死者の号令" and parsed.get("範囲") == "半径1":
+        return name
+    if not effect and parsed.get("条件") == "限界無視" and name == "破滅の王":
+        return name
+    return effect if effect in UNDEAD_ALLOCATIONS else None
+
+
+def convert_undead_allocation(effect, action, parsed, hp_cost):
+    from decimal import Decimal, ROUND_HALF_UP
+    from cs_passive_design import GRANT_BASE
+    expected, fields = UNDEAD_ALLOCATIONS[effect]
+    out = dict(parsed)
+    if effect in ("腐敗促進", "限界突破") and "Tier" not in out:
+        out.update({"Tier": 1, **dict.fromkeys(fields.split(), 50)})
+    tier = out.get("Tier")
+    if action != expected or type(tier) is not int or not 1 <= tier <= 4:
+        raise ValueError(f"{effect} の行動またはTierが不正です")
+    parts = {k: out.get(k) for k in fields.split()}
+    unknown = set(out) - set(parts) - {"Tier", "条件", "効果", "発動", "対象", "範囲", "効果時間", "射程", "判定", "攻撃手段"}
+    if unknown or not all(type(v) is int and v for v in parts.values()):
+        raise ValueError(f"{effect} の配分項目を確認してください")
+    negative = effect in ("腐臭", "災厄の腐臭")
+    if sum(parts.values()) != (-100 if negative else 100) or any(
+        (value < 0) != negative for key, value in parts.items() if not (effect == "血の狂乱" and key == "防御")
+    ):
+        raise ValueError(f"{effect} の配分または符号が不正です")
+    if effect == "破滅の刻印":
+        if tier != 4:
+            raise ValueError("破滅の刻印の配分基準はTier4のみ")
+        out["破滅被ダメージ"] = 20
+    elif effect in ("生命枯渇", "壊死の傷痕"):
+        for field, share in parts.items():
+            value = Decimal(UNDEAD_LOSS_BASE[field][tier - 1]) * share / 100
+            out[field] = int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    elif effect in ("破滅の武装", "朽ちる力", "毒性強化", "腐敗促進", "死者への誘い"):
+        # Grants use the body-wide base. Fear has a separate fixed duration.
+        for field, share in parts.items():
+            base = BUFF_BASE.get(field.removesuffix("低下"), GRANT_BASE["body"])[tier - 1]
+            budget = Decimal(base) + (Decimal(str(hp_cost or 0)) / 2 if effect == "破滅の武装" else 0)
+            out[field] = int((budget * share / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        if effect == "死者への誘い":
+            out["移動"] = -out.pop("移動低下")
+            del out["恐怖"]
+    else:
+        canonical = {field.removesuffix("低下"): (-v if negative else v) for field, v in parts.items()}
+        if effect == "死者の号令":
+            values, _ = calculate_passive_design({"Tier": tier, "効果時間": out.get("効果時間"),
+                                                  "効果": "部隊支援", "対象": "部隊全員", **canonical}, action="A")
+        else:
+            values, _ = calculate_passive_design({"Tier": tier, **canonical})
+        for field in parts:
+            out[field] = values[field.removesuffix("低下")] * (-1 if negative else 1)
+    return out, parts
 
 
 def row_to_skill(
@@ -814,7 +903,15 @@ def row_to_skill(
                 or _clean_text(row.get(9)) or duplicate_fields or unparsed
                 or any(_clean_text(row.get(col)) not in ("", "0") for col in (6, 7, 15, 16))):
             raise ValueError("不滅（レヴナント）は自身への消費なしの常時Pとして単独で指定してください")
-    frenzy = "狂乱" in re.split(r"[/／]", str(parsed.get("効果", "")))
+    special = undead_allocation_key(name, parsed)
+    # The blood resource has one runtime conversion rate for all users, including
+    # those who only know 吸血. Do not require balance fields on individual skills.
+    if _clean_text(row.get(9)) == "血の回収" or parsed.get("効果") == "血の回収":
+        if (action != "P" or parsed.get("発動") != "出血付与" or parsed.get("対象") != "自身"
+                or parsed.get("加算カウンター") != "血_1"):
+            raise ValueError("血の回収は出血付与時に自身の血を1増やすPです")
+        parsed["効果"] = "血の回収"
+    frenzy = special != "血の狂乱" and "狂乱" in re.split(r"[/／]", str(parsed.get("効果", "")))
     if frenzy and action == "P":
         threshold = re.fullmatch(r"HP(\d+(?:\.\d+)?)%以下", str(parsed.get("条件", "")))
         if not threshold or not 0 < float(threshold[1]) <= 100:
@@ -860,7 +957,14 @@ def row_to_skill(
         (passive_design_preview and action == "P") or
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
-    if numeric_buff:
+    if special:
+        if duplicate_fields or unparsed or _clean_text(row.get(9)) not in ("", special):
+            raise ValueError(f"{special} の追加効果を確認してください")
+        parsed, allocation = convert_undead_allocation(special, action, parsed, _json_scalar(row.get(6)))
+        info["undead_design"] = {"allocation": allocation, "source": detail}
+        detail = " ".join(f"{key}{parsed[key]:+d}" if key in allocation and key in parsed else token
+                          for token in _split_tokens(detail) for key in [next(iter(parse_data_field(token)[0]), None)])
+    elif numeric_buff:
         try:
             if duplicate_fields or unparsed or _clean_text(row.get(9)):
                 raise ValueError("P配分: 重複・未解析トークン・追加効果は個別確認")
@@ -872,6 +976,12 @@ def row_to_skill(
             if type(hp_cost) is float and hp_cost.is_integer():
                 hp_cost = int(hp_cost)
             calculated, audit = calculate_passive_design(parsed, known_passive_conditions, known_terrains=known_passive_terrains, action=action, hp_cost=hp_cost)
+            if name == "限界無視" and parsed.get("CT") == "3t" and set(audit["allocation"]) == {"攻撃"}:
+                from decimal import Decimal
+                from cs_passive_design import round_passive
+                value = Decimal(audit["unrounded"]["攻撃"]) * Decimal("1.3") + Decimal(hp_cost) / 2
+                calculated["攻撃"] = audit["values"]["攻撃"] = round_passive(value, "攻撃")
+                audit["hp_bonus"] = {"攻撃": hp_cost / 2}
             audit["source"] = detail
             tokens = []
             seen = set()
@@ -896,7 +1006,7 @@ def row_to_skill(
         if design_effects is None:
             raise ValueError(f"CS row {row_no}: design allocation requires --design-preview or --publish-design")
         try:
-            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects, ap=_json_scalar(row.get(7)), power_table=power_table)
+            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects, hp_cost=_json_scalar(row.get(6)) if _clean_text(row.get(4)) == "破滅" else 0, ap=_json_scalar(row.get(7)), power_table=power_table)
         except ValueError as exc:
             raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
         if action != "A":
@@ -938,6 +1048,8 @@ def row_to_skill(
 
     # CS I列は機械処理用の「効果:～」と衝突させず別名で保持する。
     added_effect = _clean_text(row.get(9))
+    if added_effect in UNDEAD_EFFECTS and added_effect in str(parsed.get("効果", "")).split("/"):
+        added_effect = ""
     if added_effect:
         record["追加効果"] = added_effect
         desc = effect_descriptions.get(added_effect) or _clean_text(row.get(10))
@@ -1059,7 +1171,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - {"結界", "部隊支援", "柵", "狂乱", REVENANT_IMMORTALITY}
+        unsupported |= {effect for effect in effect_tokens - known_effects - UNDEAD_EFFECTS - {"結界", "部隊支援", "柵", "狂乱", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining
@@ -1101,10 +1213,10 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         record, info = partial_placeholder(row_no, row, "カウンターP段階計算済み・戦闘接続待ち")
         info["counter_design"] = {**audit, "source": detail}
         return record, info
-    if tiered_buff and trigger:
+    if tiered_buff and trigger and not (parsed.get("効果") == "破滅の代償" and trigger == "HP消費"):
         return partial_placeholder(row_no, row, "発動付きTier A/Pは固定値の個別設計が必要")
     try:
-        if action == "A" and "Tier" in parsed and "攻撃タイプ" not in parsed and "効果時間" not in parsed and allocation_like:
+        if action == "A" and "Tier" in parsed and "攻撃タイプ" not in parsed and "効果時間" not in parsed and allocation_like and not undead_allocation_key(name, parsed):
             raise ValueError("Tier付きAの攻撃タイプ・効果時間・固定値分類を確認")
         record, info = row_to_skill(row_no, row, effects, design_effects, power_table,
             passive_design_preview=True, active_buff_design_preview=True,
@@ -1112,6 +1224,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     except ValueError as exc:
         # An unchanged, previously published fixed A/P definition can retain its legacy
         # source notation until its individual migration is complete. Never apply this
+        if undead_allocation_key(name, parsed) or effect_tokens & UNDEAD_EFFECTS:
+            return partial_placeholder(row_no, row, str(exc))
         # exception to explicit attack allocations, changed inputs or held effects.
         if ("Tier" in parsed and "攻撃タイプ" not in parsed and action in ("A", "P") and parsed.get("効果") != "部隊支援"
                 and not unsupported and not trigger and not duplicates and not unparsed

@@ -1,7 +1,7 @@
 import { tileMetrics, tileCenter, hexPoints } from "../../lib/field-tile-geometry.js";
 import {formatV39MoveConfirmLabel,formatV39MoveSummary} from "./v39-move-confirmation.js";
 
-import {getV39ActionBlock} from '../../lib/v39-control-status.js';
+import {getV39ActionBlock,isV39Frenzied} from '../../lib/v39-control-status.js';
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
 import { showV39Feedback } from "../ui/v39-feedback.js";
 import { getHexDistance, getHexNeighborCoords, getHexOffsetNeighbors, normalizeWrappedCoordinate } from "../../lib/hex-grid.js";
@@ -234,6 +234,25 @@ export function buildReachablePlan(data, group, apBudget, options = {}) {
   return { costs, parents, formations, stops, clickable };
 }
 
+// 狂乱の追跡も通常移動と同じ占有・地形・騎乗・AP判定を使う。
+function pursueFrenzyTarget(state,data,faction,actor,target){
+  const group=resolveV39SquadMovementGroup(faction,actor.id,{actorOnly:true,followFormation:false});
+  if(!group.ok||group.participants.some(member=>getV39ActionBlock(member,state.timeline.turnNumber,'move')))return null;
+  const plan=buildReachablePlan(data,group,group.moveAp,{state,isVisible:()=>true});
+  let best=null;
+  const initial=getHexDistance(actor,target);
+  for(const key of plan.stops){
+    const [x,y]=key.split(',').map(Number);
+    const distance=getHexDistance({x,y},target),cost=plan.costs.get(key);
+    if(distance>=initial||best&&(distance>best.distance||distance===best.distance&&cost>=best.cost))continue;
+    best={x,y,distance,cost,positions:plan.formations.get(key)};
+  }
+  if(!best)return null;
+  const frames=pathTo(plan,group,best).map(point=>plan.formations.get(coordKey(point.x,point.y)));
+  const moved=applyV39SquadMovement(faction,group,{...best,frames},best.cost,state);
+  return moved.ok?moved.faction:null;
+}
+
 export function pathTo(plan, start, target) {
   const startKey = coordKey(start.x, start.y);
   const targetKey = coordKey(target.x, target.y);
@@ -367,6 +386,9 @@ function startMove() {
   }
   const faction = activeFaction();
   const unit = selectedUnitFromFaction(faction);
+  if(isV39Frenzied(unit,window.getV39GameState({includeWorlds:false}).timeline.turnNumber)){
+    showToast("狂乱中は自動で追跡します");return false;
+  }
   if(unit?.tradeAssignment?.automatic){showToast('取引の自動移動中です。取引画面で中断してから操作してください');return false;}
   if (!unit) {
     showToast("移動するキャラクターを選択してください");
@@ -535,7 +557,7 @@ async function applyMovement() {
 
   const currentGroup = resolveV39SquadMovementGroup(faction, session.unitId, { followFormation:true });
   const turn=window.getV39GameState({includeWorlds:false}).timeline.turnNumber;
-  if(currentGroup.participants?.some(member=>getV39ActionBlock(member,turn,'move'))){
+  if(isV39Frenzied(currentGroup.selected,turn)||currentGroup.participants?.some(member=>getV39ActionBlock(member,turn,'move')||isV39Frenzied(member,turn))){
     clearMoveMode();
     return;
   }
@@ -731,6 +753,7 @@ function install() {
   }, true);
 
   window.startV39SelectedUnitMove = startMove;
+  window.pursueV39FrenzyTarget = pursueFrenzyTarget;
   window.cancelV39SelectedUnitMove = () => clearMoveMode({ reason:"move-command-cancelled" });
   window.getV39UnitMovePreview = () => moveSession ? {
     unitId:moveSession.unitId,

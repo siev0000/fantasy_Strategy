@@ -1,5 +1,17 @@
 const persistentCounters = new Set(["食事"]);
 
+export const V39_BLOOD_HP = 5;
+export const V39_BLOOD_CAP = 10;
+export const v39BloodCount = unit => Math.max(0,Math.min(V39_BLOOD_CAP,Math.floor(counterCount(unit,'血'))));
+
+// A saved match retains its counters. Only newly formed combatants start empty.
+export function resetV39BloodCounters(unit){
+  if(!unit.skillCounters)return unit;
+  const counters={...unit.skillCounters};
+  for(const key of ['血','吸血成功','血の不滅','神祖の再生力'])delete counters[key];
+  return {...unit,skillCounters:counters};
+}
+
 function counterSpec(value) {
   const match = typeof value === "string" && value.trim().match(/^(.+)_(\d+)$/u);
   if (!match) return null;
@@ -44,7 +56,8 @@ export function applyV39SkillCounters(unit, row, passives, defeatedCount, turn) 
     else counters.delete(spend.name);
   }
   for (const [name, amount] of gains) {
-    counters.set(name, {count:(counters.get(name)?.count ?? 0) + amount, idleTurns:0, lastCombatTurn:turn});
+    const count=(counters.get(name)?.count ?? 0) + amount;
+    counters.set(name, {count:name==='血'?Math.min(V39_BLOOD_CAP,count):count, idleTurns:0, lastCombatTurn:turn});
   }
   return {...unit, skillCounters:Object.fromEntries(counters)};
 }

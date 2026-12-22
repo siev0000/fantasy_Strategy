@@ -1,6 +1,6 @@
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {getV39NpcGarrisonIds,getV39NpcGarrisons,prepareV39NpcGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
-import {getV39ActionBlock,standUpV39Unit} from '../../lib/v39-control-status.js';
+import {getV39ActionBlock,isV39Frenzied,standUpV39Unit} from '../../lib/v39-control-status.js';
 import defenseBalance from '../../../../config/v39-npc-defense.json';
 import npcBalance from '../../../../config/v39-npc-faction-ai.json';
 import {advanceV39NpcCommerce} from '../../lib/v39-npc-commerce.js';
@@ -139,6 +139,7 @@ function moveAiExplorer(state, player, mapData, objective = decideAiObjective(st
     if (['resource-demand','resource-receive'].includes(objective.type) && getHexDistance(unit, objective) <= 1) continue;
     if (objective.type === 'resource-return' && isV39NpcResourceReturnComplete(player, objective)) continue;
     const group = resolveV39SquadMovementGroup(player.factionState, unitId(unit));
+    if(group.participants?.some(member=>isV39Frenzied(member,state.timeline?.turnNumber)))continue;
     if(!returning&&group.participants?.some(member=>garrisons.has(member.id)))continue;
     if(group.participants?.some(member=>player.factionState.combatRuntime?.pendingActionsByUnitId?.[member.id]?.aimAfterCast))continue;
     if (!group.ok || group.moveAp <= 0) continue;
@@ -202,6 +203,7 @@ function findNpcScoutStep(state, player, mapData) {
     if(workers.has(unit.id)||garrisons.has(unit.id))continue;
     if (!alive(unit) || unit.tradeAssignment || unit.transportAssignment || player.factionState.aiState?.growthPlan?.busyIds?.includes(unit.id) || unit.surveyTask || unit.pendingWorldExit || (unit.worldId || 'surface') !== 'surface') continue;
     const group = resolveV39SquadMovementGroup(player.factionState, unit.id);
+    if(group.participants?.some(member=>isV39Frenzied(member,state.timeline?.turnNumber)))continue;
     if(group.participants?.some(member=>player.factionState.combatRuntime?.pendingActionsByUnitId?.[member.id]?.aimAfterCast))continue;
     if (!group.ok || group.moveAp <= 0 || group.participants.some(member=>garrisons.has(member.id))) continue;
     const groupKey = group.participants.map(member => member.id).sort().join('|');
@@ -280,6 +282,7 @@ function planAiCombat(state, player, objective) {
   const attackers = (player?.factionState?.units || []).filter(unit=>alive(unit)&&(unit.worldId||'surface')===(state.activeWorldId||'surface')&&!unit.pendingWorldExit)
     .sort((left, right) => text(left?.id).localeCompare(text(right?.id), "ja"));
   for (const attacker of attackers) {
+    if(isV39Frenzied(attacker,state.timeline?.turnNumber))continue;
     const pending=player.factionState.combatRuntime?.pendingActionsByUnitId?.[attacker.id];
     if(pending?.aimAfterCast&&Number(pending.resolvesAtTurn)>Number(state.timeline.turnNumber))continue;
     const rows = (pending?.aimAfterCast?[pending.skillRow]:resolveAttackRows(attacker))
@@ -325,6 +328,7 @@ function planAiTerritoryAssault(state, player) {
   const attackers = (player?.factionState?.units || []).filter(alive)
     .sort((left, right) => text(left?.id).localeCompare(text(right?.id), "ja"));
   for (const attacker of attackers) {
+    if(isV39Frenzied(attacker,state.timeline?.turnNumber))continue;
     const tileKey = coordKey(attacker?.x, attacker?.y);
     const ownerPlayerId = text(state?.territoryOwnerByTile?.[tileKey]);
     const territory = state?.territoryStateByTile?.[tileKey];
@@ -526,6 +530,7 @@ function handleTurn(event) {
     settlements:result.state.settlements, diplomacyRelations:result.state.diplomacyRelations,
     groundLootByTile:result.state.groundLootByTile }, { reason:"faction-ai-turn" });
   for (const report of result.reports) window.depositV39PlayerCargo?.(report.playerId);
+  for (const report of result.reports) window.runV39FactionFrenzy?.(report.playerId);
   for (const action of result.reports.flatMap(report => report.combatActions || [])) {
     window.executeV39FactionCombatAction?.(action);
   }
