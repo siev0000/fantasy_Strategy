@@ -128,7 +128,7 @@ function techniqueFromName(name, { allowTest = false, golemAddition = false } = 
   return techniqueFromRow(name,row);
 }
 
-function techniqueFromRow(name,row){
+export function techniqueFromRow(name,row){
   if (!row) return { name, apCost: null, hpCost: null, range: null, area: null, target: null, detail: "", action: "", source: null };
   return {
     name,

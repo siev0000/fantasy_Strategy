@@ -11,7 +11,7 @@ import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
 import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
 import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
 import {resolveV39ChargeSpec,resolveV39RetreatPercent} from "../../lib/v39-charge-rules.js";
-import {resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
+import {isV39EdgeDefense,isV39PlacedDefense,resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
@@ -170,6 +170,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           <div class="v39-gacha-battle-grid">${Array.from({length:tileCount},(_,i)=>
             `<button type="button" data-v39-battle-tile="${i}" aria-label="${i+1}マス目"></button>`).join("")}</div>
           ${Array.from({length:slots*2},(_,i)=>`<button type="button" data-v39-battle-sprite="${i%2}" class="v39-gacha-battle-unit" aria-label="${i%2?"敵":"味方"}を選択"${multiBattle?" hidden":""}><span class="v39-gacha-battle-image" aria-hidden="true"></span></button>`).join("")}
+          <div class="v39-gacha-defenses" aria-hidden="true"></div>
         </div>
         <div data-layer="weather" aria-hidden="true"></div>
         <div class="v39-gacha-battle-effects" aria-hidden="true"></div>
@@ -212,6 +213,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   const stage=panel.querySelector(".v39-gacha-battle-stage");
   const world=stage.querySelector(".v39-gacha-battle-world");
+  const defenseLayer=world.querySelector(".v39-gacha-defenses");
   const tiles=[...stage.querySelectorAll("[data-v39-battle-tile]")];
   const sprites=[...stage.querySelectorAll("[data-v39-battle-sprite]")];
   if(own===1){
@@ -272,7 +274,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const nextBattle=panel.querySelector("[data-v39-battle-next]");
   const back=panel.querySelector("[data-v39-gacha-back]");
   const chargeEnabled=()=>chargeUnits.has(match.active(selected).id);
-  const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||resolveV39DefenseKind(row)==="柵";
+  const usesDirectSelection=row=>isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||isV39PlacedDefense(resolveV39DefenseKind(row));
   const usesCharge=row=>!!row&&!usesDirectSelection(row)&&(chargeEnabled()||!!resolveV39ChargeSpec(row));
   const canControl=side=>!match.frenzied(side)&&(duel?side===own&&myTurn():!enemyAi||side===0);
   const attackActions=()=>canControl(selected)
@@ -611,6 +613,32 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     });
   }
 
+  function drawDefenses(defenses,tileWidth){
+    const info=new Map(),lanes=[];
+    defenseLayer.replaceChildren();
+    for(const {structure,tile,width} of defenses){
+      const {kind,name,hp,maxHp,edge}=structure;
+      const center=tile+width/2;
+      const node=document.createElement("span");
+      node.dataset.kind=kind;
+      node.style.left=`${100*center/tiles.length}%`;
+      if(!edge)node.style.width=`${100*width/tiles.length}%`;
+      const label=document.createElement("b");
+      label.textContent=`${kind} ${hp}`;
+      // Keep nearby labels separated even when the camera fits both teams.
+      let lane=0;
+      while(lanes[lane]?.some(x=>Math.abs(x-center)*tileWidth<56))lane++;
+      (lanes[lane]??=[]).push(center);
+      label.style.bottom=`calc(100% + ${lane*1.65}em)`;
+      node.append(label);
+      defenseLayer.append(node);
+      for(let x=tile;x<tile+width;x++){
+        info.set(x,(info.get(x)||"")+` ${kind}（${name}）HP ${hp}/${maxHp}`);
+      }
+    }
+    return info;
+  }
+
   function updateStage() {
     const movement=moveMode?match.movement(selected):null;
     const movePreview=selectedMovePreview(movement);
@@ -629,7 +657,15 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       return team.map(unit=>({side,unit,imageSize:match.fighterImageSize(unit),...fighterFootprint(unit)}));
     });
     const range=attackRow?(usesCharge(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
-    const cameraSubjects=[...fighters];
+    const defenses=(match.map.defenseStructures||[])
+      .filter(s=>isV39PlacedDefense(s.kind)&&s.hp>0)
+      .map(structure=>{
+        const {edge,tiles:area}=structure;
+        const xs=edge?[edge.from.x,edge.to.x]:area?.length?area.map(p=>p.x):[structure.x];
+        const tile=Math.min(...xs);
+        return {structure,tile,width:Math.max(...xs)-tile+1,imageSize:0};
+      });
+    const cameraSubjects=[...fighters,...defenses];
     const plannedPath=attackRow&&attackPreview?.row===attackRow?attackPreview.path:[];
     if(plannedPath.length>1)cameraSubjects.push({tile:plannedPath.at(-1),width:1,imageSize:0});
     if(movingPath&&fighters[movingPath.side]){
@@ -642,7 +678,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       for(const key of targetPositions.keys())cameraSubjects.push({tile:Number(key.split(",")[0]),width:1,imageSize:0});
     }
     const width=stage.clientWidth,height=stage.clientHeight;
-    moveCamera(fitGachaFighters(cameraSubjects,width,height),fighters);
+    const view=fitGachaFighters(cameraSubjects,width,height);
+    const defenseInfo=drawDefenses(defenses,view.tileWidth);
+    moveCamera(view,fighters);
     for(let index=fighters.length;index<displayedUnitIds.length;index++){
       sprites[index].hidden=true;
       stopV39DomUnitMotion(sprites[index]);
@@ -670,8 +708,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       :plannedPath);
     const route=[...movePath];
     const destination=plannedPath.length>1?plannedPath.at(-1):moveTile;
-    const fences=new Map((match.map.defenseStructures||[]).filter(w=>w.kind==="柵"&&w.hp>0&&w.edge)
-      .map(w=>[Math.min(w.edge.from.x,w.edge.to.x),w]));
     for(const [tile,button] of tiles.entries()){
       const occupied=fighters.findIndex(fighter=>living(fighter.unit)&&fighter.occupiedTiles.includes(tile));
       button.dataset.occupant=occupied<0?"":String(occupied);
@@ -688,11 +724,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const plan=range?.get(tile+",0");
       const chargePlan=plan?.charge;
       const chargeInfo=chargePlan?` 移動${chargePlan.distance}マス・威力${plan.attackPower}（+${chargePlan.powerPercent}%）・回避-${chargePlan.evasionPercent}%`:"";
-      const fence=fences.get(tile);
-      button.classList.toggle("v39-gacha-fence",!!fence);
-      const fenceInfo=fence?` ${fence.name} HP ${fence.hp}/${fence.maxHp}`:"";
-      button.title=chargeInfo+fenceInfo;
-      button.setAttribute("aria-label",(kind?kind+"・":"")+number+"マス目"+chargeInfo+fenceInfo);
+      const info=chargeInfo+(defenseInfo.get(tile)||"");
+      button.title=info;
+      button.setAttribute("aria-label",(kind?kind+"・":"")+number+"マス目"+info);
       button.disabled=selectingTarget?!targetable:occupied<0;
     }
   }
@@ -821,7 +855,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(multiBattle&&id&&match.selectUnit(index,id))saveCheckpoint();
     selectedReserveId="";
     selected=index;
-    activeTab=index===own?"basic":"status";
+    activeTab=index===own||!duel&&!enemyAi?"basic":"status";
     expandedSkill="";
     clearAction();
     render();
@@ -957,7 +991,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
             report(`${attackRow.名前} / 移動AP ${plan.step?.cost??0}＋攻撃AP ${plan.attackAp} / 威力 ${plan.attackPower}（+${plan.charge.powerPercent}%）`);
           }
         }else if(attackRow){
-          const hint=resolveV39DefenseKind(attackRow)==="柵"?" / 選択したマスの敵側の辺に設置":"";
+          const hint=isV39EdgeDefense(attackRow)?" / 選択したマスの敵側の辺に設置":"";
           report(`${attackRow.名前} / AP ${resolveAttackApCost(attackRow,match.active(selected))}${hint}`);
         }
       }

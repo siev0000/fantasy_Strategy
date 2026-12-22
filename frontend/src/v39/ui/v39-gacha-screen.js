@@ -13,7 +13,7 @@ import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39Gac
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
-import {buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
+import {buildV39GachaDefenseTest,buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
 import baseBackground from "../../../../assets/images/background/scenery/settlement/village/村_背景.webp";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
 import goldReveal from "../../../../assets/effect/アニメーション追記/ガチャ・金色確定-v1.webp";
@@ -217,6 +217,8 @@ function setRevealControls(revealing) {
     }
     const testField=screen.querySelector("[data-v39-gacha-test-field]");
     if(testField)testField.disabled=locked||!!exploration.expedition;
+    const defenseTest=screen.querySelector("[data-v39-defense-test]");
+    if(defenseTest)defenseTest.disabled=locked||!!exploration.expedition||revealing;
     const party=getV39GachaParty(exploration,units);
     const leader=party[0];
     const priority=battle?battleButton:pendingReward?screen.querySelector("[data-v39-gacha-reward]"):exploration.expedition?explore:null;
@@ -448,6 +450,15 @@ function chooseClearReward(host,claim) {
   dialog.showModal();
 }
 
+function renderBattleMode(){
+  return `<label class="v39-gacha-menu-toggle" data-v39-gacha-mode-setting>戦闘方式
+    <select data-v39-gacha-mode>
+      <option value="normal">通常戦（1対1）</option>
+      <option value="multi">複数戦（最大3対3・試験版）</option>
+    </select>
+  </label>`;
+}
+
 export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) {
   if(screen)return true;
   if(testMode){
@@ -474,12 +485,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     })}
     <dialog class="v39-gacha-reward-choice v39-gacha-menu" aria-labelledby="v39-gacha-settings-title" data-v39-gacha-settings>
       <h2 id="v39-gacha-settings-title">設定</h2>
-      <label class="v39-gacha-menu-toggle" data-v39-gacha-mode-setting>戦闘方式
-        <select data-v39-gacha-mode>
-          <option value="normal">通常戦（1対1）</option>
-          <option value="multi">複数戦（最大3対3・試験版）</option>
-        </select>
-      </label>
+      ${renderBattleMode()}
       <div data-v39-gacha-page="base" hidden>
         <label class="v39-gacha-menu-toggle"><input type="checkbox" data-v39-gacha-revival>帰還時自動復活</label>
         <small data-v39-gacha-revival-lock hidden>探索や戦闘が進行中は変更できません。</small>
@@ -548,6 +554,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
         </select></label>`:""}
         <button type="button" class="v39-gacha-wide" data-v39-gacha-duel>対戦</button>
         <button type="button" class="v39-gacha-wide" data-v39-gacha-battle></button>
+        ${testMode?'<button type="button" class="v39-gacha-wide" data-v39-defense-test>壁・柵・結界の検証</button>':""}
         <button type="button" class="v39-gacha-primary v39-gacha-wide" data-v39-gacha-reward hidden>報酬を受け取る</button>
         <button type="button" class="v39-gacha-wide" data-v39-gacha-abandon hidden>勝ち抜き戦をやめる</button>
         <button type="button" data-v39-gacha-starter-test>初回召喚を試す</button>
@@ -1061,6 +1068,30 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     });
   }
   screen.querySelector("[data-v39-gacha-reward]").addEventListener("click",claimPendingReward);
+  const defenseTestButton=setup.querySelector("[data-v39-defense-test]");
+  if(testMode){
+    const dialog=document.createElement("dialog");
+    dialog.className="v39-gacha-reward-choice";
+    dialog.setAttribute("aria-labelledby","v39-defense-test-title");
+    dialog.innerHTML=`<h2 id="v39-defense-test-title">壁・柵・結界の検証</h2>
+      ${renderBattleMode()}
+      <label class="v39-gacha-menu-toggle">敵の操作
+        <select data-opponent><option value="manual">手動</option><option value="ai">AI</option></select>
+      </label>
+      <small>味方の防御役で設置や遮断を試せます。「骨壁」は柵です。手動では戦場の敵を選び、単体・貫通・炸裂を撃ち比べられます。</small>
+      <small>複数戦は両陣営に防御役・攻撃役・後衛が出撃します。編成や報酬には反映されません。</small>
+      <div class="v39-gacha-batch-actions"><button type="button" data-cancel>戻る</button>
+        <button type="button" data-start>戦闘開始</button></div>`;
+    const mode=dialog.querySelector("[data-v39-gacha-mode]");
+    mode.value="multi";
+    setup.append(dialog);
+    defenseTestButton.onclick=()=>{if(!entry.pending&&!defenseTestButton.disabled)dialog.showModal();};
+    dialog.querySelector("[data-cancel]").onclick=()=>dialog.close();
+    dialog.querySelector("[data-start]").onclick=()=>{
+      dialog.close();
+      startBattle(undefined,{multiBattle:mode.value==="multi",enemyAi:dialog.querySelector("[data-opponent]").value==="ai"});
+    };
+  }
   battleButton.addEventListener("click",()=>{
     if(battle||testMode){startBattle();return;}
     if(battleButton.disabled||pendingReward||exploration.expedition||reveal||entry.pending)return;
@@ -1081,13 +1112,25 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     setup.append(dialog);
     dialog.showModal();
   });
-  function startBattle(difficultyId){
+  function startBattle(difficultyId,defenseTest){
     const roster=units;
     const testField=screen.querySelector("[data-v39-gacha-test-field]")?.value;
     const testFighter=screen.querySelector("[data-v39-gacha-test-fighter]")?.value;
     void runEntry(()=>import('./v39-gacha-battle-preview.js'),
-      ()=>!battleButton.disabled&&!battleButton.hidden&&!setup.querySelector("dialog[open]"),
+      ()=>!(defenseTest?defenseTestButton.disabled:battleButton.disabled||battleButton.hidden)&&!setup.querySelector("dialog[open]"),
       ({createV39GachaBattlePreview})=>{
+      if(testMode&&defenseTest){
+        const {allies,opponents}=buildV39GachaDefenseTest(defenseTest.multiBattle);
+        const preview=createV39GachaBattlePreview(allies,allies[0].id,opponents,()=>{
+          preview.remove();
+          setup.hidden=false;
+          defenseTestButton.focus({preventScroll:true});
+        },{...defenseTest,initialField:testField,allowShrineFields:true,backLabel:"拠点へ戻る"});
+        setup.hidden=true;
+        screen.append(preview);
+        preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
+        return;
+      }
       if(!battle){
         if(pendingReward)return;
         const leader=(testFighter&&roster.find(unit=>unit.id===testFighter&&unit.hp>0))

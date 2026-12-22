@@ -3,7 +3,9 @@ import {createV39EquipmentEntry} from "./v39-equipment-rules.js";
 import {resolveV39GachaEquipment} from "./v39-gacha-equipment.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {buildV39UnitEntity} from "./v39-unit-creation-rules.js";
-import {classData} from "./game-data-registry.js";
+import {classData,getGameDataRows} from "./game-data-registry.js";
+import {getV39TestSkillRows} from "./v39-test-skill-rules.js";
+import {techniqueFromRow} from "../v39/unit/v39-character-derived-rules.js";
 import {buildV39MonsterCatalog} from "../v39/ui/v39-monster-catalog.js";
 import {isV39ProfessionClassRow} from "./v39-class-rules.js";
 import {resolveV39FusionRequirementNames} from "./v39-fusion-material-types.js";
@@ -29,6 +31,25 @@ function buildTestUnits(definitions,roster){
     if(!unit.derivedCharacter?.ok)throw new Error(`召喚バトル検証用ユニットを生成できません: ${race} / ${className}`);
     return unit;
   });
+}
+
+// Build temporary opponents and allies together so their IDs never collide.
+export function buildV39GachaDefenseTest(multiBattle){
+  const {defender,attacker,target}=config.defenseTest;
+  const allies=multiBattle?[defender,attacker,target]:[defender];
+  const opponents=multiBattle?[attacker,defender,target]:[attacker];
+  const roles=[...allies,...opponents];
+  const rows=new Map([...getGameDataRows("スキル一覧"),...getV39TestSkillRows()].map(row=>[row.名前,row]));
+  const fighters=buildTestUnits(roles,[]).map((unit,index)=>{
+    const extras=roles[index].skills.map(name=>{
+      const row=rows.get(name);
+      if(!row)throw new Error(`検証スキルが見つかりません：${name}`);
+      return techniqueFromRow(name,row.対象?row:{...row,対象:row.効果==="結界"?"地点":"相手"});
+    });
+    const techniques=[...extras,...unit.techniques.filter(skill=>!roles[index].skills.includes(skill.name))];
+    return {...unit,techniques,derivedCharacter:{...unit.derivedCharacter,techniques}};
+  });
+  return {allies:fighters.slice(0,allies.length),opponents:fighters.slice(allies.length)};
 }
 
 export function createV39GachaTestProgress(){

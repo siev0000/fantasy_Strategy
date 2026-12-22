@@ -324,13 +324,33 @@
   background-image:linear-gradient(to top,#3e89a57a 0 24%,transparent 24%);
 }
 .v39-gacha-battle-grid .v39-gacha-destination { box-shadow:inset 0 0 0 2px #f4d57b; }
-.v39-gacha-battle-grid button.v39-gacha-fence { position:relative; opacity:1; }
-.v39-gacha-battle-grid button.v39-gacha-fence::before {
-  content:""; position:absolute; right:-5px; bottom:0; width:10px; height:100%; pointer-events:none;
+.v39-gacha-defenses {
+  position:absolute; inset:auto 0 var(--v39-gacha-ground-height); pointer-events:none;
+  height:clamp(22px,calc(var(--v39-gacha-tile-height) * .85),62px);
+}
+.v39-gacha-defenses > span {
+  position:absolute; bottom:0; height:100%; width:10px; transform:translateX(-50%); box-sizing:border-box;
+}
+.v39-gacha-defenses [data-kind="壁"] {
+  color:#e3eafa; border:1px solid #273140;
+  background:repeating-linear-gradient(#acbbc9 0 2px,#68788b 2px 8px,#394555 8px 10px);
+}
+.v39-gacha-defenses [data-kind="柵"] {
+  color:#ffd78b;
   background:linear-gradient(#e3b574,#e3b574) center / 3px 100% no-repeat,
     repeating-linear-gradient(transparent 0 4px,#e3b574 4px 7px,transparent 7px 11px);
   filter:drop-shadow(0 1px 1px #161009);
 }
+.v39-gacha-defenses [data-kind="結界"] {
+  color:#92faff; border:2px solid; border-radius:50% 50% 3px 3px;
+  background:linear-gradient(#43deff44,transparent 65%,#43deff66);
+}
+.v39-gacha-defenses b {
+  position:absolute; left:50%; translate:-50% 0; white-space:nowrap;
+  font-size:var(--font-compact,12px); line-height:1.4; border:1px solid;
+  padding:0 3px; border-radius:4px; background:#0b1722ed;
+}
+.v39-duel-mirrored .v39-gacha-defenses b { scale:-1 1; }
 .v39-gacha-battle-stage [data-layer^="object"] {
   bottom:var(--v39-gacha-ground-height); background-position:bottom center; background-size:contain;
 }

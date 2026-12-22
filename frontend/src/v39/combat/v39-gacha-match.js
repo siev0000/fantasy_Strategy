@@ -18,7 +18,7 @@ import {SKILL_STATE_KEYS} from '../../constants/unitCommon.js';
 import {findGameDataRow} from '../../lib/game-data-registry.js';
 import {getV39ActionBlock,isV39Frenzied,standUpV39Unit} from '../../lib/v39-control-status.js';
 import {isV39UnitWaiting} from '../../lib/v39-unit-action-rules.js';
-import {advanceV39FactionPersonalDefenses,createV39DefenseStructure,resolveV39DefenseKind,v39DefenseNeighbors} from '../../lib/v39-defense-rules.js';
+import {advanceV39FactionPersonalDefenses,createV39DefenseStructure,isV39EdgeDefense,v39DefenseNeighbors} from '../../lib/v39-defense-rules.js';
 import {pruneV39DefenseStructures} from '../../lib/v39-wall-edges.js';
 import {advanceV39Fog} from '../../lib/v39-fog-rules.js';
 import {canUnitEnterV39Tile,resolveV39UnitMovementValue} from '../../lib/v39-terrain-traversal.js';
@@ -455,14 +455,14 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(resolveV39ChargeSpec(row))return chargeTargets(side,row);
     select(side);
     const unit=active(side),tiles=combat.targetableTiles(map,unit,row,state);
-    if(resolveV39DefenseKind(row)==="柵"){
+    if(isV39EdgeDefense(row)){
       // 一列の戦場では選択マスの敵側の辺に設置する。
       const direction=Math.sign((targetsFor(side)[0]??active(1-side)).x-unit.x);
       for(const [key,tile] of tiles){
         const facing=v39DefenseNeighbors(tile).findIndex(p=>p.y===0&&p.x===tile.x+direction);
-        const fence=createV39DefenseStructure(map,tile,row,unit,turn(),facing);
-        if(!fence)tiles.delete(key);
-        else tiles.set(key,{...tile,defenseFacing:facing,edge:fence.edge});
+        const structure=facing>=0&&createV39DefenseStructure(map,tile,row,unit,turn(),facing);
+        if(!structure)tiles.delete(key);
+        else tiles.set(key,{...tile,defenseFacing:facing,edge:structure.edge});
       }
     }
     if(resolveV39RetreatPercent(row)){

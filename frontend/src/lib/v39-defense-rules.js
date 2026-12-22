@@ -16,6 +16,8 @@ export function resolveV39DefenseKind(row) {
 }
 
 export const isV39PlacedDefense=kind=>["壁","柵","結界"].includes(kind);
+export const isV39EdgeDefense=(row,kind=resolveV39DefenseKind(row))=>
+  row?.範囲==="辺"&&(kind==="壁"||kind==="柵");
 
 export function grantV39PersonalDefense(row, caster, turn) {
   const kind = resolveV39DefenseKind(row);
@@ -103,7 +105,7 @@ export function createV39DefenseStructure(map, center, row, caster, turn, facing
   const hp = Math.max(0, Math.floor(number(row?.ガード)));
   if (!hp) return null;
   const duration = parseV39TurnCount(row?.効果時間);
-  const edge = (kind === "壁" || kind === "柵") && row?.範囲 === "辺";
+  const edge = isV39EdgeDefense(row,kind);
   const adjacent = v39DefenseNeighbors(center)[((Math.floor(number(facing)) % 6) + 6) % 6];
   if (edge && !map?.grid?.[adjacent.y]?.[adjacent.x]) return null;
   if(kind==="柵"&&resolveV39WallStepStructures(map,center,adjacent).some(w=>w.kind==="柵"))return null;
