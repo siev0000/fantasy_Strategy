@@ -1,4 +1,6 @@
 export const V39_GACHA_FIELD_TILES=12;
+export const gachaFieldTiles=multiBattle=>multiBattle?24:V39_GACHA_FIELD_TILES;
+export const V39_GACHA_DEPLOY_LIMIT=3;
 const tileWidthRatio=.7;
 
 export function gachaFootprint(siz) {
@@ -29,10 +31,10 @@ export function canV39GachaReachBody(a,b) {
   return gap<1-1e-6;
 }
 
-export function getV39GachaPositionCells(allyTiles,enemyTiles) {
+export function getV39GachaPositionCells(allyTiles,enemyTiles,length=V39_GACHA_FIELD_TILES) {
   const allyFront=Math.max(-1,...allyTiles);
-  const enemyFront=Math.min(V39_GACHA_FIELD_TILES,...enemyTiles);
-  return Array.from({length:V39_GACHA_FIELD_TILES},(_,tile)=>{
+  const enemyFront=Math.min(length,...enemyTiles);
+  return Array.from({length},(_,tile)=>{
     if(allyTiles.includes(tile))return {side:'ally',occupied:true};
     if(enemyTiles.includes(tile))return {side:'enemy',occupied:true};
     const allyReached=tile<=allyFront;

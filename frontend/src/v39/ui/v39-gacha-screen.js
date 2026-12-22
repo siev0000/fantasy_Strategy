@@ -179,7 +179,8 @@ function setRevealControls(revealing) {
   const rewardSlots=Math.max(1,...getV39GachaClearRewardChoices(mixedFusionSpecies.size)
     .filter(choice=>choice.available).map(choice=>choice.count));
   const noRewardSpace=(testMode?0:units.length)+rewardSlots>V39_GACHA_EXPLORATION.rosterLimit;
-  battleButton.disabled=!battle&&(!!pendingReward||noRewardSpace||!units.some(unit=>unit.hp>0));
+  const needsParty=!testMode&&exploration.multiBattle&&!getV39GachaParty(exploration,units).length;
+  battleButton.disabled=!battle&&(!!pendingReward||noRewardSpace||needsParty||!units.some(unit=>unit.hp>0));
   battleButton.hidden=!battle&&(!!pendingReward||!!exploration.expedition);
   battleButton.textContent=battle?.kind==="exploration"?"探索戦闘を再開":testMode?"テスト戦闘":battle?`第${battle.roundIndex+1}戦を再開`:"3戦勝ち抜き";
   const explore=screen.querySelector("[data-v39-gacha-explore]");
@@ -194,6 +195,7 @@ function setRevealControls(revealing) {
     if(battle)notice.textContent="戦闘を再開してください。";
     else if(pendingReward)notice.textContent="報酬を受け取ってください。";
     else if(exploration.expedition)notice.textContent="帰還後に召喚・合体・対戦が使えます。";
+    else if(needsParty)notice.textContent="複数戦に出撃するユニットを編成してください。";
     else if(noRewardSpace)notice.textContent=`勝ち抜き報酬用に所持枠を${rewardSlots}体分空けてください。`;
     else if(units.length<2)notice.textContent="合体には2体以上必要です。";
   }else if(ticketBox){
@@ -472,6 +474,12 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     })}
     <dialog class="v39-gacha-reward-choice v39-gacha-menu" aria-labelledby="v39-gacha-settings-title" data-v39-gacha-settings>
       <h2 id="v39-gacha-settings-title">設定</h2>
+      <label class="v39-gacha-menu-toggle" data-v39-gacha-mode-setting>戦闘方式
+        <select data-v39-gacha-mode>
+          <option value="normal">通常戦（1対1）</option>
+          <option value="multi">複数戦（最大3対3・試験版）</option>
+        </select>
+      </label>
       <div data-v39-gacha-page="base" hidden>
         <label class="v39-gacha-menu-toggle"><input type="checkbox" data-v39-gacha-revival>帰還時自動復活</label>
         <small data-v39-gacha-revival-lock hidden>探索や戦闘が進行中は変更できません。</small>
@@ -872,7 +880,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     const encounter=exploration.expedition?.encounter;
     const members=getV39GachaParty(exploration,units);
     if(!encounter||!members.length)return false;
-    battle={kind:"exploration",roundIndex:0,members,selectedId:members[0].id,rounds:[encounter.enemies],checkpoint:null};
+    battle={kind:"exploration",multiBattle:!testMode&&exploration.multiBattle,roundIndex:0,members,selectedId:members[0].id,rounds:[encounter.enemies],checkpoint:null};
     save();
     setRevealControls(false);
     return true;
@@ -921,12 +929,16 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     render();
   });
   const settings=setup.querySelector("[data-v39-gacha-settings]");
+  const battleMode=settings.querySelector("[data-v39-gacha-mode]");
   const revivalSetting=settings.querySelector("[data-v39-gacha-revival]");
   const revivalLock=settings.querySelector("[data-v39-gacha-revival-lock]");
   const streakCatalogSetting=settings.querySelector("[data-v39-gacha-streak-catalog]");
   function updateGachaSettings(){
     settings.querySelector("[data-v39-gacha-autosave-info]").hidden=!!testReturnState||!autosave||protectSave;
     const locked=!!(exploration.expedition||battle||pendingReward);
+    settings.querySelector("[data-v39-gacha-mode-setting]").hidden=!!testReturnState;
+    battleMode.value=(battle?battle.multiBattle:exploration.multiBattle)?"multi":"normal";
+    battleMode.disabled=locked||readingFile||!!testReturnState;
     revivalSetting.checked=exploration.automaticRevival;
     revivalSetting.disabled=locked||readingFile;
     revivalLock.hidden=!locked;
@@ -937,6 +949,12 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
     if(reveal)return;
     updateGachaSettings();
     settings.showModal();
+  });
+  battleMode.addEventListener("change",()=>{
+    if(battleMode.disabled)return;
+    exploration.multiBattle=battleMode.value==="multi";
+    save();
+    setRevealControls(false);
   });
   revivalSetting.addEventListener("change",()=>{
     if(revivalSetting.disabled)return;
@@ -1078,9 +1096,11 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
         selectedId=leader.id;
         const useSummonCatalog=exploration.streakUseSummonCatalog;
         const rounds=buildV39GachaBattleRounds(difficultyId,Math.random,{useSummonCatalog});
+        const multiBattle=!testMode&&exploration.multiBattle;
         const members=testMode?[leader,...getV39GachaParty(exploration,roster)
-          .filter(unit=>unit.id!==leader.id)].slice(0,V39_GACHA_EXPLORATION.partyLimit):roster;
-        battle={roundIndex:0,members,selectedId,rounds:testMode?rounds.slice(0,1):rounds,checkpoint:null,
+          .filter(unit=>unit.id!==leader.id)].slice(0,V39_GACHA_EXPLORATION.partyLimit)
+          :multiBattle?getV39GachaParty(exploration,roster):roster;
+        battle={roundIndex:0,multiBattle,members,selectedId,rounds:testMode?rounds.slice(0,1):rounds,checkpoint:null,
           ...(difficultyId?{difficultyId}:{}),useSummonCatalog};
         save();
       }
@@ -1088,7 +1108,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
         const members=getV39GachaParty(exploration,units);
         // Position the next opponents while the encounter is still open for party edits.
         const preview=createV39GachaBattlePreview(members,members[0].id,encounter.enemies,()=>false,
-          {exploration:true,initialField:encounter.field});
+          {exploration:true,multiBattle:!testMode&&exploration.multiBattle,initialField:encounter.field});
         const dialog=document.createElement("dialog");
         dialog.className="v39-gacha-reward-choice";
         dialog.setAttribute("aria-labelledby","v39-expedition-next-enemies");
@@ -1118,7 +1138,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
         dialog.showModal();
       }
       function openRound(){
-        const {roundIndex:index,members,selectedId:initialId,rounds,checkpoint}=battle;
+        const {roundIndex:index,members,selectedId:initialId,rounds,checkpoint,multiBattle=false}=battle;
         const initialHistory=checkpoint?[]:exploration.pendingFusionSkillLogs??[];
         function saveRoundCheckpoint(latest){
           if(!battle)return;
@@ -1208,7 +1228,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
             status.textContent=`全滅しました。戦闘不能は維持されます。${result.lostExp?` 出撃部隊のEXPを合計${Math.round(result.lostExp)}減らしました。`:""}`;
             closeBattle();
             showBankedResult(screen,expedition,units,result.previous,result.lostExp,result.battleEnd);
-          },{enemyAi:true,exploration:true,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,bossBattle:encounter.final===true,
+          },{enemyAi:true,exploration:true,multiBattle,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,bossBattle:encounter.final===true,
             allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint,onVictory:showVictory});
           setup.hidden=true;
           screen.append(preview);
@@ -1235,7 +1255,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
           finishRound();
           closeRound();
         },{
-          round:index+1,totalRounds:rounds.length,enemyAi:true,checkpoint,initialHistory,
+          round:index+1,totalRounds:rounds.length,enemyAi:true,multiBattle,checkpoint,initialHistory,
           clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
           showDefeatTickets:!testMode,bossBattle:!testMode&&last,
           ...(testMode?{initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"拠点へ戻る"}:{}),

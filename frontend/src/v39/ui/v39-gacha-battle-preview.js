@@ -5,7 +5,7 @@ import {resolveV39UnitAttributeAura} from "../../lib/v39-unit-attribute-aura.js"
 import {renderV39AuraLayers} from "../unit/v39-attribute-aura-view.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 
-import {V39_GACHA_FIELD_TILES,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
+import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
 import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
 import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
@@ -113,8 +113,11 @@ function renderBattleUnit(host,unit,animateAura=false) {
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
+  multiBattle=false,
   round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
 }={}) {
+  const tileCount=gachaFieldTiles(multiBattle);
+  const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
   let opponentActing=false;
   let closed=false;
   let groundEditing=false;
@@ -139,7 +142,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   panel.innerHTML=`
     <section class="v39-gacha-field v39-gacha-battle-field">
       ${renderV39CompactHeader({
-        title:round?`第${round}戦 / ${totalRounds}`:"バトル",
+        title:(multiBattle?"複数戦 ":"")+(round?`第${round}戦 / ${totalRounds}`:multiBattle?"":"バトル"),
         trailing:`<div class="v39-gacha-battle-header-controls">
           <button type="button" data-v39-battle-log-open aria-controls="v39-gacha-battle-history" aria-expanded="false">ログ</button>
           ${renderV39IconButton({icon:"設定",label:"戦場設定",fallback:"⚙",attributes:'data-v39-battle-settings-open aria-haspopup="dialog"'})}
@@ -156,18 +159,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         </section>`).join("")}
       </div>
       <div class="v39-gacha-battle-positions" data-v39-battle-positions role="img" aria-label="戦場での位置">
-        ${Array.from({length:V39_GACHA_FIELD_TILES},()=>'<span aria-hidden="true"></span>').join("")}
+        ${Array.from({length:tileCount},()=>'<span aria-hidden="true"></span>').join("")}
       </div>
-      <div class="v39-gacha-battle-stage" aria-label="横一列12マスのフィールド">
+      <div class="v39-gacha-battle-stage" aria-label="横一列${tileCount}マスのフィールド">
         <div data-layer="background" aria-hidden="true"></div>
         <div class="v39-gacha-battle-world">
           <div data-layer="ground" aria-hidden="true"></div>
           <div data-layer="object1" aria-hidden="true"></div>
           <div data-layer="object2" aria-hidden="true"></div>
-          <div class="v39-gacha-battle-grid">${Array.from({length:V39_GACHA_FIELD_TILES},(_,i)=>
+          <div class="v39-gacha-battle-grid">${Array.from({length:tileCount},(_,i)=>
             `<button type="button" data-v39-battle-tile="${i}" aria-label="${i+1}マス目"></button>`).join("")}</div>
-          <button type="button" data-v39-battle-sprite="0" class="v39-gacha-battle-unit" aria-label="味方を選択"><span class="v39-gacha-battle-image" aria-hidden="true"></span></button>
-          <button type="button" data-v39-battle-sprite="1" class="v39-gacha-battle-unit" aria-label="敵を選択"><span class="v39-gacha-battle-image" aria-hidden="true"></span></button>
+          ${Array.from({length:slots*2},(_,i)=>`<button type="button" data-v39-battle-sprite="${i%2}" class="v39-gacha-battle-unit" aria-label="${i%2?"敵":"味方"}を選択"${multiBattle?" hidden":""}><span class="v39-gacha-battle-image" aria-hidden="true"></span></button>`).join("")}
         </div>
         <div data-layer="weather" aria-hidden="true"></div>
         <div class="v39-gacha-battle-effects" aria-hidden="true"></div>
@@ -339,7 +341,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   };
   const motionOffset=delta=>`calc(var(--v39-gacha-tile-width) * ${delta}) 0px`;
   function playMotion(side,offsets,duration,easing,charge){
-    if(motionPreference.matches||!sprites[side].animate)return;
+    if(motionPreference.matches||!sprites[side]?.animate)return;
     motions.get(side)?.cancel();
     stopV39DomUnitMotion(sprites[side]);
     const animation=charge
@@ -361,38 +363,40 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     resolveFighter:(id,column)=>cameraFighters.find(fighter=>id!=null
       ?fighter.unit.id===id:fighter.occupiedTiles.includes(column)),
     resolveTargetColumn(targetId){
-      const unit=[match.active(0),match.active(1)].find(fighter=>fighter.id===targetId);
+      const unit=cameraFighters.find(fighter=>fighter.unit.id===targetId)?.unit;
       if(!unit)return;
       const {tile,width}=fighterFootprint(unit);
       return tile+width/2;
     },
     async beforeAttack({attacker}){
-      const side=[0,1].find(index=>match.active(index).id===attacker?.id);
-      if(side!==undefined&&movingPath?.side===side)await motions.get(side)?.finished.catch(()=>{});
+      const index=displayedUnitIds.indexOf(attacker?.id);
+      if(index>=0&&movingPath?.side===index)await motions.get(index)?.finished.catch(()=>{});
     },
     playUnitMotion(id,motion,vector){
-      const side=[0,1].find(index=>match.active(index).id===id);
-      const sprite=sprites[side];
+      const sprite=sprites[displayedUnitIds.indexOf(id)];
       if(!sprite?.isConnected)return null;
       const tileSize=Number.parseFloat(stage.style.getPropertyValue("--v39-gacha-tile-width"))||0;
       return playV39DomUnitMotion(sprite,buildV39UnitMotionFrames(motion,vector,tileSize),motion.duration,{motion});
     },
     react(entry,{dodged,damage}){
       if(dodged||!damage)return;
-      const index=[0,1].find(side=>match.active(side).id===entry.targetId);
+      const index=displayedUnitIds.indexOf(entry.targetId);
       sprites[index]?.animate?.([{opacity:1},{opacity:.25},{opacity:1}],{duration:180});
     }
   });
   const presentation={
     gameSettings:window.getV39GameSettings?.(),
+    multiBattle,
     exploration,
     playEffect:effects.play,
-    onMovement(side,path,destination,{charge}={}){
+    onMovement(side,path,destination,{charge,unitId}={}){
       if(path.length<2)return;
+      const index=multiBattle?displayedUnitIds.indexOf(unitId??match.active(side).id):side;
+      if(index<0)return;
       // Anchor the sprite and its ghosts at the committed destination before animating.
-      movingPath={side,tiles:[Math.min(...path),Math.max(...path)]};
+      movingPath={side:index,tiles:[Math.min(...path),Math.max(...path)]};
       if(charge)updateStage();
-      const animation=playMotion(side,path.map(tile=>tile-destination),(path.length-1)*150,"linear",charge?getV39UnitMotion("charge"):null);
+      const animation=playMotion(index,path.map(tile=>tile-destination),(path.length-1)*150,"linear",charge?getV39UnitMotion("charge"):null);
       if(!animation)movingPath=null;
     },
     onCombatLog(entry,turn){
@@ -505,12 +509,20 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(!closed&&!opponentActing)onCheckpoint?.(battleSnapshot());
   }
 
-  function updatePositionGauge(){
-    const [allyTiles,enemyTiles]=sides.map(side=>{
-      const unit=match.active(side);
+  function visibleTeam(side){
+    // Hold the original target in its slot until damage presentation releases its HP.
+    if(multiBattle){
+      const previous=cameraFighters.filter(fighter=>fighter.side===side)
+        .map(fighter=>match.faction(side).units.find(unit=>unit.id===fighter.unit.id)).filter(Boolean);
+      if(previous.some(unit=>!living(unit)&&living(visualHp.visualUnit(unit))))return previous;
+    }
+    return match.deployed(side);
+  }
+  function updatePositionGauge(teams){
+    const [allyTiles,enemyTiles]=sides.map(side=>teams[side].flatMap(unit=>{
       return living(visualHp.visualUnit(unit))?match.footprint(unit).map(tile=>own===1?tiles.length-1-tile.x:tile.x):[];
-    });
-    getV39GachaPositionCells(allyTiles,enemyTiles).forEach(({side,occupied},index)=>{
+    }));
+    getV39GachaPositionCells(allyTiles,enemyTiles,tiles.length).forEach(({side,occupied},index)=>{
       const cell=positionCells[index];
       if(cell.dataset.side!==side)cell.dataset.side=side;
       cell.classList.toggle("occupied",occupied);
@@ -533,7 +545,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     stage.style.setProperty("--v39-gacha-tile-height",`${tileHeight}px`);
     stage.style.setProperty("--v39-gacha-ground-height",`${groundHeight}px`);
     if(groundEditor)stage.style.setProperty("--v39-gacha-ground-guide-y",`${height-groundHeight+verticalOffset}px`);
-    const worldWidth=tileWidth*V39_GACHA_FIELD_TILES;
+    const worldWidth=tileWidth*tiles.length;
     world.style.setProperty("--v39-gacha-ground-left",`${Math.min(0,-offset)}px`);
     world.style.setProperty("--v39-gacha-ground-right",`${Math.min(0,worldWidth+offset-width)}px`);
     world.style.width=`${worldWidth}px`;
@@ -603,23 +615,24 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const movement=moveMode?match.movement(selected):null;
     const movePreview=selectedMovePreview(movement);
     updateApHud(movePreview);
-    updatePositionGauge();
+    const teams=[visibleTeam(0),visibleTeam(1)];
+    updatePositionGauge(teams);
     if(!stage.clientWidth||!stage.clientHeight)return;
     for(const {element,width,height} of environmentLayers){
       const scale=Math.max(stage.clientWidth/width,stage.clientHeight/height);
       element.style.width=`${width*scale}px`;
       element.style.height=`${height*scale}px`;
     }
-    const fighters=[0,1].map(side=>{
-      const unit=match.active(side);
-      const imageSize=match.fighterImageSize(unit);
-      return {unit,imageSize,...fighterFootprint(unit)};
+    const fighters=[0,1].flatMap(side=>{
+      const team=teams[side];
+      if(!team.length)team.push(match.active(side));
+      return team.map(unit=>({side,unit,imageSize:match.fighterImageSize(unit),...fighterFootprint(unit)}));
     });
     const range=attackRow?(usesCharge(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
     const cameraSubjects=[...fighters];
     const plannedPath=attackRow&&attackPreview?.row===attackRow?attackPreview.path:[];
     if(plannedPath.length>1)cameraSubjects.push({tile:plannedPath.at(-1),width:1,imageSize:0});
-    if(movingPath){
+    if(movingPath&&fighters[movingPath.side]){
       const fighter=fighters[movingPath.side];
       const leftOffset=fighter.tile-fighter.unit.x;
       cameraSubjects.push(...movingPath.tiles.map(anchor=>({...fighter,tile:anchor+leftOffset})));
@@ -630,9 +643,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     const width=stage.clientWidth,height=stage.clientHeight;
     moveCamera(fitGachaFighters(cameraSubjects,width,height),fighters);
+    for(let index=fighters.length;index<displayedUnitIds.length;index++){
+      sprites[index].hidden=true;
+      stopV39DomUnitMotion(sprites[index]);
+    }
+    displayedUnitIds.length=fighters.length;
     for(const [index,fighter] of fighters.entries()){
       if(displayedUnitIds[index]!==fighter.unit.id){stopV39DomUnitMotion(sprites[index]);displayedUnitIds[index]=fighter.unit.id;}
-      sprites[index].setAttribute("aria-pressed",String(!selectedReserveId&&index===selected));
+      sprites[index].hidden=false;
+      sprites[index].dataset.v39BattleSprite=String(fighter.side);
+      if(multiBattle)sprites[index].setAttribute("aria-label",`${fighter.side===own?"味方":"敵"}の${fighter.unit.name}を選択`);
+      sprites[index].setAttribute("aria-pressed",String(!selectedReserveId&&fighter.side===selected&&fighter.unit.id===match.active(selected).id));
       sprites[index].disabled=!!attackRow||moveMode;
       sprites[index].classList.toggle("v39-gacha-defeated",!living(visualHp.visualUnit(fighter.unit)));
       const fighting=living(fighter.unit)&&!finished();
@@ -735,6 +756,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   let clearRewardName=clearReward;
   function render() {
+    if(multiBattle&&selectedReserveId&&match.deployed(own).some(unit=>unit.id===selectedReserveId))selectedReserveId="";
     const sustainAp=apHudSustain=sides.map(side=>getV39SustainApByUnit(match.faction(side),match.turn()));
     const current=sides.map(side=>visualHp.visualUnit(match.active(side)));
     current.forEach((unit,index)=>{
@@ -747,11 +769,18 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       hp.innerHTML=renderV39CardVital('hp','HP',values.hp);
     });
     const top=list.scrollTop;
-    list.innerHTML=[current[0],...match.faction(own).units.filter(u=>u.id!==current[0].id)].map((member,i)=>renderV39UnitCard(member,{
-      attribute:i?"data-v39-battle-reserve":"data-v39-battle-fighter",id:i?member.id:own,
-      portrait:true,snapshot:true,showGuard:true,sustainAp:sustainAp[0].get(String(member.id)),selected:i?member.id===selectedReserveId:!selectedReserveId&&selected===own,
-      position:!living(member)?"戦闘不能":i?"控え":"出撃中",dead:!living(member)
-    })).join("");
+    const members=multiBattle?match.faction(own).units:[current[0],...match.faction(own).units.filter(u=>u.id!==current[0].id)];
+    list.innerHTML=members.map(unit=>{
+      const member=multiBattle?visualHp.visualUnit(unit):unit;
+      const active=member.id===current[0].id;
+      const deployed=active||multiBattle&&living(member)&&member.worldId===match.state.activeWorldId;
+      return renderV39UnitCard(member,{
+        attribute:deployed?"data-v39-battle-fighter":"data-v39-battle-reserve",id:deployed&&!multiBattle?own:member.id,
+        portrait:true,snapshot:true,showGuard:true,sustainAp:sustainAp[0].get(String(member.id)),
+        selected:selectedReserveId?member.id===selectedReserveId:active&&selected===own,
+        position:!living(member)?"戦闘不能":deployed?"出撃中":"控え",dead:!living(member)
+      });
+    }).join("");
     list.scrollTop=top;
     syncControls();
     endTurn.textContent=`T${match.turn()} 終了`;
@@ -788,7 +817,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     moveTile=null;
   }
 
-  function selectFighter(index) {
+  function selectFighter(index,id) {
+    if(multiBattle&&id&&match.selectUnit(index,id))saveCheckpoint();
     selectedReserveId="";
     selected=index;
     activeTab=index===own?"basic":"status";
@@ -819,6 +849,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     const card=event.target.closest("[data-v39-battle-fighter]");
     if(!card)return;
+    if(multiBattle){
+      const id=card.dataset.v39BattleFighter;
+      selectFighter(own,id);
+      list.querySelector("[data-v39-battle-fighter].selected")?.focus({preventScroll:true});
+      return;
+    }
     const index=Number(card.dataset.v39BattleFighter);
     selectFighter(index);
     list.querySelector(`[data-v39-battle-fighter="${index}"]`)?.focus({preventScroll:true});
@@ -870,14 +906,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   stage.addEventListener("click",event=>{
     if(isBusy())return;
     const sprite=event.target.closest("[data-v39-battle-sprite]");
-    if(sprite){selectFighter(Number(sprite.dataset.v39BattleSprite));return;}
+    if(sprite){selectFighter(Number(sprite.dataset.v39BattleSprite),displayedUnitIds[sprites.indexOf(sprite)]);return;}
     const tileButton=event.target.closest("[data-v39-battle-tile]");
     if(!tileButton||tileButton.disabled)return;
     const {occupant,v39BattleTile}=tileButton.dataset;
     const tile=Number(v39BattleTile);
     if(attackRow)return useSelectedSkill(tile);
     if(moveMode){moveTile=tile;showDetail();updateStage();return;}
-    if(occupant!=="")selectFighter(Number(occupant));
+    if(occupant!==""){
+      const fighter=cameraFighters[Number(occupant)];
+      if(fighter)selectFighter(fighter.side,fighter.unit.id);
+    }
   });
   detail.addEventListener("click",event=>{
     const cancel=event.target.closest("[data-v39-sustain-cancel]");
