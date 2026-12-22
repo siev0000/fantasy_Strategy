@@ -17,7 +17,7 @@ import {resolveV39UnitFlightValue} from "../../lib/v39-terrain-traversal.js";
 import {resolveV39CurrentUnitAbilities} from "../../lib/v39-current-unit-abilities.js";
 import defenseFieldImage from "../../../../assets/effect/320×240/シールド.webp";
 import defenseSheet from "../../../../assets/images/background/terrain/防御物_柵と壁.webp";
-import edgeDefenseSheet from "../../../../assets/images/background/terrain/防御物_辺用柵と壁.webp";
+import edgeDefenseSheet from "../../../../assets/images/background/terrain/防御物_斜め柵と壁.webp";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
