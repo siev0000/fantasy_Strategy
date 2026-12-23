@@ -418,9 +418,9 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const plans=new Map();
     if(!rows.length||!alive(unit)||!targets.length)return plans;
     const targetCount=new Set(targets.flatMap(enemy=>rows.flatMap(row=>combat.attackTargetFootprint(map,unit,enemy,row,snapshot).map(tile=>tile.x)))).size;
-    function inspect(position,step){
+    function inspect(position,step,candidates){
       const attacker=active(side,position),owner=faction(side,position);
-      for(const row of rows){
+      for(const row of candidates){
         if(!combat.canPreviewAttack(owner,attacker,row,position))continue;
         const range=combat.targetableTiles(map,attacker,row,position);
         let charge;
@@ -437,7 +437,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         }
       }
     }
-    inspect(snapshot,null);
+    inspect(snapshot,null,rows);
     if(plans.size===targetCount)return plans;
     const mover=resolveV39MountedPair(faction(side,snapshot),unit.id)?.mount??unit;
     if(!attackMovementValue(mover,snapshot,map))return plans;
@@ -445,19 +445,31 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(!route)return plans;
     const stops=[...route.plan.stops].filter(key=>key!==unit.x+','+unit.y)
       .sort((a,b)=>route.plan.costs.get(a)-route.plan.costs.get(b));
-    for(const key of stops){
-      const step=prepareMove(side,route,key,snapshot);
+    // Both modes use the mover's pre-attack AP for reach. Only a skill with
+    // 効果:突撃 includes travel in the attack cost. Opening placement can mix both.
+    const skillCharges=[],basicCharges=[];
+    for(const row of rows){
+      if(resolveV39ChargeSpec(row))skillCharges.push(row);
+      else basicCharges.push(row);
+    }
+    function inspectStop(key,candidates,cost){
+      if(!candidates.length)return;
+      const step=prepareMove(side,route,key,snapshot,cost);
       // The gacha field is a single row; each consecutive anchor must advance
       // exactly one tile in the direction of the selected destination.
       if(step){
         const beforeMount=resolveV39MountedPair(faction(side,snapshot),unit.id);
         const afterMount=resolveV39MountedPair(step.next,unit.id);
-        if(beforeMount&&(!afterMount||getV39ActionBlock(afterMount.mount,turn(),'move')))continue;
+        if(beforeMount&&(!afterMount||getV39ActionBlock(afterMount.mount,turn(),'move')))return;
         const direction=Math.sign(step.x-unit.x);
         const path=step.path[0]===unit.x?step.path:[unit.x,...step.path];
         if(path.at(-1)===step.x&&path.every((x,index)=>!index||x-path[index-1]===direction))
-          inspect(withFaction(snapshot,side,step.next),step);
+          inspect(withFaction(snapshot,side,step.next),step,candidates);
       }
+    }
+    for(const key of stops){
+      inspectStop(key,skillCharges,0);
+      inspectStop(key,basicCharges,route.plan.costs.get(key));
       if(plans.size===targetCount)break;
     }
     return plans;
