@@ -588,6 +588,13 @@
   border:1px solid #ffdf57; background-color:#ffdb3447;
   box-shadow:inset 0 0 0 1px #60430066;
 }
+.v39-gacha-target-selection .v39-gacha-battle-grid .v39-gacha-area-cell {
+  border-color:var(--area-color);
+  background-color:color-mix(in srgb,var(--area-color) 34%,transparent);
+}
+.v39-gacha-target-selection .v39-gacha-battle-grid .v39-gacha-area-inactive {
+  background-color:#89939c25; border-color:#b4bec53d;
+}
 .v39-gacha-target-selection .v39-gacha-move-grid .v39-gacha-move-current {
   border-color:#9cf7ff; background:#30dfff59; box-shadow:inset 0 0 0 1px #83efff;
 }

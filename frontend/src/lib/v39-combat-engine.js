@@ -646,12 +646,15 @@ export function resolveAttackRangeScale(skillRow, unit, distance, mapData = null
   if (distance > maximum) return 0;
   const step=V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile;
   const remainder=raw % step;
-  return distance === maximum && remainder > 0 && raw >= step ? remainder/step : 1;
+  if(distance!==maximum||remainder<=0)return 1;
+  // Retain the minimum reach of ordinary single-target attacks.
+  const area=raw<step&&(resolveAreaType(skillRow)!=="single"||resolveSplashSpec(skillRow).value>0||hasV39SkillEffect(skillRow,"貫通"));
+  return raw>=step||area?remainder/step:1;
 }
 
 export function resolveSplashSpec(skillRow) {
   const raw = toSafeNumber(skillRow?.炸裂, 0);
-  const value = Math.max(0, raw ?? 0);
+  const value = Math.max(0, raw ?? 0)/V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile;
   const fullRadius = Math.floor(value);
   const fractionalRatio = Math.max(0, value - fullRadius);
   return {

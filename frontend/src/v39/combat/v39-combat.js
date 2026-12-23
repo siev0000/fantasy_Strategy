@@ -67,7 +67,9 @@ import { isV39PlacedDefense, resolveV39DefenseKind, grantV39PersonalDefense, v39
   createV39DefenseStructure, v39DefenseCovers, resolveV39DefenseFootprint } from "../../lib/v39-defense-rules.js";
 import { hasV39CaveLineOfSight, isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import { hasV39SkillEffect, traceV39AttackRay, v39HexRay,resolveV39ArcDeadZone } from "../../lib/v39-combat-ray.js";
-import { V39_DEFENSE_BALANCE, V39_COMBAT_DISPLAY_BALANCE, V39_SIZ_STATUS_BALANCE } from "../../lib/v39-gameplay-balance.js";
+import {areaCellKey,areaConfirmationKey,areaConfirmationMessage,areaPreviewColor,buildV39AttackCells} from "../../lib/v39-attack-area.js";
+import {V39_GACHA_LAYERS} from "../../lib/v39-gacha-field-rules.js";
+import { V39_DEFENSE_BALANCE, V39_SIZ_STATUS_BALANCE } from "../../lib/v39-gameplay-balance.js";
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
 import {
   computeAttackDamage,
@@ -748,6 +750,7 @@ function columnHeightGaps(data,attacker,state){
 }
 
 function attackRangeTiles(data,unit,row,state,gaps=columnHeightGaps(data,unit,state)) {
+  if(data.gachaAltitude&&gaps&&isAreaAttack(row,unit))gaps=null; // A free height remains targetable even with a distant occupant.
   const range=resolveAttackRange(row,unit,data,state),arc=hasV39SkillEffect(row,'曲射');
   const deadZone=arc?resolveV39ArcDeadZone(row,range):-1;
   const rangeTiles=new Map();
@@ -768,8 +771,9 @@ function attackRangeTiles(data,unit,row,state,gaps=columnHeightGaps(data,unit,st
 function attackTargetTile(data,attacker,target,row,state) {
   const range=resolveAttackRange(row,attacker,data,state);
   if(data.gachaVerticalGap?.(attacker,target,state)>range)return;
-  return attackTargetFootprint(data,attacker,target,row,state).map(point=>attackPointInRange(data,attacker,point,row,state,range))
+  const tile=attackTargetFootprint(data,attacker,target,row,state).map(point=>attackPointInRange(data,attacker,point,row,state,range))
     .filter(Boolean).sort((a,b)=>a.distance-b.distance)[0];
+  return tile&&data.gachaAltitude?{...tile,z:data.gachaAltitude(target)}:tile;
 }
 
 function attackPointInRange(data,attacker,target,row,state,range,gaps=columnHeightGaps(data,attacker,state)) {
@@ -834,7 +838,19 @@ function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0
   return result;
 }
 
+function isAreaAttack(row,unit){
+  return !!row&&(resolveAreaType(row)!=="single"||resolveSplashSpec(row).value>0||hasV39SkillEffect(row,"貫通"))
+    &&!isV39SustainedTornado(row)&&!isV39DamagePlacement(row)&&!isV39SupportSkill(row,unit)
+    &&!resolveV39TileTransformEffect(row,TERRAIN_DATA_ROWS);
+}
+
 function attackEffectGeometry(data,attacker,row,area,aim,state) {
+  if(area.cells){
+    const tiles=[...area.cells.values()].filter(cell=>!cell.blocked||cell.structure)
+      .map(({x,y,z})=>({x,y,z}));
+    return {aimedTile:area.aim,effectAreaTiles:tiles,attackArea:true,radialArea:area.radial,
+      effectRangeEnd:area.directional?area.end:undefined};
+  }
   const method=text(row.攻撃手段);
   if(isV39SupportSkill(row,attacker)||!isV39CastingMagic(row)&&!["ブレス","吐息"].includes(method))return {};
   const aimedTile={x:aim.x,y:aim.y};
@@ -864,9 +880,12 @@ function battlefieldCorpses(state){
 
 function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state = window.getV39GameState?.({includeWorlds:false})) {
   const attackRange=resolveAttackRange(skillRow,attacker,data,state);
-  const radial=['around','all'].includes(resolveAreaType(skillRow));
-  const gaps=columnHeightGaps(data,attacker,state);
-  const range=radial?attackRangeTiles(data,attacker,skillRow,state,gaps):null;
+  const type=resolveAreaType(skillRow);
+  const radial=['around','all'].includes(type);
+  const shared=isAreaAttack(skillRow,attacker);
+  const vertical=shared&&!!data.gachaAltitude;
+  const gaps=vertical?null:columnHeightGaps(data,attacker,state);
+  const range=radial&&!shared?attackRangeTiles(data,attacker,skillRow,state,gaps):null;
   const targetTile=range?.get(coordKey(target.x,target.y))||attackPointInRange(data,attacker,target,skillRow,state,attackRange,gaps);
   if(!targetTile||hasV39SkillEffect(skillRow,'組み付き')&&targetTile.distance!==1)return new Map();
   let origin={...targetTile.origin,id:attacker.id};
@@ -891,9 +910,32 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   const splash=resolveSplashSpec(skillRow).value>0;
   const arcDeadZone=resolveV39ArcDeadZone(skillRow,resolveAttackRange(skillRow,attacker,data,state));
   const melee=!support&&data.defenseStructures?.some(w=>w.kind==='柵'&&w.hp>0)&&isV39FenceMelee(skillRow,attacker,data,state);
-  const traceOptions={turn,melee,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,ignoreUnits:support||piercing||splash};
+  const traceOptions={turn,melee,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,ignoreUnits:support||piercing||splash||type==="all"};
+  const body=shared?attackTargetFootprint(data,attacker,attacker,skillRow,state):[];
+  const heights=new Map();
+  function levels(unit){
+    if(!heights.has(unit.id)){
+      const base=data.gachaAltitude(unit);
+      heights.set(unit.id,Array.from({length:data.gachaBodyHeight(unit,state)},(_,i)=>base+i));
+    }
+    return heights.get(unit.id);
+  }
+  if(vertical){
+    const own=levels(attacker);
+    const recipient=units.get(coordKey(target.x,0))?.find(unit=>unit.id!==attacker.id);
+    const z=target.z??(recipient?levels(recipient)[0]:own[0]);
+    if(!Number.isInteger(z)||z<0||z>=V39_GACHA_LAYERS)return new Map();
+    origin.z=Math.max(own[0],Math.min(z,own.at(-1)));
+    if(Math.abs(z-origin.z)>attackRange||
+      (target.x===origin.x&&origin.z===z&&!canTargetOwnTile(skillRow,attacker,data)))return new Map();
+    target={...target,z};
+    traceOptions.occupiesRay=(unit,point,from,to)=>{
+      const t=(point.x-from.x)/(to.x-from.x);
+      return levels(unit).includes(Math.round(from.z+(to.z-from.z)*t));
+    };
+  }
   let ray=traceV39AttackRay(data,origin,target,units,{...traceOptions,length:piercing?rayLength:null});
-  if(coordKey(ray.impact.x,ray.impact.y)!==coordKey(target.x,target.y)){
+  if(!vertical&&coordKey(ray.impact.x,ray.impact.y)!==coordKey(target.x,target.y)){
     for(const candidate of attackTargetFootprint(data,attacker,attacker,skillRow,state)){
       if(candidate.x===origin.x&&candidate.y===origin.y)continue;
       const distance=Math.max(v39MapHexDistance(data,candidate,target),gaps?.get(target.x)??0);
@@ -907,7 +949,20 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     }
   }
   let result;
-  if (support) {
+  if(shared){
+    result=new Map();
+    result.aim={x:target.x,y:target.y,z:target.z};
+    result.radial=radial;
+    result.directional=["line","fan","front"].includes(type)||piercing;
+    result.cells=buildV39AttackCells({
+      map:data,origin,aim:result.aim,range:attackRange,type:piercing&&type==="single"?"line":type,
+      body:vertical?body.flatMap(tile=>levels(attacker).map(z=>({...tile,z}))):body,
+      splash:resolveSplashSpec(skillRow),deadZone:hasV39SkillEffect(skillRow,"曲射")?arcDeadZone:-1,
+      edgeScale:resolveAttackRangeScale(skillRow,attacker,attackRange,data,state),
+      neighbors:tile=>neighbors(data,tile.x,tile.y),
+      within:(from,radius)=>tilesWithin(data,from,radius,{ignoreOcclusion:true})
+    });
+  }else if (support) {
     result=coordKey(ray.impact.x,ray.impact.y)===coordKey(target.x,target.y)
       ? buildUnblockedAreaScaleMap(data,attacker,target,skillRow,facing,origin,range) : new Map();
   } else if (piercing) result=new Map(ray.tiles.map(tile=>[coordKey(tile.x,tile.y),
@@ -918,7 +973,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     for (const [key,scale] of result) result.set(key,scale*rangeScale);
   }
   const blastCenter=piercing && v39MapHexDistance(data,origin,ray.impact)>=v39MapHexDistance(data,origin,target) ? target : ray.impact;
-  if (piercing && splash) for (const [key,scale] of buildUnblockedAreaScaleMap(data,attacker,blastCenter,{...skillRow,範囲:"単体"},facing,origin)) {
+  if (!shared && piercing && splash) for (const [key,scale] of buildUnblockedAreaScaleMap(data,attacker,blastCenter,{...skillRow,範囲:"単体"},facing,origin)) {
     const rangeScale=resolveAttackRangeScale(skillRow,attacker,rangeDistance(blastCenter),data,state);
     result.set(key,Math.max(result.get(key)||0,scale*rangeScale));
   }
@@ -929,21 +984,37 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   result.blockingStructures=new Set();
   result.structureScales=new Map();
   result.blockedUnitKeys=new Set();
-  if (!support) for (const key of [...result.keys()]) {
-    const [x,y]=key.split(",").map(Number),point={x,y};
-    const contactOrigin=radial?{...(range.get(key)?.origin||origin),id:attacker.id}:origin;
+  const candidates=result.cells??[...result].map(([key,scale])=>{
+    const [x,y]=key.split(",").map(Number);
+    return {x,y,scale,from:origin};
+  });
+  if (!support) for (const point of candidates.values()) {
+    const key=coordKey(point.x,point.y);
+    const contactOrigin={...point.from,id:attacker.id};
     const check=traceV39AttackRay(data,contactOrigin,point,units,traceOptions);
-    if (coordKey(check.impact.x,check.impact.y)!==key) { result.delete(key); continue; }
-    if(['瓦礫','地形'].includes(check.reason))result.blockedUnitKeys.add(key);
+    if (coordKey(check.impact.x,check.impact.y)!==key) {
+      point.blocked=true;
+      if(!shared)result.delete(key);
+      continue;
+    }
+    if(['瓦礫','地形'].includes(check.reason)){point.blocked=true;result.blockedUnitKeys.add(key);}
     const structures=[check.structure];
     // 爆心からの広がりも壁・結界・遮断を回り込まない。
     if (splash && key!==coordKey(blastCenter.x,blastCenter.y)) {
       const spreadOrigin=['地形','瓦礫'].includes(ray.reason)?ray.tiles.at(-2)||origin:blastCenter;
       const spread=traceV39AttackRay(data,spreadOrigin,point,units,{turn,melee,ignoreUnits:true});
-      if (coordKey(spread.impact.x,spread.impact.y)!==key) { result.delete(key); continue; }
+      if (coordKey(spread.impact.x,spread.impact.y)!==key) {
+        point.blocked=true;
+        if(!shared)result.delete(key);
+        continue;
+      }
       structures.push(spread.structure);
     }
+    result.set(key,Math.max(result.get(key)||0,point.scale));
+    if(point.axis&&!point.blocked)result.end={x:point.x,y:point.y,z:point.z};
     for (const structure of structures.filter(Boolean)) {
+      point.blocked=true;
+      point.structure=true;
       result.blockingStructures.add(structure.id); result.blockedUnitKeys.add(key);
       result.structureScales.set(structure.id,Math.max(result.structureScales.get(structure.id)||0,result.get(key)||0));
     }
@@ -953,6 +1024,14 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   result.origin=origin;
   const contactRange=usesContactRange(data,attacker,skillRow,state);
   const footprintScale=unit=>{
+    if(vertical){
+      let best;
+      for(const tile of attackTargetFootprint(data,attacker,unit,skillRow,state))for(const z of levels(unit)){
+        const cell=result.cells.get(areaCellKey({...tile,z}));
+        if(cell&&!cell.blocked)best=Math.max(best??0,cell.scale);
+      }
+      return best;
+    }
     const scale=v39FootprintAreaScale(unit,result,data,state,
       contactRange?getV39UnitFootprint(unit,data,state):undefined);
     if(scale!==undefined&&gaps&&data.gachaVerticalGap(attacker,unit,state)>attackRange)return undefined;
@@ -991,9 +1070,9 @@ function drawTiles(map, color, alpha, depth, existing) {
   for (const [key,tile] of map) {
     const [x, y] = key.split(",").map(Number);
     const points = hexPoints(x, y);
-    const opacity=tile.rangeScale < 1 ? V39_COMBAT_DISPLAY_BALANCE.fractionalRangeOpacity : 1;
-    graphics.fillStyle(color, alpha*opacity).fillPoints(points, true);
-    graphics.lineStyle(2, color, 0.95*opacity).strokePoints(points, true);
+    const tint=tile.rangeScale<1&&color===0xf3d84a?areaPreviewColor(tile.rangeScale):color;
+    graphics.fillStyle(tint,alpha).fillPoints(points,true);
+    graphics.lineStyle(2,tint,color===0x909ba5 ? .35 : .95).strokePoints(points,true);
   }
   return graphics;
 }
@@ -1006,10 +1085,15 @@ function drawAttackArea(areaScale) {
   if (!ctx || !(areaScale instanceof Map)) return;
   areaGraphics = ctx.scene.add.graphics().setDepth(AREA_DEPTH);
   const fieldOutline=resolveV39DefenseKind(attackSession?.skillRow)==='結界';
-  for (const [key, scale] of areaScale) {
-    const [x, y] = key.split(",").map(Number);
+  if(areaScale.cells&&attackSession&&!attackSession.rangeDimmed){
+    attackSession.rangeDimmed=true;
+    rangeGraphics=drawTiles(attackSession.rangeTiles,0x909ba5,.09,RANGE_DEPTH,rangeGraphics);
+  }
+  for (const [key, value] of areaScale.cells??areaScale) {
+    const scale=areaScale.cells?value.scale:value;
+    const [x, y] = areaScale.cells?[value.x,value.y]:key.split(",").map(Number);
     const points = hexPoints(x, y);
-    const color = resolveV39DefenseKind(attackSession?.skillRow) ? 0x73e0ff : scale < 1 ? 0xf08a32 : 0xe44d3a;
+    const color = resolveV39DefenseKind(attackSession?.skillRow) ? 0x73e0ff : areaPreviewColor(scale,value.blocked);
     areaGraphics.fillStyle(color, 0.25).fillPoints(points, true);
     if(!fieldOutline)areaGraphics.lineStyle(2, color, 0.98).strokePoints(points, true);
   }
@@ -1047,6 +1131,10 @@ function drawAttackArea(areaScale) {
 
 function previewAttackArea(target) {
   if (!attackSession || !attackSession.rangeTiles.has(coordKey(target?.x, target?.y))) {
+    if(attackSession?.rangeDimmed){
+      attackSession.rangeDimmed=false;
+      rangeGraphics=drawTiles(attackSession.rangeTiles,0xf3d84a,.20,RANGE_DEPTH,rangeGraphics);
+    }
     areaGraphics?.destroy?.();
     areaGraphics = null;
     return false;
@@ -1657,7 +1745,7 @@ function startAttack() {
   rangeGraphics = drawTiles(rangeTiles, 0xf3d84a, 0.20, RANGE_DEPTH, rangeGraphics);
   if(testClone){setBanner('黄色のマスから分身の配置先を選択');return true;}
   if(fusion){setBanner('黄色のマスから融合する分裂体を選択');return true;}
-  setBanner(`${text(skillRow.名前)}：黄色が射程、対象位置を選択`);
+  setBanner(`${text(skillRow.名前)}：${isAreaAttack(skillRow,unit)?"方向・地点を選択し、再タップで発動":"黄色が射程、対象位置を選択"}`);
   if ((resolveV39DefenseKind(skillRow) || isV39SustainedTornado(skillRow)) && ["辺", "三角形"].includes(skillRow.範囲)) {
     const button = document.createElement("button");
     button.type = "button";
@@ -1788,12 +1876,14 @@ function executeAttack(target) {
     showToast('変換できる死体または配置可能な空きマスがありません');
     return false;
   }
-  const requiresConfirmation = area.size > 1 || isV39PlacedDefense(resolveV39DefenseKind(session.skillRow));
-  if (requiresConfirmation && (!session.confirmedTarget || coordKey(session.confirmedTarget.x, session.confirmedTarget.y) !== coordKey(target.x, target.y))) {
+  const requiresConfirmation = area.cells || area.size > 1 || isV39PlacedDefense(resolveV39DefenseKind(session.skillRow));
+  const confirmation=areaConfirmationKey(area,target);
+  if (requiresConfirmation && !session.movementAttack && (!session.confirmedTarget || session.confirmation!==confirmation)) {
+    session.confirmation=confirmation;
     session.confirmedTarget = { x:target.x, y:target.y };
     previewAttackArea(target);
     const directionButton = document.querySelector("[data-v39-defense-facing]");
-    setBanner(`${session.skillName}：色付きの範囲を確認、同じマスをもう一度選択で発動`);
+    setBanner(`${session.skillName}：${area.cells?areaConfirmationMessage(area):"色付きの範囲を確認、同じマスをもう一度選択で発動"}`);
     if (directionButton) document.getElementById("modeBanner")?.append(directionButton);
     return false;
   }
@@ -2162,7 +2252,10 @@ function performAttack(target, session = attackSession, options = {}) {
     showToast(`${session.skillRow.名前}の自身への効果は未対応です。`);
     return false;
   }
-  if (!canTargetOwnTile(session.skillRow,attacker,ctx.data))for(const tile of getV39UnitFootprint(attacker,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
+  const heightAim=ctx.data.gachaAltitude&&Number.isInteger(target.z)&&isAreaAttack(session.skillRow,attacker);
+  if(!heightAim&&!canTargetOwnTile(session.skillRow,attacker,ctx.data)){
+    for(const tile of getV39UnitFootprint(attacker,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
+  }
   if (!rangeTiles.has(targetKey)) {
     showToast(corpseTargetSkill?"対象位置に射程内の死体がありません":"射程外です");
     if (options.clearPending && !session?.releaseCast) clearPendingAction(player.id, text(attacker.id), "cast-target-invalid");
@@ -3221,7 +3314,7 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
     const key=coordKey(unit.x,unit.y);
     return tiles.has(key)?new Map([[key,tiles.get(key)]]):new Map();
   }
-  if(!canTargetOwnTile(row,unit,map))for(const tile of getV39UnitFootprint(unit,map,state))tiles.delete(coordKey(tile.x,tile.y));
+  if(!(map.gachaAltitude&&isAreaAttack(row,unit))&&!canTargetOwnTile(row,unit,map))for(const tile of getV39UnitFootprint(unit,map,state))tiles.delete(coordKey(tile.x,tile.y));
   return tiles;
 }
 
@@ -3234,7 +3327,7 @@ function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
     && !resolveV39CombatPayment(unit,row,state).block;
 }
 
-return {install,executeFactionAttack,targetableTiles,fusionTargets,applyForcedSlimeSplits,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,applyDamageZones,
+return {install,executeFactionAttack,targetableTiles,isAreaAttack,fusionTargets,applyForcedSlimeSplits,attackTargetFootprint,canPreviewAttack,handleCounter,pruneCombatRuntime,resolvePendingActions,resolveTurnSkillTriggers,resolveSustainedTornadoTurn,clearPendingAction,applyDamageZones,
   performEnemyAttack,performAttack,performNeutralVillageGuardAttack,startAttack,runNeutralVillageDefenseTurn,buildAreaScaleMap};
 }
 

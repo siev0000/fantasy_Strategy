@@ -659,7 +659,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     writeFaction(side,next);
     return true;
   }
-  function attack(side,row,tile,shares,targetUnitId){
+  const usesArea=(side,row)=>combat.isAreaAttack(row,active(side));
+  function previewArea(side,row,x,z){
+    return combat.buildAreaScaleMap(map,active(side),{x,y:0,z},row,0,state);
+  }
+  function attack(side,row,tile,shares,targetUnitId,z){
     // Test spells are selected explicitly. Never add the catalogue to AI or learned actions.
     const skillRow=testMagic?.has(row)?(canAim(side,row)?row:null):actions(side).find(skill=>skill.名前===row.名前);
     if(skillRow&&isV39MountedSummonSkill(skillRow)){
@@ -675,7 +679,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(skillRow&&resolveV39ChargeSpec(skillRow))return charge(side,skillRow,tile,shares,targetUnitId);
     const aim=skillRow&&range(side,skillRow).get(`${tile},0`);
     if(!aim)return false;
-    return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0},shares,targetUnitId,defenseFacing:aim.defenseFacing});
+    if(z!==undefined&&(!Number.isInteger(z)||z<0||z>=V39_GACHA_LAYERS))return false;
+    return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0,z},shares,targetUnitId,defenseFacing:aim.defenseFacing});
   }
 
   const swapCost=side=>alive(active(side))?swapAp:0;
@@ -926,7 +931,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       }
       for(const target of targets)for(const tile of combat.attackTargetFootprint(map,enemy,target,row,position)){
         if(!reachable.has(`${tile.x},${tile.y}`))continue;
-        const area=combat.buildAreaScaleMap(map,enemy,tile,row,0,position);
+        const z=map.gachaAltitude(target);
+        const area=combat.buildAreaScaleMap(map,enemy,{...tile,z},row,0,position);
         if(area.ray?.structure?.kind==='柵'){
           choices.push({row,tile:tile.x,cost,value:Math.min(area.ray.structure.hp,resolveAttackPower(row,attacker))});
           continue;
@@ -934,7 +940,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         const scale=area.footprintScale?.(target);
         if(!(scale>0))continue;
         const retreat=resolveV39RetreatPercent(row)?planV39Retreat(position,map,enemy,row,tile,cost):null;
-        choices.push({row,tile:tile.x,cost:cost+(retreat?.cost??0),value:opponentAttackValue(attacker,defender(target),row,scale,position)});
+        const value=area.cells?targets.reduce((total,unit)=>{
+          const hit=area.footprintScale(unit);
+          return total+(hit>0?opponentAttackValue(attacker,defender(unit),row,hit,position):0);
+        },0):opponentAttackValue(attacker,defender(target),row,scale,position);
+        choices.push({row,tile:tile.x,z,cost:cost+(retreat?.cost??0),value});
       }
     }
     return choices;
@@ -974,7 +984,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         if(move(side,choice.moveTo))return true;
         continue;
       }
-      if(!attack(side,choice.row,choice.tile))continue;
+      if(!attack(side,choice.row,choice.tile,undefined,undefined,choice.z))continue;
       if(choice.support)memory.supportActions.add(choice.row.名前);
       if(unitCurrentAp(active(side))>=ap)memory.freeActions.add(choice.row.名前);
       return true;
@@ -1069,7 +1079,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       rewardedDefeats:[...rewardedDefeats]});
   }
   return {get state(){return state;},get opponentAiLevel(){return opponentLevelFromTier(active(1));},
-    movementOptions,flightAction,changeFlight,flightUpkeep:unit=>map.gachaAltitudes[unit.id]?flightStats(unit).upkeep:0,
+    usesArea,previewArea,movementOptions,flightAction,changeFlight,flightUpkeep:unit=>map.gachaAltitudes[unit.id]?flightStats(unit).upkeep:0,
     frenzied,needsFrenzyTurn,frenzyTurn:(side,afterAction)=>opponentTurn(afterAction,side,true),
     map,active,deployed,selectUnit,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,fighterImageSize,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,dismount,opponentTurn,endFactionTurn,nextTurn,snapshot};
 }

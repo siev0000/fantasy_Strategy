@@ -8,7 +8,8 @@ import {getGameAudioController} from "../../lib/audio-player.js";
 import {V39_GACHA_DEPLOY_LIMIT,V39_GACHA_LAYERS,fitGachaFighterImage,fitGachaFighters,gachaVerticalGap,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {createGachaFrameCache} from "./v39-gacha-fighter-art.js";
 import {resolveV39GachaDefenseFrame,resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
-import {resolveAttackApCost,resolveAttackRange} from "../../lib/v39-combat-engine.js";
+import {resolveAttackApCost,resolveAttackRange,resolveAttackRangeScale} from "../../lib/v39-combat-engine.js";
+import {areaConfirmationKey,areaConfirmationMessage,areaPreviewColor} from "../../lib/v39-attack-area.js";
 import {hasV39SkillEffect,resolveV39ArcDeadZone} from "../../lib/v39-combat-ray.js";
 import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
 import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
@@ -304,6 +305,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const chargeEnabled=()=>chargeUnits.has(match.active(selected).id);
   const usesDirectSelection=row=>isV39DamagePlacement(row)||isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||isV39PlacedDefense(resolveV39DefenseKind(row));
   const usesCharge=row=>!!row&&!testMagic?.has(row)&&!usesDirectSelection(row)&&(chargeEnabled()||!!resolveV39ChargeSpec(row));
+  const areaSelected=()=>!!attackRow&&!usesCharge(attackRow)&&match.usesArea(selected,attackRow);
   const canControl=side=>!match.frenzied(side)&&(duel?side===own&&myTurn():!enemyAi||side===0);
   const attackActions=()=>canControl(selected)
     ? (chargeEnabled()?[...match.chargeActions(selected),...match.actions(selected).filter(usesDirectSelection)]:match.actions(selected)).filter(row=>match.canAim(selected,row))
@@ -758,6 +760,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
     }
     for(const tile of columns)subjects.push({tile,width:1,imageSize:1});
+    for(const tile of area)if(tile.z!==undefined)subjects.push({tile:tile.x,width:1,imageSize:tile.z+1});
     const fit=items=>fitGachaFighters(items,stage.clientWidth,stage.clientHeight,groundLine);
     const impact=fit(subjects);
     actionCamera.impact=impact;
@@ -834,16 +837,20 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const deadZone=hasV39SkillEffect(attackRow,"曲射")?resolveV39ArcDeadZone(attackRow,reach):-1;
     const self=isV39ExplicitSelfTarget(attackRow)||isV39MountedSummonSkill(attackRow)||isV39SlimeFusion(attackRow);
     const ground=isV39PlacedDefense(resolveV39DefenseKind(attackRow))||isV39DamagePlacement(attackRow)||isV39CorpseTargetSkill(attackRow);
+    const area=areaSelected();
+    const edge=area?resolveAttackRangeScale(attackRow,actor,reach,map,match.state):1;
     for(const [key,plan] of positions){
       const x=Number(key.split(",")[0]);
       const dx=Math.abs(x-(plan.origin?.x??actor.x));
-      const levels=[];
+      const levels=[],weak=new Set();
       for(let z=0;z<V39_GACHA_LAYERS;z++){
         const gap=gachaVerticalGap(base,height,z,1);
-        const inRange=gap<=reach&&Math.max(dx,gap)>deadZone;
+        const distance=Math.max(dx,gap);
+        const inRange=gap<=reach&&distance>deadZone&&(!area||distance>0);
+        if(distance===reach&&edge<1)weak.add(z);
         if(self?gap===0:ground?z===0:inRange)levels.push(z);
       }
-      if(levels.length)columns.set(x,{levels,plan});
+      if(levels.length)columns.set(x,{levels,plan,weak});
     }
     return columns;
   }
@@ -1019,6 +1026,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     if(moveMode)cameraSubjects.push({tile:0,width:tileCount,imageSize:V39_GACHA_LAYERS});
     const columns=attackCells(range);
+    const preview=attackPreview?.row===attackRow?attackPreview?.area:null;
+    if(preview)for(const tile of preview.cells.values())cameraSubjects.push({tile:tile.x,width:1,imageSize:tile.z+1});
     for(const [tile,{levels}] of columns)cameraSubjects.push({tile,width:1,imageSize:levels.at(-1)+1});
     const width=stage.clientWidth,height=stage.clientHeight;
     // Leave room for up to 8px of foot overlap and a 2px gap above the message.
@@ -1055,7 +1064,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const base=match.map.gachaAltitude(match.active(selected));
     for(const tile of tiles.keys()){
       const occupied=fighters.findIndex(fighter=>living(fighter.unit)&&fighter.occupiedTiles.includes(tile));
-      const {levels,plan}=columns.get(tile)??{};
+      const {levels,plan,weak}=columns.get(tile)??{};
       const number=own===1?tiles.length-tile:tile+1;
       const chargePlan=plan?.charge;
       const chargeInfo=chargePlan?` 移動${chargePlan.distance}マス・威力${plan.attackPower}（+${chargePlan.powerPercent}%）・回避-${chargePlan.evasionPercent}%`:"";
@@ -1069,14 +1078,23 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         const targetable=levels?.includes(level)??false;
         const path=level===base&&movePath.has(tile),goal=path&&tile===destination;
         button.dataset.occupant=occupied<0?"":String(occupied);
-        button.className=targetable?"v39-gacha-field-target":"";
+        const cell=preview?.cells.get(tile+","+level);
+        const effect=cell?.blocked?"遮蔽":cell?Math.round(cell.scale*10000)/100+"%":"";
+        button.className=targetable&&!preview?"v39-gacha-field-target":"";
+        button.classList.toggle("v39-gacha-area-inactive",!!preview&&!cell);
+        button.classList.toggle("v39-gacha-area-cell",!!cell||!!(!preview&&targetable&&weak?.has(level)));
+        if(button.classList.contains("v39-gacha-area-cell")){
+          const color=areaPreviewColor(cell?.scale??0,cell?.blocked);
+          button.style.setProperty("--area-color","#"+color.toString(16).padStart(6,"0"));
+        }else button.style.removeProperty("--area-color");
         button.classList.toggle("v39-gacha-move-path",path);
         button.classList.toggle("v39-gacha-destination",goal);
-        button.dataset.marker=goal?"◎":path?direction:level===marker?"⌖":"";
+        const chosen=preview?.aim.x===tile&&preview.aim.z===level;
+        button.dataset.marker=goal?"◎":path?direction:preview?chosen?"⌖":cell?.blocked?"×":"":level===marker?"⌖":"";
         const kind=goal?"目的地":path?"移動経路":targetable?"攻撃可能":attackRow?"射程外":fighters[occupied]?.unit.name;
         const altitude=attackRow?(level?"高度"+level:"地上")+"・":"";
-        button.title=info;
-        button.setAttribute("aria-label",(kind?kind+"・":"")+altitude+number+"マス目"+info);
+        button.title=info+effect;
+        button.setAttribute("aria-label",(kind?kind+"・":"")+altitude+number+"マス目"+info+effect);
         button.disabled=attackRow?!targetable:occupied<0;
       }
     }
@@ -1131,7 +1149,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       &&!match.chargeActions(selected).some(row=>row.名前===expandedSkill);
     const content=activeTab==="skills"
       ? `${unavailable?'<p>突撃は武器・肉体攻撃で使えます。</p>':''}
-        ${attackRow?(usesCharge(attackRow)||resolveV39RetreatPercent(attackRow)?'<p>照準（⌖）で経路を確認し、同じマスをもう一度押して攻撃します。</p>':'<p>照準（⌖）のマスを押すと攻撃します。</p>'):''}
+        ${attackRow?(usesCharge(attackRow)||resolveV39RetreatPercent(attackRow)?'<p>照準（⌖）で経路を確認し、同じマスをもう一度押して攻撃します。</p>':areaSelected()?'<p>方向・地点を選択し、再タップで発動。黄＝通常、橙＝減衰、赤＝遮蔽</p>':'<p>照準（⌖）のマスを押すと攻撃します。</p>'):''}
         ${attackRow?'<button type="button" data-v39-battle-cancel>取消</button>':''}
         ${showMagic?actionRow("magic","魔法リスト",magicLabel):""}
         <div class="technique-list">${renderV39UnitSkills(current,{...displayOptions,expandedName:expandedSkill,interactive:!reserve&&canControl(selected),
@@ -1261,7 +1279,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     selectFighter(index);
     list.querySelector(`[data-v39-battle-fighter="${index}"]`)?.focus({preventScroll:true});
   });
-  function useSelectedSkill(tile,shares,targetUnitId){
+  function useSelectedSkill(tile,shares,targetUnitId,altitude){
     if(isV39SlimeFusion(attackRow)&&!targetUnitId){
       const row=attackRow,actor=match.active(selected),turn=match.turn();
       const cancel=()=>{clearAction();render();};
@@ -1294,12 +1312,22 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         return;
       }
       attackPreview=null;
+    }else if(areaSelected()){
+      const area=match.previewArea(selected,attackRow,tile,altitude);
+      if(!area.cells){report("射程内のマスを選んでください。");return;}
+      const signature=areaConfirmationKey(area,area.aim);
+      if(attackPreview?.row!==attackRow||attackPreview.signature!==signature||!area.size){
+        attackPreview={row:attackRow,area,signature,path:[]};
+        report(areaConfirmationMessage(area));
+        updateStage();
+        return;
+      }
     }
     if(duel){
-      sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId});
+      sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId,altitude});
       return;
     }
-    const success=charge?match.charge(selected,attackRow,tile,shares,targetUnitId):match.attack(selected,attackRow,tile,shares,targetUnitId);
+    const success=charge?match.charge(selected,attackRow,tile,shares,targetUnitId):match.attack(selected,attackRow,tile,shares,targetUnitId,altitude);
     if(success){clearAction();saveCheckpoint();}
     else if(charge)report('突撃できません。経路・射程・APを確認してください。');
     else if(!log.textContent)report('そのマスには攻撃できません。');
@@ -1318,7 +1346,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(!tileButton||tileButton.disabled)return;
     const {occupant,v39BattleTile}=tileButton.dataset;
     const tile=Number(v39BattleTile);
-    if(attackRow)return useSelectedSkill(tile);
+    if(attackRow)return useSelectedSkill(tile,undefined,undefined,areaSelected()?Number(tileButton.dataset.level??0):undefined);
     if(moveMode){
       const option=moveMode.levels[Number(tileButton.dataset.level??0)].get(tile);
       if(!option)return;

@@ -13,7 +13,7 @@ import { getV39UnitFootprint } from "../../lib/v39-unit-footprint.js";
 import { getV39EffectCategories, getV39EffectCategory } from "../../lib/v39-effect-category-settings.js";
 import { getV39EffectAttributes } from "../../lib/v39-effect-attribute-settings.js";
 import { resolveV39CombatEffect } from "../../lib/v39-combat-effect-rules.js";
-import { resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
+import { gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
 import {resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod} from '../../lib/v39-combat-engine.js';
 import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {beginV39NamedUnitPose,resolveV39NamedUnitSpecialPose,V39_NAMED_UNIT_POSE} from '../../lib/v39-named-unit-artwork.js';
@@ -242,8 +242,9 @@ export async function playV39MapEffect(request = {}, context) {
   const areaTiles=request.areaTiles || [];
   const tileVisible = tile => Boolean(context) || window.isV39TileInCurrentVision?.(tile.x,tile.y) !== false;
   if (request.allowInFog !== true && !(areaTiles.length ? areaTiles.some(tileVisible) : tileVisible({x,y}))) return false;
-  const visualTiles=request.effectAreaTiles?.length?request.effectAreaTiles:areaTiles;
-  const area=visualTiles.length>1 || (request.fitArea && visualTiles.length)
+  const visualTiles=request.effectAreaTiles??areaTiles;
+  const effectCenter=tile=>tile.z!==undefined?gachaEffectCenter(tile):tileCenter(tile.x,tile.y);
+  const area=visualTiles.length>1 || ((request.fitArea||request.attackArea) && visualTiles.length)
     ? resolveV39EffectAreaGeometry(visualTiles,MAP_ENTITY_SIZE_RULES.defenseField.coverageScale) : null;
   const position = area || (request.worldX !== undefined && request.worldY !== undefined
     ? { x:number(request.worldX), y:number(request.worldY) }
@@ -265,7 +266,7 @@ export async function playV39MapEffect(request = {}, context) {
   const impactDurationMs=combatEffect?.defaultSpeedPercent == null ? effectDurationMs : Math.max(16,Math.round(number(
     request.totalDurationMs,EFFECT_TOTAL_DURATION_MS*100/combatEffect.defaultSpeedPercent)));
   const fighter=context?.fighterGeometry;
-  const tileOrigin=request.attackerTile ? tileCenter(request.attackerTile.x, request.attackerTile.y) : null;
+  const tileOrigin=request.attackerTile ? effectCenter(request.attackerTile) : null;
   const origin=fighter?.torso??tileOrigin;
   const attackAngle=tileOrigin?Math.atan2(position.y-tileOrigin.y,position.x-tileOrigin.x)*180/Math.PI:0;
   const magic=!request.summon&&isV39CastingMagic(request.skillRow);
@@ -277,11 +278,11 @@ export async function playV39MapEffect(request = {}, context) {
   const attackMagic=magic&&!support;
   const directed=!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
   const aim=(breathAttack||attackMagic)?request.aimedTile:null;
-  const targetBody=fighter&&!support&&!request.fitArea?context.targetGeometry:null;
-  const selectedPoint=targetBody?targetBody.torso:aim?tileCenter(aim.x,aim.y)
+  const targetBody=fighter&&!support&&!request.fitArea&&!request.attackArea?context.targetGeometry:null;
+  const selectedPoint=targetBody?targetBody.torso:aim?effectCenter(aim)
     :request.worldX!==undefined&&request.worldY!==undefined?{x:number(request.worldX),y:number(request.worldY)}:tileCenter(x,y);
   const rangeEnd=directed?request.effectRangeEnd:null;
-  let endpoint=rangeEnd?tileCenter(rangeEnd.x,rangeEnd.y):selectedPoint;
+  let endpoint=rangeEnd?effectCenter(rangeEnd):selectedPoint;
   const mouth=(breathAttack||bite)?fighter?.mouthToward(targetBody?selectedPoint:endpoint):undefined;
   const launch=mouth??origin;
   if(targetBody&&launch){
@@ -296,7 +297,7 @@ export async function playV39MapEffect(request = {}, context) {
       endpoint={x:launch.x+dx*factor,y:launch.y+(selectedPoint.y-launch.y)*factor};
     }
   }
-  const projectile=origin&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
+  const projectile=origin&&!request.radialArea&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
   let beamOrigin=launch;
   if (!fighter&&!mouth&&origin&&(directed||projectile)) {
     let frontTile=origin;
@@ -308,7 +309,7 @@ export async function playV39MapEffect(request = {}, context) {
     beamOrigin=resolveV39BreathOrigin(origin,endpoint,HEX_TILE_CONFIG.width,frontTile);
   }
   const mirror=!!fighter&&!support&&endpoint.x<beamOrigin.x;
-  const beam=spit||bite?null:directionalTransform(
+  const beam=spit||bite||request.radialArea?null:directionalTransform(
     (from,to)=>resolveV39EffectBeam(playbackSettings,from,to),beamOrigin,endpoint,selectedPoint,mirror);
   const flight=projectile?{from:beamOrigin,durationMs:Math.min(effectDurationMs*0.75,420,
     150+Math.hypot(endpoint.x-beamOrigin.x,endpoint.y-beamOrigin.y)*1.5)}:null;
@@ -321,12 +322,12 @@ export async function playV39MapEffect(request = {}, context) {
     instances = [];
     for (const tile of visualTiles) {
       if (!Number.isFinite(tile.x) || !Number.isFinite(tile.y)) continue;
-      const key = `${tile.x},${tile.y}`;
+      const key = `${tile.x},${tile.z??tile.y}`;
       if (visitedTiles.has(key)) continue;
       visitedTiles.add(key);
       if (request.allowInFog !== true && !tileVisible(tile)) continue;
       instances.push(resolveV39EffectTransform(playbackSettings,
-        tileCenter(tile.x,tile.y), attackAngle, request.angleDeg));
+        effectCenter(tile), attackAngle, request.angleDeg));
     }
     if (!instances.length) return false;
   }
@@ -537,6 +538,7 @@ export async function playV39MapEffect(request = {}, context) {
         if(getScene()!==sceneAtStart)return false;
       }
     }
+    const fitGrid=area?.span&&!beam&&!perTile&&!playbackSettings.breathStream;
     const playback = targetPlayer.play({
       instances,
       areaTiming:playbackSettings.areaTiming,
@@ -545,11 +547,11 @@ export async function playV39MapEffect(request = {}, context) {
       y:transform.y,
       sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional)?mirrorSource(source):source),
       scalePercent,
-      powerScale,
+      powerScale:fitGrid?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
-      fitDiameterPx:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
-      stretchLengthPx:beam?.stretchLengthPx,
-      stretchAxis:beam?.stretchAxis,
+      fitDiameterPx:fitGrid?area.rise:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
+      stretchLengthPx:fitGrid?area.span:beam?.stretchLengthPx,
+      stretchAxis:fitGrid?"x":beam?.stretchAxis,
       flight:areaFlight?undefined:flight,
       angleDeg,
       tint,

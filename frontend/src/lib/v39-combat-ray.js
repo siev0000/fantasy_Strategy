@@ -79,7 +79,7 @@ export function resolveV39ArcDeadZone(row,rangeTiles){
   return hasV39SkillEffect(row,'曲射')?Math.floor(Math.max(0,Number(rangeTiles)||0)/3):0;
 }
 
-export function traceV39AttackRay(map, from, to, units, {length=null, ignoreUnits=false, ignoreUnit=null, turn=1,ignoreFirstTiles=0,melee=false}={}) {
+export function traceV39AttackRay(map, from, to, units, {length=null, ignoreUnits=false, ignoreUnit=null, turn=1,ignoreFirstTiles=0,melee=false,occupiesRay}={}) {
   const tiles=[],ray=v39HexRay(map,from,to,length);
   let previous=from;
   for (const point of ray) {
@@ -92,7 +92,8 @@ export function traceV39AttackRay(map, from, to, units, {length=null, ignoreUnit
     const indexed=units instanceof Map;
     const candidates=indexed ? units.get(key(point)) || [] : units;
     const occupants=candidates.filter(unit=>unit.id!==from.id && (indexed||key(unit)===key(point))
-      && Number(unit.hp ?? unit.currentHp)>0 && unit.state!=="死亡");
+      && Number(unit.hp ?? unit.currentHp)>0 && unit.state!=="死亡"
+      && (!occupiesRay||occupiesRay(unit,point,from,to)));
     if (occupants.some(unit=>v39UnitBlocksRay(unit,turn))) return {tiles,impact:point,reason:"遮断"};
     // 味方は通常射線を通すが、明示的な「遮断」は陣営に関係なく先に判定する。
     if (!ignoreUnits && occupants.some(unit=>!ignoreUnit?.(unit))) return {tiles,impact:point,reason:"ユニット"};
