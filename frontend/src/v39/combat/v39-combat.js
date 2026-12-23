@@ -739,10 +739,10 @@ function columnHeightGaps(data,attacker,state){
   if(!data?.gachaVerticalGap||!Object.keys(data.gachaAltitudes).length)return null;
   const gaps=new Map();
   for(const unit of combatRayUnits(state)){
-    if(unit.id===attacker.id||number(unit.hp,unit.currentHp)<=0)continue;
+    if(number(unit.hp,unit.currentHp)<=0)continue;
     const gap=data.gachaVerticalGap(attacker,unit,state);
-    if(!gap)continue;
-    for(const p of getV39UnitFootprint(unit,data,state))gaps.set(p.x,gap);
+    // A column is selectable if its nearest layer is in reach. Resolve each occupant below.
+    for(const p of getV39UnitFootprint(unit,data,state))gaps.set(p.x,Math.min(gap,gaps.get(p.x)??Infinity));
   }
   return gaps;
 }
@@ -767,6 +767,7 @@ function attackRangeTiles(data,unit,row,state,gaps=columnHeightGaps(data,unit,st
 
 function attackTargetTile(data,attacker,target,row,state) {
   const range=resolveAttackRange(row,attacker,data,state);
+  if(data.gachaVerticalGap?.(attacker,target,state)>range)return;
   return attackTargetFootprint(data,attacker,target,row,state).map(point=>attackPointInRange(data,attacker,point,row,state,range))
     .filter(Boolean).sort((a,b)=>a.distance-b.distance)[0];
 }
@@ -877,11 +878,13 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   const village=state?.neutralVillages?.find(row=>row.defenseUnits?.some(unit=>unit.id===attacker.id));
   const friendlyIds=new Set((owner?.factionState?.units || village?.defenseUnits || []).map(unit=>unit.id));
   const ignoreFriendly=unit=>friendlyIds.has(unit.id) || (!!attacker.nestId && unit.nestId===attacker.nestId);
-  for (const unit of combatRayUnits(state)) for(const tile of attackTargetFootprint(data,attacker,unit,skillRow,state)) {
-    if(gaps?.get(tile.x)>attackRange)continue;
-    const key=coordKey(tile.x,tile.y);
-    if (!units.has(key)) units.set(key,[]);
-    units.get(key).push(unit);
+  for (const unit of combatRayUnits(state)) {
+    if(gaps&&data.gachaVerticalGap(attacker,unit,state)>attackRange)continue;
+    for(const tile of attackTargetFootprint(data,attacker,unit,skillRow,state)){
+      const key=coordKey(tile.x,tile.y);
+      if (!units.has(key)) units.set(key,[]);
+      units.get(key).push(unit);
+    }
   }
   const support=isV39SupportSkill(skillRow,attacker)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
   const piercing=hasV39SkillEffect(skillRow,"貫通")&&!support;
@@ -952,7 +955,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   const footprintScale=unit=>{
     const scale=v39FootprintAreaScale(unit,result,data,state,
       contactRange?getV39UnitFootprint(unit,data,state):undefined);
-    if(scale!==undefined&&gaps?.get(unit.x)>attackRange)return undefined;
+    if(scale!==undefined&&gaps&&data.gachaVerticalGap(attacker,unit,state)>attackRange)return undefined;
     return scale;
   };
   result.footprintScale=unit=>{
