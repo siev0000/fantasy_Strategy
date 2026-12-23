@@ -439,7 +439,8 @@
 @media (prefers-reduced-motion:reduce) {
   .v39-gacha-battle-image.v39-gacha-idle,[data-cast-phase="casting"] .v39-battle-cast-ring > svg { animation:none; }
 }
-.v39-gacha-battle-stage .v39-gacha-battle-unit[data-v39-battle-sprite="1"] { transform:translateX(-50%) scaleX(-1); }
+.v39-gacha-battle-stage .v39-gacha-battle-unit:is([data-v39-battle-sprite="1"],[data-preview-side="1"]) { transform:translateX(-50%) scaleX(-1); }
+.v39-gacha-move-preview { opacity:.4; pointer-events:none; }
 .v39-gacha-battle-stage .v39-gacha-battle-unit[aria-pressed="true"] { filter:drop-shadow(0 0 2px #f4d57b); }
 .v39-gacha-battle-stage .v39-gacha-defeated { opacity:.3; }
 .v39-gacha-battle-effects { position:absolute; inset:0; pointer-events:none; }

@@ -174,6 +174,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           <div data-layer="object1" aria-hidden="true"></div>
           <div data-layer="object2" aria-hidden="true"></div>
           <div class="v39-gacha-battle-grid"></div>
+          <span class="v39-gacha-battle-unit v39-gacha-move-preview" aria-hidden="true" hidden><span class="v39-gacha-battle-image"></span></span>
           ${Array.from({length:slots*2},(_,i)=>`<button type="button" data-v39-battle-sprite="${i%2}" class="v39-gacha-battle-unit" aria-label="${i%2?"敵":"味方"}を選択"${multiBattle?" hidden":""}><span class="v39-gacha-battle-image" aria-hidden="true"></span></button>`).join("")}
           <div class="v39-gacha-defenses"></div>
         </div>
@@ -221,6 +222,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const messageBar=stage.querySelector(".v39-gacha-battle-message-bar");
   let groundLine=0;
   const world=stage.querySelector(".v39-gacha-battle-world");
+  const destinationSprite=world.querySelector(".v39-gacha-move-preview");
   const defenseLayer=world.querySelector(".v39-gacha-defenses");
   const defenseInfoBar=stage.querySelector(".v39-gacha-defense-info");
   let inspectedDefense=null;
@@ -602,12 +604,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     world.style.setProperty("--v39-gacha-ground-right",`${Math.min(0,worldWidth+offset-width)}px`);
     world.style.width=`${worldWidth}px`;
     world.style.transform=`translate(${offset}px,${verticalOffset}px)`;
-    for(const [index,fighter] of cameraFighters.entries()){
-      // Keep travel and afterimages in tile units even while the camera zooms.
-      sprites[index].style.left=`calc(var(--v39-gacha-tile-width) * ${fighter.tile+fighter.width/2})`;
-      sprites[index].style.width=`calc(var(--v39-gacha-tile-height) * ${fighter.imageSize})`;
-      sprites[index].style.setProperty("--v39-gacha-hover",`${(fighter.hover??0)*tileHeight}px`);
-    }
+    for(const [index,fighter] of cameraFighters.entries())positionBattleUnit(sprites[index],fighter);
+  }
+
+  function positionBattleUnit(sprite,{tile,width,imageSize,hover=0}){
+    // Unit and destination share the footprint center and follow the camera's tile size.
+    sprite.style.left=`calc(var(--v39-gacha-tile-width) * ${tile+width/2})`;
+    sprite.style.width=`calc(var(--v39-gacha-tile-height) * ${imageSize})`;
+    sprite.style.setProperty("--v39-gacha-hover",`calc(var(--v39-gacha-tile-height) * ${hover})`);
   }
 
   function showCamera(goal){
@@ -824,6 +828,15 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       defenses.push({structure:wall,tile:wall.tile,width:wall.width,visual:true,imageSize:0});
     }
     const cameraSubjects=[...fighters,...defenses];
+    const mover=movePreview&&fighters.find(f=>f.side===selected&&f.unit.id===match.active(selected).id);
+    destinationSprite.hidden=!mover;
+    if(mover){
+      const destination={...movePreview.footprint,imageSize:mover.imageSize,hover:movePreview.above?1:0};
+      cameraSubjects.push(destination);
+      positionBattleUnit(destinationSprite,destination);
+      destinationSprite.dataset.previewSide=String(mover.side);
+      renderBattleUnit(destinationSprite.firstElementChild,mover.unit,false);
+    }
     const plannedPath=attackRow&&attackPreview?.row===attackRow?attackPreview.path:[];
     if(plannedPath.length>1)cameraSubjects.push({tile:plannedPath.at(-1),width:1,imageSize:0});
     if(movingPath&&fighters[movingPath.side]){
@@ -1025,6 +1038,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     attackRow=null;
     moveMode=null;
     movePreview=null;
+    destinationSprite.hidden=true;
   }
 
   function selectFighter(index,id) {
