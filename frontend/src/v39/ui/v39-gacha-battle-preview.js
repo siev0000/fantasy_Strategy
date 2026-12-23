@@ -953,7 +953,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         +'</div>';
     }
     if(!movePreview)return renderV39MoveConfirmation({instruction:moveMode.levels.some(stops=>stops.size)
-      ?"黄色のマスを選択（下から地上・高度1・2・3）":"現在のAPでは移動できるマスがありません。"});
+      ?`黄色のマスを選択（下から地上・高度1～${V39_GACHA_LAYERS-1}）`:"現在のAPでは移動できるマスがありません。"});
     const {cost,altitude,level,path}=movePreview;
     const legs=[];
     if(altitude>0)legs.push("高度"+level+"へ上昇");

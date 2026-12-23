@@ -1,7 +1,7 @@
 import {resolveV39Siz} from './v39-siz-status-rules.js';
 
 export const V39_GACHA_FIELD_TILES=12;
-export const V39_GACHA_LAYERS=4;
+export const V39_GACHA_LAYERS=5;
 
 export function gachaVerticalGap(a,heightA,b,heightB){
   return Math.max(0,b-a-heightA+1,a-b-heightB+1);
@@ -24,14 +24,14 @@ export function gachaFootprint(siz) {
   return siz>=300?2:1;
 }
 
-// Each entry is [width, height]. Two ground layers leave two for flight.
-const bodySizeLimits=[150,300,700,1050,1500,Infinity];
+// Each entry is [width, height]. The tallest ground bodies leave two layers for flight.
+const bodySizeLimits=[150,300,700,1050,1500,2000,3000,Infinity];
 const bodySizes=new Map([
-  ['標準',[[1,1],[1,1],[2,1],[2,2],[2,2],[3,2]]],
-  ['直立',[[1,1],[1,2],[2,2],[2,2],[2,2],[3,2]]],
-  ['四足',[[1,1],[2,1],[2,1],[3,1],[3,2],[4,2]]],
-  ['蛇',  [[1,1],[2,1],[3,1],[4,1],[4,1],[4,1]]],
-  ['巨大',[[1,1],[2,1],[2,2],[2,2],[2,2],[3,2]]]
+  ['標準',[[1,1],[1,1],[2,1],[2,2],[2,2],[3,2],[3,2],[3,2]]],
+  ['直立',[[1,1],[1,2],[2,2],[2,2],[2,2],[3,2],[3,2],[3,2]]],
+  ['四足',[[1,1],[2,1],[2,1],[3,1],[3,2],[4,2],[4,2],[4,2]]],
+  ['蛇',  [[1,1],[2,1],[3,1],[4,1],[4,1],[4,1],[4,1],[4,1]]],
+  ['巨大',[[1,1],[2,1],[2,2],[2,2],[2,2],[3,2],[3,3],[4,3]]]
 ]);
 
 export function gachaBodySize(siz,shape){
