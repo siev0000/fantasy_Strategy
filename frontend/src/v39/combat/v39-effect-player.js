@@ -121,6 +121,25 @@ export function resolveV39AttackPreview(row,attackCount=resolveV39AttackEffectCo
   return {effect,descriptor,attackCount,repeatCount:sequence?1:attackCount};
 }
 
+// 雷嵐.webp (128px): keep the cloud centre one cell above the upper edge,
+// and the longest lightning tip on the ground, including transparent padding.
+export function resolveV39GachaStormLayout(request){
+  const row=request.skillRow,tiles=request.effectAreaTiles;
+  if(row?.名前!=="雷嵐"||!request.radialArea||!Number.isFinite(tiles?.[0]?.z))return null;
+  const effect=resolveV39CombatEffect(row,request.attacker,getV39EffectCategories(),getV39EffectAttributes());
+  if(effect.effectName!==spellEffects.get(row.名前)||effectPlaybackSettings(effect.effectName,effect.settings).areaDisplay==="tiles")return null;
+  const frame=128,cloud=34,tip=123;
+  const cloudHeight=Math.max(...tiles.map(tile=>tile.z))+2;
+  const cellsPerPixel=cloudHeight/(tip-cloud);
+  const {width,height}=HEX_TILE_CONFIG;
+  const ground=height/2+width/2;
+  return {
+    cameraHeight:tip*cellsPerPixel,
+    y:ground-(tip-frame/2)*cellsPerPixel*width,
+    rise:frame*cellsPerPixel*width
+  };
+}
+
 let player = null;
 let playerScene = null;
 
@@ -246,6 +265,10 @@ export async function playV39MapEffect(request = {}, context) {
   const effectCenter=tile=>tile.z!==undefined?gachaEffectCenter(tile):tileCenter(tile.x,tile.y);
   const area=visualTiles.length>1 || ((request.fitArea||request.attackArea) && visualTiles.length)
     ? resolveV39EffectAreaGeometry(visualTiles,MAP_ENTITY_SIZE_RULES.defenseField.coverageScale) : null;
+  if(area&&context?.stormLayout){
+    area.y=context.stormLayout.y;
+    area.rise=context.stormLayout.rise;
+  }
   const position = area || (request.worldX !== undefined && request.worldY !== undefined
     ? { x:number(request.worldX), y:number(request.worldY) }
     : tileCenter(x, y));

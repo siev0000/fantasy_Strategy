@@ -729,7 +729,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
   }
 
-  async function focusAction(request,entries){
+  async function focusAction(request,entries,stormLayout){
     const id=request.attacker?.id;
     const index=displayedUnitIds.indexOf(id);
     if(index>=0&&movingPath?.side===index)await motions.get(index)?.finished.catch(()=>{});
@@ -760,7 +760,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
     }
     for(const tile of columns)subjects.push({tile,width:1,imageSize:1});
-    for(const tile of area)if(tile.z!==undefined)subjects.push({tile:tile.x,width:1,imageSize:tile.z+1});
+    if(stormLayout){
+      // The actual columns already set the width. Only reserve extra sky.
+      subjects.push({tile:area[0].x,width:1,imageWidth:1,imageHeight:stormLayout.cameraHeight});
+    }else{
+      for(const tile of area)if(tile.z!==undefined)subjects.push({tile:tile.x,width:1,imageSize:tile.z+1});
+    }
     const fit=items=>fitGachaFighters(items,stage.clientWidth,stage.clientHeight,groundLine);
     const impact=fit(subjects);
     actionCamera.impact=impact;

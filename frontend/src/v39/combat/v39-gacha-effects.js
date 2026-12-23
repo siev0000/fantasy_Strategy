@@ -3,7 +3,7 @@ import {resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
 import {HEX_TILE_CONFIG} from "../../lib/phaser-map-panel-config.js";
 import {MAP_ENTITY_SIZE_RULES,resolveV39GachaFighterImageSize} from "../../lib/map-entity-size-rules.js";
 import {V39AreaEffectPlayer} from "../../lib/v39-area-effect-player.js";
-import {playV39MapEffect} from "./v39-effect-player.js";
+import {playV39MapEffect,resolveV39GachaStormLayout} from "./v39-effect-player.js";
 import {showV39CombatEntryPopups,showDelayedHpBar,showOutcomePopup} from "./v39-combat-feedback.js";
 
 // The overlay shares the battlefield camera, with the hex effect origin above the tile row.
@@ -140,9 +140,10 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
       };
       try {
         if(closed)return;
+        const stormLayout=request&&resolveV39GachaStormLayout(request);
         if(request){
           // Movement and hit entries are committed by the time the camera frames the action.
-          await beforeAttack?.(request,entries);
+          await beforeAttack?.(request,entries,stormLayout);
           if(!closed)await announceAttack(request);
         }
         // Grounded structures play their own opening frames. Keep impacts and damage popups.
@@ -186,7 +187,7 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
             const targetGeometry=target?.unit.id!==attackerId?fighterEffectGeometry(target,view):undefined;
             const hitPoint=entry=>entry.targetId==null?undefined:
               fighterEffectGeometry(resolveFighter?.(entry.targetId),view)?.torso;
-            await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,onAttackRelease,
+            await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,onAttackRelease,stormLayout,
               fighterGeometry,targetGeometry,hitPoint,getScene:()=>closed?null:scene});
           }catch(error){
             console.warn("[v39 gacha] attack effect failed",error);
