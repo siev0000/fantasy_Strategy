@@ -16,7 +16,6 @@ export function gachaFieldTiles(multiBattle,savedWidth,occupied=0){
   if(Number.isInteger(savedWidth)&&savedWidth>=18&&savedWidth<=maxFieldWidth&&savedWidth%2===0)return savedWidth;
   return Math.max(18,2*Math.ceil(occupied/2)+2*V39_GACHA_FRONT_GAP);
 }
-const tileWidthRatio=.7;
 
 // Total cells for an unclassified body. Four cells occupy two columns and two rows.
 export function gachaFootprint(siz) {
@@ -50,6 +49,8 @@ export function gachaBodySize(siz,shape){
 export const gachaFootprintLeftOffset=width=>Math.floor((width-1)/2);
 
 export function canV39GachaReachBody(a,b) {
+  // Legacy image-based reach uses the original units, independent of the view.
+  const tileWidthRatio=.7;
   const bounds=({tiles,imageSize})=>{
     // Occupied tiles use cell-center coordinates. Even-width units retain their
     // integer left-middle save anchor; only the body is centered on the footprint.
@@ -80,20 +81,28 @@ export function getV39GachaPositionCells(allyTiles,enemyTiles,length=V39_GACHA_F
   });
 }
 
+export function fitGachaFighterImage(siz,width,height,aspect=1){
+  // Fit the visible pixels uniformly. Only the shorter footprint axis may overflow.
+  const size=Math.max(100,resolveV39Siz(siz));
+  const fill=.85+.15*(size-100)/(size+200);
+  const maxWidth=width*fill*(height>width?1.15:1);
+  const maxHeight=height*fill*(width>height?1.15:1);
+  const imageHeight=Math.min(maxHeight,maxWidth/aspect);
+  return {imageWidth:imageHeight*aspect,imageHeight};
+}
+
 export function fitGachaFighters(fighters,width,height,groundLine=height) {
-  // Measure the sprite bounds in tile-height units to keep the artwork square.
-  const spans=fighters.map(({tile,width:tiles,imageSize})=>{
-    const center=(tile+tiles/2)*tileWidthRatio;
-    const half=Math.max(imageSize,tiles*tileWidthRatio)/2;
+  const spans=fighters.map(({tile,width:tiles,imageWidth,imageSize})=>{
+    const center=tile+tiles/2;
+    const half=Math.max(imageWidth??imageSize,tiles)/2;
     return {left:center-half,right:center+half};
   });
   const left=Math.min(...spans.map(span=>span.left));
   const right=Math.max(...spans.map(span=>span.right));
-  const visibleWidth=Math.max(3*tileWidthRatio,right-left+tileWidthRatio);
-  const tallest=Math.max(...fighters.map(fighter=>fighter.imageSize+(fighter.hover??0)));
+  const visibleWidth=Math.max(3,right-left+1);
+  const tallest=Math.max(...fighters.map(fighter=>(fighter.imageHeight??fighter.imageSize)+(fighter.hover??0)));
   const tileHeight=Math.min(width/visibleWidth,height/(tallest*1.025+1.1),
     tallest>0?groundLine/(tallest*1.025):Infinity);
-  const tileWidth=tileHeight*tileWidthRatio;
   const offset=width/2-(left+right)*tileHeight/2;
-  return {tileWidth,tileHeight,offset};
+  return {tileWidth:tileHeight,tileHeight,offset};
 }

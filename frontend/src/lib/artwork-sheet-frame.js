@@ -17,6 +17,12 @@ export function ensureArtworkSheetFrame(scene, artwork) {
   const source = texture.source?.[0];
   const sourceWidth = Math.max(1, Number(source?.width) || 1);
   const sourceHeight = Math.max(1, Number(source?.height) || 1);
+  const {x,y,width,height}=artworkFrameRect(frame,sourceWidth,sourceHeight);
+  texture.add(frameKey, 0, x, y, width, height);
+  return frameKey;
+}
+
+export function artworkFrameRect(frame,sourceWidth,sourceHeight) {
   const columns = Math.max(1, Number(frame.columns) || 1);
   const rows = Math.max(1, Number(frame.rows) || 1);
   const width = sourceWidth / columns;
@@ -26,9 +32,7 @@ export function ensureArtworkSheetFrame(scene, artwork) {
 
   if (frame.integerBounds) {
     const left = Math.round(x), top = Math.round(y);
-    texture.add(frameKey, 0, left, top, Math.round(x + width) - left, Math.round(y + height) - top);
-  } else {
-    texture.add(frameKey, 0, x, y, width, height);
+    return {x:left, y:top, width:Math.round(x + width) - left, height:Math.round(y + height) - top};
   }
-  return frameKey;
+  return {x,y,width,height};
 }

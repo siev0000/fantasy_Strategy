@@ -7,9 +7,8 @@ export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView
   function manualView(){
     const width=stage.clientWidth;
     const tileWidth=width/manual.visible;
-    const tileHeight=tileWidth*automatic.tileHeight/automatic.tileWidth;
     const offset=width/2-manual.center*tileWidth;
-    return {tileWidth,tileHeight,offset};
+    return {tileWidth,tileHeight:tileWidth,offset};
   }
 
   function transform(fromX,toX,scale){

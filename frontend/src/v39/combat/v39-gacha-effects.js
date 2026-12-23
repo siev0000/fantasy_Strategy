@@ -30,22 +30,21 @@ function mouthAnchor(unit){
 }
 
 function fighterEffectGeometry(fighter,view){
-  if(!fighter||!(fighter.imageSize>0)||!(view?.tileWidth>0)||!(view.tileHeight>0))return;
-  const {tile,width,imageSize,unit}=fighter;
+  if(!(fighter?.imageHeight>0)||!(view?.tileWidth>0)||!(view.tileHeight>0))return;
+  const {tile,width,imageWidth,imageHeight,unit}=fighter;
   const [x,y]=mouthAnchor(unit);
-  const size=HEX_TILE_CONFIG.width*imageSize;
-  // The stage mirrors sprites and effects together. Undo the unequal camera zoom
-  // for the square sprite and use the same foot inset as the visible unit.
+  // Match the trimmed artwork, including its foot inset and the stage mirror.
+  const spriteHeight=HEX_TILE_CONFIG.width*imageHeight;
   const center=(tile+width/2)*HEX_TILE_CONFIG.width;
-  const spriteWidth=size*view.tileHeight/view.tileWidth;
+  const spriteWidth=HEX_TILE_CONFIG.width*imageWidth;
   const dx=(x-.5)*spriteWidth;
   const inset=(view.footInset??view.tileHeight*.07)/view.tileHeight;
   const bottom=HEX_TILE_CONFIG.height/2+(.5+inset-(fighter.hover??0))*HEX_TILE_CONFIG.width;
   return {
-    mouthToward:target=>({x:center+(target.x<center?-dx:dx),y:bottom-y*size}),
-    torso:{x:center,y:bottom-size/2},
+    mouthToward:target=>({x:center+(target.x<center?-dx:dx),y:bottom-y*spriteHeight}),
+    torso:{x:center,y:bottom-spriteHeight/2},
     spriteWidth,
-    scale:Math.max(.5,Math.min(2,imageSize/referenceSize))
+    scale:Math.max(.5,Math.min(2,Math.max(imageWidth,imageHeight)/referenceSize))
   };
 }
 

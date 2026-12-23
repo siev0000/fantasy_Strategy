@@ -5,15 +5,15 @@ import {resolveV39UnitAttributeAura} from "../../lib/v39-unit-attribute-aura.js"
 import {renderV39AuraLayers} from "../unit/v39-attribute-aura-view.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 
-import {V39_GACHA_DEPLOY_LIMIT,V39_GACHA_LAYERS,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
+import {V39_GACHA_DEPLOY_LIMIT,V39_GACHA_LAYERS,fitGachaFighterImage,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
+import {createGachaFrameCache} from "./v39-gacha-fighter-art.js";
 import {resolveV39GachaDefenseFrame,resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
 import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
 import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
 import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
 import {resolveV39ChargeSpec,resolveV39RetreatPercent} from "../../lib/v39-charge-rules.js";
 import {isV39EdgeDefense,isV39PlacedDefense,resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
-import {MAP_ENTITY_SIZE_RULES,resolveV39GachaFighterImageSize} from "../../lib/map-entity-size-rules.js";
-import {resolveV39CurrentUnitAbilities} from "../../lib/v39-current-unit-abilities.js";
+import {MAP_ENTITY_SIZE_RULES} from "../../lib/map-entity-size-rules.js";
 import defenseFieldImage from "../../../../assets/effect/320×240/シールド.webp";
 import defenseSheet from "../../../../assets/images/background/terrain/防御物_斜め柵と壁.webp";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
@@ -44,7 +44,6 @@ import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
 import {createV39GachaGroundEditor,groundEditorMarkup} from "./v39-gacha-ground-editor.js";
 import {bindV39GachaCameraControls} from "./v39-gacha-camera-controls.js";
 
-const minimumFighterSize=resolveV39GachaFighterImageSize({SIZ:100});
 const fieldImages=import.meta.glob("../../../../assets/images/background/*_{地面,背景,設置物1,設置物2,天候}.{webp,png,jpg,jpeg,avif}",{
   eager:true,query:"?url",import:"default"
 });
@@ -90,8 +89,7 @@ function syncBattleCast(sprite,cast){
   }
 }
 
-function renderBattleUnit(host,unit,animateAura=false) {
-  const art=resolveUnitArtwork(unit);
+function renderBattleUnit(host,unit,animateAura=false,art=resolveUnitArtwork(unit),bounds=null) {
   const aura=resolveV39UnitAttributeAura(unit,art);
   const key=aura?aura.attribute+(animateAura?':active':''):'';
   const missingLayer=aura&&(!host.querySelector('.v39-aura-body')||
@@ -113,7 +111,10 @@ function renderBattleUnit(host,unit,animateAura=false) {
   if(!art?.src)return false;
   body.style.backgroundImage=`url("${art.src}")`;
   const frame=art.sheetFrame;
-  if(frame){
+  if(bounds){
+    body.style.backgroundSize=bounds.size;
+    body.style.backgroundPosition=bounds.position;
+  }else if(frame){
     const {columns,rows,column,row}=frame;
     body.style.backgroundSize=`${columns*100}% ${rows*100}%`;
     body.style.backgroundPosition=`${columns>1?column/(columns-1)*100:0}% ${rows>1?row/(rows-1)*100:0}%`;
@@ -247,6 +248,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let cameraView=null;
   let cameraTarget=null;
   let cameraFighters=[];
+  let artworkFrame=0;
+  const frameBounds=createGachaFrameCache(()=>{
+    if(closed||artworkFrame)return;
+    artworkFrame=requestAnimationFrame(()=>{
+      artworkFrame=0;
+      if(!closed&&stage.isConnected)updateStage();
+    });
+  });
   let environmentLayers=[];
   const hud=[...panel.querySelectorAll("[data-v39-gacha-hud-side]")].map(card=>({
     icon:card.querySelector(".v39-gacha-battle-hud-icon"),
@@ -613,10 +622,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     for(const [index,fighter] of cameraFighters.entries())positionBattleUnit(sprites[index],fighter);
   }
 
-  function positionBattleUnit(sprite,{tile,width,imageSize,hover=0}){
+  function positionBattleUnit(sprite,{tile,width,imageWidth,imageHeight,hover=0}){
     // Unit and destination share the footprint center and follow the camera's tile size.
     sprite.style.left=`calc(var(--v39-gacha-tile-width) * ${tile+width/2})`;
-    sprite.style.width=`calc(var(--v39-gacha-tile-height) * ${imageSize})`;
+    sprite.style.width=`calc(var(--v39-gacha-tile-width) * ${imageWidth})`;
+    sprite.style.height=`calc(var(--v39-gacha-tile-height) * ${imageHeight})`;
     sprite.style.setProperty("--v39-gacha-hover",`calc(var(--v39-gacha-tile-height) * ${hover})`);
   }
 
@@ -777,7 +787,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
       if(kind==="結界"){
         const inside=fighters.filter(f=>f.occupiedTiles.some(x=>x>=tile&&x<tile+width));
-        const height=Math.max(.7,...inside.map(f=>f.imageSize+f.hover+.12));
+        const height=Math.max(.7,...inside.map(f=>f.imageHeight+f.hover+.12));
         node.style.height=`max(calc(var(--v39-gacha-tile-width) * ${width/2}),calc(var(--v39-gacha-tile-height) * ${height}))`;
         node.style.maxHeight=`${Math.max(1,groundLine-24)}px`;
       }
@@ -810,11 +820,13 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const team=teams[side];
       if(!team.length)team.push(match.active(side));
       return team.map(unit=>{
-        // Only the visuals use a minimum SIZ. The match keeps its actual body and melee reach.
-        const current=resolveV39CurrentUnitAbilities(unit,{state:match.state,mapData:match.map});
-        const imageSize=Math.max(minimumFighterSize,resolveV39GachaFighterImageSize(current));
+        const body=resolveV39MountedPair(match.faction(side),unit.id)?.mount??unit;
+        const footprint=fighterFootprint(body);
+        const art=resolveUnitArtwork(unit),bounds=frameBounds(art);
+        const size=fitGachaFighterImage(match.map.resolveUnitSiz(body),footprint.width,
+          match.map.gachaBodyHeight(body),bounds?.aspect);
         const hover=living(unit)?match.map.gachaAltitude(unit):0;
-        return {side,unit,imageSize,hover,...fighterFootprint(unit)};
+        return {side,unit,art,bounds,hover,...size,...footprint};
       });
     });
     const range=attackRow?(usesCharge(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
@@ -838,11 +850,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const mover=movePreview&&fighters.find(f=>f.side===selected&&f.unit.id===match.active(selected).id);
     destinationSprite.hidden=!mover;
     if(mover){
-      const destination={...movePreview.footprint,imageSize:mover.imageSize,hover:movePreview.level};
+      const destination={...mover,...movePreview.footprint,hover:movePreview.level};
       cameraSubjects.push(destination);
       positionBattleUnit(destinationSprite,destination);
       destinationSprite.dataset.previewSide=String(mover.side);
-      renderBattleUnit(destinationSprite.firstElementChild,mover.unit,false);
+      renderBattleUnit(destinationSprite.firstElementChild,mover.unit,false,mover.art,mover.bounds);
     }
     const plannedPath=attackRow&&attackPreview?.row===attackRow?attackPreview.path:[];
     if(plannedPath.length>1)cameraSubjects.push({tile:plannedPath.at(-1),width:1,imageSize:0});
@@ -878,12 +890,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const fighting=living(fighter.unit)&&!finished();
       images[index].classList.toggle("v39-gacha-idle",fighting);
       images[index].classList.toggle("v39-gacha-flying",fighter.hover>0);
-      renderBattleUnit(images[index],fighter.unit,fighting);
+      renderBattleUnit(images[index],fighter.unit,fighting,fighter.art,fighter.bounds);
       syncBattleCast(sprites[index],fighting?describeV39Cast(getV39UnitCast(match.state,fighter.unit.id),match.turn()):null);
     }
     const selectingTarget=Boolean(attackRow||moveMode);
     if(selectingTarget)stage.style.setProperty("--v39-gacha-target-height",String(
-      Math.max(1.8,...fighters.filter(f=>f.hover).map(f=>f.imageSize+f.hover))));
+      Math.max(1.8,...fighters.filter(f=>f.hover).map(f=>f.imageHeight+f.hover))));
     stage.classList.toggle("v39-gacha-target-selection",selectingTarget);
     grid.classList.toggle("v39-gacha-move-grid",!!moveMode);
     if(moveMode)return drawMoveGrid();
@@ -1368,6 +1380,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     releaseBattleBgm?.();
     observer.disconnect();
     cancelAnimationFrame(cameraFrame);
+    cancelAnimationFrame(artworkFrame);
     stopEnvironmentAnimations();
     for(const animation of motions.values())animation.cancel();
     motions.clear();
