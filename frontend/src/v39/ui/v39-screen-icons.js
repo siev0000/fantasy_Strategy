@@ -8,6 +8,10 @@ import operationSrc from "../../../../assets/images/アイコン/シート/共�
 
 const operationSheet = {...operations, src:operationSrc};
 
+export function renderV39TicketWallet(count,attributes=""){
+  return `<div class="v39-gacha-wallet" title="チケット"><span aria-hidden="true">${renderV39ScreenIcon("チケット")}</span><strong ${attributes}>${escapeHtml(count)}枚</strong></div>`;
+}
+
 export const V39_SCREEN_ICON_TYPE = "画面用アイコン";
 const screenDefaults = new Map([
   ["携帯食料・補給","🍞"],

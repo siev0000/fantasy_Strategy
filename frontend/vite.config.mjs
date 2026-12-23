@@ -1,10 +1,43 @@
 import {createRequire} from "node:module";
 import express from "express";
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { visualizer } from "rollup-plugin-visualizer";
 import { resolve } from "node:path";
 import { generateV39UpdateHistory, listV39HistorySources } from "../scripts/generate-v39-update-history.mjs";
+
+// In dev an eager URL glob would request one JS module per image, even for
+// sheets never shown. Let Vite enumerate the same keys and serve the files
+// directly. Production keeps Vite's hashed URLs and normal asset emission.
+function v39DevImageUrls(base) {
+  const root = base.replace(/\/?$/, "/") + "@fs/" + encodeURI(normalizePath(resolve("."))) + "/";
+  return {
+    name: "v39-dev-image-urls",
+    apply: "serve",
+    enforce: "pre",
+    transform(code,id) {
+      if (!id.endsWith(".js") || !id.includes("/frontend/src/") || !code.includes("import.meta.glob(")) return;
+      const edits = [];
+      for (const statement of this.parse(code).body) {
+        if (statement.type !== "VariableDeclaration") continue;
+        for (const {init} of statement.declarations) {
+          if (init?.type !== "CallExpression" || code.slice(init.start,init.callee.end) !== "import.meta.glob") continue;
+          const [pattern,options] = init.arguments;
+          const paths = pattern.type === "ArrayExpression" ? pattern.elements : [pattern];
+          if (!paths.length || !paths.every(p=>/^(?:\.\.\/)+assets\/(images|effect)\/.+\.(?:webp|png|jpg|\{[a-z,]+\})$/.test(p?.value))) continue;
+          const opt = Object.fromEntries((options?.properties??[]).map(p=>[p.key?.name,p.value?.value]));
+          if (opt.eager !== true || opt.import !== "default" || (opt.query && opt.query !== "?url")) continue;
+          const glob = code.slice(init.start,init.end);
+          const urls = `Object.fromEntries(Object.keys(${glob}).map(path=>[path,${JSON.stringify(root)}+path.slice(path.indexOf("assets/")).split("/").map(encodeURIComponent).join("/")]))`;
+          edits.push({start:init.start,end:init.end,urls});
+        }
+      }
+      if (!edits.length) return;
+      for (const {start,end,urls} of edits.reverse()) code = code.slice(0,start)+urls+code.slice(end);
+      return {code,map:null};
+    }
+  };
+}
 
 // The battle renderer builds these URLs at runtime. Serve them before the
 // development proxy so the field also loads when only Vite is running.
@@ -59,7 +92,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __V39_TEST_ON__: JSON.stringify(isTestOnMode)
     },
-    plugins: [v39UpdateHistoryPlugin(), v39BattleFieldAssetsPlugin(), vue()],
+    plugins: [v39DevImageUrls(base), v39UpdateHistoryPlugin(), v39BattleFieldAssetsPlugin(), vue()],
     server: {
       host: true,
       port: 5173,

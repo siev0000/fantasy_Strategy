@@ -7,44 +7,7 @@ import {forecastV39ProductionWork,formatV39ProductionJobProgress,v39EnchantmentP
 import {getV39ProductionUnitBonus} from "../../lib/v39-production-unit-support.js";
 import {getV39EquipmentEnhancementDisplay} from "../../lib/v39-equipment-rules.js";
 
-function applyViewportScale(){
-  const vv=window.visualViewport;
-  const w=Math.max(320,Math.floor(vv?.width||window.innerWidth||1280));
-  const h=Math.max(480,Math.floor(vv?.height||window.innerHeight||720));
-
-  // 390x844 smartphone = 1.0.
-  // PC grows more strongly in font size, while touch targets grow more mildly.
-  const widthScale=w/390;
-  const heightScale=h/844;
-  const compact=Math.min(widthScale,heightScale);
-
-  let uiScale;
-  let touchScale;
-
-  if(w<700){
-    uiScale=Math.max(.84,Math.min(1.05,compact));
-    touchScale=Math.max(.92,Math.min(1.06,compact));
-  }else if(w<1200){
-    uiScale=Math.max(1.00,Math.min(1.18,w/980));
-    touchScale=Math.max(1.00,Math.min(1.10,w/1050));
-  }else{
-    uiScale=Math.max(1.10,Math.min(1.42,w/1450));
-    touchScale=Math.max(1.05,Math.min(1.25,w/1550));
-  }
-
-  const userFontScale=Number(document.documentElement.dataset.v39FontScale||1);
-  // 基準文字サイズはCSSでPC15px・スマホ12px。設定倍率だけを掛ける。
-  const fontScale=Math.max(.8,Math.min(1.4,Number.isFinite(userFontScale)?userFontScale:1));
-
-  document.documentElement.style.setProperty("--ui-scale",uiScale.toFixed(3));
-  document.documentElement.style.setProperty("--font-scale",fontScale.toFixed(3));
-  document.documentElement.style.setProperty("--touch-scale",touchScale.toFixed(3));
-  document.documentElement.style.setProperty("--viewport-w",w+"px");
-  document.documentElement.style.setProperty("--viewport-h",h+"px");
-}
-applyViewportScale();
-window.addEventListener("resize",applyViewportScale);
-window.visualViewport?.addEventListener("resize",applyViewportScale);
+import "./v39-viewport-scale.js";
 function say(t){showV39Feedback(t)}
 document.querySelectorAll("[data-char-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-char-tab]").forEach(x=>x.classList.toggle("active",x===b));document.getElementById("charCharacter").style.display=b.dataset.charTab==="character"?"grid":"none";document.getElementById("charSquad").style.display=b.dataset.charTab==="squad"?"grid":"none"});
 

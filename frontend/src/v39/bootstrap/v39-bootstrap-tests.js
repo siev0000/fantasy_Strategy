@@ -1,0 +1,12 @@
+import "../dev/v39-test-tools.js";
+import "../dev/v39-hegemony-area-test.js";
+import "../dev/v39-guardian-trial-test.js";
+import "../dev/v39-call-test.js";
+import "../dev/v39-teleport-test.js";
+import "../dev/v39-fusion-test.js";
+import "../dev/v39-animal-army-test.js";
+import "../dev/v39-disaster-test.js";
+import "../dev/v39-terrain-test.js";
+import "../dev/v39-expedition-test.js";
+import "../dev/v39-logistics-test.js";
+import "../dev/v39-village-incident-test.js";

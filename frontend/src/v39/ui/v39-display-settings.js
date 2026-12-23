@@ -10,7 +10,7 @@ import {normalizeV39AtmosphereOpacity,V39_ATMOSPHERE_OPACITY_KINDS,v39Atmosphere
 import {normalizeV39PlayerColors,resolveV39PlayerColor,v39PlayerColorHex} from '../../lib/v39-player-colors.js';
 import {V39_EFFECT_POWER_DEFAULTS,V39_EFFECT_POWER_FIELDS,normalizeV39EffectPowerScale,resolveV39PowerEffectScale} from '../../lib/v39-effect-power-scale.js';
 
-const STORAGE_KEY = "v39-display-settings-v1";
+import {displayStorageKey as STORAGE_KEY,readV39DisplayPreferences} from "./v39-viewport-scale.js";
 const DEFAULTS = Object.freeze({
   fontScalePercent: 100,
   mapQuality:'standard',
@@ -38,19 +38,12 @@ function clamp(value, min, max, fallback) {
 
 function loadSettings() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {};
-    const legacyFont = Number(saved.fontScale);
+    const saved = readV39DisplayPreferences();
     return {
       ...DEFAULTS,
       ...saved,
       mapQuality:normalizeV39MapQuality(saved.mapQuality),
       precomputeEnemyAi:saved.precomputeEnemyAi !== false,
-      fontScalePercent: clamp(
-        saved.fontScalePercent ?? (Number.isFinite(legacyFont) ? legacyFont * 100 : DEFAULTS.fontScalePercent),
-        80,
-        140,
-        DEFAULTS.fontScalePercent
-      ),
       maxZoomFactor: normalizeUserMaxZoomFactor(saved.maxZoomFactor),
       playerColors:normalizeV39PlayerColors(saved.playerColors),
       atmosphereOpacityByKind:normalizeV39AtmosphereOpacity(saved.atmosphereOpacityByKind),
@@ -244,7 +237,8 @@ function updateControlSetting(key, value) {
   void updateSetting(key, value).catch(reportUpdateError);
 }
 
-function updateSettings(patch) {
+async function updateSettings(patch) {
+  if (patch.testMode === true) await import("../bootstrap/v39-bootstrap-tests.js");
   const changedKeys = Object.keys(patch).filter(key => settings[key] !== patch[key]);
   if (!changedKeys.length) return Promise.resolve();
   const apply = () => {

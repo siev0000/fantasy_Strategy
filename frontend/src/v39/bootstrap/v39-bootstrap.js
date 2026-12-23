@@ -1,7 +1,8 @@
 import { installV39ModalGallery } from "../dev/v39-modal-gallery.js";
-import {loadV39SharedIconSettings} from "../../lib/v39-shared-icon-settings.js";
-import {loadV39EnchantmentColors} from "../../lib/v39-enchantment-color-state.js";
 import {bindGameAudioInteractions} from "../../lib/audio-player.js";
+import "../ui/v39-viewport-scale.js";
+import {installV39PlayModeSelection} from "../core/v39-play-mode-select.js";
+import {installV39TitleEffectSettings} from "../ui/v39-title-effect-settings.js";
 
 // Load the v39 runtime in ordered groups so startup progress is visible without changing module order.
 const BOOTSTRAP_STAGES = Object.freeze([
@@ -61,13 +62,7 @@ function nextPaint() {
   return new Promise(resolve => window.requestAnimationFrame(() => resolve()));
 }
 
-async function bootstrap() {
-  const overlay = installLoadingOverlay();
-  let unbindAudio;
-  setLoadingProgress(overlay, 3, "起動準備中...");
-  try {
-    if (window.parent === window) unbindAudio = bindGameAudioInteractions();
-    await Promise.all([loadV39SharedIconSettings().catch(() => {}), loadV39EnchantmentColors()]);
+async function loadWorld(overlay) {
     let loadedModules = 0;
     for (const stage of BOOTSTRAP_STAGES) {
       const beforePercent = Math.max(3, Math.floor((loadedModules / BOOTSTRAP_MODULE_COUNT) * 98));
@@ -78,24 +73,61 @@ async function bootstrap() {
       setLoadingProgress(overlay, completedPercent, `${stage.label}を読み込みました (${loadedModules}/${BOOTSTRAP_MODULE_COUNT})`);
       await nextPaint();
     }
+    if (window.isV39TestMode?.()) await import("./v39-bootstrap-tests.js");
     document.querySelector(".footer")?.setAttribute("data-v39-ready", "true");
-    setLoadingProgress(overlay, 100, "起動完了");
     window.dispatchEvent(new CustomEvent("v39:bootstrap-complete", { detail:{ modules:BOOTSTRAP_MODULE_COUNT } }));
-    await nextPaint();
-    await nextPaint();
-    overlay.classList.add("is-complete");
-    window.setTimeout(() => {
-      overlay.remove();
-      document.getElementById("v39-bootstrap-loading-style")?.remove();
-    }, 240);
+    return true;
+}
+
+const modes = {
+  world: loadWorld,
+  tests: () => import("./v39-bootstrap-tests.js"),
+  gacha: () => import("./v39-bootstrap-gacha.js"),
+  gachaTest: () => import("../../lib/v39-gacha-test.js"),
+  catalog: () => import("../ui/v39-monster-catalog.js"),
+  history: () => import("../ui/v39-update-history.js"),
+  colors: () => import("../unit/v39-enchantment-color-settings.js"),
+  audio: () => import("../ui/v39-audio-settings.js"),
+  effects: () => import("./v39-bootstrap-effects.js")
+};
+const loaded = new Map();
+let settings;
+async function prepareMode(kind) {
+  if (loaded.has(kind)) return loaded.get(kind);
+  const overlay = installLoadingOverlay();
+  const title = document.getElementById("v39-play-mode-select");
+  if (title) title.inert = true;
+  setLoadingProgress(overlay, 3, "起動準備中...");
+  try {
+    if (kind !== "audio" && kind !== "history") {
+      settings ??= Promise.all([
+        import("../../lib/v39-shared-icon-settings.js").then(m=>m.loadV39SharedIconSettings().catch(()=>{})),
+        import("../../lib/v39-enchantment-color-state.js").then(m=>m.loadV39EnchantmentColors())
+      ]).catch(error=>{settings=null;throw error;});
+      await settings;
+    }
+    const result = await modes[kind](overlay);
+    loaded.set(kind,result);
+    setLoadingProgress(overlay, 100, "起動完了");
+    return result;
   } catch (error) {
-    unbindAudio?.();
     overlay.classList.add("is-error");
     const stage = overlay.querySelector("[data-v39-load-stage]");
     if (stage) stage.textContent = `読み込みに失敗しました: ${String(error?.message || error || "不明なエラー")}`;
     console.error("[v39 bootstrap] failed", error);
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    return null;
+  } finally {
+    if (title) title.inert = false;
+    overlay.remove();
   }
 }
 
-installV39ModalGallery();
-bootstrap();
+const buildLabel = document.getElementById("uiBuildLabel");
+if (buildLabel) buildLabel.textContent = "UI 2026.10.30-284";
+if (window.parent === window) bindGameAudioInteractions();
+installV39PlayModeSelection(prepareMode);
+installV39TitleEffectSettings(prepareMode);
+const preview = installV39ModalGallery();
+if (preview) void prepareMode("world");
+else window.openV39PlayModeSelection();

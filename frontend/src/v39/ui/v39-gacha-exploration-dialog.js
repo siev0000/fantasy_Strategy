@@ -12,8 +12,8 @@ import {V39_EQUIPMENT_CATEGORIES,V39_EQUIPMENT_SORT_OPTIONS,filterV39EquipmentLi
 import "./v39-gacha-exploration-dialog.css";
 import {resolveV39UnitExpDisplay} from "../../lib/v39-unit-experience.js";
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
-import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
-import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes,renderV39ChangeComparison} from "./v39-screen-layout.js";
+import {renderV39IconButton,renderV39ScreenIcon,renderV39TicketWallet} from "./v39-screen-icons.js";
+import {renderV39CompactHeader,renderV39TwoPanes,renderV39ChangeComparison} from "./v39-screen-layout.js";
 import {renderV39ScreenHelp} from "./v39-screen-help.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import {resolveV39GachaFieldArtwork} from "../../lib/v39-gacha-field-artwork.js";

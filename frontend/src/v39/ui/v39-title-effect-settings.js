@@ -13,8 +13,9 @@ function ensureTitleEntry() {
   settings.appendChild(button);
 }
 
-function openFromTitle() {
-  if (typeof window.openV39EffectSettings !== "function") return false;
+let prepareMode;
+async function openFromTitle() {
+  if (!await prepareMode("effects")) return false;
   window.openV39EffectSettings({returnTo:"title"});
   return true;
 }
@@ -26,11 +27,10 @@ function closeTitleSettings() {
   return true;
 }
 
-function install() {
+export function installV39TitleEffectSettings(loadMode) {
+  prepareMode = loadMode;
   ensureTitleEntry();
   window.addEventListener("v39:play-mode-opened", ensureTitleEntry);
   window.openV39TitleEffectSettings = openFromTitle;
   window.closeV39TitleEffectSettings = closeTitleSettings;
 }
-
-install();

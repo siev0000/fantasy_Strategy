@@ -13,7 +13,6 @@ import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39Gac
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
-import {buildV39GachaBattleTest,getV39GachaTestMagic,getV39GachaTestTeams,V39_GACHA_BATTLE_TESTS,buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
 import baseBackground from "../../../../assets/images/background/scenery/settlement/village/村_背景.webp";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
 import goldReveal from "../../../../assets/effect/アニメーション追記/ガチャ・金色確定-v1.webp";
@@ -22,8 +21,8 @@ import "../unit/v39-named-weapon-presentation.css";
 import "./v39-gacha-screen.css";
 import {settleV39BattleSplits} from '../../lib/v39-slime-split.js';
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
-import {renderV39IconButton} from "./v39-screen-icons.js";
-import {renderV39CompactHeader,renderV39TicketWallet,renderV39TwoPanes} from "./v39-screen-layout.js";
+import {renderV39IconButton,renderV39TicketWallet} from "./v39-screen-icons.js";
+import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
 import {renderV39ScreenHelp} from "./v39-screen-help.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import {drawV39GachaStarterUnits,drawV39GachaTierTickets,getV39GachaStarterBox,getV39GachaTierTicketBox,getV39GachaTierTicketLimit,getV39GachaTierTicketLineup} from "../../lib/v39-gacha-tier-tickets.js";
@@ -459,7 +458,7 @@ function renderBattleMode(){
   </label>`;
 }
 
-function renderBattleTests(){
+function renderBattleTests({V39_GACHA_BATTLE_TESTS}){
   const choices={normal:{label:"通常テスト戦闘",allies:units},...V39_GACHA_BATTLE_TESTS};
   const picker=`<section class="v39-gacha-box-choices" aria-label="テストを選択">
     <h3>テストを選択</h3>
@@ -500,6 +499,7 @@ function renderBattleTests(){
   return `<div class="v39-gacha-test-options" data-v39-gacha-page="battleTest" hidden>${renderV39TwoPanes(picker,settings)}</div>`;
 }
 
+let testTeams;
 function selectBattleTest(kind){
   for(const button of screen.querySelectorAll("[data-battle-test]"))
     button.setAttribute("aria-pressed",String(button.dataset.battleTest===kind));
@@ -508,13 +508,16 @@ function selectBattleTest(kind){
   const settings=screen.querySelector("[data-test-settings]");
   settings.scrollTop=0;
   if(kind==="normal")return;
-  const {allies,opponents}=getV39GachaTestTeams(kind,settings.querySelector("[data-v39-gacha-mode]").value==="multi");
+  const {allies,opponents}=testTeams(kind,settings.querySelector("[data-v39-gacha-mode]").value==="multi");
   const names=team=>team.map(role=>escapeHtml(role.name||role.race)).join(" / ");
   settings.querySelector("[data-test-teams]").innerHTML=`<p><b>味方</b> ${names(allies)}</p><p><b>敵</b> ${names(opponents)}</p>`;
 }
 
-export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) {
+export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests}={}) {
   if(screen)return true;
+  const {buildV39GachaBattleTest,getV39GachaTestMagic,V39_GACHA_BATTLE_TESTS,buildV39GachaTestMaterials,
+    createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS}=tests??{};
+  testTeams=tests?.getV39GachaTestTeams;
   if(testMode){
     const progress=createV39GachaTestProgress();
     testReturnState=captureProgress();
@@ -556,7 +559,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
       <form method="dialog"><button autofocus data-v39-gacha-settings-close>閉じる</button></form>
     </dialog>
     <section class="v39-gacha-field" aria-label="召喚バトルの表示">
-      ${testMode?renderBattleTests():""}
+      ${testMode?renderBattleTests(tests):""}
       <section class="v39-gacha-box-screen" data-v39-gacha-page="starter ticket">
         ${renderV39TwoPanes(`<section class="v39-gacha-box-choices" tabindex="0" aria-label="召喚ボックス">
           <div data-v39-gacha-page="starter"><div class="v39-gacha-section-title"><h3>通常 ★1</h3>${renderV39ScreenHelp("初回召喚",V39_SCREEN_HELP_COPY.gachaDrawBox)}</div><p>無料で20体召喚します。★1のみで、当たり枠はありません。</p></div>

@@ -1,20 +1,3 @@
-const DOC_MODULES = import.meta.glob("../../../../docs/**/*.md", {
-  eager: true,
-  query: "?raw",
-  import: "default"
-});
-
-const DOCS = Object.entries(DOC_MODULES)
-  .map(([sourcePath, content]) => {
-    const path = sourcePath.replace(/^(?:\.\.\/)+/, "");
-    const fileName = path.split("/").pop() || path;
-    const text = String(content ?? "");
-    const titleLine = text.split(/\r?\n/).find(line => /^#\s+/.test(line.trim()));
-    const title = titleLine ? titleLine.replace(/^#\s+/, "").trim() : fileName.replace(/\.md$/i, "");
-    return { path, fileName, title, text };
-  })
-  .sort((a, b) => a.path.localeCompare(b.path, "ja"));
-
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -162,6 +145,7 @@ function installStyles() {
 }
 
 function createViewer() {
+  let docs;
   document.getElementById("v39-design-docs-modal")?.remove();
   const overlay = document.createElement("div");
   overlay.id = "v39-design-docs-modal";
@@ -202,7 +186,7 @@ function createViewer() {
     if (!list) return;
     const q = String(query || "").trim().toLowerCase();
     const group = category?.value || "current";
-    const filtered = DOCS.filter(doc => {
+    const filtered = (docs??[]).filter(doc => {
       const local = doc.path.replace(/^docs\//, "");
       const matchesGroup = group === "all" || (group === "current"
         ? local.startsWith("rules/") || (!local.includes("/") && local !== "MEMO.md")
@@ -228,11 +212,22 @@ function createViewer() {
     overlay.classList.remove("open");
     overlay.setAttribute("aria-hidden", "true");
   };
-  const open = () => {
+  const open = async () => {
     overlay.classList.add("open");
     overlay.setAttribute("aria-hidden", "false");
-    if (!selectedPath && DOCS.length) selectDoc(DOCS.find(doc => doc.path === "docs/README.md") || DOCS[0]);
-    if (!DOCS.length && reader) reader.innerHTML = '<div class="v39-doc-empty">設計書がビルドに含まれていません</div>';
+    if (!docs) {
+      if (reader) reader.textContent = "設計書を読み込み中…";
+      try {
+        docs = (await import("./v39-design-docs-data.js")).DOCS;
+      } catch (error) {
+        if (reader) reader.textContent = "設計書の読み込みに失敗しました。開き直してください。";
+        console.error("[v39-design-docs-viewer]", error);
+        return;
+      }
+      renderList(search?.value);
+    }
+    if (!selectedPath && docs.length) selectDoc(docs.find(doc => doc.path === "docs/README.md") || docs[0]);
+    if (!docs.length && reader) reader.innerHTML = '<div class="v39-doc-empty">設計書がビルドに含まれていません</div>';
   };
 
   search?.addEventListener("input", () => renderList(search.value));
@@ -243,7 +238,6 @@ function createViewer() {
   overlay.querySelector(".v39-doc-close")?.addEventListener("click", close);
   overlay.addEventListener("click", event => { if (event.target === overlay) close(); });
   window.addEventListener("keydown", event => { if (event.key === "Escape" && overlay.classList.contains("open")) close(); });
-  renderList("");
   return { open, close };
 }
 

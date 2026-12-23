@@ -221,7 +221,9 @@ export function installV39ModalGallery() {
   if (id && window.parent !== window) {
     isolatePreviewStorage();
     window.addEventListener("v39:bootstrap-complete", () => void openPreview(id), {once:true});
+    return true;
   } else {
-    window.addEventListener("v39:bootstrap-complete",installTitleEntry,{once:true});
+    installTitleEntry();
+    return false;
   }
 }

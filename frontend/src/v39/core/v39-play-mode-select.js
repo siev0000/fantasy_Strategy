@@ -1,10 +1,5 @@
 // 初回の開始導線だけを担当する。ゲーム状態・通信状態はここでは変更しない。
-import "./v39-cave-test.js";
-import {openV39EnchantmentColorSettings} from "../unit/v39-enchantment-color-settings.js";
-import {openV39AudioSettings} from "../ui/v39-audio-settings.js";
-import {openV39GachaScreen} from "../ui/v39-gacha-screen.js";
 import {renderV39CompactHeader} from "../ui/v39-screen-layout.js";
-import {openV39UpdateHistory, closeV39UpdateHistory} from "../ui/v39-update-history.js";
 const PLAY_MODE_OPTIONS = Object.freeze({
   "single-normal":{ label:"通常プレイ", description:"テストデータを使わず、新規ゲームとして開始します。" },
   "single-test":{ label:"テストプレイ", description:"通常プレイと同じ流れ・ルールで開始し、テストデータとテスト操作を追加します。" },
@@ -13,6 +8,8 @@ const PLAY_MODE_OPTIONS = Object.freeze({
 const TITLE_GROUP_STORAGE_KEY = "v39-title-menu-groups-v1";
 
 let modal = null;
+let prepareMode;
+let historyViewer;
 let selectedPlayMode = "";
 let loadingSave = false;
 let loadingFixedMap = false;
@@ -112,8 +109,11 @@ function createModal() {
         <output class="v39-play-mode-reference-status" data-v39-equipment-icon-reference-status role="status"></output>
       </details>
     </section>`;
-  modal.querySelector("[data-v39-update-history-open]").addEventListener("click", event => {
-    if (!loadingSave && !loadingFixedMap && modal.classList.contains("open")) openV39UpdateHistory(event.currentTarget);
+  modal.querySelector("[data-v39-update-history-open]").addEventListener("click", async event => {
+    if (loadingSave || loadingFixedMap) return;
+    const trigger = event.currentTarget;
+    historyViewer = await prepareMode("history");
+    if (modal.classList.contains("open")) historyViewer?.openV39UpdateHistory(trigger);
   });
   restoreTitleGroups(modal);
   document.body.appendChild(modal);
@@ -127,6 +127,7 @@ function createModal() {
     buttons.forEach(button => { button.disabled = true; });
     status.textContent = "セーブデータ読込中…";
     try {
+      if (!await prepareMode("world")) { status.textContent = ""; return; }
       if (typeof window.importV39SaveJson !== "function") throw new Error("ゲームの準備中です。少し待ってから再度読み込んでください。");
       window.importV39SaveJson(await file.text());
       status.textContent = "セーブデータを読み込みました";
@@ -139,13 +140,15 @@ function createModal() {
       buttons.forEach(button => { button.disabled = false; });
     }
   });
-  modal.querySelector("[data-v39-start-enchantment-colors]").addEventListener("click", () => {
-    void openV39EnchantmentColorSettings();
+  modal.querySelector("[data-v39-start-enchantment-colors]").addEventListener("click", async () => {
+    (await prepareMode("colors"))?.openV39EnchantmentColorSettings();
   });
-  modal.querySelector("[data-v39-start-audio]").addEventListener("click",openV39AudioSettings);
+  modal.querySelector("[data-v39-start-audio]").addEventListener("click",async () => {
+    (await prepareMode("audio"))?.openV39AudioSettings();
+  });
   modal.querySelector("[data-v39-start-monster-catalog]").addEventListener("click", async () => {
-    const {openV39MonsterCatalog} = await import("../ui/v39-monster-catalog.js");
-    if (modal?.classList.contains("open")) openV39MonsterCatalog();
+    const catalog = await prepareMode("catalog");
+    if (modal?.classList.contains("open")) catalog?.openV39MonsterCatalog();
   });
   const nameGeneratorButton = modal.querySelector("[data-v39-start-name-generator]");
   nameGeneratorButton.addEventListener("click", () => { void openNameGeneratorFromStart(nameGeneratorButton); });
@@ -167,7 +170,7 @@ function createModal() {
   modal.querySelector("[data-v39-edit-fixed-map]").addEventListener("click", event => {
     void openFixedMapEditor(event.currentTarget, fixedMapStatus);
   });
-  modal.addEventListener("click", event => {
+  modal.addEventListener("click", async event => {
     if (loadingSave || loadingFixedMap) return;
     const iconReference = event.target instanceof Element ? event.target.closest("[data-v39-equipment-icon-reference]") : null;
     if (iconReference) {
@@ -178,30 +181,32 @@ function createModal() {
       saveInput.click();
       return;
     }
-    if (event.target instanceof Element && event.target.closest("[data-v39-start-gacha]")) {
-      if (openV39GachaScreen()) closePlayModeSelection();
-      return;
-    }
-    if (event.target instanceof Element && event.target.closest("[data-v39-start-ticket-preview]")) {
-      if (openV39GachaScreen({testMode:true,openTicketPreview:true})) closePlayModeSelection();
-      return;
-    }
-    if (event.target instanceof Element && event.target.closest("[data-v39-start-gacha-test]")) {
-      if (openV39GachaScreen({testMode:true})) closePlayModeSelection();
+    const summon = event.target.closest?.("[data-v39-start-gacha],[data-v39-start-gacha-test],[data-v39-start-ticket-preview]");
+    if (summon) {
+      const testMode = !summon.hasAttribute("data-v39-start-gacha");
+      const game = await prepareMode("gacha");
+      if (!game) return;
+      const tests = testMode ? await prepareMode("gachaTest") : null;
+      if (testMode && !tests) return;
+      if (game.openV39GachaScreen({testMode,tests,openTicketPreview:summon.hasAttribute("data-v39-start-ticket-preview")})) closePlayModeSelection();
       return;
     }
     if (event.target instanceof Element && event.target.closest("[data-v39-test-tools]")) {
-      void openTestToolsFromStart();
+      if (await prepareMode("world") && await prepareMode("tests")) void openTestToolsFromStart();
       return;
     }
     if (event.target instanceof Element && event.target.closest("[data-v39-cave-test]")) {
+      if (!await prepareMode("world")) return;
       closePlayModeSelection();
       window.dispatchEvent(new CustomEvent("v39:cave-test-requested"));
       return;
     }
     const button = event.target instanceof Element ? event.target.closest("[data-v39-play-mode]") : null;
     if (!(button instanceof HTMLElement)) return;
-    selectPlayMode(button.dataset.v39PlayMode);
+    const mode = button.dataset.v39PlayMode;
+    if (!await prepareMode("world")) return;
+    if (mode === "single-test" && !await prepareMode("tests")) return;
+    selectPlayMode(mode);
   });
   return modal;
 }
@@ -210,6 +215,7 @@ async function runFixedMapStart(input) {
   if (loadingFixedMap) throw new Error("固定マップを読み込んでいます。");
   loadingFixedMap = true;
   try {
+    if (!await prepareMode("world")) return;
     const {parseV39FixedMap,buildV39FixedMapStart} = await import("../../lib/v39-fixed-map.js");
     const setup = buildV39FixedMapStart(typeof input === "string" ? parseV39FixedMap(input) : input);
     if (typeof window.startV39FixedMapSession !== "function" || typeof window.loadV39FieldSnapshot !== "function") {
@@ -232,6 +238,7 @@ async function openFixedMapEditor(button, status) {
   let app;
   let restore;
   try {
+    if (!await prepareMode("world")) return;
     const [{createApp},{default:Editor}] = await Promise.all([
       import("vue"),import("../../components/V39FixedMapEditor.vue")
     ]);
@@ -305,7 +312,7 @@ function openPlayModeSelection() {
 }
 
 function closePlayModeSelection() {
-  closeV39UpdateHistory();
+  historyViewer?.closeV39UpdateHistory();
   const wasOpen = modal?.classList.contains("open");
   modal?.classList.remove("open");
   modal?.setAttribute("aria-hidden", "true");
@@ -408,7 +415,8 @@ function selectPlayMode(value) {
   window.openFieldSettingsModal?.({ playMode });
 }
 
-function boot() {
+export function installV39PlayModeSelection(loadMode) {
+  prepareMode = loadMode;
   createStyles();
   createModal();
   window.openV39PlayModeSelection = openPlayModeSelection;
@@ -416,5 +424,3 @@ function boot() {
   window.getV39PlayMode = () => selectedPlayMode;
   window.isV39FixedMapEditing = () => editingFixedMap;
 }
-
-boot();
