@@ -18,8 +18,9 @@ export const V39_GACHA_TEST_PRESETS=config.presets;
 export const V39_GACHA_TEST_TICKETS=99;
 
 export function getV39GachaTestMagic(){
+  const extra=getV39TestSkillRows().filter(row=>row.名前==="検証・扇形放電");
   // Field-only actions need a destination world, a terrain editor or a revival host.
-  return new Set(getV39MagicSkillRows()
+  return new Set(getV39MagicSkillRows().concat(extra)
     .filter(row=>!/_変換$|^(転移|蘇生|召喚|呼集|合体)(?:_|$)/.test(row.効果))
     // Keep selection identity separate from a learned copy of the same skill.
     .map(row=>({...normalizeV39WeaponGenerationSkill(row)})));
