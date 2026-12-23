@@ -1,3 +1,5 @@
+import {resolveV39Siz} from './v39-siz-status-rules.js';
+
 export const V39_GACHA_FIELD_TILES=12;
 export const V39_GACHA_LAYERS=4;
 
@@ -6,7 +8,7 @@ export function gachaVerticalGap(a,heightA,b,heightB){
 }
 export const V39_GACHA_DEPLOY_LIMIT=3;
 export const V39_GACHA_FRONT_GAP=2;
-// Old checkpoints can contain six units that were four columns wide.
+// Allow six units up to four columns wide plus the central gap.
 const maxFieldWidth=2*(V39_GACHA_DEPLOY_LIMIT*4+V39_GACHA_FRONT_GAP);
 export function gachaFieldTiles(multiBattle,savedWidth,occupied=0){
   if(!multiBattle)return V39_GACHA_FIELD_TILES;
@@ -23,17 +25,25 @@ export function gachaFootprint(siz) {
   return siz>=300?2:1;
 }
 
+// Each entry is [width, height]. Two ground layers leave two for flight.
+const bodySizeLimits=[150,300,700,1050,1500,Infinity];
+const bodySizes=new Map([
+  ['標準',[[1,1],[1,1],[2,1],[2,2],[2,2],[3,2]]],
+  ['直立',[[1,1],[1,2],[2,2],[2,2],[2,2],[3,2]]],
+  ['四足',[[1,1],[2,1],[2,1],[3,1],[3,2],[4,2]]],
+  ['蛇',  [[1,1],[2,1],[3,1],[4,1],[4,1],[4,1]]],
+  ['巨大',[[1,1],[2,1],[2,2],[2,2],[2,2],[3,2]]]
+]);
+
 export function gachaBodySize(siz,shape){
-  switch(String(shape??"").trim().replace(/型$/u,"")){
-    case "標準":return {width:1,height:1};
-    case "直立":return {width:1,height:2};
-    case "四足":case "蛇":return {width:2,height:1};
-    case "巨大":return {width:2,height:2};
-    default:{
-      const cells=gachaFootprint(siz);
-      return cells===4?{width:2,height:2}:{width:cells,height:1};
-    }
+  const sizes=bodySizes.get(String(shape??"").trim().replace(/型$/u,""));
+  if(!sizes){
+    const cells=gachaFootprint(siz);
+    return cells===4?{width:2,height:2}:{width:cells,height:1};
   }
+  const effectiveSiz=resolveV39Siz(siz);
+  const [width,height]=sizes[bodySizeLimits.findIndex(limit=>effectiveSiz<limit)];
+  return {width,height};
 }
 
 // Even-sized units use the left of the two middle tiles as their position.
