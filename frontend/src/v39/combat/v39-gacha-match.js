@@ -47,7 +47,8 @@ const opponentBuffStats=['攻撃','魔力','防御','精神','命中','速度','
 const bodyAttackMethods=new Set(['肉体','素手','角','牙','爪','尾','翼','針']);
 const alive=unit=>Number(unit?.hp??unit?.currentHp)>0&&unit.state!=='死亡';
 const setAp=(unit,ap)=>({...unit,ap,currentAp:ap,actionPoint:ap});
-const bodySize=(unit,siz)=>gachaBodySize(siz,resolveV39UnitBodyShape(unit)??unit.bodyShape);
+const bodyShape=unit=>resolveV39UnitBodyShape(unit)??unit.bodyShape;
+const bodySize=(unit,siz)=>gachaBodySize(siz,bodyShape(unit));
 
 function opponentLevelFromTier(unit){
   const derived=unit?.derivedCharacter;
@@ -76,7 +77,7 @@ function makePlayer(id,units,selectedId,start){
 export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false,multiBattle=false}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],damageZones:[],
-    gachaAltitudes:{},
+    gachaAltitudes:{},gachaBodyShape:bodyShape,
     gachaAltitude(unit){return this.gachaAltitudes[unit?.mountId||unit?.id]??0;},
     isGachaAirborne(unit){return this.gachaAltitude(unit)>0;},
     gachaVerticalGap(a,b,snapshot=state){

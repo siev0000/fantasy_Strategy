@@ -17,31 +17,31 @@ export function gachaFieldTiles(multiBattle,savedWidth,occupied=0){
   return Math.max(18,2*Math.ceil(occupied/2)+2*V39_GACHA_FRONT_GAP);
 }
 
-// Total cells for an unclassified body. Four cells occupy two columns and two rows.
-export function gachaFootprint(siz) {
-  if(siz>=1050)return 4;
-  if(siz>=700)return 3;
-  return siz>=300?2:1;
+// [minimum SIZ, width, height]. Start a new band only when the footprint changes.
+const unclassifiedSizes=[[0,1,1],[300,2,1],[700,3,1],[1050,2,2]];
+const bodySizes=new Map([
+  ['標準',[[0,1,1],[300,2,1],[700,2,2],[1500,3,2]]],
+  ['直立',[[0,1,1],[150,1,2],[300,2,2],[1500,3,2]]],
+  ['四足',[[0,1,1],[150,2,1],[700,3,1],[1050,3,2],[1500,4,2]]],
+  ['蛇',  [[0,1,1],[150,2,1],[300,3,1],[700,4,1]]],
+  ['巨大',[[0,1,1],[150,2,1],[300,2,2],[1500,3,2],[2000,3,3],[3000,4,3]]]
+]);
+const sizesForShape=shape=>bodySizes.get(String(shape??"").trim().replace(/型$/u,""))??unclassifiedSizes;
+
+function bandIndex(sizes,siz){
+  let index=0;
+  while(index+1<sizes.length&&siz>=sizes[index+1][0])index++;
+  return index;
 }
 
-// Each entry is [width, height]. The tallest ground bodies leave two layers for flight.
-const bodySizeLimits=[150,300,700,1050,1500,2000,3000,Infinity];
-const bodySizes=new Map([
-  ['標準',[[1,1],[1,1],[2,1],[2,2],[2,2],[3,2],[3,2],[3,2]]],
-  ['直立',[[1,1],[1,2],[2,2],[2,2],[2,2],[3,2],[3,2],[3,2]]],
-  ['四足',[[1,1],[2,1],[2,1],[3,1],[3,2],[4,2],[4,2],[4,2]]],
-  ['蛇',  [[1,1],[2,1],[3,1],[4,1],[4,1],[4,1],[4,1],[4,1]]],
-  ['巨大',[[1,1],[2,1],[2,2],[2,2],[2,2],[3,2],[3,3],[4,3]]]
-]);
+export function gachaFootprint(siz) {
+  const [,width,height]=unclassifiedSizes[bandIndex(unclassifiedSizes,siz)];
+  return width*height;
+}
 
 export function gachaBodySize(siz,shape){
-  const sizes=bodySizes.get(String(shape??"").trim().replace(/型$/u,""));
-  if(!sizes){
-    const cells=gachaFootprint(siz);
-    return cells===4?{width:2,height:2}:{width:cells,height:1};
-  }
-  const effectiveSiz=resolveV39Siz(siz);
-  const [width,height]=sizes[bodySizeLimits.findIndex(limit=>effectiveSiz<limit)];
+  const sizes=sizesForShape(shape);
+  const [,width,height]=sizes[bandIndex(sizes,sizes===unclassifiedSizes?siz:resolveV39Siz(siz))];
   return {width,height};
 }
 
@@ -81,13 +81,26 @@ export function getV39GachaPositionCells(allyTiles,enemyTiles,length=V39_GACHA_F
   });
 }
 
-export function fitGachaFighterImage(siz,width,height,aspect=1){
+function fittedHeight([,width,height],aspect){
   // Fit the visible pixels uniformly. Only the shorter footprint axis may overflow.
-  const size=Math.max(100,resolveV39Siz(siz));
-  const fill=.85+.15*(size-100)/(size+200);
-  const maxWidth=width*fill*(height>width?1.15:1);
-  const maxHeight=height*fill*(width>height?1.15:1);
-  const imageHeight=Math.min(maxHeight,maxWidth/aspect);
+  return Math.min(height*(width>height?1.15:1),width*(height>width?1.15:1)/aspect);
+}
+
+export function fitGachaFighterImage(siz,shape,aspect=1){
+  const sizes=sizesForShape(shape),size=Math.max(100,resolveV39Siz(siz));
+  const index=bandIndex(sizes,size);
+  const band=sizes[index],previous=sizes[index-1],next=sizes[index+1];
+  const start=Math.max(100,band[0]);
+  // Give the open-ended final band the same SIZ span as its predecessor.
+  const end=(next?next[0]:start+(start-previous[0]))-1;
+  const progress=Math.min(1,(size-start)/(end-start));
+  let maximum=fittedHeight(band,aspect);
+  // An unclassified body changes from 3x1 to 2x2. Limit the wider band in
+  // advance so that even a very wide sprite fits both sides of that boundary.
+  if(next&&next[1]<band[1])maximum=Math.min(maximum,fittedHeight(next,aspect));
+  const prior=previous?Math.min(maximum,fittedHeight(previous,aspect)):0;
+  const minimum=Math.max(maximum*.75,prior);
+  const imageHeight=minimum+(maximum-minimum)*progress;
   return {imageWidth:imageHeight*aspect,imageHeight};
 }
 

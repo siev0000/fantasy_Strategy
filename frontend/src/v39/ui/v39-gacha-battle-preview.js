@@ -823,8 +823,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         const body=resolveV39MountedPair(match.faction(side),unit.id)?.mount??unit;
         const footprint=fighterFootprint(body);
         const art=resolveUnitArtwork(unit),bounds=frameBounds(art);
-        const size=fitGachaFighterImage(match.map.resolveUnitSiz(body),footprint.width,
-          match.map.gachaBodyHeight(body),bounds?.aspect);
+        const size=fitGachaFighterImage(match.map.resolveUnitSiz(body),match.map.gachaBodyShape(body),bounds?.aspect);
         const hover=living(unit)?match.map.gachaAltitude(unit):0;
         return {side,unit,art,bounds,hover,...size,...footprint};
       });
