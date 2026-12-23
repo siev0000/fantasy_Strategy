@@ -5,10 +5,11 @@ import {resolveV39UnitAttributeAura} from "../../lib/v39-unit-attribute-aura.js"
 import {renderV39AuraLayers} from "../unit/v39-attribute-aura-view.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 
-import {V39_GACHA_DEPLOY_LIMIT,V39_GACHA_LAYERS,fitGachaFighterImage,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
+import {V39_GACHA_DEPLOY_LIMIT,V39_GACHA_LAYERS,fitGachaFighterImage,fitGachaFighters,gachaVerticalGap,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {createGachaFrameCache} from "./v39-gacha-fighter-art.js";
 import {resolveV39GachaDefenseFrame,resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
-import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
+import {resolveAttackApCost,resolveAttackRange} from "../../lib/v39-combat-engine.js";
+import {hasV39SkillEffect,resolveV39ArcDeadZone} from "../../lib/v39-combat-ray.js";
 import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
 import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
 import {resolveV39ChargeSpec,resolveV39RetreatPercent} from "../../lib/v39-charge-rules.js";
@@ -823,6 +824,30 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
   }
 
+  // The match supplies legal columns. Project their vertical reach onto the movement grid.
+  function attackCells(positions){
+    const columns=new Map();
+    if(!positions?.size)return columns;
+    const actor=match.active(selected),map=match.map;
+    const base=map.gachaAltitude(actor),height=map.gachaBodyHeight(actor);
+    const reach=resolveAttackRange(attackRow,actor,map,match.state);
+    const deadZone=hasV39SkillEffect(attackRow,"曲射")?resolveV39ArcDeadZone(attackRow,reach):-1;
+    const self=isV39ExplicitSelfTarget(attackRow)||isV39MountedSummonSkill(attackRow)||isV39SlimeFusion(attackRow);
+    const ground=isV39PlacedDefense(resolveV39DefenseKind(attackRow))||isV39DamagePlacement(attackRow)||isV39CorpseTargetSkill(attackRow);
+    for(const [key,plan] of positions){
+      const x=Number(key.split(",")[0]);
+      const dx=Math.abs(x-(plan.origin?.x??actor.x));
+      const levels=[];
+      for(let z=0;z<V39_GACHA_LAYERS;z++){
+        const gap=gachaVerticalGap(base,height,z,1);
+        const inRange=gap<=reach&&Math.max(dx,gap)>deadZone;
+        if(self?gap===0:ground?z===0:inRange)levels.push(z);
+      }
+      if(levels.length)columns.set(x,{levels,plan});
+    }
+    return columns;
+  }
+
   function updateApHud(preview) {
     sides.forEach((side,index)=>{
       const unit=match.active(side);
@@ -993,10 +1018,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       cameraSubjects.push(...movingPath.tiles.map(anchor=>({...fighter,tile:anchor+leftOffset,hover:fighter.hover-Math.min(0,movingPath.altitude)})));
     }
     if(moveMode)cameraSubjects.push({tile:0,width:tileCount,imageSize:V39_GACHA_LAYERS});
-    const targetPositions=range;
-    if(targetPositions){
-      for(const key of targetPositions.keys())cameraSubjects.push({tile:Number(key.split(",")[0]),width:1,imageSize:0});
-    }
+    const columns=attackCells(range);
+    for(const [tile,{levels}] of columns)cameraSubjects.push({tile,width:1,imageSize:levels.at(-1)+1});
     const width=stage.clientWidth,height=stage.clientHeight;
     // Leave room for up to 8px of foot overlap and a 2px gap above the message.
     groundLine=Math.max(1,messageBar.offsetTop-10);
@@ -1023,37 +1046,39 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       syncBattleCast(sprites[index],fighting?describeV39Cast(getV39UnitCast(match.state,fighter.unit.id),match.turn()):null);
     }
     const selectingTarget=Boolean(attackRow||moveMode);
-    if(selectingTarget)stage.style.setProperty("--v39-gacha-target-height",String(
-      Math.max(1.8,...fighters.filter(f=>f.hover).map(f=>f.imageHeight+f.hover))));
     stage.classList.toggle("v39-gacha-target-selection",selectingTarget);
     grid.classList.toggle("v39-gacha-move-grid",!!moveMode);
     if(moveMode)return drawMoveGrid();
-    for(let i=1;i<levelTiles.length;i++)for(const cell of levelTiles[i])cell.hidden=true;
-    const canSelect=column=>targetPositions?.has(column+",0")??false;
     const movePath=new Set(plannedPath);
-    const route=[...movePath];
     const destination=plannedPath.length>1?plannedPath.at(-1):null;
-    for(const [tile,button] of tiles.entries()){
+    const direction=(destination-plannedPath[0])*(own===1?-1:1)>0?"→":"←";
+    const base=match.map.gachaAltitude(match.active(selected));
+    for(const tile of tiles.keys()){
       const occupied=fighters.findIndex(fighter=>living(fighter.unit)&&fighter.occupiedTiles.includes(tile));
-      button.dataset.occupant=occupied<0?"":String(occupied);
-      const targetable=canSelect(tile);
-      button.classList.remove("v39-gacha-move-current");
-      button.classList.toggle("v39-gacha-field-target",targetable);
-      button.classList.toggle("v39-gacha-target-edge-left",targetable&&!canSelect(tile-1));
-      button.classList.toggle("v39-gacha-target-edge-right",targetable&&!canSelect(tile+1));
-      button.classList.toggle("v39-gacha-move-path",movePath.has(tile));
-      button.classList.toggle("v39-gacha-destination",tile===destination);
+      const {levels,plan}=columns.get(tile)??{};
       const number=own===1?tiles.length-tile:tile+1;
-      const kind=tile===destination?"目的地":movePath.has(tile)?"移動経路":targetable?"攻撃可能":occupied>=0?fighters[occupied].unit.name:"";
-      const delta=(route.at(-1)-route[0])*(own===1?-1:1);
-      button.dataset.marker=tile===destination?"◎":movePath.has(tile)?delta>0?"→":"←":targetable?"⌖":"";
-      const plan=range?.get(tile+",0");
       const chargePlan=plan?.charge;
       const chargeInfo=chargePlan?` 移動${chargePlan.distance}マス・威力${plan.attackPower}（+${chargePlan.powerPercent}%）・回避-${chargePlan.evasionPercent}%`:"";
       const info=chargeInfo+(defenseInfo.get(tile)||"");
-      button.title=info;
-      button.setAttribute("aria-label",(kind?kind+"・":"")+number+"マス目"+info);
-      button.disabled=selectingTarget?!targetable:occupied<0;
+      const aimHeight=plan?.enemy?match.map.gachaAltitude(plan.enemy):fighters[occupied]?.hover??base;
+      const marker=levels?.includes(aimHeight)?aimHeight:levels?.[0];
+      for(const [level,row] of levelTiles.entries()){
+        const button=row[tile];
+        button.hidden=!attackRow&&level>0;
+        if(button.hidden)continue;
+        const targetable=levels?.includes(level)??false;
+        const path=level===base&&movePath.has(tile),goal=path&&tile===destination;
+        button.dataset.occupant=occupied<0?"":String(occupied);
+        button.className=targetable?"v39-gacha-field-target":"";
+        button.classList.toggle("v39-gacha-move-path",path);
+        button.classList.toggle("v39-gacha-destination",goal);
+        button.dataset.marker=goal?"◎":path?direction:level===marker?"⌖":"";
+        const kind=goal?"目的地":path?"移動経路":targetable?"攻撃可能":attackRow?"射程外":fighters[occupied]?.unit.name;
+        const altitude=attackRow?(level?"高度"+level:"地上")+"・":"";
+        button.title=info;
+        button.setAttribute("aria-label",(kind?kind+"・":"")+altitude+number+"マス目"+info);
+        button.disabled=attackRow?!targetable:occupied<0;
+      }
     }
   }
 
