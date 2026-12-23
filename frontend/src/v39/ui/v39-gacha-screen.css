@@ -181,8 +181,20 @@
 .v39-gacha-controls output:empty { display:none; }
 .v39-gacha-controls output:not(:empty) { position:sticky; bottom:0; background:var(--panel); padding-block:4px; }
 .v39-gacha-screen [data-v39-gacha-save][hidden] { display:none; }
-.v39-gacha-test-options { min-height:0; overflow:auto; overscroll-behavior:contain; }
-.v39-gacha-test-options .v39-gacha-box-tabs { margin-block:8px; }
+.v39-gacha-test-options { min-height:0; min-width:0; overflow:hidden; }
+.v39-gacha-test-options .v39-two-panes {
+  grid-template-columns:minmax(0,1fr); grid-template-rows:fit-content(50%) minmax(0,1fr);
+}
+.v39-gacha-test-options .v39-gacha-box-tabs {
+  grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:6px;
+}
+.v39-gacha-test-options .v39-gacha-box-tabs .v39-gacha-result-art { width:min(100%,clamp(42px,9dvh,84px)); }
+.v39-gacha-test-options [data-test-teams] { border-top:1px solid #435158; margin-top:6px; }
+.v39-gacha-test-options [data-test-teams] b { color:var(--text,#e4f4f7); }
+.v39-gacha-test-options [data-test-teams] p { overflow-wrap:anywhere; }
+@container (min-width:640px) {
+  .v39-gacha-test-options .v39-gacha-box-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
 .v39-gacha-test-options p { margin:6px 0; color:var(--muted); }
 .v39-gacha-battle-field > .v39-compact-header { min-height:30px; padding:0; margin-block-end:-4px; }
 .v39-gacha-battle-field > .v39-compact-header :is(button.v39-icon-button,button.v39-screen-help-trigger) {

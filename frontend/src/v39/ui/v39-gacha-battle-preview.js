@@ -5,7 +5,7 @@ import {resolveV39UnitAttributeAura} from "../../lib/v39-unit-attribute-aura.js"
 import {renderV39AuraLayers} from "../unit/v39-attribute-aura-view.js";
 import {getGameAudioController} from "../../lib/audio-player.js";
 
-import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
+import {V39_GACHA_DEPLOY_LIMIT,fitGachaFighters,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {resolveV39GachaDefenseFrame,resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
 import {resolveAttackApCost} from "../../lib/v39-combat-engine.js";
 import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
@@ -125,7 +125,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   multiBattle=false,
   round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
 }={}) {
-  const tileCount=gachaFieldTiles(multiBattle,checkpoint?.match?.map?.w);
   const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
   let opponentActing=false;
   let closed=false;
@@ -167,17 +166,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           </div>
         </section>`).join("")}
       </div>
-      <div class="v39-gacha-battle-positions" data-v39-battle-positions role="img" aria-label="戦場での位置">
-        ${Array.from({length:tileCount},()=>'<span aria-hidden="true"></span>').join("")}
-      </div>
-      <div class="v39-gacha-battle-stage" aria-label="横一列${tileCount}マスのフィールド">
+      <div class="v39-gacha-battle-positions" data-v39-battle-positions role="img" aria-label="戦場での位置"></div>
+      <div class="v39-gacha-battle-stage">
         <div data-layer="background" aria-hidden="true"></div>
         <div class="v39-gacha-battle-world">
           <div data-layer="ground" aria-hidden="true"></div>
           <div data-layer="object1" aria-hidden="true"></div>
           <div data-layer="object2" aria-hidden="true"></div>
-          <div class="v39-gacha-battle-grid">${Array.from({length:tileCount},(_,i)=>
-            `<button type="button" data-v39-battle-tile="${i}" aria-label="${i+1}マス目"></button>`).join("")}</div>
+          <div class="v39-gacha-battle-grid"></div>
           ${Array.from({length:slots*2},(_,i)=>`<button type="button" data-v39-battle-sprite="${i%2}" class="v39-gacha-battle-unit" aria-label="${i%2?"敵":"味方"}を選択"${multiBattle?" hidden":""}><span class="v39-gacha-battle-image" aria-hidden="true"></span></button>`).join("")}
           <div class="v39-gacha-defenses"></div>
         </div>
@@ -233,18 +229,15 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   for(const zone of checkpoint?.match?.map?.damageZones??[])restoredDefenses.add(zone.id);
   let wallVisuals=checkpoint?.wallVisuals??[];
   for(const wall of wallVisuals)restoredDefenses.add(wall.id);
-  const tiles=[...stage.querySelectorAll("[data-v39-battle-tile]")];
   const sprites=[...stage.querySelectorAll("[data-v39-battle-sprite]")];
   if(own===1){
     stage.classList.add("v39-duel-mirrored");
     sprites[0].setAttribute("aria-label","敵を選択");
     sprites[1].setAttribute("aria-label","味方を選択");
-    tiles.forEach((tile,index)=>tile.setAttribute("aria-label",(tiles.length-index)+"マス目"));
   }
   const images=sprites.map(sprite=>sprite.firstElementChild);
   const displayedUnitIds=[];
   const positions=panel.querySelector("[data-v39-battle-positions]");
-  const positionCells=[...positions.children];
   const motions=new Map();
   const motionPreference=window.matchMedia("(prefers-reduced-motion: reduce)");
   let movingPath=null;
@@ -252,9 +245,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let cameraView=null;
   let cameraTarget=null;
   let cameraFighters=[];
-  const manualCamera=bindV39GachaCameraControls(stage,{
-    tileCount,mirrored:own===1,currentView:()=>cameraView,showView:showCamera
-  });
   let environmentLayers=[];
   const hud=[...panel.querySelectorAll("[data-v39-gacha-hud-side]")].map(card=>({
     icon:card.querySelector(".v39-gacha-battle-hud-icon"),
@@ -514,7 +504,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const animation=animated.animate(spec.keyframes,{duration:spec.duration,iterations:spec.loop?Infinity:1,fill:"forwards"});
       environmentLayers.push({animation,element:animated,width:spec.width,height:spec.height});
     }
-    updateStage();
   }
   let battleBgmScene;
   let releaseBattleBgm;
@@ -537,6 +526,18 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   });
   updateLayers();
   const firstSide=match.prepareStart();
+  // Use the deployed map for the controls, overview and camera, including resumed battles.
+  const tileCount=match.map.w;
+  stage.setAttribute("aria-label",`横一列${tileCount}マスのフィールド`);
+  positions.innerHTML='<span aria-hidden="true"></span>'.repeat(tileCount);
+  const positionCells=[...positions.children];
+  const grid=stage.querySelector(".v39-gacha-battle-grid");
+  grid.innerHTML=Array.from({length:tileCount},(_,i)=>
+    `<button type="button" data-v39-battle-tile="${i}" aria-label="${own===1?tileCount-i:i+1}マス目"></button>`).join("");
+  const tiles=[...grid.children];
+  const manualCamera=bindV39GachaCameraControls(stage,{
+    tileCount,mirrored:own===1,currentView:()=>cameraView,showView:showCamera
+  });
   openingPending??=enemyAi&&firstSide===1;
 
   function battleSnapshot(){

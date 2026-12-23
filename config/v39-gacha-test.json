@@ -1,4 +1,16 @@
 {
+  "largeTest": {
+    "allies": [
+      {"race":"ケツァルコアトルス","level":10},
+      {"race":"スピノサウルス","level":10},
+      {"race":"トリケラトプス","level":10}
+    ],
+    "opponents": [
+      {"race":"ブラキオサウルス","level":10},
+      {"race":"インペリアルマンモス","level":10},
+      {"race":"アンキロサウルス","level":10}
+    ]
+  },
   "flightTest": {
     "allies": [
       {"race":"ケツァルコアトルス","level":10},

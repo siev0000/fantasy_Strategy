@@ -1,8 +1,13 @@
 export const V39_GACHA_FIELD_TILES=12;
-// Keep the coordinates of an in-progress battle, including walls and pending targets.
-export const gachaFieldTiles=(multiBattle,savedWidth)=>multiBattle
-  ?(savedWidth===24?24:18):V39_GACHA_FIELD_TILES;
 export const V39_GACHA_DEPLOY_LIMIT=3;
+export const V39_GACHA_FRONT_GAP=2;
+const maxFieldWidth=2*(V39_GACHA_DEPLOY_LIMIT*gachaFootprint(Infinity)+V39_GACHA_FRONT_GAP);
+export function gachaFieldTiles(multiBattle,savedWidth,occupied=0){
+  if(!multiBattle)return V39_GACHA_FIELD_TILES;
+  // Preserve in-progress coordinates, including the old 24-tile layout.
+  if(Number.isInteger(savedWidth)&&savedWidth>=18&&savedWidth<=maxFieldWidth&&savedWidth%2===0)return savedWidth;
+  return Math.max(18,2*Math.ceil(occupied/2)+2*V39_GACHA_FRONT_GAP);
+}
 const tileWidthRatio=.7;
 
 export function gachaFootprint(siz) {

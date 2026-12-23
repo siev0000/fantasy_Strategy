@@ -31,7 +31,7 @@ import {resolveV39SquadMovementGroup,applyV39SquadMovement,unitCurrentAp} from '
 import {buildReachablePlan,pathTo} from '../unit/v39-unit-movement.js';
 import {restoreV39CombatUnitForTurn,settleV39CombatFactionTurn,settleV39SustainedEffectsForTurn} from '../core/v39-turn-system.js';
 import {createV39CombatRuntime} from './v39-combat.js';
-import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,canV39GachaReachBody,gachaFootprint,gachaFootprintLeftOffset} from '../../lib/v39-gacha-field-rules.js';
+import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,V39_GACHA_FRONT_GAP,canV39GachaReachBody,gachaFootprint,gachaFootprintLeftOffset} from '../../lib/v39-gacha-field-rules.js';
 import {resolveV39GachaFighterImageSize} from '../../lib/map-entity-size-rules.js';
 import {V39_CAVE_BALANCE} from '../../lib/v39-gameplay-balance.js';
 import {isV39SlimeSplit,isV39SlimeFusion,splitCountLimit,recoverV39SplitSize} from '../../lib/v39-slime-split.js';
@@ -166,7 +166,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const turn=()=>state.timeline.turnNumber;
   const setField=name=>{map.grid=[Array(map.w).fill(terrainByField[name]||name)];};
   setField('平地');
-  if(savedMatch?.map)Object.assign(map,savedMatch.map);
+  if(savedMatch?.map)Object.assign(map,savedMatch.map,{w:map.w});
 
   function flightStats(mover){
     const current=resolveV39CurrentUnitAbilities(mover,{state,mapData:map});
@@ -463,7 +463,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
 
   let firstSide=savedMatch?.firstSide??null;
-  // Shift the boundary for large bodies before sending any rear units to reserve.
+  // Size a new battlefield once, using the actual footprints including mounts.
   function deployTeams(){
     const teams=[0,1].map(side=>{
       const owner=faction(side);
@@ -473,18 +473,17 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return {team,widths,total:widths.reduce((sum,width)=>sum+width,0)};
     });
     const [leftTeam,rightTeam]=teams;
-    while(leftTeam.total+rightTeam.total>map.w){
-      // If both sides span the same width, free the wider rear slot first.
-      const larger=(leftTeam.total-rightTeam.total||leftTeam.widths.at(-1)-rightTeam.widths.at(-1))>0
-        ?leftTeam:rightTeam;
-      larger.team.pop();
-      larger.total-=larger.widths.pop();
+    const width=gachaFieldTiles(true,savedMatch?.map?.w,leftTeam.total+rightTeam.total);
+    if(width>map.w){
+      map.w=width;
+      map.grid[0]=Array(width).fill(map.grid[0][0]);
     }
-    const boundary=Math.max(leftTeam.total,Math.min(map.w/2,map.w-rightTeam.total));
+    const boundary=Math.max(leftTeam.total+V39_GACHA_FRONT_GAP,
+      Math.min(map.w/2,map.w-rightTeam.total-V39_GACHA_FRONT_GAP));
     for(const [side,{team,widths,total}] of teams.entries()){
       const owner=faction(side);
       const spare=(side?map.w-boundary:boundary)-total;
-      const front=Math.min(2,spare);
+      const front=V39_GACHA_FRONT_GAP;
       const spacing=team.length>1?Math.min(1,Math.floor((spare-front)/(team.length-1))):0;
       let distance=front;
       const anchors=new Map();

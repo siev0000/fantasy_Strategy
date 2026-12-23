@@ -13,7 +13,7 @@ import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39Gac
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
-import {buildV39GachaDefenseTest,buildV39GachaFlightTest,buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
+import {buildV39GachaBattleTest,getV39GachaTestTeams,V39_GACHA_BATTLE_TESTS,buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
 import baseBackground from "../../../../assets/images/background/scenery/settlement/village/村_背景.webp";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
 import goldReveal from "../../../../assets/effect/アニメーション追記/ガチャ・金色確定-v1.webp";
@@ -215,7 +215,7 @@ function setRevealControls(revealing) {
     fighter.disabled=!living.length;
     const normal=screen.querySelector('[data-battle-test="normal"]');
     normal.disabled=!living.length;
-    if(normal.disabled)selectBattleTest("defense");
+    if(normal.disabled&&normal.getAttribute("aria-pressed")==="true")selectBattleTest("defense");
     screen.querySelector("[data-start-test]").disabled=locked||!!exploration.expedition||revealing;
   }
   if(page==="base"){
@@ -460,36 +460,44 @@ function renderBattleMode(){
 }
 
 function renderBattleTests(){
-  return `<section class="v39-gacha-box-choices v39-gacha-test-options" data-v39-gacha-page="battleTest" hidden>
+  const choices={normal:{label:"通常テスト戦闘",allies:units},...V39_GACHA_BATTLE_TESTS};
+  const picker=`<section class="v39-gacha-box-choices" aria-label="テストを選択">
     <h3>テストを選択</h3>
     <nav class="v39-gacha-box-tabs" aria-label="テストの種類">
-      <button type="button" class="v39-choice" data-battle-test="normal" aria-pressed="false">通常テスト戦闘</button>
-      <button type="button" class="v39-choice" data-battle-test="defense" aria-pressed="true">壁・柵・結界の検証</button>
-      <button type="button" class="v39-choice" data-battle-test="flight" aria-pressed="false">大型・飛行の検証</button>
+      ${Object.entries(choices).map(([kind,{label,allies,opponents}])=>{
+        const icon=kind==="large"||kind==="defense"?opponents[0]:allies[0];
+        return `<button type="button" class="v39-choice" data-battle-test="${kind}" aria-pressed="${kind==="defense"}">
+          ${icon?renderUnitPortrait({name:icon.race,className:icon.race,race:icon.race}):""}<b>${escapeHtml(label)}</b></button>`;
+      }).join("")}
     </nav>
+  </section>`;
+  const settings=`<section class="v39-gacha-box-choices" data-test-settings aria-label="戦闘設定">
+    <h3>戦闘設定</h3>
     <div data-test-options="normal" hidden>
       <label class="v39-gacha-menu-toggle">先発<select data-v39-gacha-test-fighter></select></label>
       <p>選んだ先発と編成中の仲間で、AIと1戦します。</p>
     </div>
-    <div data-test-options="defense flight">
-      ${renderBattleMode()}
+    <div data-test-options="defense flight large">
+      <div data-test-options="defense flight">${renderBattleMode()}</div>
+      <p data-test-options="large" hidden>戦闘方式　複数戦（3対3固定）</p>
       <label class="v39-gacha-menu-toggle">敵の操作
         <select data-opponent><option value="manual">手動</option><option value="ai">AI</option></select>
       </label>
-    </div>
-    <div data-test-options="defense">
-      <p>防御役で壁・柵・結界を設置します。「骨壁」は柵です。手動では戦場の敵を選んで単体・貫通・炸裂を撃ち比べられます。</p>
-      <p>複数戦は双方に防御役・攻撃役・後衛が出撃します。編成や報酬には反映されません。</p>
-    </div>
-    <div data-test-options="flight" hidden>
-      <p>ケツァルコアトルス対ブラキオサウルス。複数戦では味方にホーク、敵にプテラノドン、双方にウルフが加わります。</p>
-      <p>「基本」で上昇・下降し、ターン開始時の維持APを確認できます。敵を手動にするとブラキオサウルスで「骨壁」（柵）や壁を設置できます。編成や報酬には反映されません。</p>
     </div>
     <label class="v39-gacha-menu-toggle">地形<select data-v39-gacha-test-field>
       <optgroup label="通常地形">${fieldConfig.names.map(name=>`<option>${escapeHtml(name)}</option>`).join("")}</optgroup>
       <optgroup label="神域">${fieldConfig.shrineNames.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(fieldConfig.visuals[name].label??name)}</option>`).join("")}</optgroup>
     </select></label>
+    <div data-test-options="defense flight large" data-test-teams aria-live="polite"></div>
+    <div data-test-options="defense">
+      <p>防御役で壁・柵・結界を設置します。「骨壁」は柵です。手動では戦場の敵を選んで単体・貫通・炸裂を撃ち比べられます。編成や報酬には反映されません。</p>
+    </div>
+    <div data-test-options="flight" hidden>
+      <p>「基本」で上昇・下降し、ターン開始時の維持APを確認できます。敵を手動にするとブラキオサウルスで「骨壁」（柵）や壁を設置できます。編成や報酬には反映されません。</p>
+    </div>
+    <p data-test-options="large" hidden>大型6体の占有幅に合わせて戦場を広げます。編成や報酬には反映されません。</p>
   </section>`;
+  return `<div class="v39-gacha-test-options" data-v39-gacha-page="battleTest" hidden>${renderV39TwoPanes(picker,settings)}</div>`;
 }
 
 function selectBattleTest(kind){
@@ -497,6 +505,12 @@ function selectBattleTest(kind){
     button.setAttribute("aria-pressed",String(button.dataset.battleTest===kind));
   for(const options of screen.querySelectorAll("[data-test-options]"))
     options.hidden=!options.dataset.testOptions.split(" ").includes(kind);
+  const settings=screen.querySelector("[data-test-settings]");
+  settings.scrollTop=0;
+  if(kind==="normal")return;
+  const {allies,opponents}=getV39GachaTestTeams(kind,settings.querySelector("[data-v39-gacha-mode]").value==="multi");
+  const names=team=>team.map(role=>escapeHtml(role.name||role.race)).join(" / ");
+  settings.querySelector("[data-test-teams]").innerHTML=`<p><b>味方</b> ${names(allies)}</p><p><b>敵</b> ${names(opponents)}</p>`;
 }
 
 export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) {
@@ -1107,17 +1121,20 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
   screen.querySelector("[data-v39-gacha-reward]").addEventListener("click",claimPendingReward);
   const startTest=setup.querySelector("[data-start-test]");
   if(testMode){
-    const presets=setup.querySelector('[data-test-options="defense flight"]');
+    const presets=setup.querySelector("[data-test-settings]");
     const mode=presets.querySelector("[data-v39-gacha-mode]");
     mode.value="multi";
+    const selectedTest=()=>setup.querySelector('[data-battle-test][aria-pressed="true"]').dataset.battleTest;
+    mode.onchange=()=>selectBattleTest(selectedTest());
+    selectBattleTest(selectedTest());
     for(const button of setup.querySelectorAll("[data-battle-test]"))
       button.onclick=()=>selectBattleTest(button.dataset.battleTest);
     startTest.onclick=()=>{
       if(entry.pending||setup.dataset.page!=="battleTest"||startTest.disabled)return;
       status.textContent="";
-      const kind=setup.querySelector('[data-battle-test][aria-pressed="true"]').dataset.battleTest;
+      const kind=selectedTest();
       startBattle(undefined,kind==="normal"?null:{
-        kind,multiBattle:mode.value==="multi",enemyAi:presets.querySelector("[data-opponent]").value==="ai"
+        kind,multiBattle:V39_GACHA_BATTLE_TESTS[kind].fixedMulti||mode.value==="multi",enemyAi:presets.querySelector("[data-opponent]").value==="ai"
       });
     };
   }
@@ -1155,8 +1172,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
         &&!setup.querySelector("dialog[open]"),
       ({createV39GachaBattlePreview})=>{
       if(testMode&&preset){
-        const buildTeams=preset.kind==="flight"?buildV39GachaFlightTest:buildV39GachaDefenseTest;
-        const {allies,opponents}=buildTeams(preset.multiBattle);
+        const {allies,opponents}=buildV39GachaBattleTest(preset.kind,preset.multiBattle);
         const preview=createV39GachaBattlePreview(allies,allies[0].id,opponents,()=>{
           preview.remove();
           setup.hidden=false;

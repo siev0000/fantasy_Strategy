@@ -34,20 +34,25 @@ function buildTestUnits(definitions,roster){
   });
 }
 
+const {defender,attacker,target}=config.defenseTest;
+export const V39_GACHA_BATTLE_TESTS={
+  defense:{label:"壁・柵・結界の検証",allies:[defender,attacker,target],opponents:[attacker,defender,target]},
+  flight:{label:"大型・飛行の検証",...config.flightTest},
+  large:{label:"大型同士の検証",...config.largeTest,fixedMulti:true}
+};
+
+export function getV39GachaTestTeams(kind,multiBattle){
+  const preset=V39_GACHA_BATTLE_TESTS[kind];
+  const count=preset.fixedMulti||multiBattle?3:1;
+  return {allies:preset.allies.slice(0,count),opponents:preset.opponents.slice(0,count)};
+}
+
+export const buildV39GachaDefenseTest=multiBattle=>buildV39GachaBattleTest("defense",multiBattle);
+export const buildV39GachaFlightTest=multiBattle=>buildV39GachaBattleTest("flight",multiBattle);
+
 // Build temporary opponents and allies together so their IDs never collide.
-export function buildV39GachaDefenseTest(multiBattle){
-  const {defender,attacker,target}=config.defenseTest;
-  return buildBattleTeams([defender,attacker,target],[attacker,defender,target],multiBattle);
-}
-
-export function buildV39GachaFlightTest(multiBattle){
-  const {allies,opponents}=config.flightTest;
-  return buildBattleTeams(allies,opponents,multiBattle);
-}
-
-function buildBattleTeams(allyRoles,opponentRoles,multiBattle){
-  const allies=multiBattle?allyRoles:allyRoles.slice(0,1);
-  const opponents=multiBattle?opponentRoles:opponentRoles.slice(0,1);
+export function buildV39GachaBattleTest(kind,multiBattle){
+  const {allies,opponents}=getV39GachaTestTeams(kind,multiBattle);
   const roles=[...allies,...opponents];
   const rows=new Map([...getGameDataRows("スキル一覧"),...getV39TestSkillRows()].map(row=>[row.名前,row]));
   const fire=rows.get("炎の壁");
