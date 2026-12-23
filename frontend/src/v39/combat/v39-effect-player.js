@@ -213,6 +213,21 @@ function requestValue(request, key, fallback) {
   return Object.prototype.hasOwnProperty.call(request, key) ? request[key] : fallback;
 }
 
+// Reflect the complete local transform, so a leftward shot stays upright. The duel
+// stage mirrors both fighters and effects together, independently of this direction.
+function directionalTransform(resolve,origin,target,position,mirror){
+  if(!mirror)return resolve(origin,target,position);
+  const reflect=point=>({x:-point.x,y:point.y});
+  const result=resolve(reflect(origin),reflect(target),reflect(position));
+  return result&&{...result,x:-result.x,angleDeg:-result.angleDeg};
+}
+
+function mirrorSource(source){
+  const step=source.stepTransform??{};
+  return {...source,stepTransform:{...step,flipX:!step.flipX,
+    rotationDeg:-number(step.rotationDeg,0),offsetX:-number(step.offsetX,0)}};
+}
+
 export async function playV39MapEffect(request = {}, context) {
   const targetPlayer = context ? context.player : effectPlayer();
   if (!targetPlayer) return false;
@@ -249,39 +264,41 @@ export async function playV39MapEffect(request = {}, context) {
     EFFECT_TOTAL_DURATION_MS*100/number(request.previewPlaybackSpeedPercent ?? playbackSettings.playbackSpeedPercent,100))));
   const impactDurationMs=combatEffect?.defaultSpeedPercent == null ? effectDurationMs : Math.max(16,Math.round(number(
     request.totalDurationMs,EFFECT_TOTAL_DURATION_MS*100/combatEffect.defaultSpeedPercent)));
-  const origin = request.attackerTile ? tileCenter(request.attackerTile.x, request.attackerTile.y) : null;
-  const attackAngle = origin ? Math.atan2(position.y - origin.y, position.x - origin.x) * 180 / Math.PI : 0;
+  const fighter=context?.fighterGeometry;
+  const tileOrigin=request.attackerTile ? tileCenter(request.attackerTile.x, request.attackerTile.y) : null;
+  const origin=fighter?.torso??tileOrigin;
+  const attackAngle=tileOrigin?Math.atan2(position.y-tileOrigin.y,position.x-tileOrigin.x)*180/Math.PI:0;
   const magic=!request.summon&&isV39CastingMagic(request.skillRow);
   const method=v39AttackEffectMethod(request.skillRow?.攻撃手段);
   const breathAttack=request.skillRow?!selfSupport&&method==="ブレス":playbackSettings.breathStream;
   const spit=breathAttack&&text(request.skillRow?.名前).includes("唾");
-  const fighter=context?.fighterGeometry;
   const bite=fighter&&method==="牙"&&!area&&!(request.skillRow.射程>0||request.skillRow.射程補正>0)
     &&!support;
   const attackMagic=magic&&!support;
   const directed=!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
   const aim=(breathAttack||attackMagic)?request.aimedTile:null;
-  const targetBody=fighter&&(breathAttack||bite)?context.targetGeometry:null;
+  const targetBody=fighter&&!support&&!request.fitArea?context.targetGeometry:null;
   const selectedPoint=targetBody?targetBody.torso:aim?tileCenter(aim.x,aim.y)
     :request.worldX!==undefined&&request.worldY!==undefined?{x:number(request.worldX),y:number(request.worldY)}:tileCenter(x,y);
   const rangeEnd=directed?request.effectRangeEnd:null;
   let endpoint=rangeEnd?tileCenter(rangeEnd.x,rangeEnd.y):selectedPoint;
   const mouth=(breathAttack||bite)?fighter?.mouthToward(targetBody?selectedPoint:endpoint):undefined;
-  if(targetBody&&mouth){
-    const dx=selectedPoint.x-mouth.x;
+  const launch=mouth??origin;
+  if(targetBody&&launch){
+    const dx=selectedPoint.x-launch.x;
     if(bite){
       // Aim inside the near half of the body, even when the sprites overlap.
       const inset=Math.min(targetBody.spriteWidth/4,Math.abs(dx)/2);
       endpoint={x:selectedPoint.x-Math.sign(dx)*inset,y:selectedPoint.y};
     }else if(rangeEnd){
       // Continue through the torso to the original range column, without reversing at close range.
-      const factor=Math.abs(dx)>.001?Math.max(1,(endpoint.x-mouth.x)/dx):1;
-      endpoint={x:mouth.x+dx*factor,y:mouth.y+(selectedPoint.y-mouth.y)*factor};
+      const factor=Math.abs(dx)>.001?Math.max(1,(endpoint.x-launch.x)/dx):1;
+      endpoint={x:launch.x+dx*factor,y:launch.y+(selectedPoint.y-launch.y)*factor};
     }
   }
   const projectile=origin&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
-  let beamOrigin=mouth??origin;
-  if (!mouth&&origin&&(directed||projectile)) {
+  let beamOrigin=launch;
+  if (!fighter&&!mouth&&origin&&(directed||projectile)) {
     let frontTile=origin;
     if ((context?.mapData?.attackFromAnchor||context?.mapData?.gachaBodyHeight)&&request.attacker) {
       const footprint=getV39UnitFootprint(request.attacker,context.mapData,context.state,request.attackerTile);
@@ -290,11 +307,14 @@ export async function playV39MapEffect(request = {}, context) {
     }
     beamOrigin=resolveV39BreathOrigin(origin,endpoint,HEX_TILE_CONFIG.width,frontTile);
   }
-  const beam=spit||bite?null:resolveV39EffectBeam(playbackSettings,beamOrigin,endpoint);
+  const mirror=!!fighter&&!support&&endpoint.x<beamOrigin.x;
+  const beam=spit||bite?null:directionalTransform(
+    (from,to)=>resolveV39EffectBeam(playbackSettings,from,to),beamOrigin,endpoint,selectedPoint,mirror);
   const flight=projectile?{from:beamOrigin,durationMs:Math.min(effectDurationMs*0.75,420,
     150+Math.hypot(endpoint.x-beamOrigin.x,endpoint.y-beamOrigin.y)*1.5)}:null;
   const areaFlight=flight&&area;
-  const perTile = !bite && !beam && (!flight||areaFlight) && playbackSettings.areaDisplay === 'tiles' && visualTiles.length > 0;
+  const perTile = !bite && !beam && (!flight||areaFlight) && !(fighter&&!area) &&
+    playbackSettings.areaDisplay === 'tiles' && visualTiles.length > 0;
   let instances;
   if (perTile) {
     const visitedTiles = new Set();
@@ -311,10 +331,17 @@ export async function playV39MapEffect(request = {}, context) {
     if (!instances.length) return false;
   }
   const flightAngle=flight?Math.atan2(endpoint.y-beamOrigin.y,endpoint.x-beamOrigin.x)*180/Math.PI:attackAngle;
-  const transform = beam || ((targetBody&&!area)||(flight&&!areaFlight)
-    ? resolveV39ProjectileTransform(playbackSettings,bite?mouth:selectedPoint,beamOrigin,endpoint)
+  const bodyMethod=["爪","尾","角","翼","素手","蹴り","肉体","武器","槍","剣","鈍器","近接武器"].includes(method);
+  const physical=!magic&&(bodyMethod||isV39WeaponAttackMethod(method)||request.skillRow?.身体武器||
+    ["slash","thrust","strike","weapon"].includes(combatEffect?.categoryId)||
+    ["斬撃","刺突","打撃"].includes(method));
+  const directional=!area&&((targetBody&&(bite||breathAttack||physical||playbackSettings.orientToAttack))||flight);
+  const impactPoint=area??(selfSupport?fighter?.torso:targetBody?.torso)??position;
+  const transform = beam || (directional
+    ? directionalTransform((from,to,point)=>resolveV39ProjectileTransform(playbackSettings,point,from,to),
+        beamOrigin,endpoint,bite?mouth:selectedPoint,mirror)
     : resolveV39EffectTransform(area ? {...playbackSettings,offsetX:0,offsetY:0} : playbackSettings,
-        bite?mouth:position,flightAngle,request.angleDeg));
+        bite?mouth:impactPoint,area&&fighter?attackAngle:flightAngle,request.angleDeg));
   const angleDeg = transform.angleDeg;
   const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
   if (!sequence.length) return false;
@@ -331,8 +358,7 @@ export async function playV39MapEffect(request = {}, context) {
   const powerScale=resolveV39PowerEffectScale(power,request.powerScaleEnabled!==false&&isV39PowerEffectSkillEnabled(request.skillRow?.名前));
   const categoryScale=Math.max(0.1, number(playbackSettings.scaleMultiplierPercent, 100) / 100);
   // The beam renderer stretches only the longitudinal axis to the range endpoint.
-  const bodyAttack=fighter&&(breathAttack||bite||(!area&&["爪","尾","角","翼","素手","蹴り","肉体","武器","槍","剣","鈍器","近接武器"].includes(method)
-    &&!magic&&!support));
+  const bodyAttack=fighter&&(breathAttack||bite||(!area&&bodyMethod&&!magic&&!support));
   const scaleMultiplier = categoryScale * (bodyAttack?fighter.scale:1);
   const scalePercent = Math.max(1, requestedScalePercent * scaleMultiplier);
   const areaScale=resolveV39PowerAreaScale(categoryScale,1);
@@ -428,7 +454,7 @@ export async function playV39MapEffect(request = {}, context) {
       }
     }
     for(const {entry,motion} of getReactions()){
-      const point=tileCenter(entry.x,entry.y);
+      const point=context?.hitPoint?.(entry)??tileCenter(entry.x,entry.y);
       playOnce(motion.actor==="target"?entry.targetId:request.attacker.id,motion,
         {x:point.x-origin.x,y:point.y-origin.y});
     }
@@ -483,7 +509,7 @@ export async function playV39MapEffect(request = {}, context) {
     if(request.attackerTile&&magic){
       const scene=getScene(),circle=resolveV39FieldEffectDescriptor('magic_cast','魔法陣');
       if(scene&&circle){
-        const caster=tileCenter(request.attackerTile.x,request.attackerTile.y);
+        const caster=origin;
         const castPlayer=new V39AreaEffectPlayer(scene,{totalDurationMs:EFFECT_TOTAL_DURATION_MS,depth:1000001});
         const castTransform=resolveV39EffectTransform(circle,caster,0);
         const castDurationMs=Math.max(16,Math.round(EFFECT_TOTAL_DURATION_MS*100/number(circle.playbackSpeedPercent,100)));
@@ -504,7 +530,9 @@ export async function playV39MapEffect(request = {}, context) {
       const carrier=resolveV39EffectPlaybackDescriptor("魔法の矢");
       if(carrier){
         if(presentationKey)releaseAttack();
-        await targetPlayer.play({...carrier,x:selectedPoint.x,y:selectedPoint.y,flight,angleDeg:flightAngle,
+        await targetPlayer.play({...carrier,x:selectedPoint.x,y:selectedPoint.y,flight,
+          sequenceSources:mirror?carrier.sequenceSources.map(mirrorSource):carrier.sequenceSources,
+          angleDeg:mirror?flightAngle-180:flightAngle,
           totalDurationMs:flight.durationMs,scalePercent:V39_EFFECT_BASE_SCALE_PERCENT,showPreviousFrameGhost:false});
         if(getScene()!==sceneAtStart)return false;
       }
@@ -515,7 +543,7 @@ export async function playV39MapEffect(request = {}, context) {
       areaDelayMs:playbackSettings.areaDelayMs,
       x:transform.x,
       y:transform.y,
-      sequenceSources:playbackSequence.map((entry) => entry.source),
+      sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional)?mirrorSource(source):source),
       scalePercent,
       powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
@@ -580,7 +608,7 @@ export async function playV39MapEffect(request = {}, context) {
       await new Promise(resolve=>setTimeout(resolve,Math.max(0,impactDueAt-Date.now())));
     }
     finishPortrait();
-    const hitTiles=resolveV39HitTargets(request.hitEntries).filter(tile=>request.allowInFog===true || tileVisible(tile));
+    const hitTiles=resolveV39HitTargets(request.hitEntries,context?.hitPoint).filter(tile=>request.allowInFog===true || tileVisible(tile));
     if(played && generation===targetPlayer.requestId && hitTiles.length && getScene()===sceneAtStart && playbackSettings.hitEffectMode!=='none'){
       const descriptor=playbackSettings.hitEffectMode==='common'
         ? resolveV39FieldEffectDescriptor('hit','小打撃')
@@ -589,7 +617,7 @@ export async function playV39MapEffect(request = {}, context) {
         const scene=getScene(),hitPlayer=new V39AreaEffectPlayer(scene,{totalDurationMs:EFFECT_TOTAL_DURATION_MS,depth:1000001});
         const transform=normalizeV39EffectTransform(descriptor);
         const release=()=>hitPlayer.destroy();scene.events?.once('sleep',release);scene.events?.once('shutdown',release);
-        try{await hitPlayer.play({...descriptor,instances:hitTiles.map(tile=>resolveV39EffectTransform(descriptor,tileCenter(tile.x,tile.y),attackAngle)),
+        try{await hitPlayer.play({...descriptor,instances:hitTiles.map(tile=>resolveV39EffectTransform(descriptor,tile.point??tileCenter(tile.x,tile.y),attackAngle)),
           scalePercent:V39_EFFECT_BASE_SCALE_PERCENT*descriptor.scaleMultiplierPercent/100,
           powerScale:1,angleDeg:transform.rotationDeg,showPreviousFrameGhost:false,renderStyle:'soft',displayName:'v39-hit-effect'});}
         finally{scene.events?.off('sleep',release);scene.events?.off('shutdown',release);hitPlayer.destroy();}

@@ -41,7 +41,7 @@ function fighterEffectGeometry(fighter,view){
   const inset=(view.footInset??view.tileHeight*.07)/view.tileHeight;
   const bottom=HEX_TILE_CONFIG.height/2+(.5+inset-(fighter.hover??0))*HEX_TILE_CONFIG.width;
   return {
-    mouthToward:target=>({x:center+(target.x<center?-dx:dx),y:bottom-y*spriteHeight}),
+    mouthToward:target=>({x:center+Math.sign(target.x-center)*dx,y:bottom-y*spriteHeight}),
     torso:{x:center,y:bottom-spriteHeight/2},
     spriteWidth,
     scale:Math.max(.5,Math.min(2,Math.max(imageWidth,imageHeight)/referenceSize))
@@ -173,13 +173,21 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
         };
         if(request&&!grounded){
           try{
-            const fighterGeometry=fighterEffectGeometry(resolveFighter?.(request.attacker?.id),view);
-            const targetId=entries.find(entry=>entry.targetId!=null&&entry.targetId!==request.attacker?.id)?.targetId;
+            const attackerId=request.attacker?.id;
+            const fighterGeometry=fighterEffectGeometry(resolveFighter?.(attackerId),view);
             const column=request.aimedTile?.x??request.tileX??request.x;
-            const target=resolveFighter?.(targetId)??resolveFighter?.(null,column);
-            const targetGeometry=target?.unit.id!==request.attacker?.id?fighterEffectGeometry(target,view):undefined;
+            // Prefer the actual recipient on the aimed column, including wide or stacked units.
+            const recipients=[...entries,...(request.motionTargets??[])]
+              .filter(entry=>entry.targetId!=null&&entry.targetId!==attackerId)
+              .map(entry=>resolveFighter?.(entry.targetId)).filter(Boolean);
+            // Keep an empty area aim on the chosen tile rather than following a splash victim.
+            const target=recipients.find(f=>f.occupiedTiles.includes(column))
+              ??(request.aimedTile?null:recipients[0])??resolveFighter?.(null,column);
+            const targetGeometry=target?.unit.id!==attackerId?fighterEffectGeometry(target,view):undefined;
+            const hitPoint=entry=>entry.targetId==null?undefined:
+              fighterEffectGeometry(resolveFighter?.(entry.targetId),view)?.torso;
             await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,onAttackRelease,
-              fighterGeometry,targetGeometry,getScene:()=>closed?null:scene});
+              fighterGeometry,targetGeometry,hitPoint,getScene:()=>closed?null:scene});
           }catch(error){
             console.warn("[v39 gacha] attack effect failed",error);
           }

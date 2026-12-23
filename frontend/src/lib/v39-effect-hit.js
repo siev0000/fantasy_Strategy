@@ -13,13 +13,17 @@ export function resolveV39AttackEffectCount(entries, configuredCount = 1) {
   return actualCount || Math.max(1,Math.floor(Number(configuredCount) || 1));
 }
 
-export function resolveV39HitTargets(entries = []) {
+export function resolveV39HitTargets(entries = [],resolvePoint) {
   const found = new Map();
   for(const entry of entries){
     const hits=entry?.hitResults;
     const hit=Array.isArray(hits)?hits.some(item=>item.hit===true):Number(entry?.total)>0;
     if(!hit || !Number.isFinite(entry.x) || !Number.isFinite(entry.y))continue;
-    found.set(`${entry.x},${entry.y}`,{x:entry.x,y:entry.y});
+    const point=resolvePoint?.(entry);
+    const tile={x:entry.x,y:entry.y};
+    // Multiple fighters can share a column at different altitudes.
+    if(point)found.set(`body:${point.x},${point.y}`,{...tile,point});
+    else found.set(`${entry.x},${entry.y}`,tile);
   }
   return [...found.values()];
 }
