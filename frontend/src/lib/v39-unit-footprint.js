@@ -14,8 +14,8 @@ export function v39MapHexDistance(map,from,to) {
   return distance;
 }
 
-export function v39FootprintForSiz(anchor,siz,map) {
-  if(map?.resolveUnitFootprint)return map.resolveUnitFootprint(anchor,siz);
+export function v39FootprintForSiz(anchor,siz,map,unit=anchor) {
+  if(map?.resolveUnitFootprint)return map.resolveUnitFootprint(anchor,siz,unit);
   const top={x:anchor.x,y:anchor.y};
   if(!(Number(siz)>=V39_SIZ_STATUS_BALANCE.largeUnitMinSiz))return [top];
   const bottom=getHexOffsetNeighbors(top.x,top.y).slice(4,6);
@@ -31,7 +31,7 @@ export function isV39FootprintOnMap(tiles,map) {
 
 export function getV39UnitFootprint(unit,map,state,anchor=unit) {
   const siz=map?.resolveUnitSiz?.(unit,state)??resolveV39TransformedUnitSiz(unit,state);
-  return v39FootprintForSiz(anchor,siz,map);
+  return v39FootprintForSiz(anchor,siz,map,unit);
 }
 
 export function getV39AttackFootprint(unit,map,state) {

@@ -644,7 +644,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   }
 
   function drawMoveGrid(){
-    const {group,airborne,air,ground,origin}=moveMode;
+    const {group,airborne,air,ground,origin,height}=moveMode;
     const path=movePreview?.path??[];
     const destination=movePreview?.anchor.x;
     const flying=airborne||movePreview?.above;
@@ -653,10 +653,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const stops=above?air:ground;
       for(const [x,cell] of (above?airTiles:tiles).entries()){
         const option=stops.get(x);
-        const current=above===airborne&&origin.occupiedTiles.includes(x);
-        const goal=above===movePreview?.above&&movePreview.footprint.occupiedTiles.includes(x);
-        const startMarker=current&&x===group.x;
-        const goalMarker=goal&&x===destination;
+        const current=(height===2||above===airborne)&&origin.occupiedTiles.includes(x);
+        const goal=!!movePreview&&(height===2||above===movePreview.above)&&movePreview.footprint.occupiedTiles.includes(x);
+        const startMarker=current&&above===airborne&&x===group.x;
+        const goalMarker=goal&&above===movePreview.above&&x===destination;
         const travel=above===flying&&path.includes(x);
         const landing=movePreview?.altitude<0&&above&&x===destination;
         cell.hidden=false;

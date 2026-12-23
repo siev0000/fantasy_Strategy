@@ -11,10 +11,11 @@ export function collectV39MovementOccupancy(state, excludedIds=[], mapData=null,
   const add=(unit,friendly,checkWorld=true)=>{
     if(excluded.has(unit.id)||!alive(unit)||(checkWorld&&(unit.worldId||"surface")!==world))return;
     if(!friendly&&isVisible&&!isVisible(unit))return;
+    const blocksPassage=!friendly&&(!airborne||mapData.isGachaAirborne(unit)||mapData.gachaBodyHeight?.(unit,state)>1);
     for(const point of getV39UnitFootprint(unit,mapData,state)){
       const tile=v39FootprintKey(point);
       stopBlocked.add(tile);
-      if(!friendly&&(!airborne||mapData.isGachaAirborne(unit))){
+      if(blocksPassage){
         blocked.add(tile);
         const blockers=blockersByTile.get(tile)||[];
         blockers.push(unit);blockersByTile.set(tile,blockers);

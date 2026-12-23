@@ -283,7 +283,7 @@ export async function playV39MapEffect(request = {}, context) {
   let beamOrigin=mouth??origin;
   if (!mouth&&origin&&(directed||projectile)) {
     let frontTile=origin;
-    if (context?.mapData?.attackFromAnchor&&request.attacker) {
+    if ((context?.mapData?.attackFromAnchor||context?.mapData?.gachaBodyHeight)&&request.attacker) {
       const footprint=getV39UnitFootprint(request.attacker,context.mapData,context.state,request.attackerTile);
       const front=endpoint.x>=origin.x?footprint.at(-1):footprint[0];
       if (front) frontTile=tileCenter(front.x,front.y);

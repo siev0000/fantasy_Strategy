@@ -31,7 +31,8 @@ import {resolveV39SquadMovementGroup,applyV39SquadMovement,unitCurrentAp} from '
 import {buildReachablePlan,pathTo} from '../unit/v39-unit-movement.js';
 import {restoreV39CombatUnitForTurn,settleV39CombatFactionTurn,settleV39SustainedEffectsForTurn} from '../core/v39-turn-system.js';
 import {createV39CombatRuntime} from './v39-combat.js';
-import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,V39_GACHA_FRONT_GAP,canV39GachaReachBody,gachaFootprint,gachaFootprintLeftOffset} from '../../lib/v39-gacha-field-rules.js';
+import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,V39_GACHA_FRONT_GAP,canV39GachaReachBody,gachaBodySize,gachaFootprintLeftOffset} from '../../lib/v39-gacha-field-rules.js';
+import {resolveV39UnitBodyShape} from '../../lib/v39-body-types.js';
 import {resolveV39GachaFighterImageSize} from '../../lib/map-entity-size-rules.js';
 import {V39_CAVE_BALANCE} from '../../lib/v39-gameplay-balance.js';
 import {isV39SlimeSplit,isV39SlimeFusion,splitCountLimit,recoverV39SplitSize} from '../../lib/v39-slime-split.js';
@@ -46,6 +47,7 @@ const opponentBuffStats=['攻撃','魔力','防御','精神','命中','速度','
 const bodyAttackMethods=new Set(['肉体','素手','角','牙','爪','尾','翼','針']);
 const alive=unit=>Number(unit?.hp??unit?.currentHp)>0&&unit.state!=='死亡';
 const setAp=(unit,ap)=>({...unit,ap,currentAp:ap,actionPoint:ap});
+const bodySize=(unit,siz)=>gachaBodySize(siz,resolveV39UnitBodyShape(unit)??unit.bodyShape);
 
 function opponentLevelFromTier(unit){
   const derived=unit?.derivedCharacter;
@@ -82,7 +84,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return resolveV39UnitFlightValue(resolveV39CurrentUnitAbilities(unit,{state:snapshot,mapData:map}));
     },
     getGachaSquadState:()=>state,
-    attackRangeMultiplier:V39_CAVE_BALANCE.attackRangeMultiplier,attackFromAnchor:true,
+    attackRangeMultiplier:V39_CAVE_BALANCE.attackRangeMultiplier,
     resolveUnitSiz(unit,snapshot=state){
       // Common combat callers can supply an attacker whose bonuses were already applied.
       const stored=snapshot?.players.find(player=>player.factionState.units.some(row=>row.id===unit.id))
@@ -95,11 +97,16 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       const body=unit=>({tiles:getV39UnitFootprint(unit,map,snapshot),imageSize:fighterImageSize(unit,snapshot)});
       return canV39GachaReachBody(body(attacker),body(target));
     },
-    resolveUnitFootprint(anchor,siz){
-      const width=gachaFootprint(siz),left=anchor.x-gachaFootprintLeftOffset(width);
+    // Combat coordinates stay on the horizontal map. The upper row shares the
+    // same columns, so it must not add movement costs or duplicate a hit.
+    gachaBodyHeight(unit,snapshot=state){
+      return bodySize(unit,this.resolveUnitSiz(unit,snapshot)).height;
+    },
+    resolveUnitFootprint(anchor,siz,unit=anchor){
+      const {width}=bodySize(unit,siz),left=anchor.x-gachaFootprintLeftOffset(width);
       return Array.from({length:width},(_,i)=>({x:left+i,y:anchor.y}));
     }};
-  const startWidth=unit=>gachaFootprint(unit.status?.SIZ??unit.SIZ);
+  const startWidth=unit=>bodySize(unit,unit.status?.SIZ??unit.SIZ).width;
   let state=savedMatch?.state??{timeline:{phase:'player',turnNumber:1},activePlayerId:playerKeys[0],activeWorldId:worldId,
     enemies:[],neutralVillages:[],settlements:[],gameSettings:{...gameSettings},worldEnvironment:{activeDisasters:[]},
     players:[makePlayer(playerKeys[0],roster,selectedId,unit=>1+gachaFootprintLeftOffset(startWidth(unit))),
@@ -166,7 +173,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const turn=()=>state.timeline.turnNumber;
   const setField=name=>{map.grid=[Array(map.w).fill(terrainByField[name]||name)];};
   setField('平地');
-  if(savedMatch?.map)Object.assign(map,savedMatch.map,{w:map.w});
+  if(savedMatch?.map)Object.assign(map,savedMatch.map,{w:map.w,attackFromAnchor:false});
 
   function flightStats(mover){
     const current=resolveV39CurrentUnitAbilities(mover,{state,mapData:map});
@@ -328,7 +335,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(flight?.available&&requestedAirborne!==airborne){
       addStops(airborne?current:movement(side,state,flight),!airborne,airborne?-1:1);
     }
-    return {ground,air,airborne,flight,group};
+    return {ground,air,airborne,flight,group,height:map.gachaBodyHeight(group.leader)};
   }
 
   function prepareMove(side,{group,plan},key,snapshot,cost=plan.costs.get(key)){

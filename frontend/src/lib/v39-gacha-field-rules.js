@@ -1,7 +1,8 @@
 export const V39_GACHA_FIELD_TILES=12;
 export const V39_GACHA_DEPLOY_LIMIT=3;
 export const V39_GACHA_FRONT_GAP=2;
-const maxFieldWidth=2*(V39_GACHA_DEPLOY_LIMIT*gachaFootprint(Infinity)+V39_GACHA_FRONT_GAP);
+// Old checkpoints can contain six units that were four columns wide.
+const maxFieldWidth=2*(V39_GACHA_DEPLOY_LIMIT*4+V39_GACHA_FRONT_GAP);
 export function gachaFieldTiles(multiBattle,savedWidth,occupied=0){
   if(!multiBattle)return V39_GACHA_FIELD_TILES;
   // Preserve in-progress coordinates, including the old 24-tile layout.
@@ -10,10 +11,24 @@ export function gachaFieldTiles(multiBattle,savedWidth,occupied=0){
 }
 const tileWidthRatio=.7;
 
+// Total cells for an unclassified body. Four cells occupy two columns and two rows.
 export function gachaFootprint(siz) {
   if(siz>=1050)return 4;
   if(siz>=700)return 3;
   return siz>=300?2:1;
+}
+
+export function gachaBodySize(siz,shape){
+  switch(String(shape??"").trim().replace(/型$/u,"")){
+    case "標準":return {width:1,height:1};
+    case "直立":return {width:1,height:2};
+    case "四足":case "蛇":return {width:2,height:1};
+    case "巨大":return {width:2,height:2};
+    default:{
+      const cells=gachaFootprint(siz);
+      return cells===4?{width:2,height:2}:{width:cells,height:1};
+    }
+  }
 }
 
 // Even-sized units use the left of the two middle tiles as their position.

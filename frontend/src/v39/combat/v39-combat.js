@@ -1280,7 +1280,7 @@ function buildTestClonePreview(unit){
 function bodyPlacementTiles(state,map,unit,preview,reserved=new Set()){
   const blocked=collectV39MovementOccupancy(state,[],map).stopBlocked;
   return resolveV39SummonPlacements(state,map,unit,preview).filter(anchor=>{
-    const footprint=v39FootprintForSiz(anchor,preview.status?.SIZ,map);
+    const footprint=v39FootprintForSiz(anchor,preview.status?.SIZ,map,preview);
     return isV39FootprintOnMap(footprint,map)&&footprint.every(point=>
       !blocked.has(coordKey(point.x,point.y))&&!reserved.has(coordKey(point.x,point.y))&&canUnitEnterV39Tile(map,point.x,point.y,preview));
   });
@@ -1294,7 +1294,7 @@ function splitPlacements(state,map,unit,plan,chosen){
     if(!chosen[i])return new Map(tiles.map(tile=>[coordKey(tile.x,tile.y),tile]));
     const tile=tiles.find(p=>p.x===chosen[i].x&&p.y===chosen[i].y);
     if(!tile)return null;
-    for(const p of v39FootprintForSiz(tile,preview.status.SIZ,map))reserved.add(coordKey(p.x,p.y));
+    for(const p of v39FootprintForSiz(tile,preview.status.SIZ,map,preview))reserved.add(coordKey(p.x,p.y));
   }
   return new Map();
 }
