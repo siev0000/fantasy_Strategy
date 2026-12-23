@@ -1,4 +1,9 @@
 export const V39_GACHA_FIELD_TILES=12;
+export const V39_GACHA_LAYERS=4;
+
+export function gachaVerticalGap(a,heightA,b,heightB){
+  return Math.max(0,b-a-heightA+1,a-b-heightB+1);
+}
 export const V39_GACHA_DEPLOY_LIMIT=3;
 export const V39_GACHA_FRONT_GAP=2;
 // Old checkpoints can contain six units that were four columns wide.

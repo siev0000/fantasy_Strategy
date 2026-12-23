@@ -576,8 +576,8 @@
 .v39-gacha-battle-grid [hidden] { display:none; }
 .v39-gacha-target-selection .v39-gacha-move-grid {
   z-index:1;
-  grid-template-rows:repeat(2,minmax(0,1fr));
-  height:min(var(--v39-gacha-ground-guide-y),max(72px,calc(2 * var(--v39-gacha-tile-height))));
+  grid-template-rows:repeat(var(--v39-gacha-layers),minmax(0,1fr));
+  height:min(var(--v39-gacha-ground-guide-y),calc(var(--v39-gacha-layers) * var(--v39-gacha-tile-height)));
 }
 .v39-gacha-move-grid button {
   box-sizing:border-box; border:1px solid #ffffff42; background:#10202c21;

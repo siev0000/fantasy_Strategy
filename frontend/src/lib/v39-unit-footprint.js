@@ -52,7 +52,7 @@ export function getV39UnitFootprintDistance(a,b,map,state) {
       distance=Math.min(distance,v39MapHexDistance(map,from,to));
     }
   }
-  return distance;
+  return map?.gachaVerticalGap?Math.max(distance,map.gachaVerticalGap(a,b,state)):distance;
 }
 
 export function v39FootprintAreaScale(unit,area,map,state,tiles=getV39AttackFootprint(unit,map,state)) {

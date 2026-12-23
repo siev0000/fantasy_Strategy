@@ -46,7 +46,8 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
     }else if(type==="ascend"||type==="descend"){
       if(!match.changeFlight(side,type==="ascend"))return null;
     }else if(type==="move"){
-      if(!Number.isInteger(tile)||!match.move(side,tile,command.airborne))return null;
+      const height=command.altitude??(typeof command.airborne==="boolean"?Number(command.airborne):undefined);
+      if(!Number.isInteger(tile)||!match.move(side,tile,height))return null;
     }else if(type==="attack"||type==="charge"){
       const rows=type==="charge"?match.chargeActions(side):match.actions(side);
       const row=rows.find(skill=>skill.名前===name);

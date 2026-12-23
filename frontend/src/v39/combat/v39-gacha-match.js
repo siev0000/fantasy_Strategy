@@ -7,7 +7,7 @@ import {applyV39GachaEquipment} from '../../lib/v39-gacha-equipment.js';
 import {resetV39BloodCounters} from '../../lib/v39-skill-counters.js';
 import {getV39NewSkillNames,grantV39UnitExperience,resolveV39GachaDefeatReward} from '../../lib/v39-unit-experience.js';
 
-import {getV39UnitFootprint,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
+import {getV39UnitFootprint,getV39UnitFootprintDistance,isV39FootprintOnMap} from '../../lib/v39-unit-footprint.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {isV39RevenantDown} from '../../lib/v39-revenant.js';
 import {applyV39GuardToDamage,applyV39PassiveCombatSkills,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,
@@ -31,7 +31,7 @@ import {resolveV39SquadMovementGroup,applyV39SquadMovement,unitCurrentAp} from '
 import {buildReachablePlan,pathTo} from '../unit/v39-unit-movement.js';
 import {restoreV39CombatUnitForTurn,settleV39CombatFactionTurn,settleV39SustainedEffectsForTurn} from '../core/v39-turn-system.js';
 import {createV39CombatRuntime} from './v39-combat.js';
-import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,V39_GACHA_FRONT_GAP,canV39GachaReachBody,gachaBodySize,gachaFootprintLeftOffset} from '../../lib/v39-gacha-field-rules.js';
+import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,V39_GACHA_FRONT_GAP,V39_GACHA_LAYERS,gachaVerticalGap,gachaBodySize,gachaFootprintLeftOffset} from '../../lib/v39-gacha-field-rules.js';
 import {resolveV39UnitBodyShape} from '../../lib/v39-body-types.js';
 import {resolveV39GachaFighterImageSize} from '../../lib/map-entity-size-rules.js';
 import {V39_CAVE_BALANCE} from '../../lib/v39-gameplay-balance.js';
@@ -76,9 +76,15 @@ function makePlayer(id,units,selectedId,start){
 export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false,multiBattle=false}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],damageZones:[],
-    // Altitude is battle-local. A diagonal neighbor in the other layer is still at range 1.
-    gachaAirborneIds:[],
-    isGachaAirborne(unit){return this.gachaAirborneIds.includes(unit?.mountId||unit?.id);},
+    gachaAltitudes:{},
+    gachaAltitude(unit){return this.gachaAltitudes[unit?.mountId||unit?.id]??0;},
+    isGachaAirborne(unit){return this.gachaAltitude(unit)>0;},
+    gachaVerticalGap(a,b,snapshot=state){
+      const z1=this.gachaAltitude(a),z2=this.gachaAltitude(b);
+      if(z1===z2)return 0;
+      return gachaVerticalGap(z1,z1<z2?this.gachaBodyHeight(a,snapshot):1,
+        z2,z2<z1?this.gachaBodyHeight(b,snapshot):1);
+    },
     gachaMovementFlight(unit,snapshot){
       if(!this.isGachaAirborne(unit))return 0;
       return resolveV39UnitFlightValue(resolveV39CurrentUnitAbilities(unit,{state:snapshot,mapData:map}));
@@ -94,8 +100,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return current.status?.SIZ??current.SIZ;
     },
     canReachMeleeBody(attacker,target,snapshot){
-      const body=unit=>({tiles:getV39UnitFootprint(unit,map,snapshot),imageSize:fighterImageSize(unit,snapshot)});
-      return canV39GachaReachBody(body(attacker),body(target));
+      return getV39UnitFootprintDistance(attacker,target,map,snapshot)<=1;
     },
     // Combat coordinates stay on the horizontal map. The upper row shares the
     // same columns, so it must not add movement costs or duplicate a hit.
@@ -173,14 +178,23 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const turn=()=>state.timeline.turnNumber;
   const setField=name=>{map.grid=[Array(map.w).fill(terrainByField[name]||name)];};
   setField('平地');
-  if(savedMatch?.map)Object.assign(map,savedMatch.map,{w:map.w,attackFromAnchor:false});
+  if(savedMatch?.map){
+    const {gachaAirborneIds=[],gachaAltitudes, ...savedField}=savedMatch.map;
+    Object.assign(map,savedField,{w:map.w,attackFromAnchor:false});
+    // Old checkpoints only distinguished the ground from the first air layer.
+    for(const unit of state.players.flatMap(player=>player.factionState.units)){
+      const z=gachaAltitudes?.[unit.id]??(gachaAirborneIds.includes(unit.id)?1:0);
+      if(Number.isInteger(z)&&z>0)map.gachaAltitudes[unit.id]=Math.min(z,V39_GACHA_LAYERS-map.gachaBodyHeight(unit));
+    }
+  }
 
   function flightStats(mover){
     const current=resolveV39CurrentUnitAbilities(mover,{state,mapData:map});
     const value=resolveV39UnitWeatherMovement(current,map).flight;
-    const airborne=map.isGachaAirborne(mover);
-    const upkeep=value>0?Math.ceil(1000/value):0;
-    return {value,airborne,upkeep,cost:airborne?upkeep:value>0?Math.ceil(2000/value):0};
+    const max=V39_GACHA_LAYERS-bodySize(mover,current.status?.SIZ??current.SIZ).height;
+    const level=Math.min(max,map.gachaAltitude(mover));
+    const up=value>0?Math.ceil(2000/value):0,down=value>0?Math.ceil(1000/value):0;
+    return {value,level,max,up,down,upkeep:down*level};
   }
 
   function flightAction(side){
@@ -189,45 +203,33 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(!alive(unit)||!alive(mover)||mover.worldId!==worldId)return null;
     const stats=flightStats(mover);
     if(!stats.value)return null;
-    const available=unitCurrentAp(mover)>=stats.cost&&!isV39UnitWaiting(mover,turn())
-      &&!getV39ActionBlock(mover,turn(),'move');
+    const available=!isV39UnitWaiting(mover,turn())&&!getV39ActionBlock(mover,turn(),'move');
     return {...stats,available,mover};
   }
 
-  const flightIdsAfter=({mover,airborne})=>airborne
-    ?map.gachaAirborneIds.filter(id=>id!==mover.id):[...map.gachaAirborneIds,mover.id];
-
   function changeFlight(side,ascend){
-    const action=flightAction(side);
-    if(!action?.available||ascend===action.airborne)return false;
-    const {mover,cost}=action;
-    select(side);
-    combat.clearPendingAction(playerKeys[side],active(side).id,'move');
-    const owner=faction(side);
-    writeFaction(side,{...owner,units:owner.units.map(unit=>unit.id===mover.id
-      ?setAp(unit,unitCurrentAp(unit)-cost):unit)});
-    map.gachaAirborneIds=flightIdsAfter(action);
-    onMovement?.(side,[mover.x],mover.x,{altitude:ascend?1:-1});
-    report(`${mover.name}：${ascend?'上昇':'下降'} / AP-${cost}`);
-    return true;
+    const flight=flightAction(side);
+    return !!flight&&move(side,flight.mover.x,flight.level+(ascend?1:-1));
   }
 
   // Only the post-recovery pass pays upkeep. Other state changes can end flight for free.
   function settleFlight(pay=false){
-    if(!map.gachaAirborneIds.length)return;
-    map.gachaAirborneIds=map.gachaAirborneIds.filter(id=>{
-      const side=state.players.findIndex(p=>p.factionState.units.some(u=>u.id===id));
-      if(side<0)return false;
-      const owner=faction(side),unit=owner.units.find(u=>u.id===id);
-      if(!alive(unit)||unit.worldId!==worldId||unit.mountId)return false;
-      const {value,upkeep}=flightStats(unit);
+    for(const id of Object.keys(map.gachaAltitudes)){
+      const side=state.players.findIndex(p=>p.factionState.units.some(u=>String(u.id)===id));
+      const owner=side<0?null:faction(side),unit=owner?.units.find(u=>String(u.id)===id);
+      if(!unit||!alive(unit)||unit.worldId!==worldId||unit.mountId){
+        delete map.gachaAltitudes[id];
+        continue;
+      }
+      const {value,level,upkeep}=flightStats(unit);
       if(!value||pay&&unitCurrentAp(unit)<upkeep){
         report(`${unit.name}：${value?'維持AP不足':'飛行値0'}で強制着地`);
-        return false;
+        delete map.gachaAltitudes[id];
+        continue;
       }
-      if(pay)writeFaction(side,{...owner,units:owner.units.map(u=>u.id===id?setAp(u,unitCurrentAp(u)-upkeep):u)});
-      return true;
-    });
+      map.gachaAltitudes[id]=level;
+      if(pay)writeFaction(side,{...owner,units:owner.units.map(u=>u===unit?setAp(u,unitCurrentAp(u)-upkeep):u)});
+    }
   }
   const announcedSummaries=new Set();
   function awardDefeatExperience(previous){
@@ -297,7 +299,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const footprint=(unit,anchor=unit)=>getV39UnitFootprint(unit,map,state,anchor);
   const fighterImageSize=(unit,snapshot=state)=>resolveV39GachaFighterImageSize({SIZ:map.resolveUnitSiz(unit,snapshot)});
 
-  function movement(side,snapshot=state,altitudeChange=null){
+  function movement(side,snapshot=state,ascent=null){
     const unit=active(side,snapshot);
     const mover=resolveV39MountedPair(faction(side,snapshot),unit?.id)?.mount??unit;
     if(!alive(unit)||getV39ActionBlock(mover,turn(),'move')||isV39UnitWaiting(mover,turn()))return null;
@@ -305,39 +307,35 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(!group.ok)return null;
     // Manual enemy control must use the mover's side even before move() selects it.
     const movementState=snapshot.activePlayerId===playerKeys[side]?snapshot:{...snapshot,activePlayerId:playerKeys[side]};
-    // Preview a change of altitude without mutating the battle.
-    const field=altitudeChange?{...map,gachaAirborneIds:flightIdsAfter(altitudeChange)}:map;
-    const plan=buildReachablePlan(field,group,group.moveAp-(altitudeChange?.cost??0),{state:movementState,isVisible:()=>true});
+    const field=ascent?{...map,gachaAltitudes:{...map.gachaAltitudes,[mover.id]:ascent.level}}:map;
+    const plan=buildReachablePlan(field,group,group.moveAp-(ascent?.cost??0),{state:movementState,isVisible:()=>true});
     return {group,plan};
   }
 
-  // Take off before travelling, land after travelling. Both legs use the same AP pool.
-  function movementOptions(side,requestedAirborne){
+  // Ascend at the origin and descend at the destination. Descents reuse the
+  // current flight path, with their AP reserved before accepting a stop.
+  function movementOptions(side,requestedLevel){
     const current=movement(side);
     if(!current?.plan.clickable)return null;
     const {group}=current;
-    const airborne=map.isGachaAirborne(group.leader);
+    const start=map.gachaAltitude(group.leader);
     const flight=flightAction(side);
-    const ground=new Map(),air=new Map();
-    function addStops(route,above,altitude=0){
-      if(!route)return;
-      const stops=above?air:ground;
-      const extra=altitude?flight.cost:0;
+    const levels=Array.from({length:V39_GACHA_LAYERS},()=>new Map());
+    for(const [level,stops] of levels.entries()){
+      if(requestedLevel!==undefined&&requestedLevel!==level)continue;
+      const altitude=level-start;
+      if(altitude&&(!flight?.available||level>flight.max))continue;
+      const extra=altitude?Math.abs(altitude)*(altitude>0?flight.up:flight.down):0;
+      if(extra>group.moveAp)continue;
+      const route=altitude>0?movement(side,state,{level,cost:extra}):current;
       for(const [cell,key] of route.plan.clickable){
         const cost=route.plan.costs.get(key)+extra;
-        if(cost<=group.moveAp)stops.set(Number(cell.split(',')[0]),{route,key,cost,altitude,above,group});
+        if(cost<=group.moveAp)stops.set(Number(cell.split(',')[0]),{route,key,cost,altitude,level,group});
       }
-      if(altitude&&extra<=group.moveAp){
-        stops.set(group.x,{cost:extra,altitude,above,group});
-      }
+      if(altitude)stops.set(group.x,{cost:extra,altitude,level,group});
     }
-    addStops(current,airborne);
-    if(flight?.available&&requestedAirborne!==airborne){
-      addStops(airborne?current:movement(side,state,flight),!airborne,airborne?-1:1);
-    }
-    return {ground,air,airborne,flight,group,height:map.gachaBodyHeight(group.leader)};
+    return {levels,start,flight,group,height:map.gachaBodyHeight(group.leader)};
   }
-
   function prepareMove(side,{group,plan},key,snapshot,cost=plan.costs.get(key)){
     const x=Number(key.split(',')[0]);
     const frames=pathTo(plan,group,{x,y:0}).map(point=>plan.formations.get(point.x+','+point.y));
@@ -354,26 +352,30 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(next!==state)update({players:next.players});
   }
 
-  function move(side,tile,above=map.isGachaAirborne(active(side))){
-    if(typeof above!=='boolean')return false;
+  function move(side,tile,level=map.gachaAltitude(active(side))){
+    if(!Number.isInteger(level)||level<0||level>=V39_GACHA_LAYERS)return false;
     select(side);
-    const choices=movementOptions(side,above);
-    const option=choices?.[above?'air':'ground'].get(tile);
+    const option=movementOptions(side,level)?.levels[level].get(tile);
     if(!option)return false;
-    if(!option.key)return changeFlight(side,above);
-    const step=prepareMove(side,option.route,option.key,state,option.cost);
-    if(!step)return false;
+    const {group,altitude,cost}=option;
+    const step=option.key?prepareMove(side,option.route,option.key,state,cost):null;
+    if(option.key&&!step)return false;
     combat.clearPendingAction(playerKeys[side],active(side).id,'move');
-    const previous=state;
-    writeFaction(side,{...faction(side),units:step.next.units,squads:step.next.squads});
-    if(option.altitude)map.gachaAirborneIds=flightIdsAfter(choices.flight);
-    onMovement?.(side,step.path,step.x,{altitude:option.altitude});
-    applyZoneHits({previous});
-    refillAfterReposition();
-    report((option.altitude>0?'上昇・飛行':option.altitude<0?'飛行・着地':above?'飛行':'移動')+' AP-'+step.cost);
+    const previous=state,owner=faction(side);
+    if(step)writeFaction(side,{...owner,units:step.next.units,squads:step.next.squads});
+    else writeFaction(side,{...owner,units:owner.units.map(unit=>unit.id===group.leader.id
+      ?setAp(unit,unitCurrentAp(unit)-cost):unit)});
+    if(level)map.gachaAltitudes[group.leader.id]=level;
+    else delete map.gachaAltitudes[group.leader.id];
+    onMovement?.(side,step?.path??[group.x],step?.x??group.x,{altitude});
+    if(step){
+      applyZoneHits({previous});
+      refillAfterReposition();
+    }
+    const label=altitude>0?'上昇':altitude<0?level?'下降':'着地':level?'飛行':'移動';
+    report(label+(level?' 高度'+level:'')+' AP-'+cost);
     return true;
   }
-
   function actions(side,snapshot=state,currentUnit){
     const unit=active(side,snapshot);
     if(!alive(unit))return [];
@@ -943,12 +945,27 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     approach.sort((left,right)=>Math.abs(left.x-target.x)-Math.abs(right.x-target.x)||left.cost-right.cost);
     const flight=flightAction(side);
     if(flight?.available){
-      const best=Math.abs((approach[0]?.x??enemy.x)-target.x);
-      const alternate=movement(side,state,flight);
-      for(const key of alternate?.plan.stops??[]){
-        const x=Number(key.split(',')[0]);
-        if(!memory.visited.has(x)&&Math.abs(x-target.x)<best)return changeFlight(side,!flight.airborne);
+      const choices=movementOptions(side);
+      if(!choices)return false;
+      const enemyHeight=map.gachaBodyHeight(target),targetLevel=map.gachaAltitude(target);
+      const targetTiles=footprint(target),body=footprint(choices.group.leader);
+      const distance=(x,level)=>Math.max(0,
+        targetTiles[0].x-(body.at(-1).x+x-enemy.x),body[0].x+x-enemy.x-targetTiles.at(-1).x,
+        gachaVerticalGap(level,choices.height,targetLevel,enemyHeight));
+      let best=distance(approach[0]?.x??enemy.x,choices.start),alternate;
+      for(const [level,stops] of choices.levels.entries()){
+        if(level===choices.start)continue;
+        for(const option of stops.values()){
+          const x=option.key?Number(option.key.split(',')[0]):enemy.x;
+          if(x!==enemy.x&&memory.visited.has(x))continue;
+          const gap=distance(x,level);
+          if(gap<best||alternate&&gap===best&&option.cost<alternate.cost){
+            best=gap;
+            alternate={x,level,cost:option.cost};
+          }
+        }
       }
+      if(alternate)return move(side,alternate.x,alternate.level);
     }
     if(!approach.length)return false;
     return move(side,approach[0].x);
@@ -1008,7 +1025,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       rewardedDefeats:[...rewardedDefeats]});
   }
   return {get state(){return state;},get opponentAiLevel(){return opponentLevelFromTier(active(1));},
-    movementOptions,flightAction,changeFlight,flightUpkeep:unit=>map.gachaAirborneIds.includes(unit.id)?flightStats(unit).upkeep:0,
+    movementOptions,flightAction,changeFlight,flightUpkeep:unit=>map.gachaAltitudes[unit.id]?flightStats(unit).upkeep:0,
     frenzied,needsFrenzyTurn,frenzyTurn:(side,afterAction)=>opponentTurn(afterAction,side,true),
     map,active,deployed,selectUnit,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,fighterImageSize,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,dismount,opponentTurn,endFactionTurn,nextTurn,snapshot};
 }
