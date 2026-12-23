@@ -483,7 +483,7 @@ function renderBattleTests(){
     </div>
     <div data-test-options="flight" hidden>
       <p>ケツァルコアトルス対ブラキオサウルス。複数戦では味方にホーク、敵にプテラノドン、双方にウルフが加わります。</p>
-      <p>手動で敵のブラキオサウルスを選び、「骨壁」（柵）や壁を設置して飛行と地上の移動を比較できます。編成や報酬には反映されません。</p>
+      <p>「基本」で上昇・下降し、ターン開始時の維持APを確認できます。敵を手動にするとブラキオサウルスで「骨壁」（柵）や壁を設置できます。編成や報酬には反映されません。</p>
     </div>
     <label class="v39-gacha-menu-toggle">地形<select data-v39-gacha-test-field>
       <optgroup label="通常地形">${fieldConfig.names.map(name=>`<option>${escapeHtml(name)}</option>`).join("")}</optgroup>

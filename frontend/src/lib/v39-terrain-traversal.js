@@ -152,6 +152,11 @@ export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, 
   const bonus=timedMovementBonus(state,unit?.id);
   if(bonus)unit={...unit,status:{...unit.status,移動:Math.max(0,resolveV39UnitMovementValue(unit,{minimum:0})+bonus)}};
   if(unit)unit=applyV39CityAura({...unit,x:fromXValue,y:fromYValue},state,resolveV39TileTerrainName(mapData,fromXValue,fromYValue));
+  // Only summon battles distinguish having flight from actually being airborne.
+  if(unit&&mapData?.gachaMovementFlight){
+    const flight=mapData.gachaMovementFlight(unit,state);
+    unit={...unit,status:{...unit.status,飛行:flight}};
+  }
   const weatherMovement=resolveV39UnitWeatherMovement(unit,mapData,[{x:fromXValue,y:fromYValue},{x:toXValue,y:toYValue}]);
   if(unit&&(weatherMovement.movementReduction>0||weatherMovement.flightReduction>0||weatherMovement.stormFlightLoss>0||weatherMovement.coldWaveLoss>0||weatherMovement.gravityMovementLoss>0||weatherMovement.gravityFlightBlocked))unit={...unit,飛行:weatherMovement.flight,
     skillLevels:{...unit.skillLevels,飛行:weatherMovement.flight},status:{...unit.status,移動:weatherMovement.movement,飛行:weatherMovement.flight}};
@@ -177,7 +182,10 @@ export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, 
     {ownerId,isFriendlyOwner:other=>!!state&&hasV39ActiveTreaty(state,ownerId,other,'alliance')})/100;
   const spatialPercent=resolveV39SpatialDistortionPercent(unit,state,{x:fromXValue,y:fromYValue})??100;
   if(cargoSpeed<=0)return Number.POSITIVE_INFINITY;
-  const cost=Math.ceil(terrain.multiplier * v39HazardMovementMultiplier(mapData,unit,toXValue,toYValue) * resolveV39BaseMoveApCost(resolveV39UnitMovementValue(unit),mapData)/cargoSpeed*wallMultiplier*spatialPercent/100);
+  const airborne=mapData?.isGachaAirborne?.(unit);
+  if(airborne&&!flightValue)return Infinity;
+  const speed=airborne?flightValue:resolveV39UnitMovementValue(unit);
+  const cost=Math.ceil(terrain.multiplier * v39HazardMovementMultiplier(mapData,unit,toXValue,toYValue) * resolveV39BaseMoveApCost(speed,mapData)/cargoSpeed*wallMultiplier*spatialPercent/100);
   return Math.max(0,Math.ceil(cost*fearApproachMultiplier(unit,state,{x:fromXValue,y:fromYValue},{x:toXValue,y:toYValue})));
 }
 

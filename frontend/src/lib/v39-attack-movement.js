@@ -20,6 +20,7 @@ export function planV39ChargePower(unit,row,distance,state,map){
 
 export function attackMovementValue(mover,state,map){
   const current=resolveV39CurrentUnitAbilities(mover,{state,mapData:map});
+  if(map?.isGachaAirborne?.(mover))return Math.floor(resolveV39UnitWeatherMovement(current,map).flight);
   // 通常の移動AP計算に使う最低値1を移動可否の判定には使わない。
   if(resolveV39UnitMovementValue(current,{minimum:0})===0)return 0;
   return Math.floor(resolveV39UnitWeatherMovement(current,map).movement);
@@ -45,20 +46,24 @@ function* straightSteps(state,map,unit,target,reserve,retreatPercent){
   let cost=0,from=getV39UnitFootprint(mover,map,state);
   for(const point of v39HexRay(map,unit,target,limit,{reverse:!!retreatPercent})){
     const to=getV39UnitFootprint(mover,map,state,point);
-    if(!isV39FootprintOnMap(to,map)||to.some(p=>occupied.blocked.has(v39FootprintKey(p))
-      ||occupied.stopBlocked.has(v39FootprintKey(p))||!canUnitEnterV39Tile(map,p.x,p.y,mover)))break;
+    const overlaps=to.some(p=>occupied.stopBlocked.has(v39FootprintKey(p)));
+    if(!isV39FootprintOnMap(to,map)||overlaps&&!map.isGachaAirborne?.(mover)
+      ||to.some(p=>occupied.blocked.has(v39FootprintKey(p))||!canUnitEnterV39Tile(map,p.x,p.y,mover)))break;
     cost+=Math.max(...to.map((p,i)=>resolveV39UnitMovementStepCost(map,from[i].x,from[i].y,p.x,p.y,mover,state)));
     if(!Number.isFinite(cost)||cost>budget)break;
     path.push(point);
     const positions=[{id:mover.id,...point}];
     frames.push(positions);
     from=to;
+    if(overlaps)continue;
+    // The last legal landing may precede an occupied section of the flight path.
+    const end=path.length,stepCost=cost;
     yield {point,cost,path,apply(){
-      const moved=applyV39SquadMovement(faction,group,{...point,positions,frames},cost,state);
+      const moved=applyV39SquadMovement(faction,group,{...point,positions,frames:frames.slice(0,end)},stepCost,state);
       if(!moved.ok)return null;
       const next=owner?{...state,players:state.players.map(p=>p===owner?{...p,factionState:moved.faction}:p)}
         :{...state,enemies:moved.faction.units};
-      return {state:next,unit:moved.faction.units.find(u=>u.id===unit.id),path,cost};
+      return {state:next,unit:moved.faction.units.find(u=>u.id===unit.id),path:path.slice(0,end),cost:stepCost};
     }};
   }
 }

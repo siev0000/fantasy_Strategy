@@ -313,7 +313,7 @@
 .v39-gacha-battle-grid button:disabled { pointer-events:none; }
 .v39-gacha-target-selection .v39-gacha-battle-grid {
   bottom:var(--v39-gacha-ground-height);
-  height:min(var(--v39-gacha-ground-guide-y),calc(var(--v39-gacha-tile-height) * 1.8));
+  height:min(var(--v39-gacha-ground-guide-y),calc(var(--v39-gacha-tile-height) * var(--v39-gacha-target-height,1.8)));
 }
 .v39-gacha-battle-grid .v39-gacha-field-target {
   border-block:2px solid #ffe071; background:#f6d66416;

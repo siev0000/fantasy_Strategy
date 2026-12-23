@@ -13,7 +13,6 @@ import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
 import {resolveV39ChargeSpec,resolveV39RetreatPercent} from "../../lib/v39-charge-rules.js";
 import {isV39EdgeDefense,isV39PlacedDefense,resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
 import {MAP_ENTITY_SIZE_RULES,resolveV39GachaFighterImageSize} from "../../lib/map-entity-size-rules.js";
-import {resolveV39UnitFlightValue} from "../../lib/v39-terrain-traversal.js";
 import {resolveV39CurrentUnitAbilities} from "../../lib/v39-current-unit-abilities.js";
 import defenseFieldImage from "../../../../assets/effect/320×240/シールド.webp";
 import defenseSheet from "../../../../assets/images/background/terrain/防御物_斜め柵と壁.webp";
@@ -770,7 +769,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         // Only the visuals use a minimum SIZ. The match keeps its actual body and melee reach.
         const current=resolveV39CurrentUnitAbilities(unit,{state:match.state,mapData:match.map});
         const imageSize=Math.max(minimumFighterSize,resolveV39GachaFighterImageSize(current));
-        const hover=living(unit)&&resolveV39UnitFlightValue(current)>0 ? .14 : 0;
+        const hover=living(unit)&&match.map.isGachaAirborne(unit)?1:0;
         return {side,unit,imageSize,hover,...fighterFootprint(unit)};
       });
     });
@@ -829,6 +828,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       syncBattleCast(sprites[index],fighting?describeV39Cast(getV39UnitCast(match.state,fighter.unit.id),match.turn()):null);
     }
     const selectingTarget=Boolean(attackRow||moveMode);
+    if(selectingTarget)stage.style.setProperty("--v39-gacha-target-height",String(
+      Math.max(1.8,...fighters.filter(f=>f.hover).map(f=>f.imageSize+f.hover))));
     stage.classList.toggle("v39-gacha-target-selection",selectingTarget);
     const canSelect=column=>targetPositions?.has(column+",0")??false;
     const moveAnchor=movePreview?.key;
@@ -862,7 +863,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   const reserveUnit=()=>match.faction(own).units.find(unit=>unit.id===selectedReserveId&&unit.id!==match.active(own).id);
   function actionRow(key,label,meta,options){
-    const glyph=renderV39ScreenIcon(label)||({swap:"⇄",charge:"»"})[key];
+    const glyph=renderV39ScreenIcon(label)||({swap:"⇄",charge:"»",ascend:"↑",descend:"↓"})[key];
     return renderV39BasicActionOption({key,label,meta,icon:'<span class="technique-icon">'+glyph+'</span>'},options);
   }
 
@@ -877,8 +878,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     if(!moveMode){
       const disabled=finished()||!living(unit)||!canControl(selected);
+      const flight=match.flightAction(selected);
       return '<div class="v39-gacha-basic-actions">'+(disabled?(finished()?'戦闘終了':!living(unit)?'戦闘不能':match.frenzied(selected)?'狂乱中は自動で行動します':selected!==own?'敵の情報を閲覧中':'手番・通信を待っています'):'')
-        +actionRow('move','移動','',{disabled})
+        +actionRow('move','移動',flight?.airborne?'空中':'',{disabled})
+        +(flight?actionRow(flight.airborne?'descend':'ascend',flight.airborne?'下降':'上昇',
+          `${flight.mover.id!==unit.id?'騎獣':''}AP${flight.cost} 維持${flight.upkeep}`,{disabled:disabled||!flight.available}):'')
         +actionRow('charge','突撃',chargeEnabled()?'ON':'OFF',{disabled,pressed:chargeEnabled()})
         +(resolveV39MountedPair(match.faction(selected),unit.id)?actionRow('dismount','降車','AP 0',{disabled}):'')
         +'</div>';
@@ -920,7 +924,15 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let clearRewardName=clearReward;
   function render() {
     if(multiBattle&&selectedReserveId&&match.deployed(own).some(unit=>unit.id===selectedReserveId))selectedReserveId="";
-    const sustainAp=apHudSustain=sides.map(side=>getV39SustainApByUnit(match.faction(side),match.turn()));
+    const sustainAp=apHudSustain=sides.map(side=>{
+      const owner=match.faction(side);
+      const costs=getV39SustainApByUnit(owner,match.turn());
+      for(const unit of owner.units){
+        const upkeep=match.flightUpkeep(unit),id=String(unit.id);
+        if(upkeep)costs.set(id,(costs.get(id)??0)+upkeep);
+      }
+      return costs;
+    });
     const current=sides.map(side=>visualHp.visualUnit(match.active(side)));
     current.forEach((unit,index)=>{
       const {icon,name,hp}=hud[index];
@@ -1138,6 +1150,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     const action=event.target.closest("[data-basic-action-option]")?.dataset.basicActionOption;
     if(action&&match.frenzied(selected))return;
+    if(action==="ascend"||action==="descend"){
+      if(!canControl(selected)||finished()||reserveUnit())return;
+      if(duel)return sendAction({type:action});
+      if(match.changeFlight(selected,action==="ascend")){clearAction();saveCheckpoint();render();}
+      return;
+    }
     if(action==="dismount"){
       if(duel){sendAction({type:"dismount"});return;}
       if(match.dismount(selected)){clearAction();saveCheckpoint();render();}

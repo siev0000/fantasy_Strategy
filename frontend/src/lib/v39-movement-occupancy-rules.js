@@ -6,6 +6,7 @@ const alive=unit=>unit?.state!=="死亡"&&Number(unit?.hp??unit?.currentHp)>0;
 
 export function collectV39MovementOccupancy(state, excludedIds=[], mapData=null, { isVisible=null }={}) {
   const excluded=new Set(excludedIds),blocked=new Set(),stopBlocked=new Set(),blockersByTile=new Map();
+  const airborne=mapData?.gachaAirborneIds?.some(id=>excluded.has(id));
   const world=state?.activeWorldId||"surface",turn=state?.timeline?.turnNumber||1;
   const add=(unit,friendly,checkWorld=true)=>{
     if(excluded.has(unit.id)||!alive(unit)||(checkWorld&&(unit.worldId||"surface")!==world))return;
@@ -13,7 +14,7 @@ export function collectV39MovementOccupancy(state, excludedIds=[], mapData=null,
     for(const point of getV39UnitFootprint(unit,mapData,state)){
       const tile=v39FootprintKey(point);
       stopBlocked.add(tile);
-      if(!friendly){
+      if(!friendly&&(!airborne||mapData.isGachaAirborne(unit))){
         blocked.add(tile);
         const blockers=blockersByTile.get(tile)||[];
         blockers.push(unit);blockersByTile.set(tile,blockers);

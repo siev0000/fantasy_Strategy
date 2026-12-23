@@ -5,7 +5,7 @@ import {applyV39ActiveCombatEffects} from './v39-combat-engine.js';
 import {collectV39CurrentEffects} from './v39-timed-modifiers.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import {applyV39TransformationPassives,applyV39DamageStackBonuses} from './v39-passive-rules.js';
-import {resolveV39BodyType,resolveV39UnitBaseBodyType} from './v39-body-types.js';
+import {resolveV39BodyType,resolveV39UnitBaseBodyType,resolveV39UnitBodyShape} from './v39-body-types.js';
 import {resolveV39Siz} from './v39-siz-status-rules.js';
 const n=value=>Number(value)||0;
 // Shared by combat and ability displays; never writes the stored base values.
@@ -33,6 +33,7 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
   active.releaseHit=!!limit?.releaseHit;
   active.activeTransformationSystem=transformation?.system||'';
   active.bodyType=resolveV39BodyType(transformation?.bodyType)??resolveV39UnitBaseBodyType(unit);
+  active.bodyShape=resolveV39UnitBodyShape(unit);
   active.timedWeaponEnhancements=weapons;
   const transformed=temporaryEffects?applyV39DamageStackBonuses(applyV39TransformationPassives(active)):active;
   const penalty=Math.max(0,Math.min(1,n(transformed.starvationPenaltyRate)));
