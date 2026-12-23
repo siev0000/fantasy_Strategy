@@ -46,7 +46,7 @@ function addRow(center,distance,width,adjacent,depth,add){
   }
 }
 
-export function buildV39AttackCells({map,origin,body,aim,range,type,splash,deadZone,edgeScale,
+export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type,splash,deadZone,edgeScale,
   neighbors,within}){
   const vertical=origin.z!==undefined;
   const distance=vertical?(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))
@@ -75,12 +75,24 @@ export function buildV39AttackCells({map,origin,body,aim,range,type,splash,deadZ
       }
     }
   }
-  const radial=type==="around"||type==="all";
+  const radial=type==="around"||type==="all"||type==="ground";
   if(radial){
     const occupied=new Set(body.map(areaCellKey));
     for(const part of body)disk(part,range,(tile,d)=>{
+      if(type==="ground"&&tile.z!==0)return;
       if(!occupied.has(areaCellKey(tile)))add(tile,1,part,d);
     });
+  }else if(vertical&&["column","row","segment"].includes(type)){
+    // Both endpoints are selected inside the caster's reach. Keep each cell's
+    // origin on the caster's body for the usual cover and range checks.
+    const cells=type==="column"
+      ?Array.from({length:V39_GACHA_LAYERS},(_,z)=>({...aim,z}))
+      :type==="row"?Array.from({length:map.w},(_,x)=>({...aim,x}))
+      :[segmentStart,...squareRay(segmentStart,aim,distance(segmentStart,aim))];
+    for(const tile of cells){
+      const from=body.reduce((best,part)=>distance(part,tile)<distance(best,tile)?part:best);
+      add(tile,1,from);
+    }
   }else if(["fan","front","line"].includes(type)){
     const line=vertical?squareRay(origin,aim,range):v39HexRay(map,origin,aim,range);
     for(const [index,center] of line.entries()){

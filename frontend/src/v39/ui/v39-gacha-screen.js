@@ -515,7 +515,7 @@ function selectBattleTest(kind){
 
 export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests}={}) {
   if(screen)return true;
-  const {buildV39GachaBattleTest,getV39GachaTestMagic,V39_GACHA_BATTLE_TESTS,buildV39GachaTestMaterials,
+  const {buildV39GachaBattleTest,getV39GachaTestMagic,V39_GACHA_AREA_TESTS,V39_GACHA_BATTLE_TESTS,buildV39GachaTestMaterials,
     createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS}=tests??{};
   testTeams=tests?.getV39GachaTestTeams;
   if(testMode){
@@ -1180,7 +1180,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           preview.remove();
           setup.hidden=false;
           startTest.focus({preventScroll:true});
-        },{...preset,testMagic:getV39GachaTestMagic(),initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
+        },{...preset,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
         setup.hidden=true;
         screen.append(preview);
         preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
@@ -1356,7 +1356,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           round:index+1,totalRounds:rounds.length,enemyAi:true,multiBattle,checkpoint,initialHistory,
           clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
           showDefeatTickets:!testMode,bossBattle:!testMode&&last,
-          ...(testMode?{testMagic:getV39GachaTestMagic(),initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
+          ...(testMode?{testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{
             if(!pendingReward){

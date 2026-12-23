@@ -12,18 +12,19 @@ const prioritySpells=[
 const priority=new Map(prioritySpells.map((name,index)=>[name,index]));
 const cardOrder=card=>priority.get(card.dataset.v39TechniqueName)??priority.size;
 
-export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,select}){
+export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,select,areaTest=false}){
+  const title=areaTest?"範囲検証":"魔法リスト";
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-battle-settings v39-magic-list";
-  dialog.setAttribute("aria-label","魔法リスト");
+  dialog.setAttribute("aria-label",title);
   dialog.innerHTML=`
     <form method="dialog">
-      <header><h3>魔法リスト <output aria-live="polite"></output></h3><button type="button">閉じる</button></header>
-      <input type="search" placeholder="名前で検索" aria-label="魔法の名前" autofocus>
+      <header><h3>${title} <output aria-live="polite"></output></h3><button type="button">閉じる</button></header>
+      ${areaTest?"":`<input type="search" placeholder="名前で検索" aria-label="魔法の名前" autofocus>
       <div class="v39-magic-filters">
         <select aria-label="Rank"><option value="">すべてのRank</option></select>
         <select aria-label="系統"><option value="">すべての系統</option></select>
-      </div>
+      </div>`}
     </form>
     <div class="squad-detail-pane"><div class="technique-list"></div></div>`;
   const search=dialog.querySelector("input");
@@ -33,8 +34,8 @@ export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,sel
   const byName=new Map(rows.map(row=>[row.名前,row]));
   const available=new Set(rows.filter(canUse).map(row=>row.名前));
   const cast=getV39UnitCast(state,unit.id);
-  if(cast?.aimAfterCast&&available.has(cast.skillName))search.value=cast.skillName;
-  for(const [menu,key] of [[rank,"Rank"],[school,"系統"]]){
+  if(search&&cast?.aimAfterCast&&available.has(cast.skillName))search.value=cast.skillName;
+  if(!areaTest)for(const [menu,key] of [[rank,"Rank"],[school,"系統"]]){
     const values=new Set(rows.map(row=>magicFilterValue(row[key])));
     for(const value of [...values].sort((a,b)=>a.localeCompare(b,"ja",{numeric:true}))){
       menu.add(new Option(key==="Rank"&&value!=="未設定"?"Rank "+value:value,value));
@@ -43,10 +44,39 @@ export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,sel
   // Compute the unit-specific power, cost and availability only once per opening.
   list.innerHTML=renderV39UnitSkills(unit,{state,mapData,actionChoices:rows,interactive:true,
     fieldActions:false,availableAttackNames:available});
-  const cards=[...list.children].sort((a,b)=>cardOrder(a)-cardOrder(b));
-  for(const card of cards)if(card.getAttribute("aria-disabled")==="true")card.disabled=true;
+  const cards=[...list.children];
+  const order=areaTest?card=>rows.indexOf(byName.get(card.dataset.v39TechniqueName)):cardOrder;
+  cards.sort((a,b)=>order(a)-order(b));
+  for(const card of cards){
+    // The card opens details even when the skill cannot be used.
+    const name=card.dataset.v39TechniqueName;
+    if(card.disabled||card.getAttribute("aria-disabled")==="true"||!card.dataset.v39AttackName)available.delete(name);
+    card.disabled=false;
+    card.removeAttribute("aria-disabled");
+    card.removeAttribute("aria-pressed");
+    card.classList.toggle("unavailable",!available.has(name));
+    if(areaTest){
+      const row=byName.get(name);
+      card.querySelector(".technique-name").textContent=`${row.範囲}｜${row.名前}`;
+      const hint=document.createElement("small");
+      hint.textContent=row.検証説明;
+      card.querySelector(".technique-detail").before(hint);
+    }
+  }
+  let expanded=null;
+  const confirm=document.createElement("button");
+  confirm.type="button";
+  confirm.className="v39-skill-target-confirm";
+  function collapse(){
+    if(!expanded)return;
+    expanded.classList.remove("is-expanded");
+    expanded.setAttribute("aria-expanded","false");
+    confirm.remove();
+    expanded=null;
+  }
   function filter(){
-    const matches=getV39MagicSkillRows({name:search.value,rank:rank.value,school:school.value},rows);
+    collapse();
+    const matches=areaTest?rows:getV39MagicSkillRows({name:search.value,rank:rank.value,school:school.value},rows);
     const names=new Set(matches.map(row=>row.名前));
     count.textContent=`${matches.length} / ${rows.length}件`;
     list.replaceChildren(...cards.filter(card=>names.has(card.dataset.v39TechniqueName)));
@@ -58,10 +88,23 @@ export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,sel
   dialog.querySelector("form").oninput=filter;
   list.onclick=event=>{
     event.stopPropagation();
-    const card=event.target.closest("[data-v39-attack-name]");
+    const card=event.target===confirm?expanded:event.target.closest("[data-v39-technique-name]");
     if(!card)return;
-    const row=byName.get(card.dataset.v39AttackName);
-    if(!row||!available.has(row.名前))return;
+    const row=byName.get(card.dataset.v39TechniqueName);
+    if(!row)return;
+    if(card!==expanded){
+      collapse();
+      expanded=card;
+      card.classList.add("is-expanded");
+      card.setAttribute("aria-expanded","true");
+      confirm.disabled=!available.has(row.名前);
+      confirm.textContent=confirm.disabled?"使用不可":"対象を選択";
+      card.after(confirm);
+      card.scrollIntoView({block:"nearest"});
+      confirm.scrollIntoView({block:"nearest"});
+      return;
+    }
+    if(confirm.disabled||!canUse(row))return;
     dialog.close();
     select(row);
   };

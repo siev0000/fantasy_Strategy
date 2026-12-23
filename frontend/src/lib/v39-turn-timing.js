@@ -28,6 +28,7 @@ export function currentV39TurnNumber(state = { timeline:window.getV39TimelineSta
 
 // 同じユニットの同名スキルは1ターン1回。設定CTが長ければそちらを優先する。
 export function resolveV39SkillCooldownTurns(skillRow) {
+  if(skillRow?.範囲検証)return 0;
   return Math.max(1, parseV39TurnCount(skillRow?.CT));
 }
 

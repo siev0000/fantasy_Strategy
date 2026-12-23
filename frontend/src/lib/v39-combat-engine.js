@@ -1,4 +1,5 @@
 import {undeadSupport,nextAttackEffects,doomMultiplier} from './v39-undead-effects.js';
+import {resolveV39BreathArea} from "./v39-breath-rules.js";
 import {getV39EffectiveEquipment,isV39WeaponGeneration,normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
 import {resolveV39WeaponPhysicalPower} from "./v39-weapon-physical-power.js";
 import {resolveV39PoisonDamageRate} from './v39-periodic-status.js';
@@ -414,6 +415,7 @@ export function resolveEquipmentMagicApCost(unit) {
 }
 
 export function resolveAttackApCost(skillRow, attacker = null) {
+  if (skillRow?.範囲検証) return skillRow.AP消費;
   if (skillRow?.反撃 === true) return skillRow.AP消費;
   if (attacker) skillRow=applyV39PassiveCombatSkills(attacker,skillRow).skillRow;
   const skillAp = Math.max(0, Math.floor(number(skillRow?.AP消費, 0)));
@@ -609,6 +611,7 @@ function primaryWeaponRow(unit) {
 }
 
 export function resolveAttackRawRange(skillRow, unit, state) {
+  if(skillRow?.範囲検証)return skillRow.射程;
   if(isBodyEnhancement(skillRow))return 0;
   const weapon=skillWeaponRow(skillRow,unit);
   const explicit = toSafeNumber(skillRow?.射程, null);
@@ -666,6 +669,9 @@ export function resolveSplashSpec(skillRow) {
 }
 
 export function resolveAreaType(skillRow) {
+  const breathArea=resolveV39BreathArea(skillRow);
+  if(breathArea)return breathArea;
+  if(skillRow?.範囲検証)return skillRow.範囲検証;
   if(skillRow?.範囲==='半径1'&&skillRow.名前==='死者の号令')return 'circle';
   if (isV39PlacedDefense(resolveV39DefenseKind(skillRow))) return "single";
   const area = text(skillRow?.範囲).replace(/\s+/g, "");
@@ -759,7 +765,7 @@ function isAdditiveAttack(row,base={}){
 }
 
 function resolveAttackBase(row,attacker) {
-  if(row.装備攻撃||row.身体武器)return {};
+  if(row.装備攻撃||row.身体武器||row.範囲検証)return {};
   const weapon=skillWeaponRow(row,attacker);
   if(weapon)return {row:weapon};
   if(text(row.行動).toUpperCase()!=="A"||["自身","自分","味方"].includes(text(row.対象)))return {};

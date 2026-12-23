@@ -660,11 +660,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return true;
   }
   const usesArea=(side,row)=>combat.isAreaAttack(row,active(side));
-  function previewArea(side,row,x,z){
-    return combat.buildAreaScaleMap(map,active(side),{x,y:0,z},row,0,state);
+  function previewArea(side,row,x,z,segmentStart){
+    return combat.buildAreaScaleMap(map,active(side),{x,y:0,z,segmentStart},row,0,state);
   }
-  function attack(side,row,tile,shares,targetUnitId,z){
-    // Test spells are selected explicitly. Never add the catalogue to AI or learned actions.
+  function attack(side,row,tile,shares,targetUnitId,z,segmentStart){
+    // Test actions are selected explicitly. Never add the catalogue to AI or learned actions.
     const skillRow=testMagic?.has(row)?(canAim(side,row)?row:null):actions(side).find(skill=>skill.名前===row.名前);
     if(skillRow&&isV39MountedSummonSkill(skillRow)){
       if(tile!==active(side).x)return false;
@@ -680,7 +680,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const aim=skillRow&&range(side,skillRow).get(`${tile},0`);
     if(!aim)return false;
     if(z!==undefined&&(!Number.isInteger(z)||z<0||z>=V39_GACHA_LAYERS))return false;
-    return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0,z},shares,targetUnitId,defenseFacing:aim.defenseFacing});
+    return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0,z,segmentStart},shares,targetUnitId,defenseFacing:aim.defenseFacing});
   }
 
   const swapCost=side=>alive(active(side))?swapAp:0;

@@ -7,6 +7,46 @@ export function gachaEffectCenter({x,z}){
   return {x:(x+.5)*width,y:height/2-z*width};
 }
 
+// 大きい直線・大きい拡散の128px原画で、噴流が占める高さの目安（透明部を除く）。
+function breathInkHeight(sheet,fan){
+  if(!fan)return 26;
+  if(sheet.startsWith("植物"))return 36;
+  if(/^(雷|音)/.test(sheet))return 44;
+  if(/^(重力|力場)/.test(sheet))return 54;
+  return 64;
+}
+
+export function fitV39BreathSheet(sheet,mouth,origin,end,centers){
+  const fan=sheet.endsWith("／大きい拡散");
+  if(!fan&&!sheet.endsWith("／大きい直線"))return null;
+  const dx=end.x-origin.x,dy=end.y-origin.y,length=Math.hypot(dx,dy);
+  if(!length)return null;
+  const ux=dx/length,uy=dy/length;
+  const cell=HEX_TILE_CONFIG.width;
+  let left=0,right=0,reach=0;
+  // 射線と垂直な方向に投影。地面・上限・遮蔽で扇の片側が欠けた場合も
+  // 口元を固定し、先端だけを実際に届くマスの中央へ寄せる。
+  for(const point of centers){
+    const x=point.x-origin.x,y=point.y-origin.y;
+    reach=Math.max(reach,x*ux+y*uy);
+    if(fan){
+      const side=y*ux-x*uy;
+      left=Math.min(left,side);
+      right=Math.max(right,side);
+    }
+  }
+  if(!reach)return null;
+  const offset=(left+right)/2;
+  const tipX=origin.x+ux*reach-uy*offset,tipY=origin.y+uy*reach+ux*offset;
+  // 噴き出しは約11px、先端は約109px。画像の端をそのまま口元に置くと隙間ができる。
+  const px=(tipX-mouth.x)/98,py=(tipY-mouth.y)/98;
+  return {
+    from:{x:mouth.x-11*px,y:mouth.y-11*py},
+    to:{x:tipX+19*px,y:tipY+19*py},
+    diameter:(right-left+cell)*128/breathInkHeight(sheet,fan)
+  };
+}
+
 // 再生エフェクトと常設結界で共通の、全対象マスを包む重心・外接円。
 export function resolveV39EffectAreaGeometry(tiles, coverageScale = 1) {
   const {width,height,rowStep,oddRowOffsetX} = HEX_TILE_CONFIG;

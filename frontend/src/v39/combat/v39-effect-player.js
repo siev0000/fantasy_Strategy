@@ -13,7 +13,7 @@ import { getV39UnitFootprint } from "../../lib/v39-unit-footprint.js";
 import { getV39EffectCategories, getV39EffectCategory } from "../../lib/v39-effect-category-settings.js";
 import { getV39EffectAttributes } from "../../lib/v39-effect-attribute-settings.js";
 import { resolveV39CombatEffect } from "../../lib/v39-combat-effect-rules.js";
-import { gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
+import { fitV39BreathSheet,gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
 import {resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod} from '../../lib/v39-combat-engine.js';
 import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {beginV39NamedUnitPose,resolveV39NamedUnitSpecialPose,V39_NAMED_UNIT_POSE} from '../../lib/v39-named-unit-artwork.js';
@@ -331,9 +331,13 @@ export async function playV39MapEffect(request = {}, context) {
     }
     beamOrigin=resolveV39BreathOrigin(origin,endpoint,HEX_TILE_CONFIG.width,frontTile);
   }
-  const mirror=!!fighter&&!support&&endpoint.x<beamOrigin.x;
+  const breathFit=breathAttack&&directed&&request.attackArea&&playbackSettings.breathStream&&beamOrigin&&tileOrigin
+    ?fitV39BreathSheet(v39BreathSheetKey(requestedEffectName),beamOrigin,tileOrigin,endpoint,visualTiles.map(effectCenter))
+    :null;
+  const beamFrom=breathFit?.from??beamOrigin,beamTo=breathFit?.to??endpoint;
+  const mirror=!!fighter&&!support&&beamTo.x<beamFrom.x;
   const beam=spit||bite||request.radialArea?null:directionalTransform(
-    (from,to)=>resolveV39EffectBeam(playbackSettings,from,to),beamOrigin,endpoint,selectedPoint,mirror);
+    (from,to)=>resolveV39EffectBeam(playbackSettings,from,to),beamFrom,beamTo,selectedPoint,mirror);
   const flight=projectile?{from:beamOrigin,durationMs:Math.min(effectDurationMs*0.75,420,
     150+Math.hypot(endpoint.x-beamOrigin.x,endpoint.y-beamOrigin.y)*1.5)}:null;
   const areaFlight=flight&&area;
@@ -381,7 +385,7 @@ export async function playV39MapEffect(request = {}, context) {
   }
   const powerScale=resolveV39PowerEffectScale(power,request.powerScaleEnabled!==false&&isV39PowerEffectSkillEnabled(request.skillRow?.名前));
   const categoryScale=Math.max(0.1, number(playbackSettings.scaleMultiplierPercent, 100) / 100);
-  // The beam renderer stretches only the longitudinal axis to the range endpoint.
+  // Grid-fitted breath sheets supply their own transverse size at playback.
   const bodyAttack=fighter&&(breathAttack||bite||(!area&&bodyMethod&&!magic&&!support));
   const scaleMultiplier = categoryScale * (bodyAttack?fighter.scale:1);
   const scalePercent = Math.max(1, requestedScalePercent * scaleMultiplier);
@@ -570,9 +574,9 @@ export async function playV39MapEffect(request = {}, context) {
       y:transform.y,
       sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional)?mirrorSource(source):source),
       scalePercent,
-      powerScale:fitGrid?1:powerScale,
+      powerScale:fitGrid||breathFit?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
-      fitDiameterPx:fitGrid?area.rise:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
+      fitDiameterPx:breathFit?breathFit.diameter:fitGrid?area.rise:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
       stretchLengthPx:fitGrid?area.span:beam?.stretchLengthPx,
       stretchAxis:fitGrid?"x":beam?.stretchAxis,
       flight:areaFlight?undefined:flight,

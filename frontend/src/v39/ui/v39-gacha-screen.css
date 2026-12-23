@@ -221,7 +221,11 @@
 .v39-magic-list :is(input,select,form) { min-width:0; width:100%; box-sizing:border-box; }
 .v39-magic-list > .squad-detail-pane { display:block; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .v39-magic-list .technique-list { display:grid; grid-template-columns:minmax(0,1fr); }
-.v39-magic-list .technique-card:disabled { opacity:.45; }
+.v39-magic-list .technique-card.unavailable .technique-summary { opacity:.55; }
+.v39-magic-list button.v39-skill-target-confirm {
+  min-height:40px; margin-bottom:6px; background:#9ce9f3; color:#092531; font-weight:700;
+}
+.v39-magic-list button.v39-skill-target-confirm:disabled { background:#20343c; color:#abc0c8; cursor:default; }
 .v39-gacha-battle-field { position:relative; isolation:isolate; grid-template-rows:auto auto auto minmax(0,1fr); padding-block-start:2px; }
 .v39-gacha-battle-hud {
   display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);

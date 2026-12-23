@@ -49,6 +49,7 @@ function bodyAttackCooldownPart(row) {
 }
 
 export function resolveV39AttackCooldownDeadline(cooldowns,row) {
+  if(row?.範囲検証)return 0;
   const part = bodyAttackCooldownPart(row);
   const name=String(row?.名前 ?? "").trim();
   return Math.max(Number(cooldowns?.[name]) || 0,Number(cooldowns?.[row?.無刀元||name+"（無刀）"])||0,

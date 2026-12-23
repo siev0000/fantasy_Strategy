@@ -1,4 +1,5 @@
 import {getV39AttackCountEffect,v39AttackEffectMethod} from "./v39-attack-count-effect-settings.js";
+import {resolveV39BreathArea} from "./v39-breath-rules.js";
 
 // Image catalog keys use the WebP basename. Unmatched techniques keep their category appearance.
 const breathSheets = {
@@ -39,13 +40,16 @@ export function v39BreathSheetKey(name) {
   return String(name).match(/^.+?／(?:唾（玉）|吐息|大きい拡散|大きい直線)(?=（|$)/)?.[0] || "";
 }
 
-function chooseBreathSheet(row, name, attributeName, straight, findName) {
+function chooseBreathSheet(row, name, attributeName, straight, spread, findName) {
   const system=String(row.系統??"").trim();
   const element=breathElementAliases[system]??(breathSheets[system]||breathBursts[system]?system:attributeName);
   const spit=name.includes("唾");
-  const form=spit?"唾（玉）":straight?"大きい直線":name.includes("拡散")?"大きい拡散":"吐息";
+  const form=spit?"唾（玉）":straight?"大きい直線":spread?"大きい拡散":"吐息";
   const standardFamily=breathSheets[element]?.split("／")[0]??breathBursts[element]?.split("／")[0];
-  const family=name.includes("石礫集合弾")?"地・石礫集合弾"
+  const family=!spit&&system==="植物"?(name.includes("果弾")?"植物・炸裂する木の実":"植物・鋭い木枝・棘")
+    :!spit&&system==="星"?"光・光弾・光線"
+    :spread&&element==="闇"?"悪・赤黒い混沌"
+    :name.includes("石礫集合弾")?"地・石礫集合弾"
     :name.includes("石礫")?"地・石礫"
     :name.includes("毒霧")?"毒・毒霧"
     :element==="雷"&&!straight?"雷・電撃球・連続放電"
@@ -113,7 +117,8 @@ export function resolveV39BundledAttackEffect(row,attributeName,available,attack
   const name=String(row.名前??"").trim();
   const method=v39AttackEffectMethod(row.攻撃手段);
   const breath=method==="ブレス";
-  const straight=/直進|直線/.test(name)||row.範囲==="直線";
+  const breathArea=resolveV39BreathArea(row);
+  const straight=breathArea?breathArea==="line":/直進|直線/.test(name)||row.範囲==="直線";
   const decorate=effect=>breath?{...effect,breath:true,placementMode:straight?"beam-x":"target"}:effect;
   const sequence=(clips,extra={})=>clips&&decorate({effectName:clips[0].effectName,clips,...extra});
   if(name){
@@ -145,7 +150,7 @@ export function resolveV39BundledAttackEffect(row,attributeName,available,attack
   if(breath){
     const spit=name.includes("唾");
     if(!spit&&categoryArtworkCustomized)return null;
-    const effectName=chooseBreathSheet(row,name,attributeName,straight,findName);
+    const effectName=chooseBreathSheet(row,name,attributeName,straight,breathArea==="fan",findName);
     if(!effectName)return spit&&available(categoryEffect)?{...decorate({effectName:categoryEffect}),placementMode:"target"}:null;
     const sheetKey=v39BreathSheetKey(effectName);
     if(sheetKey&&!sheetKey.endsWith("／唾（玉）"))return {effectName,breath:true,breathStream:true};

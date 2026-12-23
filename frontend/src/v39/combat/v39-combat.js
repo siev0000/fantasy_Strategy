@@ -881,7 +881,7 @@ function battlefieldCorpses(state){
 function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state = window.getV39GameState?.({includeWorlds:false})) {
   const attackRange=resolveAttackRange(skillRow,attacker,data,state);
   const type=resolveAreaType(skillRow);
-  const radial=['around','all'].includes(type);
+  const radial=['around','all','ground'].includes(type);
   const shared=isAreaAttack(skillRow,attacker);
   const vertical=shared&&!!data.gachaAltitude;
   const gaps=vertical?null:columnHeightGaps(data,attacker,state);
@@ -910,7 +910,8 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   const splash=resolveSplashSpec(skillRow).value>0;
   const arcDeadZone=resolveV39ArcDeadZone(skillRow,resolveAttackRange(skillRow,attacker,data,state));
   const melee=!support&&data.defenseStructures?.some(w=>w.kind==='柵'&&w.hp>0)&&isV39FenceMelee(skillRow,attacker,data,state);
-  const traceOptions={turn,melee,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,ignoreUnits:support||piercing||splash||type==="all"};
+  const traceOptions={turn,melee,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,
+    ignoreUnits:support||piercing||splash||["all","ground","column","row","segment"].includes(type)};
   const body=shared?attackTargetFootprint(data,attacker,attacker,skillRow,state):[];
   const heights=new Map();
   function levels(unit){
@@ -926,6 +927,14 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     const z=target.z??(recipient?levels(recipient)[0]:own[0]);
     if(!Number.isInteger(z)||z<0||z>=V39_GACHA_LAYERS)return new Map();
     origin.z=Math.max(own[0],Math.min(z,own.at(-1)));
+    if(type==="ground"&&z!==0)return new Map();
+    if(type==="segment"){
+      const start=target.segmentStart;
+      if(!Number.isInteger(start?.x)||start.x<0||start.x>=data.w||start.y!==0||
+        !Number.isInteger(start.z)||start.z<0||start.z>=V39_GACHA_LAYERS||
+        (start.x===target.x&&start.z===z)||!attackPointInRange(data,attacker,start,skillRow,state,attackRange,gaps)||
+        !own.some(level=>Math.abs(start.z-level)<=attackRange))return new Map();
+    }
     if(Math.abs(z-origin.z)>attackRange||
       (target.x===origin.x&&origin.z===z&&!canTargetOwnTile(skillRow,attacker,data)))return new Map();
     target={...target,z};
@@ -955,7 +964,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     result.radial=radial;
     result.directional=["line","fan","front"].includes(type)||piercing;
     result.cells=buildV39AttackCells({
-      map:data,origin,aim:result.aim,range:attackRange,type:piercing&&type==="single"?"line":type,
+      map:data,origin,aim:result.aim,segmentStart:target.segmentStart,range:attackRange,type:piercing&&type==="single"?"line":type,
       body:vertical?body.flatMap(tile=>levels(attacker).map(z=>({...tile,z}))):body,
       splash:resolveSplashSpec(skillRow),deadZone:hasV39SkillEffect(skillRow,"曲射")?arcDeadZone:-1,
       edgeScale:resolveAttackRangeScale(skillRow,attacker,attackRange,data,state),

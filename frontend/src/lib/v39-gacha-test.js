@@ -4,7 +4,7 @@ import {resolveV39GachaEquipment} from "./v39-gacha-equipment.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {buildV39UnitEntity} from "./v39-unit-creation-rules.js";
 import {classData,getGameDataRows} from "./game-data-registry.js";
-import {getV39TestSkillRows} from "./v39-test-skill-rules.js";
+import {describeV39TestSkillData,getV39TestSkillRows} from "./v39-test-skill-rules.js";
 import {getV39MagicSkillRows} from "./v39-magic-skill-list.js";
 import {normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
 import {isV39DamagePlacement} from "./v39-gacha-damage-zones.js";
@@ -16,6 +16,25 @@ import {getV39FusionMainClassFailure,matchV39FusionMaterialRequirement,matchesV3
 
 export const V39_GACHA_TEST_PRESETS=config.presets;
 export const V39_GACHA_TEST_TICKETS=99;
+
+// 召喚テストの手動選択専用。習得一覧・AI・出現敵には登録しない。
+export const V39_GACHA_AREA_TESTS=[
+  ["通常ブレス","ブレス","直線","line","炎","幅1マス・手前の敵で止まる"],
+  ["拡散ブレス","ブレス","扇","fan","炎","距離に応じて広がり、偶数列の両端は威力50%"],
+  ["熱線","ブレス","直線","line","炎","指定方向へ敵を貫通",{効果:"貫通",アニメ:"熱線"}],
+  ["薙ぎ払い","爪","前方","front","切断","前方へ幅3マス"],
+  ["尻尾回転","尾","周囲","around","打撃","自身中心・手前の敵が遮る"],
+  ["咆哮","音","全体","all","音","自身中心・地上と空中"],
+  ["地響き","肉体","円","ground","打撃","自身中心・地上のみ",{アニメ:"地震"}],
+  ["爆裂弾","射撃","炸裂","circle","炎","着弾地点から半径1マス",{炸裂:10,アニメ:"火球"}],
+  ["集中砲火","射撃","縦","column","貫通","指定列を地上から上空まで"],
+  ["衝撃波","独立攻撃","横","row","打撃","指定した高度の射程内全域"],
+  ["雷の壁","独立攻撃","ライン","segment","雷","始点、終点を選び、終点を再タップ",{アニメ:"前駆放電"}]
+].map(([名前,攻撃手段,範囲,範囲検証,属性,検証説明,extra])=>{
+  const row={名前,攻撃手段,範囲,テスト専用:true,行動:"A",対象:"敵",攻撃タイプ:"独立",
+    判定:"攻撃",AP消費:10,射程:30,[属性]:10,...extra};
+  return {...row,範囲検証,検証説明,詳細:describeV39TestSkillData(row)};
+});
 
 export function getV39GachaTestMagic(){
   const extra=getV39TestSkillRows().filter(row=>row.名前==="検証・扇形放電");
