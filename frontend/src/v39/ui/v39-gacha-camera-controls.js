@@ -84,8 +84,9 @@ export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView
     if(dragged&&event.detail)event.stopImmediatePropagation();
   },true);
 
-  return goal=>{
+  return (goal,reset=false)=>{
     automatic=goal;
+    if(reset)manual=null;
     return manual?manualView():null;
   };
 }

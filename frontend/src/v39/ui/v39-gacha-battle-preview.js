@@ -142,8 +142,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const chargeUnits=new Set(checkpoint?.chargeUnits);
   const historyEntries=(Array.isArray(checkpoint?.history)?checkpoint.history:initialHistory).slice(0,100);
   let openingPending=checkpoint?.openingPending??null;
-  let moveMode=false;
-  let moveTile=null;
+  let moveMode=null;
+  let movePreview=null;
   let attackPreview=null;
   const panel=document.createElement("div");
   panel.className="v39-gacha-view v39-gacha-battle-view";
@@ -353,14 +353,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(side!==undefined)queueMicrotask(()=>void runFrenzy(side));
     }
   };
-  const motionOffset=delta=>`calc(var(--v39-gacha-tile-width) * ${delta}) 0px`;
-  function playMotion(side,offsets,duration,easing,charge){
+  const motionOffset=(delta,y=0)=>`calc(var(--v39-gacha-tile-width) * ${delta}) calc(var(--v39-gacha-tile-height) * ${y})`;
+  function playMotion(side,offsets,duration,easing,charge,altitude){
     if(motionPreference.matches||!sprites[side]?.animate)return;
     motions.get(side)?.cancel();
     stopV39DomUnitMotion(sprites[side]);
+    const frames=offsets.map(delta=>({translate:motionOffset(delta,altitude<0?-1:0)}));
+    if(altitude>0)frames.unshift({translate:motionOffset(offsets[0],1)});
+    if(altitude<0)frames.push({translate:motionOffset(0)});
     const animation=charge
       ? playV39DomUnitMotion(sprites[side],buildV39ChargeTravelFrames(offsets,charge,1),charge.windup+charge.rush,{motion:charge,tileSizeCssVar:"--v39-gacha-tile-width"})
-      : sprites[side].animate(offsets.map(delta=>({translate:motionOffset(delta)})),{duration,easing});
+      : sprites[side].animate(frames,{duration,easing});
     if(!animation)return null;
     motions.set(side,animation);
     syncControls();
@@ -417,14 +420,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
       return effects.play({...request,groundWall:true},context);
     },
-    onMovement(side,path,destination,{charge,unitId}={}){
-      if(path.length<2)return;
+    onMovement(side,path,destination,{charge,unitId,altitude=0}={}){
+      if(path.length<2&&!altitude)return;
       const index=multiBattle?displayedUnitIds.indexOf(unitId??match.active(side).id):side;
       if(index<0)return;
       // Anchor the sprite and its ghosts at the committed destination before animating.
-      movingPath={side:index,tiles:[Math.min(...path),Math.max(...path)]};
+      movingPath={side:index,tiles:[Math.min(...path),Math.max(...path)],altitude};
       if(charge)updateStage();
-      const animation=playMotion(index,path.map(tile=>tile-destination),(path.length-1)*150,"linear",charge?getV39UnitMotion("charge"):null);
+      const animation=playMotion(index,path.map(tile=>tile-destination),(path.length-1+Math.abs(altitude))*150,"linear",charge?getV39UnitMotion("charge"):null,altitude);
       if(!animation)movingPath=null;
     },
     onCombatLog(entry,turn){
@@ -535,6 +538,13 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   grid.innerHTML=Array.from({length:tileCount},(_,i)=>
     `<button type="button" data-v39-battle-tile="${i}" aria-label="${own===1?tileCount-i:i+1}マス目"></button>`).join("");
   const tiles=[...grid.children];
+  const airTiles=tiles.map(button=>{
+    const cell=button.cloneNode(false);
+    cell.dataset.airborne="true";
+    cell.hidden=true;
+    button.before(cell);
+    return cell;
+  });
   const manualCamera=bindV39GachaCameraControls(stage,{
     tileCount,mirrored:own===1,currentView:()=>cameraView,showView:showCamera
   });
@@ -608,7 +618,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   }
   function moveCamera(goal,fighters){
     cameraFighters=fighters;
-    const manual=manualCamera(goal);
+    const manual=manualCamera(goal,!!moveMode&&!grid.classList.contains("v39-gacha-move-grid"));
     if(manual||!cameraView||motionPreference.matches)return showCamera(manual??goal);
     const keys=["tileWidth","tileHeight","offset"];
     if(cameraTarget&&keys.every(key=>Math.abs(goal[key]-cameraTarget[key])<.01)){
@@ -633,11 +643,33 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     return {tile:Math.min(...occupiedTiles),width:occupiedTiles.length,occupiedTiles};
   }
 
-  function selectedMovePreview(move) {
-    const key=moveMode&&moveTile!==null?move?.plan.clickable.get(moveTile+",0"):null;
-    if(!key)return null;
-    const cost=move.plan.costs.get(key);
-    return Number.isFinite(cost)&&cost>=0?{key,cost,group:move.group}:null;
+  function drawMoveGrid(){
+    const {group,airborne,air,ground}=moveMode;
+    const path=movePreview?.path??[];
+    const destination=path.at(-1);
+    const flying=airborne||movePreview?.above;
+    const direction=destination>group.x?"→":"←";
+    for(const above of [false,true]){
+      const stops=above?air:ground;
+      for(const [x,cell] of (above?airTiles:tiles).entries()){
+        const option=stops.get(x);
+        const current=x===group.x&&above===airborne;
+        const goal=x===destination&&above===movePreview?.above;
+        const travel=above===flying&&path.includes(x);
+        const vertical=movePreview?.altitude&&(movePreview.above?current:above&&x===destination);
+        cell.hidden=false;
+        cell.disabled=!option;
+        cell.className=option?"v39-gacha-field-target":"";
+        cell.classList.toggle("v39-gacha-move-current",current);
+        cell.classList.toggle("v39-gacha-move-path",travel||!!vertical);
+        cell.classList.toggle("v39-gacha-destination",goal);
+        cell.dataset.marker=goal?"◎":vertical?movePreview.above?"↑":"↓":travel?direction:current?"●":"";
+        const label=current?"現在位置":goal?"目的地":option?"移動可能":"移動不可";
+        const number=own===1?tileCount-x:x+1;
+        cell.title=(above?"空中":"地上")+number+"マス目・"+label+(option?" AP"+option.cost:"");
+        cell.setAttribute("aria-label",cell.title);
+      }
+    }
   }
 
   function updateApHud(preview) {
@@ -739,7 +771,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const button=node.lastElementChild;
       const duration=structure.expiresAtTurn?`残り${Math.max(0,structure.expiresAtTurn-match.turn())}ターン`:"期限なし";
       const description=`${kind}${name&&name!==kind?"（"+name+"）":""} 耐久 ${hp}/${maxHp}　${duration}`;
-      button.disabled=!!attackRow||moveMode;
+      button.disabled=!!attackRow||!!moveMode;
       button.setAttribute("aria-label",description);
       if(button===inspectedDefense)defenseInfoBar.textContent=description;
       for(let x=tile;x<tile+width;x++){
@@ -752,8 +784,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   }
 
   function updateStage() {
-    const movement=moveMode?match.movement(selected):null;
-    const movePreview=selectedMovePreview(movement);
     updateApHud(movePreview);
     const teams=[visibleTeam(0),visibleTeam(1)];
     updatePositionGauge(teams);
@@ -797,9 +827,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(movingPath&&fighters[movingPath.side]){
       const fighter=fighters[movingPath.side];
       const leftOffset=fighter.tile-fighter.unit.x;
-      cameraSubjects.push(...movingPath.tiles.map(anchor=>({...fighter,tile:anchor+leftOffset})));
+      cameraSubjects.push(...movingPath.tiles.map(anchor=>({...fighter,tile:anchor+leftOffset,hover:movingPath.altitude?1:fighter.hover})));
     }
-    const targetPositions=range||movement?.plan.clickable;
+    if(moveMode)cameraSubjects.push({tile:0,width:tileCount,imageSize:2});
+    const targetPositions=range;
     if(targetPositions){
       for(const key of targetPositions.keys())cameraSubjects.push({tile:Number(key.split(",")[0]),width:1,imageSize:0});
     }
@@ -820,7 +851,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       sprites[index].dataset.v39BattleSprite=String(fighter.side);
       if(multiBattle)sprites[index].setAttribute("aria-label",`${fighter.side===own?"味方":"敵"}の${fighter.unit.name}を選択`);
       sprites[index].setAttribute("aria-pressed",String(!selectedReserveId&&fighter.side===selected&&fighter.unit.id===match.active(selected).id));
-      sprites[index].disabled=!!attackRow||moveMode;
+      sprites[index].disabled=!!attackRow||!!moveMode;
       sprites[index].classList.toggle("v39-gacha-defeated",!living(visualHp.visualUnit(fighter.unit)));
       const fighting=living(fighter.unit)&&!finished();
       images[index].classList.toggle("v39-gacha-idle",fighting);
@@ -832,26 +863,27 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(selectingTarget)stage.style.setProperty("--v39-gacha-target-height",String(
       Math.max(1.8,...fighters.filter(f=>f.hover).map(f=>f.imageSize+f.hover))));
     stage.classList.toggle("v39-gacha-target-selection",selectingTarget);
+    grid.classList.toggle("v39-gacha-move-grid",!!moveMode);
+    if(moveMode)return drawMoveGrid();
+    for(const cell of airTiles)cell.hidden=true;
     const canSelect=column=>targetPositions?.has(column+",0")??false;
-    const moveAnchor=movePreview?.key;
-    const movePath=new Set(moveAnchor
-      ?pathTo(movement.plan,movement.group,{x:Number(moveAnchor.split(",")[0]),y:0}).map(point=>point.x)
-      :plannedPath);
+    const movePath=new Set(plannedPath);
     const route=[...movePath];
-    const destination=plannedPath.length>1?plannedPath.at(-1):moveTile;
+    const destination=plannedPath.length>1?plannedPath.at(-1):null;
     for(const [tile,button] of tiles.entries()){
       const occupied=fighters.findIndex(fighter=>living(fighter.unit)&&fighter.occupiedTiles.includes(tile));
       button.dataset.occupant=occupied<0?"":String(occupied);
       const targetable=canSelect(tile);
+      button.classList.remove("v39-gacha-move-current");
       button.classList.toggle("v39-gacha-field-target",targetable);
       button.classList.toggle("v39-gacha-target-edge-left",targetable&&!canSelect(tile-1));
-      button.classList.toggle("v39-gacha-target-edge-right",targetable&&(moveMode||!canSelect(tile+1)));
+      button.classList.toggle("v39-gacha-target-edge-right",targetable&&!canSelect(tile+1));
       button.classList.toggle("v39-gacha-move-path",movePath.has(tile));
       button.classList.toggle("v39-gacha-destination",tile===destination);
       const number=own===1?tiles.length-tile:tile+1;
-      const kind=tile===destination?"目的地":movePath.has(tile)?"移動経路":targetable?moveMode?"移動可能":"攻撃可能":occupied>=0?fighters[occupied].unit.name:"";
+      const kind=tile===destination?"目的地":movePath.has(tile)?"移動経路":targetable?"攻撃可能":occupied>=0?fighters[occupied].unit.name:"";
       const delta=(route.at(-1)-route[0])*(own===1?-1:1);
-      button.dataset.marker=tile===destination?"◎":movePath.has(tile)?delta>0?"→":"←":targetable?moveMode?"◇":"⌖":"";
+      button.dataset.marker=tile===destination?"◎":movePath.has(tile)?delta>0?"→":"←":targetable?"⌖":"";
       const plan=range?.get(tile+",0");
       const chargePlan=plan?.charge;
       const chargeInfo=chargePlan?` 移動${chargePlan.distance}マス・威力${plan.attackPower}（+${chargePlan.powerPercent}%）・回避-${chargePlan.evasionPercent}%`:"";
@@ -864,7 +896,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   const reserveUnit=()=>match.faction(own).units.find(unit=>unit.id===selectedReserveId&&unit.id!==match.active(own).id);
   function actionRow(key,label,meta,options){
-    const glyph=renderV39ScreenIcon(label)||({swap:"⇄",charge:"»",ascend:"↑",descend:"↓"})[key];
+    const glyph=renderV39ScreenIcon(label)||({swap:"⇄",charge:"»"})[key];
     return renderV39BasicActionOption({key,label,meta,icon:'<span class="technique-icon">'+glyph+'</span>'},options);
   }
 
@@ -881,20 +913,20 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const disabled=finished()||!living(unit)||!canControl(selected);
       const flight=match.flightAction(selected);
       return '<div class="v39-gacha-basic-actions">'+(disabled?(finished()?'戦闘終了':!living(unit)?'戦闘不能':match.frenzied(selected)?'狂乱中は自動で行動します':selected!==own?'敵の情報を閲覧中':'手番・通信を待っています'):'')
-        +actionRow('move','移動',flight?.airborne?'空中':'',{disabled})
-        +(flight?actionRow(flight.airborne?'descend':'ascend',flight.airborne?'下降':'上昇',
-          `${flight.mover.id!==unit.id?'騎獣':''}AP${flight.cost} 維持${flight.upkeep}`,{disabled:disabled||!flight.available}):'')
+        +actionRow('move','移動',flight?`${flight.mover.id!==unit.id?'騎獣 ':''}${flight.airborne?'空中・下降':'上昇'} AP${flight.cost} 維持${flight.upkeep}`:'',{disabled})
         +actionRow('charge','突撃',chargeEnabled()?'ON':'OFF',{disabled,pressed:chargeEnabled()})
         +(resolveV39MountedPair(match.faction(selected),unit.id)?actionRow('dismount','降車','AP 0',{disabled}):'')
         +'</div>';
     }
-    const move=moveTile!==null?match.movement(selected):null;
-    const preview=selectedMovePreview(move);
-    if(!preview)return renderV39MoveConfirmation({instruction:unit.name+"：黄色い枠内から移動先を選択"});
-    const {key,cost}=preview;
-    const path=pathTo(move.plan,move.group,{x:Number(key.split(",")[0]),y:0});
-    return renderV39MoveConfirmation({instruction:"経路を確認してください",ready:true,cost,
-      summary:`距離 ${path.length-1}`});
+    if(!movePreview)return renderV39MoveConfirmation({instruction:moveMode.air.size||moveMode.ground.size
+      ?"黄色のマスを選択（上段は空中、下段は地上）":"現在のAPでは移動できるマスがありません。"});
+    const {cost,altitude,above,path}=movePreview;
+    const legs=[];
+    if(altitude>0)legs.push("上昇");
+    if(path.length>1)legs.push((moveMode.airborne||above?"飛行":"地上移動")+(path.length-1)+"マス");
+    if(altitude<0)legs.push("着地");
+    return renderV39MoveConfirmation({instruction:legs.join(" → "),ready:true,cost,
+      summary:`${movePreview.group.mountedRiderId?"騎獣":""}残りAP ${movePreview.group.moveAp-cost}`+(above?` / 維持AP ${moveMode.flight?.upkeep??0}`:"")});
   }
 
   function showDetail() {
@@ -989,8 +1021,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   function clearAction(){
     attackPreview=null;
     attackRow=null;
-    moveMode=false;
-    moveTile=null;
+    moveMode=null;
+    movePreview=null;
   }
 
   function selectFighter(index,id) {
@@ -1093,7 +1125,16 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const {occupant,v39BattleTile}=tileButton.dataset;
     const tile=Number(v39BattleTile);
     if(attackRow)return useSelectedSkill(tile);
-    if(moveMode){moveTile=tile;showDetail();updateStage();return;}
+    if(moveMode){
+      const option=(tileButton.dataset.airborne?moveMode.air:moveMode.ground).get(tile);
+      if(!option)return;
+      const {key,route,group}=option;
+      const path=key?pathTo(route.plan,group,{x:Number(key.split(",")[0]),y:0}).map(point=>point.x):[group.x];
+      movePreview={...option,tile,path};
+      showDetail();
+      updateStage();
+      return;
+    }
     if(occupant!==""){
       const fighter=cameraFighters[Number(occupant)];
       if(fighter)selectFighter(fighter.side,fighter.unit.id);
@@ -1151,12 +1192,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     const action=event.target.closest("[data-basic-action-option]")?.dataset.basicActionOption;
     if(action&&match.frenzied(selected))return;
-    if(action==="ascend"||action==="descend"){
-      if(!canControl(selected)||finished()||reserveUnit())return;
-      if(duel)return sendAction({type:action});
-      if(match.changeFlight(selected,action==="ascend")){clearAction();saveCheckpoint();render();}
-      return;
-    }
     if(action==="dismount"){
       if(duel){sendAction({type:"dismount"});return;}
       if(match.dismount(selected)){clearAction();saveCheckpoint();render();}
@@ -1180,16 +1215,20 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       return;
     }
     if(action==='move'){
-      if(!match.movement(selected)?.plan.clickable.size){
+      const choices=match.movementOptions(selected);
+      if(!choices){
         report("現在のAPでは移動できるマスがありません。");
         return;
       }
-      moveMode=true;moveTile=null;showDetail();updateStage();
+      moveMode=choices;movePreview=null;showDetail();updateStage();
     }
     if(event.target.closest('[data-v39-battle-cancel]')){clearAction();showDetail();updateStage();}
-    if(event.target.closest('[data-v39-battle-confirm-move]')&&moveTile!==null){
-      if(duel){sendAction({type:"move",tile:moveTile});return;}
-      if(match.move(selected,moveTile)){clearAction();saveCheckpoint();}
+    if(event.target.closest('[data-v39-battle-confirm-move]')&&movePreview){
+      const {tile,above}=movePreview;
+      if(duel){sendAction({type:"move",tile,airborne:above});return;}
+      if(match.move(selected,tile,above))saveCheckpoint();
+      else report("移動できません。移動先とAPを確認してください。");
+      clearAction();
       render();
     }
   });

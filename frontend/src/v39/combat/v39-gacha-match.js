@@ -187,6 +187,9 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return {...stats,available,mover};
   }
 
+  const flightIdsAfter=({mover,airborne})=>airborne
+    ?map.gachaAirborneIds.filter(id=>id!==mover.id):[...map.gachaAirborneIds,mover.id];
+
   function changeFlight(side,ascend){
     const action=flightAction(side);
     if(!action?.available||ascend===action.airborne)return false;
@@ -196,7 +199,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const owner=faction(side);
     writeFaction(side,{...owner,units:owner.units.map(unit=>unit.id===mover.id
       ?setAp(unit,unitCurrentAp(unit)-cost):unit)});
-    map.gachaAirborneIds=ascend?[...map.gachaAirborneIds,mover.id]:map.gachaAirborneIds.filter(id=>id!==mover.id);
+    map.gachaAirborneIds=flightIdsAfter(action);
+    onMovement?.(side,[mover.x],mover.x,{altitude:ascend?1:-1});
     report(`${mover.name}：${ascend?'上昇':'下降'} / AP-${cost}`);
     return true;
   }
@@ -292,18 +296,44 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(!alive(unit)||getV39ActionBlock(mover,turn(),'move')||isV39UnitWaiting(mover,turn()))return null;
     const group=resolveV39SquadMovementGroup(faction(side,snapshot),unit.id,{followFormation:false});
     if(!group.ok)return null;
-    const movementState=multiBattle?{...snapshot,activePlayerId:playerKeys[side]}:snapshot;
-    // AI compares reachable stops after paying the altitude cost without changing the battle.
-    const field=altitudeChange?{...map,gachaAirborneIds:altitudeChange.airborne
-      ?map.gachaAirborneIds.filter(id=>id!==mover.id):[...map.gachaAirborneIds,mover.id]}:map;
+    // Manual enemy control must use the mover's side even before move() selects it.
+    const movementState=snapshot.activePlayerId===playerKeys[side]?snapshot:{...snapshot,activePlayerId:playerKeys[side]};
+    // Preview a change of altitude without mutating the battle.
+    const field=altitudeChange?{...map,gachaAirborneIds:flightIdsAfter(altitudeChange)}:map;
     const plan=buildReachablePlan(field,group,group.moveAp-(altitudeChange?.cost??0),{state:movementState,isVisible:()=>true});
     return {group,plan};
   }
 
-  function prepareMove(side,{group,plan},key,snapshot){
+  // Take off before travelling, land after travelling. Both legs use the same AP pool.
+  function movementOptions(side,requestedAirborne){
+    const current=movement(side);
+    if(!current?.plan.clickable)return null;
+    const {group}=current;
+    const airborne=map.isGachaAirborne(group.leader);
+    const flight=flightAction(side);
+    const ground=new Map(),air=new Map();
+    function addStops(route,above,altitude=0){
+      if(!route)return;
+      const stops=above?air:ground;
+      const extra=altitude?flight.cost:0;
+      for(const [cell,key] of route.plan.clickable){
+        const cost=route.plan.costs.get(key)+extra;
+        if(cost<=group.moveAp)stops.set(Number(cell.split(',')[0]),{route,key,cost,altitude,above,group});
+      }
+      if(altitude&&extra<=group.moveAp){
+        stops.set(group.x,{cost:extra,altitude,above,group});
+      }
+    }
+    addStops(current,airborne);
+    if(flight?.available&&requestedAirborne!==airborne){
+      addStops(airborne?current:movement(side,state,flight),!airborne,airborne?-1:1);
+    }
+    return {ground,air,airborne,flight,group};
+  }
+
+  function prepareMove(side,{group,plan},key,snapshot,cost=plan.costs.get(key)){
     const x=Number(key.split(',')[0]);
     const frames=pathTo(plan,group,{x,y:0}).map(point=>plan.formations.get(point.x+','+point.y));
-    const cost=plan.costs.get(key);
     const result=applyV39SquadMovement(faction(side,snapshot),group,{x,y:0,positions:plan.formations.get(key),frames},cost,snapshot);
     if(!result.ok)return null;
     const next={...result.faction,units:result.faction.units.map(unit=>unit.id===result.faction.selectedUnitId
@@ -317,19 +347,23 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(next!==state)update({players:next.players});
   }
 
-  function move(side,tile){
+  function move(side,tile,above=map.isGachaAirborne(active(side))){
+    if(typeof above!=='boolean')return false;
     select(side);
-    const movementPlan=movement(side);
-    const key=movementPlan?.plan.clickable.get(tile+',0');
-    const step=key&&prepareMove(side,movementPlan,key,state);
+    const choices=movementOptions(side,above);
+    const option=choices?.[above?'air':'ground'].get(tile);
+    if(!option)return false;
+    if(!option.key)return changeFlight(side,above);
+    const step=prepareMove(side,option.route,option.key,state,option.cost);
     if(!step)return false;
     combat.clearPendingAction(playerKeys[side],active(side).id,'move');
     const previous=state;
     writeFaction(side,{...faction(side),units:step.next.units,squads:step.next.squads});
-    onMovement?.(side,step.path,step.x);
+    if(option.altitude)map.gachaAirborneIds=flightIdsAfter(choices.flight);
+    onMovement?.(side,step.path,step.x,{altitude:option.altitude});
     applyZoneHits({previous});
     refillAfterReposition();
-    report('移動 AP-'+step.cost);
+    report((option.altitude>0?'上昇・飛行':option.altitude<0?'飛行・着地':above?'飛行':'移動')+' AP-'+step.cost);
     return true;
   }
 
@@ -967,7 +1001,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       rewardedDefeats:[...rewardedDefeats]});
   }
   return {get state(){return state;},get opponentAiLevel(){return opponentLevelFromTier(active(1));},
-    flightAction,changeFlight,flightUpkeep:unit=>map.gachaAirborneIds.includes(unit.id)?flightStats(unit).upkeep:0,
+    movementOptions,flightAction,changeFlight,flightUpkeep:unit=>map.gachaAirborneIds.includes(unit.id)?flightStats(unit).upkeep:0,
     frenzied,needsFrenzyTurn,frenzyTurn:(side,afterAction)=>opponentTurn(afterAction,side,true),
     map,active,deployed,selectUnit,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,fighterImageSize,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,dismount,opponentTurn,endFactionTurn,nextTurn,snapshot};
 }
