@@ -82,7 +82,7 @@ export function resolveV39SummonCatalogComposition(catalog,level=Number(catalog?
 }
 const summonEquipmentSlots={'武器':'武器1','副武器':'武器2','胴':'体','頭':'頭','足':'足','装飾1':'装飾1','装飾2':'装飾2'};
 
-function catalogEquipmentGroups(catalog) {
+export function getV39CatalogEquipmentGroups(catalog) {
   const groups=[];
   for(const [field,slot] of Object.entries(summonEquipmentSlots)) {
     const value=String(catalog[field]||'').trim();
@@ -115,7 +115,7 @@ function legacyEquipmentGroups(target,row) {
 }
 
 function resolveSummonEquipmentGroups(entry,row) {
-  const catalogGroups=entry.catalog?catalogEquipmentGroups(entry.catalog):[];
+  const catalogGroups=entry.catalog?getV39CatalogEquipmentGroups(entry.catalog):[];
   return catalogGroups.length?catalogGroups:legacyEquipmentGroups(entry.spec.target,entry.catalog?{}:row);
 }
 

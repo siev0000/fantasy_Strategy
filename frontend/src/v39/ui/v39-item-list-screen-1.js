@@ -65,7 +65,7 @@ function renderCandidates(rows, {selectedId, candidateAttribute, cardAttribute, 
   }).join("") || `<p>${escapeHtml(emptyText || "候補がありません")}</p>`;
 }
 
-function renderEquipment(groups) {
+export function renderV39InitialEquipment(groups) {
   if (!groups.length) return "<p>初期装備なし</p>";
   const hasRandomEquipment = groups.some(({items}) => items.length > 1);
   return `<div class="v39-item-list-equipment">${groups.map(({slot,items}) => `<div class="v39-item-list-equipment-group">
@@ -80,7 +80,7 @@ function renderUnitDetail({unit,activeDetailTab,detailTabAttribute,notes,equipme
   const tabs = [["ability","能力"],["skills","スキル"]];
   if (equipment) tabs.push(["equipment","装備"]);
   const content = activeDetailTab === "skills" ? renderV39UnitSkills(unit)
-    : activeDetailTab === "equipment" && equipment ? renderEquipment(equipment)
+    : activeDetailTab === "equipment" && equipment ? renderV39InitialEquipment(equipment)
     : `${renderLines(notes)}${renderV39UnitAbility(unit)}`;
   return `<div class="squad-detail-tabs" style="--v39-detail-tab-count:${tabs.length}" role="tablist" aria-label="キャラクター詳細">${tabs.map(([id,label]) =>
     `<button type="button" class="squad-detail-tab${id === activeDetailTab ? " active" : ""}"${actionData({id:"detail-tab",value:id,attribute:detailTabAttribute})} role="tab" aria-selected="${id === activeDetailTab}">${label}</button>`

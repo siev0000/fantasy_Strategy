@@ -2,19 +2,26 @@ import {normalizeV39EquipmentItem,normalizeV39EquipmentInventory,takeV39Equipmen
   getV39EquipmentRarity} from './v39-equipment-rules.js';
 import {getGameDataRows} from './game-data-registry.js';
 import {normalizeV39RaceName,resolveV39RaceDefinition} from './v39-race-definitions.js';
-import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
+import {getV39CatalogEquipmentGroups,getV39SummonEquipmentGroups} from './v39-summon-rules.js';
 import {applyV39DerivedCharacterData} from '../v39/unit/v39-character-derived-rules.js';
 
 export function resolveV39GachaEquipment(unit,catalog){
+  return getV39GachaEquipmentGroups(unit,{catalog}).map(({items})=>items[0]);
+}
+
+export function getV39GachaEquipmentGroups(unit,{catalog,enemyRow}={}){
   if(unit.splitBody?.generated)return [];
   const target=catalog?.名称??unit.fusionGrowth?.gachaCatalogName??unit.fusionGrowth?.recipeName??unit.name;
   catalog??=getGameDataRows('召喚モンスターリスト').find(row=>row.名称===target);
   const className=unit.className;
   const raceClass=resolveV39RaceDefinition(normalizeV39RaceName(unit.race))?.className??unit.race;
   const slots=new Map();
+  if(enemyRow){
+    for(const group of getV39CatalogEquipmentGroups(enemyRow))slots.set(group.slot,group);
+  }
   const add=(entry,className)=>{
-    for(const {slot,items} of getV39SummonEquipmentGroups(entry,{className})){
-      if(!slots.has(slot)&&items[0])slots.set(slot,items[0]);
+    for(const group of getV39SummonEquipmentGroups(entry,{className})){
+      if(!slots.has(group.slot)&&group.items[0])slots.set(group.slot,group);
     }
   };
   const spec={target};

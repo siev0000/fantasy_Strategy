@@ -9,6 +9,8 @@ import {parseV39EnemyClassColumn, parseV39EnemyClassComposition, resolveV39Enemy
 import {resolveV39EnemyCombatProfile} from "../../lib/v39-enemy-formation.js";
 import {parseV39SpawnTerrains} from "../../lib/v39-spawn-terrain-list.js";
 import {resolveV39GachaCandidateGroups} from "../../lib/v39-gacha-tier-lineup.js";
+import {getV39GachaEquipmentGroups} from "../../lib/v39-gacha-equipment.js";
+import {renderV39InitialEquipment} from "./v39-item-list-screen-1.js";
 import {applyV39DerivedCharacterData} from "../unit/v39-character-derived-rules.js";
 import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
 import {createV39TitleDialog, showV39TitleDialog} from "./v39-title-dialog.js";
@@ -121,17 +123,22 @@ function previewUnit(entry) {
   const growth = resolveV39EnemyClassGrowth(composition,level,()=>0);
   if (!growth) return null;
   const combatProfile = resolveV39EnemyCombatProfile(row);
-  const unit = applyV39DerivedCharacterData({id:"catalog-preview",name:entry.name,race,className,level,
+  const base = {id:"catalog-preview",name:entry.name,race,className,level,
     ...growth,combatProfile,unitType:combatProfile?"軍隊":"通常ユニット",isMob:true,isNamed:false,
-    role:"敵",sourceDefinitionId:row.ID,strongFusionResultName:entry.name});
-  return unit?.derivedCharacter?.ok ? {...unit,hp:unit.maxHp,ap:unit.maxAp,state:"生存"} : null;
+    role:"敵",sourceDefinitionId:row.ID,strongFusionResultName:entry.name};
+  const groups = getV39GachaEquipmentGroups(base,{enemyRow:row});
+  const equipment = groups.map(({items})=>items[0]);
+  const unit = applyV39DerivedCharacterData({...base,equipment});
+  if (!unit?.derivedCharacter?.ok) return null;
+  return {unit:{...unit,hp:unit.maxHp,ap:unit.maxAp,state:"生存"},
+    choices:groups.filter(({items})=>items.length>1)};
 }
 
 function openDetail(entry, trigger) {
   const dialog = createV39TitleDialog("v39-catalog-detail","catalog-detail-name");
   if (!dialog) return;
   const no = displayNumber(entry);
-  const unit = previewUnit(entry);
+  const {unit,choices} = previewUnit(entry)??{};
   dialog.innerHTML = `<header><h2 id="catalog-detail-name">${escapeHtml(entry.name)}</h2>
     <button type="button" data-back autofocus>一覧に戻る</button></header>
     <div class="catalog-detail-body">
@@ -146,7 +153,8 @@ function openDetail(entry, trigger) {
     const pane = dialog.querySelector(".v39-party-detail");
     let tab="status", skillName="";
     function renderDetail() {
-      pane.innerHTML = renderV39GachaUnitDetail(unit,{tab,skillName,tabAttribute:"data-catalog-tab"});
+      const equipmentAction = tab==="equipment"&&choices.length ? renderV39InitialEquipment(choices) : "";
+      pane.innerHTML = renderV39GachaUnitDetail(unit,{tab,skillName,tabAttribute:"data-catalog-tab",equipmentAction});
     }
     pane.addEventListener("click",event=>{
       const button = event.target.closest("button");
