@@ -638,33 +638,35 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     cameraFrame=requestAnimationFrame(tick);
   }
 
-  function fighterFootprint(unit){
-    const occupiedTiles=match.footprint(unit).map(tile=>tile.x);
+  function fighterFootprint(unit,anchor=unit){
+    const occupiedTiles=match.footprint(unit,anchor).map(tile=>tile.x);
     return {tile:Math.min(...occupiedTiles),width:occupiedTiles.length,occupiedTiles};
   }
 
   function drawMoveGrid(){
-    const {group,airborne,air,ground}=moveMode;
+    const {group,airborne,air,ground,origin}=moveMode;
     const path=movePreview?.path??[];
-    const destination=path.at(-1);
+    const destination=movePreview?.anchor.x;
     const flying=airborne||movePreview?.above;
     const direction=destination>group.x?"→":"←";
     for(const above of [false,true]){
       const stops=above?air:ground;
       for(const [x,cell] of (above?airTiles:tiles).entries()){
         const option=stops.get(x);
-        const current=x===group.x&&above===airborne;
-        const goal=x===destination&&above===movePreview?.above;
+        const current=above===airborne&&origin.occupiedTiles.includes(x);
+        const goal=above===movePreview?.above&&movePreview.footprint.occupiedTiles.includes(x);
+        const startMarker=current&&x===group.x;
+        const goalMarker=goal&&x===destination;
         const travel=above===flying&&path.includes(x);
-        const vertical=movePreview?.altitude&&(movePreview.above?current:above&&x===destination);
+        const landing=movePreview?.altitude<0&&above&&x===destination;
         cell.hidden=false;
         cell.disabled=!option;
         cell.className=option?"v39-gacha-field-target":"";
         cell.classList.toggle("v39-gacha-move-current",current);
-        cell.classList.toggle("v39-gacha-move-path",travel||!!vertical);
+        cell.classList.toggle("v39-gacha-move-path",travel);
         cell.classList.toggle("v39-gacha-destination",goal);
-        cell.dataset.marker=goal?"◎":vertical?movePreview.above?"↑":"↓":travel?direction:current?"●":"";
-        const label=current?"現在位置":goal?"目的地":option?"移動可能":"移動不可";
+        cell.dataset.marker=goalMarker?"◎":startMarker?"●":landing?"↓":travel?direction:"";
+        const label=current&&goal?"現在位置・目的地":current?"現在位置":goal?"目的地":option?"移動可能":"移動不可";
         const number=own===1?tileCount-x:x+1;
         cell.title=(above?"空中":"地上")+number+"マス目・"+label+(option?" AP"+option.cost:"");
         cell.setAttribute("aria-label",cell.title);
@@ -1130,7 +1132,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(!option)return;
       const {key,route,group}=option;
       const path=key?pathTo(route.plan,group,{x:Number(key.split(",")[0]),y:0}).map(point=>point.x):[group.x];
-      movePreview={...option,tile,path};
+      // A tap on a large unit's outer cell can resolve to a different landing anchor.
+      const anchor=route?.plan.formations.get(key)?.find(point=>point.id===group.leader.id)??group;
+      movePreview={...option,tile,path,anchor,footprint:fighterFootprint(group.leader,anchor)};
       showDetail();
       updateStage();
       return;
@@ -1220,7 +1224,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         report("現在のAPでは移動できるマスがありません。");
         return;
       }
-      moveMode=choices;movePreview=null;showDetail();updateStage();
+      moveMode={...choices,origin:fighterFootprint(choices.group.leader)};
+      movePreview=null;
+      showDetail();
+      updateStage();
     }
     if(event.target.closest('[data-v39-battle-cancel]')){clearAction();showDetail();updateStage();}
     if(event.target.closest('[data-v39-battle-confirm-move]')&&movePreview){

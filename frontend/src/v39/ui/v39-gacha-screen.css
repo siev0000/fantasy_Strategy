@@ -592,6 +592,10 @@
 .v39-gacha-move-grid .v39-gacha-destination {
   border-color:#fffcca; background:#ffe25199; box-shadow:inset 0 0 0 2px #fff25e;
 }
+.v39-gacha-move-grid .v39-gacha-move-current.v39-gacha-destination {
+  background:#30dfff59;
+}
+.v39-gacha-move-grid .v39-gacha-move-current[data-marker="●"]::after { color:#9cf7ff; }
 .v39-gacha-move-grid button::after {
   color:#c8faff; font-size:clamp(10px,calc(var(--v39-gacha-tile-width) * .85),22px);
   font-weight:bold; text-shadow:0 1px 2px #00121c,0 0 3px #00121c;

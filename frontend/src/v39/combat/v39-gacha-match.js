@@ -287,7 +287,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       }
     }};
   const combat=createV39CombatRuntime(host,{getElementById:()=>null});
-  const footprint=unit=>getV39UnitFootprint(unit,map,state);
+  const footprint=(unit,anchor=unit)=>getV39UnitFootprint(unit,map,state,anchor);
   const fighterImageSize=(unit,snapshot=state)=>resolveV39GachaFighterImageSize({SIZ:map.resolveUnitSiz(unit,snapshot)});
 
   function movement(side,snapshot=state,altitudeChange=null){
