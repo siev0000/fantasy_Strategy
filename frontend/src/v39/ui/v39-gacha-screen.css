@@ -209,10 +209,20 @@
 .v39-gacha-battle-settings form,.v39-gacha-battle-settings label { display:grid; gap:8px; }
 .v39-gacha-battle-settings header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .v39-gacha-battle-settings h3 { margin:0; }
-.v39-gacha-battle-settings select {
+.v39-gacha-battle-settings select,.v39-magic-list input {
   min-height:34px; padding:4px 8px; border:1px solid #6794a3; border-radius:5px;
   background:#12242d; color:#f3f7f8; font:inherit;
 }
+.v39-magic-list[open] {
+  display:grid; grid-template-rows:auto minmax(0,1fr); gap:8px; overflow:hidden;
+  box-sizing:border-box; width:min(30rem,calc(100% - 24px)); height:min(44rem,calc(100dvh - 24px));
+}
+.v39-magic-list output { font-size:var(--font-size-12); font-weight:400; }
+.v39-magic-filters { display:grid; grid-template-columns:2fr 3fr; gap:6px; }
+.v39-magic-list :is(input,select,form) { min-width:0; width:100%; box-sizing:border-box; }
+.v39-magic-list > .squad-detail-pane { display:block; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.v39-magic-list .technique-list { display:grid; grid-template-columns:minmax(0,1fr); }
+.v39-magic-list .technique-card:disabled { opacity:.45; }
 .v39-gacha-battle-field { position:relative; isolation:isolate; grid-template-rows:auto auto auto minmax(0,1fr); padding-block-start:2px; }
 .v39-gacha-battle-hud {
   display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);

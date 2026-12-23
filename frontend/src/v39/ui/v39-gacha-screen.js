@@ -13,7 +13,7 @@ import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39Gac
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
-import {buildV39GachaBattleTest,getV39GachaTestTeams,V39_GACHA_BATTLE_TESTS,buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
+import {buildV39GachaBattleTest,getV39GachaTestMagic,getV39GachaTestTeams,V39_GACHA_BATTLE_TESTS,buildV39GachaTestMaterials,createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS} from "../../lib/v39-gacha-test.js";
 import baseBackground from "../../../../assets/images/background/scenery/settlement/village/村_背景.webp";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
 import goldReveal from "../../../../assets/effect/アニメーション追記/ガチャ・金色確定-v1.webp";
@@ -1177,7 +1177,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
           preview.remove();
           setup.hidden=false;
           startTest.focus({preventScroll:true});
-        },{...preset,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
+        },{...preset,testMagic:getV39GachaTestMagic(),initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
         setup.hidden=true;
         screen.append(preview);
         preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
@@ -1353,7 +1353,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false}={}) 
           round:index+1,totalRounds:rounds.length,enemyAi:true,multiBattle,checkpoint,initialHistory,
           clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
           showDefeatTickets:!testMode,bossBattle:!testMode&&last,
-          ...(testMode?{initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
+          ...(testMode?{testMagic:getV39GachaTestMagic(),initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{
             if(!pendingReward){

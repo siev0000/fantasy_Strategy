@@ -32,6 +32,7 @@ import {renderV39DetailTabs,renderV39UnitAbility,renderV39UnitEquipment} from ".
 import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {isV39SlimeSplit,isV39SlimeFusion,settleV39BattleSplits} from '../../lib/v39-slime-split.js';
 import {openV39SplitDialog,openV39ReabsorbDialog} from './v39-split-dialog.js';
+import {openV39MagicListDialog} from "./v39-magic-list-dialog.js";
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
 import {renderV39MoveConfirmation} from "../unit/v39-move-confirmation.js";
 import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
@@ -123,7 +124,7 @@ function renderBattleUnit(host,unit,animateAura=false,art=resolveUnitArtwork(uni
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  multiBattle=false,
+  multiBattle=false,testMagic=null,
   round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
 }={}) {
   const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
@@ -301,7 +302,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const back=panel.querySelector("[data-v39-gacha-back]");
   const chargeEnabled=()=>chargeUnits.has(match.active(selected).id);
   const usesDirectSelection=row=>isV39DamagePlacement(row)||isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||isV39PlacedDefense(resolveV39DefenseKind(row));
-  const usesCharge=row=>!!row&&!usesDirectSelection(row)&&(chargeEnabled()||!!resolveV39ChargeSpec(row));
+  const usesCharge=row=>!!row&&!testMagic?.has(row)&&!usesDirectSelection(row)&&(chargeEnabled()||!!resolveV39ChargeSpec(row));
   const canControl=side=>!match.frenzied(side)&&(duel?side===own&&myTurn():!enemyAi||side===0);
   const attackActions=()=>canControl(selected)
     ? (chargeEnabled()?[...match.chargeActions(selected),...match.actions(selected).filter(usesDirectSelection)]:match.actions(selected)).filter(row=>match.canAim(selected,row))
@@ -419,6 +420,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const presentation={
     gameSettings:window.getV39GameSettings?.(),
     multiBattle,
+    testMagic,
     exploration,
     playEffect(request,context){
       const row=request.skillRow;
@@ -1057,7 +1059,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   const reserveUnit=()=>match.faction(own).units.find(unit=>unit.id===selectedReserveId&&unit.id!==match.active(own).id);
   function actionRow(key,label,meta,options){
-    const glyph=renderV39ScreenIcon(label)||({swap:"⇄",charge:"»"})[key];
+    const glyph=renderV39ScreenIcon(label)||({swap:"⇄",charge:"»",magic:"✦"})[key];
     return renderV39BasicActionOption({key,label,meta,icon:'<span class="technique-icon">'+glyph+'</span>'},options);
   }
 
@@ -1095,6 +1097,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const current=visualHp.visualUnit(reserve||match.active(selected));
     const displayOptions={state:match.state,mapData:match.map};
     const possibleAttacks=activeTab==="skills"&&!reserve?attackActions():[];
+    const showMagic=testMagic&&activeTab==="skills"&&!reserve&&canControl(selected)&&!finished();
+    const cast=showMagic?getV39UnitCast(match.state,current.id):null;
+    const magicLabel=cast?.aimAfterCast?`${cast.skillName} / ${describeV39Cast(cast,match.turn()).label}`
+      :testMagic?.has(attackRow)?attackRow.名前:"";
     const unavailable=activeTab==="skills"&&!reserve&&chargeEnabled()&&expandedSkill
       &&match.actions(selected).some(row=>row.名前===expandedSkill&&!usesDirectSelection(row))
       &&!match.chargeActions(selected).some(row=>row.名前===expandedSkill);
@@ -1102,6 +1108,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       ? `${unavailable?'<p>突撃は武器・肉体攻撃で使えます。</p>':''}
         ${attackRow?(usesCharge(attackRow)||resolveV39RetreatPercent(attackRow)?'<p>照準（⌖）で経路を確認し、同じマスをもう一度押して攻撃します。</p>':'<p>照準（⌖）のマスを押すと攻撃します。</p>'):''}
         ${attackRow?'<button type="button" data-v39-battle-cancel>取消</button>':''}
+        ${showMagic?actionRow("magic","魔法リスト",magicLabel):""}
         <div class="technique-list">${renderV39UnitSkills(current,{...displayOptions,expandedName:expandedSkill,interactive:!reserve&&canControl(selected),
           fieldActions:false,selectedAttackName:attackRow?.名前,availableAttackNames:new Set(possibleAttacks.map(row=>row.名前))})}</div>`
       : activeTab==="basic"
@@ -1356,6 +1363,26 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     const action=event.target.closest("[data-basic-action-option]")?.dataset.basicActionOption;
     if(action&&match.frenzied(selected))return;
+    if(action==="magic"&&testMagic&&canControl(selected)&&!reserveUnit()&&!finished()){
+      const side=selected,unit=match.active(side);
+      openV39MagicListDialog(panel,unit,{
+        rows:[...testMagic],state:match.state,mapData:match.map,
+        canUse:row=>match.canAim(side,row),
+        select(row){
+          if(closed||isBusy()||finished()||side!==selected||match.active(side).id!==unit.id
+            ||!canControl(side)||!match.canAim(side,row))return;
+          clearAction();
+          expandedSkill="";
+          attackRow=row;
+          const cast=getV39UnitCast(match.state,unit.id);
+          const cost=cast?.aimAfterCast&&cast.skillName===row.名前?"支払済":resolveAttackApCost(row,unit);
+          report(`${row.名前} / AP ${cost}`);
+          showDetail();
+          updateStage();
+        }
+      });
+      return;
+    }
     if(action==="dismount"){
       if(duel){sendAction({type:"dismount"});return;}
       if(match.dismount(selected)){clearAction();saveCheckpoint();render();}

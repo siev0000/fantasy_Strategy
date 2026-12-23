@@ -114,7 +114,7 @@ function techniqueDescription(row, source) {
 
 export function renderV39UnitSkills(unit, {
   mapData,state:providedState,expandedName="",interactive=false,fieldActions=interactive,
-  selectedAttackName="",availableAttackNames=null
+  selectedAttackName="",availableAttackNames=null,actionChoices=null
 } = {}) {
     const teleportPanel=fieldActions&&renderV39TeleportPanel(unit,mapData);
     if(teleportPanel)return teleportPanel;
@@ -123,8 +123,8 @@ export function renderV39UnitSkills(unit, {
       : providedState;
     const adjustedUnit = resolveV39CurrentUnitAbilities(unit,{mapData,state});
     const spatialPercent=resolveV39SpatialDistortionPercent(adjustedUnit,state)??100;
-    const rows = techniqueEntries(adjustedUnit);
-    const attacks=resolveAttackRows(adjustedUnit);
+    const rows = actionChoices??techniqueEntries(adjustedUnit);
+    const attacks=actionChoices?[]:resolveAttackRows(adjustedUnit);
     const weaponAttackRows = attacks.filter(row => row?.装備攻撃 === true);
     const variants=new Map(attacks.filter(row=>row.無刀元).map(row=>[row.無刀元,row]));
     const availableNames=new Set(attacks.map(row=>row.名前));
@@ -194,14 +194,15 @@ export function renderV39UnitSkills(unit, {
           </button>`;
           return {values,html};
         };
+    const owner=state?.players?.find(player=>player.factionState?.units?.some(member=>member.id===unit.id));
+    const cast=providedState===undefined?getV39UnitCast(null,unit.id):owner?.factionState?.combatRuntime?.pendingActionsByUnitId?.[unit.id];
+    if(actionChoices)return sortedSkillMarkup(activeRows.map(renderTechnique));
     const summons=getV39SummonEntries(unit);
     const calls=getV39CallEntries(unit);
     const fusionSkills=getV39FusionSkills(unit);
     const fusionState=fieldActions?window.getV39GameState?.({includeWorlds:false}):null;
     const fusionFacility=fusionState&&inspectV39FusionAccess(fusionState,fusionState.activePlayerId,unit.id,'facility').reasons.length===0;
     const teleports=getV39TeleportEntries(unit);
-    const owner=state?.players?.find(player=>player.factionState?.units?.some(member=>member.id===unit.id));
-    const cast=providedState===undefined?getV39UnitCast(null,unit.id):owner?.factionState?.combatRuntime?.pendingActionsByUnitId?.[unit.id];
     const castInfo=describeV39Cast(cast,state?.timeline?.turnNumber??window.getV39TimelineState?.()?.turnNumber);
     const castHtml=fieldActions&&cast?.aimAfterCast?`<section class="v39-cast-status"><strong>${escapeHtml(cast.skillName)} / ${castInfo.label}</strong><div>${castInfo.ready?'<button type="button" data-v39-cast-release title="位置を指定して発動">発動</button>':''}<button type="button" data-v39-cast-cancel title="詠唱解除・AP返還なし">解除</button></div></section>`:'';
     const activeHtml = castHtml+sortedSkillMarkup(activeRows.filter(row=>!interactive||(!parseV39TeleportEffect(techniqueSource(row))&&(!/^(召喚|呼集)_/.test(String(techniqueSource(row)?.効果 || ''))||!fieldActions&&isV39MountedSummonSkill(techniqueSource(row)))&&String(techniqueSource(row)?.効果||'')!=='合体')).map(renderTechnique))

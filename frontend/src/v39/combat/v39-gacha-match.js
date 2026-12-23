@@ -74,7 +74,7 @@ function makePlayer(id,units,selectedId,start){
   })}};
 }
 
-export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false,multiBattle=false}={}){
+export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false,multiBattle=false,testMagic=null}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],damageZones:[],
     gachaAltitudes:{},gachaBodyShape:bodyShape,
@@ -401,6 +401,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if((isV39CorpseTargetSkill(row)||row.効果==='呪詛炸裂')&&!combat.targetableTiles(map,unit,row,snapshot).size)return false;
     const pending=owner.combatRuntime.pendingActionsByUnitId?.[unit.id];
     const {releaseCast}=resolveV39CastSelection(pending,row.名前,turn());
+    if(testMagic?.has(row)&&!releaseCast&&(pending?.aimAfterCast||isV39CastAttackLocked(snapshot,unit.id,turn())))return false;
     return combat.canPreviewAttack(owner,unit,row,snapshot,{releaseCast});
   }
 
@@ -620,7 +621,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return true;
   }
   function attack(side,row,tile,shares,targetUnitId){
-    const skillRow=actions(side).find(skill=>skill.名前===row.名前);
+    // Test spells are selected explicitly. Never add the catalogue to AI or learned actions.
+    const skillRow=testMagic?.has(row)?(canAim(side,row)?row:null):actions(side).find(skill=>skill.名前===row.名前);
     if(skillRow&&isV39MountedSummonSkill(skillRow)){
       if(tile!==active(side).x)return false;
       select(side);

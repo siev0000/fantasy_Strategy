@@ -5,6 +5,8 @@ import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {buildV39UnitEntity} from "./v39-unit-creation-rules.js";
 import {classData,getGameDataRows} from "./game-data-registry.js";
 import {getV39TestSkillRows} from "./v39-test-skill-rules.js";
+import {getV39MagicSkillRows} from "./v39-magic-skill-list.js";
+import {normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
 import {isV39DamagePlacement} from "./v39-gacha-damage-zones.js";
 import {techniqueFromRow} from "../v39/unit/v39-character-derived-rules.js";
 import {buildV39MonsterCatalog} from "../v39/ui/v39-monster-catalog.js";
@@ -14,6 +16,14 @@ import {getV39FusionMainClassFailure,matchV39FusionMaterialRequirement,matchesV3
 
 export const V39_GACHA_TEST_PRESETS=config.presets;
 export const V39_GACHA_TEST_TICKETS=99;
+
+export function getV39GachaTestMagic(){
+  // Field-only actions need a destination world, a terrain editor or a revival host.
+  return new Set(getV39MagicSkillRows()
+    .filter(row=>!/_変換$|^(転移|蘇生|召喚|呼集|合体)(?:_|$)/.test(row.効果))
+    // Keep selection identity separate from a learned copy of the same skill.
+    .map(row=>({...normalizeV39WeaponGenerationSkill(row)})));
+}
 
 function buildTestUnits(definitions,roster){
   const ids=new Set(roster.map(unit=>unit.id));
