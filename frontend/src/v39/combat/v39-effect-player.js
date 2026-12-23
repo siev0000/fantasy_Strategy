@@ -462,6 +462,7 @@ export async function playV39MapEffect(request = {}, context) {
   const releaseAttack=()=>{
     if(attackReleased)return;
     attackReleased=true;
+    context?.onAttackRelease?.(flight?.durationMs);
     playPhase("release");
   };
   let impactLate=false;

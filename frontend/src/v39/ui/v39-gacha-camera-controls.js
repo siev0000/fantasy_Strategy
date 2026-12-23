@@ -1,5 +1,5 @@
 // Store the manual view in map cells so a resize keeps the same part of the field.
-export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView,showView}){
+export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView,showView,locked}){
   let automatic=null,manual=null;
   const pointers=new Map();
   let dragged=false,lastTap=null;
@@ -13,7 +13,7 @@ export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView
 
   function transform(fromX,toX,scale){
     const view=currentView(),width=stage.clientWidth;
-    if(!automatic||!view||!width)return;
+    if(locked?.()||!automatic||!view||!width)return;
     // Keep the cell under the mouse or pinch midpoint anchored while scaling.
     const cell=(fromX-view.offset)/view.tileWidth;
     const maxVisible=Math.max(tileCount+1,width/automatic.tileWidth);
@@ -63,7 +63,7 @@ export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView
     point.y=y;
   });
   stage.addEventListener("pointerup",event=>{
-    if(!pointers.delete(event.pointerId)||dragged||!manual)return;
+    if(!pointers.delete(event.pointerId)||dragged||!manual||locked?.())return;
     // A zoomed-in fighter may fill the stage. Keep reset available over its sprite.
     if(event.target.closest("[data-v39-battle-tile],[data-inspect-defense]")){
       lastTap=null;

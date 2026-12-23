@@ -245,6 +245,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const motionPreference=window.matchMedia("(prefers-reduced-motion: reduce)");
   let movingPath=null;
   let cameraFrame=0;
+  let finishCamera=null;
+  let actionCamera=null;
+  const attackTravel=new Map();
   let cameraView=null;
   let cameraTarget=null;
   let cameraFighters=[];
@@ -398,10 +401,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const {tile,width}=fighterFootprint(unit);
       return tile+width/2;
     },
-    async beforeAttack({attacker}){
-      const index=displayedUnitIds.indexOf(attacker?.id);
-      if(index>=0&&movingPath?.side===index)await motions.get(index)?.finished.catch(()=>{});
-    },
+    beforeAttack:focusAction,
+    onAttackRelease:widenAction,
+    afterAttack:restoreCamera,
     playUnitMotion(id,motion,vector){
       const sprite=sprites[displayedUnitIds.indexOf(id)];
       if(!sprite?.isConnected)return null;
@@ -433,10 +435,21 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
       return effects.play({...request,groundWall:true},context);
     },
-    onMovement(side,path,destination,{charge,unitId,altitude=0}={}){
+    onMovement(side,path,destination,{charge,retreat,unitId,altitude=0}={}){
       if(path.length<2&&!altitude)return;
       const index=multiBattle?displayedUnitIds.indexOf(unitId??match.active(side).id):side;
       if(index<0)return;
+      if((charge||retreat)&&!motionPreference.matches&&sprites[index]?.animate){
+        const id=unitId??displayedUnitIds[index];
+        const travel={id,offsets:path.map(tile=>tile-destination),charge:charge?getV39UnitMotion("charge"):null};
+        attackTravel.set(id,travel);
+        // Duel frames can send movement before the matching effect in the same batch.
+        queueMicrotask(async()=>{
+          await effects.waitForIdle();
+          if(!closed&&attackTravel.get(id)===travel)await runAttackTravel(travel);
+        });
+        return;
+      }
       // Anchor the sprite and its ghosts at the committed destination before animating.
       movingPath={side:index,tiles:[Math.min(...path),Math.max(...path)],altitude};
       if(charge)updateStage();
@@ -563,7 +576,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   }
   grid.style.setProperty("--v39-gacha-layers",String(V39_GACHA_LAYERS));
   const manualCamera=bindV39GachaCameraControls(stage,{
-    tileCount,mirrored:own===1,currentView:()=>cameraView,showView:showCamera
+    tileCount,mirrored:own===1,currentView:()=>cameraView,showView:showCamera,locked:()=>!!actionCamera
   });
   openingPending??=enemyAi&&firstSide===1;
 
@@ -630,32 +643,145 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     sprite.style.setProperty("--v39-gacha-hover",`calc(var(--v39-gacha-tile-height) * ${hover})`);
   }
 
-  function showCamera(goal){
+  function stopCamera(){
     cancelAnimationFrame(cameraFrame);
     cameraFrame=0;
+    finishCamera?.();
+    finishCamera=null;
+  }
+  function showCamera(goal){
+    stopCamera();
     cameraTarget=goal;
     drawCamera(goal);
   }
   function moveCamera(goal,fighters){
     cameraFighters=fighters;
-    const manual=manualCamera(goal,!!moveMode&&!grid.classList.contains("v39-gacha-move-grid"));
-    if(manual||!cameraView||motionPreference.matches)return showCamera(manual??goal);
-    const keys=["tileWidth","tileHeight","offset"];
-    if(cameraTarget&&keys.every(key=>Math.abs(goal[key]-cameraTarget[key])<.01)){
+    // HP, artwork and movement events can refresh the sprites during a cut-in.
+    if(actionCamera){
       drawCamera(cameraView);
       return;
     }
-    cancelAnimationFrame(cameraFrame);
+    const manual=manualCamera(goal,!!moveMode&&!grid.classList.contains("v39-gacha-move-grid"));
+    if(manual||!cameraView||motionPreference.matches)return showCamera(manual??goal);
+    tweenCamera(goal);
+  }
+  async function tweenCamera(goal,duration=260){
+    const keys=["tileWidth","tileHeight","offset"];
+    if(!actionCamera&&cameraTarget&&keys.every(key=>Math.abs(goal[key]-cameraTarget[key])<.01)){
+      drawCamera(cameraView);
+      return;
+    }
+    if(motionPreference.matches||keys.every(key=>Math.abs(goal[key]-cameraView[key])<.01))return showCamera(goal);
+    stopCamera();
     cameraTarget=goal;
     const from=cameraView,start=performance.now();
-    drawCamera(from);
-    const tick=now=>{
-      const progress=Math.min(1,Math.max(0,(now-start)/260));
-      const eased=1-(1-progress)**3;
-      drawCamera(Object.fromEntries(keys.map(key=>[key,from[key]+(goal[key]-from[key])*eased])));
-      cameraFrame=progress<1?requestAnimationFrame(tick):0;
-    };
-    cameraFrame=requestAnimationFrame(tick);
+    return new Promise(resolve=>{
+      finishCamera=resolve;
+      drawCamera(from);
+      const tick=now=>{
+        const progress=Math.max(0,(now-start)/duration);
+        if(progress>=1)return showCamera(goal);
+        const eased=1-(1-progress)**3;
+        try{
+          drawCamera(Object.fromEntries(keys.map(key=>[key,from[key]+(goal[key]-from[key])*eased])));
+          cameraFrame=requestAnimationFrame(tick);
+        }catch(error){
+          stopCamera();
+          console.warn("[v39 gacha] camera transition interrupted",error);
+        }
+      };
+      cameraFrame=requestAnimationFrame(tick);
+    });
+  }
+
+  async function runAttackTravel(travel,arrival){
+    const {id,offsets,charge}=travel;
+    attackTravel.delete(id);
+    if(closed)return;
+    updateStage();
+    const index=displayedUnitIds.indexOf(id);
+    if(index<0)return;
+    const animation=playMotion(index,offsets,(offsets.length-1)*150,"linear",charge,0);
+    if(!animation)return;
+    // The sprite is anchored at its destination. Follow its actual animation clock
+    // so that windup, dropped frames and the end of the rush stay in sync.
+    let followFrame=0;
+    if(arrival){
+      const from=cameraView;
+      const follow=()=>{
+        const time=animation.currentTime??0;
+        const progress=charge?(time-charge.windup)/Math.max(1,charge.rush):time/((offsets.length-1)*150);
+        const t=Math.min(1,Math.max(0,progress));
+        drawCamera({...from,offset:from.offset+(arrival.offset-from.offset)*t});
+        if(t<1)followFrame=requestAnimationFrame(follow);
+      };
+      followFrame=requestAnimationFrame(follow);
+    }
+    try{await animation.finished.catch(()=>{});}
+    finally{
+      cancelAnimationFrame(followFrame);
+      if(arrival&&!closed)showCamera(arrival);
+    }
+  }
+
+  async function focusAction(request,entries){
+    const id=request.attacker?.id;
+    const index=displayedUnitIds.indexOf(id);
+    if(index>=0&&movingPath?.side===index)await motions.get(index)?.finished.catch(()=>{});
+    // Retreat is reported in a microtask after damage has been resolved.
+    await Promise.resolve();
+    if(closed)return;
+    const travel=attackTravel.get(id);
+    if(!id||!cameraView||!stage.clientWidth||!stage.clientHeight||motionPreference.matches||!request.skillRow){
+      if(travel)await runAttackTravel(travel);
+      return;
+    }
+    actionCamera={original:cameraView};
+    stopCamera();
+    updateStage();
+    const source=cameraFighters.find(f=>f.unit.id===id);
+    if(!source)return;
+    const delta=travel?.charge?travel.offsets[0]:0;
+    const arrival={...source,tile:source.tile-delta};
+    const subjects=[arrival];
+    const hits=[...entries,...(request.motionTargets??[])];
+    const area=request.effectAreaTiles?.length?request.effectAreaTiles:request.areaTiles??[];
+    const columns=new Set([request.aimedTile?.x??request.tileX??request.x,
+      ...area.map(tile=>tile.x),
+      ...hits.map(hit=>hit.x)].filter(Number.isFinite));
+    for(const target of cameraFighters){
+      if(target!==source&&(hits.some(hit=>hit.targetId===target.unit.id)||target.occupiedTiles.some(x=>columns.has(x)))){
+        subjects.push(target);
+      }
+    }
+    for(const tile of columns)subjects.push({tile,width:1,imageSize:1});
+    const fit=items=>fitGachaFighters(items,stage.clientWidth,stage.clientHeight,groundLine);
+    const impact=fit(subjects);
+    actionCamera.impact=impact;
+    if(travel?.charge){
+      await tweenCamera({...impact,offset:impact.offset-delta*impact.tileWidth});
+      await runAttackTravel(travel,impact);
+    }else{
+      await tweenCamera(fit([source]));
+    }
+  }
+
+  function widenAction(flightMs){
+    if(!actionCamera?.impact)return;
+    return actionCamera.release??=tweenCamera(actionCamera.impact,Math.min(160,flightMs||160));
+  }
+
+  async function restoreCamera(request){
+    const travel=attackTravel.get(request.attacker?.id);
+    try{
+      if(travel){
+        const view=cameraView;
+        await runAttackTravel(travel,actionCamera&&{...view,offset:view.offset+travel.offsets[0]*view.tileWidth});
+      }
+      if(!closed&&actionCamera)await tweenCamera(actionCamera.original);
+    }finally{
+      actionCamera=null;
+    }
   }
 
   function fighterFootprint(unit,anchor=unit){
@@ -825,6 +951,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         const art=resolveUnitArtwork(unit),bounds=frameBounds(art);
         const size=fitGachaFighterImage(match.map.resolveUnitSiz(body),match.map.gachaBodyShape(body),bounds?.aspect);
         const hover=living(unit)?match.map.gachaAltitude(unit):0;
+        const held=attackTravel.get(unit.id);
+        if(held)footprint.tile+=held.offsets[0];
         return {side,unit,art,bounds,hover,...size,...footprint};
       });
     });
@@ -1378,7 +1506,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     connectionObserver.disconnect();
     releaseBattleBgm?.();
     observer.disconnect();
-    cancelAnimationFrame(cameraFrame);
+    stopCamera();
+    attackTravel.clear();
     cancelAnimationFrame(artworkFrame);
     stopEnvironmentAnimations();
     for(const animation of motions.values())animation.cancel();

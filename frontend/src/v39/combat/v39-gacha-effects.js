@@ -48,7 +48,7 @@ function fighterEffectGeometry(fighter,view){
   };
 }
 
-export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp,resolveFighter,resolveTargetColumn,beforeAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
+export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp,resolveFighter,resolveTargetColumn,beforeAttack,onAttackRelease,afterAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
   let view;
   let game;
   let scene;
@@ -141,13 +141,13 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
       try {
         if(closed)return;
         if(request){
-          // Finish charge travel before announcing or starting the individual attack.
-          if(request.motionAfterCharge&&request.motionTravel)await beforeAttack?.(request);
+          // Movement and hit entries are committed by the time the camera frames the action.
+          await beforeAttack?.(request,entries);
           if(!closed)await announceAttack(request);
-          if(!closed)await beforeAttack?.(request);
         }
         // Grounded structures play their own opening frames. Keep impacts and damage popups.
         const grounded=request?.groundWall||(request?.fitArea&&resolveV39DefenseKind(request.skillRow)==="結界");
+        if(grounded)await onAttackRelease?.();
         if(grounded&&!entries.length&&!detail?.obstruction)return;
         if(closed||(!request&&!entries.length&&!detail?.obstruction)||!await ensureScene()||closed)return;
         game.loop.wake();
@@ -178,18 +178,23 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
             const column=request.aimedTile?.x??request.tileX??request.x;
             const target=resolveFighter?.(targetId)??resolveFighter?.(null,column);
             const targetGeometry=target?.unit.id!==request.attacker?.id?fighterEffectGeometry(target,view):undefined;
-            await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,
+            await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,onAttackRelease,
               fighterGeometry,targetGeometry,getScene:()=>closed?null:scene});
           }catch(error){
             console.warn("[v39 gacha] attack effect failed",error);
           }
         }
         if(closed)return;
+        if(request)await onAttackRelease?.();
+        if(closed)return;
         showImpact();
         for(const {entry,center} of points)showDelayedHpBar(scene,entry,center,waitUntil);
         release();
         await Promise.all(popups);
-      }finally{showOutcome();playDamageSound();release();}
+      }finally{
+        try{showOutcome();playDamageSound();release();}
+        finally{if(request&&!closed)await afterAttack?.(request);}
+      }
     }).catch(error=>{
       console.warn("[v39 gacha] combat presentation failed",error);
     }).finally(()=>{
