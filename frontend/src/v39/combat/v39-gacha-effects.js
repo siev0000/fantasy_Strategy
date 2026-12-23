@@ -48,7 +48,7 @@ function fighterEffectGeometry(fighter,view){
   };
 }
 
-export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp,resolveFighter,resolveTargetColumn,beforeAttack,onAttackRelease,afterAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
+export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp,resolveFighter,resolveTargetColumn,terrain,beforeAttack,onAttackRelease,afterAttack,playUnitMotion,onCombatMessage,react=()=>{}}={}) {
   let view;
   let game;
   let scene;
@@ -157,6 +157,10 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
         const points=entries.filter(entry=>Number.isFinite(entry.x)&&Number.isFinite(entry.y))
           .map(entry=>{
             const center=tileCenter(entry);
+            if(terrain?.maximum){
+              const target=resolveFighter?.(entry.targetId,entry.x);
+              center.y-=terrain.height(target?.tile??entry.x,target?.width,target?.level)*HEX_TILE_CONFIG.width;
+            }
             const column=resolveTargetColumn?.(entry.targetId);
             if(Number.isFinite(column))center.x=column*HEX_TILE_CONFIG.width;
             return {entry,center};
@@ -224,6 +228,7 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
   }
 
   function play(request,context){
+    if(terrain?.maximum)request=terrain.projectEffect(request);
     const job={request,context};
     unlinkedEffects.add(job);
     if(Array.isArray(request.hitEntries)){

@@ -14,6 +14,7 @@ import {isV39ProfessionClassRow} from "./v39-class-rules.js";
 import {resolveV39FusionRequirementNames} from "./v39-fusion-material-types.js";
 import {getV39FusionMainClassFailure,matchV39FusionMaterialRequirement,matchesV39FusionRecipeSlot} from "./v39-monster-fusion.js";
 
+export * as testTerrain from "../v39/ui/v39-gacha-test-terrain.js";
 export const V39_GACHA_TEST_PRESETS=config.presets;
 export const V39_GACHA_TEST_TICKETS=99;
 

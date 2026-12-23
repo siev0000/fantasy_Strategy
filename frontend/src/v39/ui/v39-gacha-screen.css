@@ -326,6 +326,10 @@
   from { transform:scale(1.035) translateX(-.8%); }
   to { transform:scale(1.035) translateX(.8%); }
 }
+.v39-test-terrain { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.v39-test-terrain label { display:grid; gap:4px; }
+.v39-test-terrain small { grid-column:1/-1; color:#b6cfda; }
+.v39-test-step { position:absolute; inset:0; pointer-events:none; }
 .v39-gacha-battle-world { position:absolute; inset:0 auto 0 0; width:100%; }
 .v39-gacha-battle-grid {
   position:absolute; inset:auto 0 0; height:var(--v39-gacha-ground-height);

@@ -458,7 +458,7 @@ function renderBattleMode(){
   </label>`;
 }
 
-function renderBattleTests({V39_GACHA_BATTLE_TESTS}){
+function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
   const choices={normal:{label:"通常テスト戦闘",allies:units},...V39_GACHA_BATTLE_TESTS};
   const picker=`<section class="v39-gacha-box-choices" aria-label="テストを選択">
     <h3>テストを選択</h3>
@@ -487,6 +487,7 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS}){
       <optgroup label="通常地形">${fieldConfig.names.map(name=>`<option>${escapeHtml(name)}</option>`).join("")}</optgroup>
       <optgroup label="神域">${fieldConfig.shrineNames.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(fieldConfig.visuals[name].label??name)}</option>`).join("")}</optgroup>
     </select></label>
+    ${testTerrain.controls}
     <div data-test-options="defense flight large" data-test-teams aria-live="polite"></div>
     <div data-test-options="defense">
       <p>防御役で壁・柵・結界を設置します。「骨壁」は柵です。手動では戦場の敵を選んで単体・貫通・炸裂を撃ち比べられます。編成や報酬には反映されません。</p>
@@ -1123,6 +1124,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
   }
   screen.querySelector("[data-v39-gacha-reward]").addEventListener("click",claimPendingReward);
   const startTest=setup.querySelector("[data-start-test]");
+  const terrainSetup=testMode?tests.testTerrain.bind(setup):null;
   if(testMode){
     const presets=setup.querySelector("[data-test-settings]");
     const mode=presets.querySelector("[data-v39-gacha-mode]");
@@ -1169,6 +1171,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
   function startBattle(difficultyId,preset){
     const roster=units;
     const testField=screen.querySelector("[data-v39-gacha-test-field]")?.value;
+    const terrain=terrainSetup?tests.testTerrain.create(terrainSetup):null;
     const testFighter=screen.querySelector("[data-v39-gacha-test-fighter]")?.value;
     void runEntry(()=>import('./v39-gacha-battle-preview.js'),
       ()=>(setup.dataset.page==="battleTest"?!startTest.disabled:!battleButton.disabled&&!battleButton.hidden)
@@ -1180,7 +1183,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           preview.remove();
           setup.hidden=false;
           startTest.focus({preventScroll:true});
-        },{...preset,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
+        },{...preset,terrain,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
         setup.hidden=true;
         screen.append(preview);
         preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
@@ -1356,7 +1359,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           round:index+1,totalRounds:rounds.length,enemyAi:true,multiBattle,checkpoint,initialHistory,
           clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
           showDefeatTickets:!testMode,bossBattle:!testMode&&last,
-          ...(testMode?{testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
+          ...(testMode?{terrain,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{
             if(!pendingReward){

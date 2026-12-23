@@ -13,8 +13,11 @@ import {getV39GachaEquipmentGroups} from "../../lib/v39-gacha-equipment.js";
 import {renderV39InitialEquipment} from "./v39-item-list-screen-1.js";
 import {applyV39DerivedCharacterData} from "../unit/v39-character-derived-rules.js";
 import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
+import {renderV39DetailSection} from "../unit/v39-unit-detail.js";
+import {renderV39TwoPanes} from "./v39-screen-layout.js";
 import {createV39TitleDialog, showV39TitleDialog} from "./v39-title-dialog.js";
 import {renderV39CatalogCard} from "./v39-catalog-card.js";
+import {renderV39CatalogRadar} from "./v39-catalog-radar.js";
 
 const pageSize = 48;
 const groups = {animals:"動物", insects:"蟲", spirits:"精霊", angels:"天使", demons:"悪魔",
@@ -62,25 +65,27 @@ export function buildV39MonsterCatalog() {
     const {forms,name} = entry;
     forms.sort((a,b)=>(a.composition?.minLevel??Infinity)-(b.composition?.minLevel??Infinity)
       || b.main.length-a.main.length || (a.row.編成人数??1)-(b.row.編成人数??1));
-    const valid = forms.filter(f=>f.composition);
     const first = forms[0];
+    // The form with the lowest minimum is not necessarily the one with the highest maximum.
+    entry.maxFormIndex = forms.reduce((best,form,i)=>
+      (form.composition?.maxLevel??-1)>(forms[best].composition?.maxLevel??-1)?i:best,0);
     // The gacha roster also reads the possible race/class pairs from catalog entries.
     entry.artworkUnits = forms.map(({row,race,main,sub})=>({
       name, race:race||name, className:sub[0]?.name??main[1]?.name??race??name, sourceDefinitionId:row.ID
     }));
     entry.family = first.family;
     entry.tier = first.tier;
-    entry.level = valid.length ? range(first.composition.minLevel,Math.max(...valid.map(f=>f.composition.maxLevel))) : "―";
+    entry.level = range(first.composition?.minLevel,forms[entry.maxFormIndex].composition?.maxLevel);
     entry.search = lookupKey([name,...forms.flatMap(f=>[f.row.種族,f.row.サブクラス])].join(" "));
   }
   return [...entries.values()].sort(compareV39MonsterOrder);
 }
 
-function portrait(entry) {
-  const {main,sub,composition} = entry.forms[0];
-  const unit = {...entry.artworkUnits[0], 種族名:entry.name, level:composition?.minLevel,
+function portrait(entry,index=0,bound="min") {
+  const {main,sub,composition} = entry.forms[index];
+  const unit = {...entry.artworkUnits[index], 種族名:entry.name, level:composition?.[bound+"Level"],
     fusionGrowth:{recipeName:entry.name,gachaCatalogName:entry.name,
-      levelsByClass:Object.fromEntries([...main,...sub].map(x=>[x.name,x.min??1]))}};
+      levelsByClass:Object.fromEntries([...main,...sub].map(x=>[x.name,x[bound]??1]))}};
   const primary = resolveUnitArtwork(unit);
   const artwork = primary?.src && primary.type!=="icon" ? primary : resolveEnemyArtwork(unit)||primary;
   if (!artwork || artwork.type === "icon") return '<span class="v39-catalog-portrait v39-catalog-missing">画像未登録</span>';
@@ -116,10 +121,9 @@ function describeForm({row,main,sub,terrains,composition}) {
   </dl>`;
 }
 
-function previewUnit(entry) {
-  const {composition,row} = entry.forms[0];
+function previewUnit(entry,{composition,row},level) {
   if (!composition) return null;
-  const {race,className,minLevel:level} = composition;
+  const {race,className} = composition;
   const growth = resolveV39EnemyClassGrowth(composition,level,()=>0);
   if (!growth) return null;
   const combatProfile = resolveV39EnemyCombatProfile(row);
@@ -134,42 +138,86 @@ function previewUnit(entry) {
     choices:groups.filter(({items})=>items.length>1)};
 }
 
-function openDetail(entry, trigger) {
+function openDetail(matches, position, onReturn) {
   const dialog = createV39TitleDialog("v39-catalog-detail","catalog-detail-name");
   if (!dialog) return;
-  const no = displayNumber(entry);
-  const {unit,choices} = previewUnit(entry)??{};
-  dialog.innerHTML = `<header><h2 id="catalog-detail-name">${escapeHtml(entry.name)}</h2>
+  const picture=`<div class="catalog-visuals">
+    <button type="button" data-catalog-step="-1" aria-label="前のモンスター">‹</button>
+    <div class="catalog-picture"></div>
+    <div class="catalog-radar-host"></div>
+    <button type="button" data-catalog-step="1" aria-label="次のモンスター">›</button>
+  </div>`;
+  const stats=`<section class="catalog-stats"><div data-catalog-levels></div>
+    <div class="squad-detail-pane v39-party-detail"></div></section>`;
+  dialog.innerHTML = `<header><h2 id="catalog-detail-name" aria-live="polite"></h2>
     <button type="button" data-back autofocus>一覧に戻る</button></header>
-    <div class="catalog-detail-body">
-      <section class="catalog-summary">${card(entry)}
-        <div class="catalog-index">No.${Number.isFinite(no)?no:"―"}　Tier ${entry.tier??"―"}</div>
-        ${entry.forms.map(describeForm).join("")}
-      </section>
-      ${unit?`<section class="catalog-stats"><p>最低Lv${unit.level} 時点の能力</p>
-        <div class="squad-detail-pane v39-party-detail"></div></section>`:"<p>能力・スキル　―</p>"}
-    </div>`;
-  if (unit) {
-    const pane = dialog.querySelector(".v39-party-detail");
-    let tab="status", skillName="";
-    function renderDetail() {
-      const equipmentAction = tab==="equipment"&&choices.length ? renderV39InitialEquipment(choices) : "";
-      pane.innerHTML = renderV39GachaUnitDetail(unit,{tab,skillName,tabAttribute:"data-catalog-tab",equipmentAction});
+    ${renderV39TwoPanes(picture,stats,{className:"catalog-monster-panes"})}`;
+  const pane = dialog.querySelector(".v39-party-detail");
+  const levels=dialog.querySelector("[data-catalog-levels]");
+  const steps=dialog.querySelectorAll("[data-catalog-step]");
+  let entry, no, highest, lowest, preferredLevel="max";
+  let tab="status", skillName="", unit, choices, info;
+  function showEntry(index) {
+    if(index<0||index>=matches.length)return;
+    position=index;
+    entry=matches[position];
+    no=displayNumber(entry);
+    dialog.querySelector("#catalog-detail-name").textContent=entry.name;
+    for(const button of steps)button.disabled=!matches[position+Number(button.dataset.catalogStep)];
+    const min=entry.forms[0].composition?.minLevel;
+    const max=entry.forms[entry.maxFormIndex].composition?.maxLevel;
+    levels.innerHTML=min===max
+      ?`<p>${max==null?"Lv―":`Lv${max}（固定）`}</p>`
+      :`<div class="catalog-levels" role="group" aria-label="表示レベル">
+          <button type="button" data-catalog-level="min">最低Lv${min}</button>
+          <button type="button" data-catalog-level="max">最大Lv${max}</button>
+        </div>`;
+    highest=previewUnit(entry,entry.forms[entry.maxFormIndex],max);
+    lowest=min===max?highest:previewUnit(entry,entry.forms[0],min);
+    selectLevel(min===max?"max":preferredLevel);
+  }
+  function renderDetail() {
+    if (!unit) {
+      pane.innerHTML=`<div class="v39-char-detail-scroll">${info}<p>能力・スキル　―</p></div>`;
+      return;
     }
-    pane.addEventListener("click",event=>{
-      const button = event.target.closest("button");
-      if (!button) return;
-      const {catalogTab,v39CharacterSkill} = button.dataset;
-      if (catalogTab) { tab=catalogTab; skillName=""; }
-      else if (v39CharacterSkill) skillName=skillName===v39CharacterSkill?"":v39CharacterSkill;
-      else return;
-      const scroll = pane.querySelector(".v39-char-detail-scroll")?.scrollTop;
-      renderDetail();
-      if (v39CharacterSkill && scroll) pane.querySelector(".v39-char-detail-scroll").scrollTop=scroll;
-    });
+    const equipmentAction = tab==="equipment"&&choices.length ? renderV39InitialEquipment(choices) : "";
+    pane.innerHTML = renderV39GachaUnitDetail(unit,{tab,skillName,tabAttribute:"data-catalog-tab",equipmentAction,statusIntro:info});
+  }
+  function selectLevel(bound) {
+    const index=bound==="max"?entry.maxFormIndex:0;
+    const form=entry.forms[index];
+    ({unit,choices}=(bound==="max"?highest:lowest)??{});
+    skillName="";
+    for(const button of levels.querySelectorAll("[data-catalog-level]"))button.setAttribute("aria-pressed",String(button.dataset.catalogLevel===bound));
+    dialog.querySelector(".catalog-picture").innerHTML=portrait(entry,index,bound);
+    dialog.querySelector(".catalog-radar-host").innerHTML=renderV39CatalogRadar(lowest?.unit,highest?.unit,bound);
+    info=renderV39DetailSection("基本情報",
+      `<div class="catalog-index">No.${Number.isFinite(no)?no:"―"}　Tier ${form.tier??"―"}　${escapeHtml(form.family)}　Lv${escapeHtml(entry.level)}</div>
+       ${entry.forms.map(describeForm).join("")}`);
     renderDetail();
   }
-  showV39TitleDialog(dialog,dialog.querySelector("[data-back]"),trigger);
+  for(const button of steps)button.onclick=()=>showEntry(position+Number(button.dataset.catalogStep));
+  levels.addEventListener("click",event=>{
+    const button=event.target.closest("[data-catalog-level]");
+    if(!button||button.getAttribute("aria-pressed")==="true")return;
+    preferredLevel=button.dataset.catalogLevel;
+    selectLevel(preferredLevel);
+  });
+  pane.addEventListener("click",event=>{
+    const button = event.target.closest("button");
+    if (!button) return;
+    const {catalogTab,v39CharacterSkill} = button.dataset;
+    if (catalogTab) { tab=catalogTab; skillName=""; }
+    else if (v39CharacterSkill) skillName=skillName===v39CharacterSkill?"":v39CharacterSkill;
+    else return;
+    const scroll = pane.querySelector(".v39-char-detail-scroll")?.scrollTop;
+    renderDetail();
+    if (v39CharacterSkill && scroll) pane.querySelector(".v39-char-detail-scroll").scrollTop=scroll;
+  });
+  showEntry(position);
+  showV39TitleDialog(dialog,dialog.querySelector("[data-back]"),null);
+  dialog.addEventListener("close",()=>onReturn(position),{once:true});
 }
 
 export function openV39MonsterCatalog() {
@@ -192,12 +240,12 @@ export function openV39MonsterCatalog() {
   const grid = dialog.querySelector("ul");
   const previous = dialog.querySelector("[data-catalog-prev]");
   const next = dialog.querySelector("[data-catalog-next]");
-  let page = 0, pageEntries = [];
+  let page = 0, matches = [];
   function render() {
     const query = lookupKey(search.value);
-    const matches = entries.filter(entry => (!family.value || entry.family === family.value) && entry.search.includes(query));
+    matches = entries.filter(entry => (!family.value || entry.family === family.value) && entry.search.includes(query));
     const start = page * pageSize;
-    pageEntries = matches.slice(start, start + pageSize);
+    const pageEntries = matches.slice(start, start + pageSize);
     grid.innerHTML = pageEntries.map((entry,index) =>
       `<li><button type="button" data-entry="${index}" aria-haspopup="dialog">${card(entry)}</button></li>`).join("");
     dialog.querySelector("[data-catalog-empty]").hidden = matches.length > 0;
@@ -209,7 +257,17 @@ export function openV39MonsterCatalog() {
   }
   grid.addEventListener("click", event=>{
     const button = event.target.closest("[data-entry]");
-    if (button) openDetail(pageEntries[Number(button.dataset.entry)],button);
+    if (!button) return;
+    openDetail(matches,page*pageSize+Number(button.dataset.entry),position=>{
+      const targetPage=Math.floor(position/pageSize);
+      if(page!==targetPage){
+        page=targetPage;
+        render();
+      }
+      const target=grid.querySelector(`[data-entry="${position%pageSize}"]`);
+      target?.focus({preventScroll:true});
+      target?.scrollIntoView({block:"nearest"});
+    });
   });
   function resetPage() { page = 0; render(); }
   family.addEventListener("change", resetPage);

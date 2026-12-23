@@ -126,7 +126,7 @@ function renderBattleUnit(host,unit,animateAura=false,art=resolveUnitArtwork(uni
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  multiBattle=false,testMagic=null,testAreas=null,
+  multiBattle=false,testMagic=null,testAreas=null,terrain=null,
   round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
 }={}) {
   const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
@@ -216,6 +216,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       <form method="dialog">
         <header><h3>戦場設定</h3><button type="submit">閉じる</button></header>
         <label>地形<select data-v39-battle-field></select></label>
+        ${terrain?.controls??""}
         <label>時間帯<select data-v39-battle-period></select></label>
         <label>天候<select data-v39-battle-weather></select></label>
         <label>通常反撃<select data-v39-battle-counter><option value="off">OFF</option><option value="on">ON</option></select></label>
@@ -227,6 +228,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const messageBar=stage.querySelector(".v39-gacha-battle-message-bar");
   let groundLine=0;
   const world=stage.querySelector(".v39-gacha-battle-world");
+  const lift=(tile,width=1,level=0)=>terrain?.height(tile,width,level)??0;
   const destinationSprite=world.querySelector(".v39-gacha-move-preview");
   const defenseLayer=world.querySelector(".v39-gacha-defenses");
   const defenseInfoBar=stage.querySelector(".v39-gacha-defense-info");
@@ -377,13 +379,33 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(motionPreference.matches||!sprites[side]?.animate)return;
     motions.get(side)?.cancel();
     stopV39DomUnitMotion(sprites[side]);
-    const frames=offsets.map(delta=>({translate:motionOffset(delta,Math.min(0,altitude))}));
-    for(let i=1;i<=Math.abs(altitude);i++){
-      if(altitude>0)frames.unshift({translate:motionOffset(offsets[0],i)});
-      else frames.push({translate:motionOffset(0,altitude+i)});
+    const end=cameraFighters[side];
+    const arrival=end?.level??0;
+    const travelLevel=arrival-Math.min(0,altitude);
+    const dy=(delta,level)=>end&&terrain?.maximum
+      ?end.hover-level-lift(end.tile+delta,end.width,level)
+      :arrival-level;
+    const frames=[];
+    const groundSteps=terrain?.maximum&&travelLevel===0&&offsets.length>1;
+    for(const [i,delta] of offsets.entries()){
+      const y=dy(delta,travelLevel);
+      if(groundSteps&&i){
+        const previous=offsets[i-1],from=dy(previous,travelLevel);
+        if(from!==y){
+          // A small lift at the edge keeps feet clear during the diagonal step.
+          frames.push({offset:(i-.5)/(offsets.length-1),translate:motionOffset((previous+delta)/2,(from+y)/2-.12)});
+        }
+      }
+      frames.push({translate:motionOffset(delta,y),...(groundSteps?{offset:i/(offsets.length-1)}:{})});
     }
+    for(let i=1;i<=Math.abs(altitude);i++){
+      if(altitude>0)frames.unshift({translate:motionOffset(offsets[0],dy(offsets[0],arrival-i))});
+      else frames.push({translate:motionOffset(0,dy(0,travelLevel-i))});
+    }
+    const rush=charge&&buildV39ChargeTravelFrames(offsets,charge,1);
+    if(rush&&terrain?.maximum)for(const frame of rush)frame.y+=dy(frame.x,travelLevel);
     const animation=charge
-      ? playV39DomUnitMotion(sprites[side],buildV39ChargeTravelFrames(offsets,charge,1),charge.windup+charge.rush,{motion:charge,tileSizeCssVar:"--v39-gacha-tile-width"})
+      ? playV39DomUnitMotion(sprites[side],rush,charge.windup+charge.rush,{motion:charge,tileSizeCssVar:"--v39-gacha-tile-width"})
       : sprites[side].animate(frames,{duration,easing});
     if(!animation)return null;
     motions.set(side,animation);
@@ -397,7 +419,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     return animation;
   }
   const effects=createV39GachaEffects(stage.querySelector(".v39-gacha-battle-effects"),syncControls,{
-    mirrored:own===1,visualHp,onCombatMessage:report,
+    mirrored:own===1,visualHp,onCombatMessage:report,terrain,
     resolveFighter:(id,column)=>cameraFighters.find(fighter=>id!=null
       ?fighter.unit.id===id:fighter.occupiedTiles.includes(column)),
     resolveTargetColumn(targetId){
@@ -458,7 +480,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
       // Anchor the sprite and its ghosts at the committed destination before animating.
       movingPath={side:index,tiles:[Math.min(...path),Math.max(...path)],altitude};
-      if(charge)updateStage();
+      if(charge||terrain?.maximum)updateStage();
       const animation=playMotion(index,path.map(tile=>tile-destination),(path.length-1+Math.abs(altitude))*150,"linear",charge?getV39UnitMotion("charge"):null,altitude);
       if(!animation)movingPath=null;
     },
@@ -523,7 +545,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const weather=weatherSelect.value==="auto"?selection?.weather:weatherSelect.value==="none"?null:weatherSelect.value;
     const visualConfig={...field,period:periodSelect.value,visuals:{...field.visuals,[name]:{...selection,weather}}};
     const artwork=resolveV39GachaFieldArtwork(visualConfig,name,import.meta.env.BASE_URL);
-    for(const element of stage.querySelectorAll("[data-layer]")){
+    for(const element of stage.querySelectorAll("[data-layer]:not(.v39-test-step > *)")){
       const layer=element.dataset.layer;
       const url=artwork[layer]??(layer==="weather"&&weatherSelect.value!=="auto"?null:legacyLayerImage(name,layer));
       element.classList.toggle("v39-gacha-artwork-layer",Boolean(artwork[layer]));
@@ -539,6 +561,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const animation=animated.animate(spec.keyframes,{duration:spec.duration,iterations:spec.loop?Infinity:1,fill:"forwards"});
       environmentLayers.push({animation,element:animated,width:spec.width,height:spec.height});
     }
+    terrain?.paint();
   }
   let battleBgmScene;
   let releaseBattleBgm;
@@ -581,6 +604,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }));
   }
   grid.style.setProperty("--v39-gacha-layers",String(V39_GACHA_LAYERS));
+  terrain?.attach(settings,world,tileCount,()=>updateStage());
   const manualCamera=bindV39GachaCameraControls(stage,{
     tileCount,mirrored:own===1,currentView:()=>cameraView,showView:showCamera,locked:()=>!!actionCamera
   });
@@ -631,7 +655,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     stage.style.setProperty("--v39-gacha-tile-height",`${tileHeight}px`);
     stage.style.setProperty("--v39-gacha-ground-height",`${groundHeight}px`);
     stage.style.setProperty("--v39-gacha-foot-inset",`${footInset}px`);
-    world.style.setProperty("--v39-ground-extension",String(Math.max(0,-verticalOffset)));
+    world.style.setProperty("--v39-ground-extension",String(Math.max(0,-verticalOffset)+(terrain?.maximum??0)*tileHeight));
     stage.style.setProperty("--v39-gacha-ground-guide-y",`${groundLine}px`);
     const worldWidth=tileWidth*tiles.length;
     world.style.setProperty("--v39-gacha-ground-left",`${Math.min(0,-offset)}px`);
@@ -748,7 +772,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const source=cameraFighters.find(f=>f.unit.id===id);
     if(!source)return;
     const delta=travel?.charge?travel.offsets[0]:0;
-    const arrival={...source,tile:source.tile-delta};
+    const arrival={...source,tile:source.tile-delta,hover:source.level+lift(source.tile-delta,source.width,source.level)};
     const subjects=[arrival];
     const hits=[...entries,...(request.motionTargets??[])];
     const area=request.effectAreaTiles?.length?request.effectAreaTiles:request.areaTiles??[];
@@ -760,7 +784,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         subjects.push(target);
       }
     }
-    for(const tile of columns)subjects.push({tile,width:1,imageSize:1});
+    for(const tile of columns)subjects.push({tile,width:1,imageSize:1,hover:lift(tile)});
     if(stormLayout){
       // The actual columns already set the width. Only reserve extra sky.
       subjects.push({tile:area[0].x,width:1,imageWidth:1,imageHeight:stormLayout.cameraHeight});
@@ -947,6 +971,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         defenseNodes.set(id,node);
       }
       node.style.left=`${100*center/tiles.length}%`;
+      const rise=lift(tile,width);
+      if(terrain)node.style.bottom=`calc(var(--v39-gacha-tile-height) * ${rise})`;
       if(!onEdge)node.style.width=`${100*width/tiles.length}%`;
       if(visual){
         for(const x of structure.columns??[])info.set(x,(info.get(x)||"")+` ${name}（設置）`);
@@ -954,7 +980,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
       if(kind==="結界"){
         const inside=fighters.filter(f=>f.occupiedTiles.some(x=>x>=tile&&x<tile+width));
-        const height=Math.max(.7,...inside.map(f=>f.imageHeight+f.hover+.12));
+        const height=Math.max(.7,...inside.map(f=>f.imageHeight+f.hover-rise+.12));
         node.style.height=`max(calc(var(--v39-gacha-tile-width) * ${width/2}),calc(var(--v39-gacha-tile-height) * ${height}))`;
         node.style.maxHeight=`${Math.max(1,groundLine-24)}px`;
       }
@@ -991,10 +1017,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         const footprint=fighterFootprint(body);
         const art=resolveUnitArtwork(unit),bounds=frameBounds(art);
         const size=fitGachaFighterImage(match.map.resolveUnitSiz(body),match.map.gachaBodyShape(body),bounds?.aspect);
-        const hover=living(unit)?match.map.gachaAltitude(unit):0;
+        const level=living(unit)?match.map.gachaAltitude(unit):0;
         const held=attackTravel.get(unit.id);
         if(held)footprint.tile+=held.offsets[0];
-        return {side,unit,art,bounds,hover,...size,...footprint};
+        const hover=level+lift(footprint.tile,footprint.width,level);
+        return {side,unit,art,bounds,level,hover,...size,...footprint};
       });
     });
     const range=attackRow?(usesCharge(attackRow)?match.chargeTargets(selected,attackRow):match.range(selected,attackRow)):null;
@@ -1018,7 +1045,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const mover=movePreview&&fighters.find(f=>f.side===selected&&f.unit.id===match.active(selected).id);
     destinationSprite.hidden=!mover;
     if(mover){
-      const destination={...mover,...movePreview.footprint,hover:movePreview.level};
+      const {tile,width}=movePreview.footprint;
+      const destination={...mover,...movePreview.footprint,hover:movePreview.level+lift(tile,width,movePreview.level)};
       cameraSubjects.push(destination);
       positionBattleUnit(destinationSprite,destination);
       destinationSprite.dataset.previewSide=String(mover.side);
@@ -1029,13 +1057,13 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(movingPath&&fighters[movingPath.side]){
       const fighter=fighters[movingPath.side];
       const leftOffset=fighter.tile-fighter.unit.x;
-      cameraSubjects.push(...movingPath.tiles.map(anchor=>({...fighter,tile:anchor+leftOffset,hover:fighter.hover-Math.min(0,movingPath.altitude)})));
+      cameraSubjects.push(...movingPath.tiles.map(anchor=>({...fighter,tile:anchor+leftOffset,hover:fighter.level+(terrain?.maximum??0)-Math.min(0,movingPath.altitude)})));
     }
-    if(moveMode)cameraSubjects.push({tile:0,width:tileCount,imageSize:V39_GACHA_LAYERS});
+    if(moveMode)cameraSubjects.push({tile:0,width:tileCount,imageSize:V39_GACHA_LAYERS,hover:terrain?.maximum??0});
     const columns=attackCells(range);
     const preview=attackPreview?.row===attackRow?attackPreview?.area:null;
-    if(preview)for(const tile of preview.cells.values())cameraSubjects.push({tile:tile.x,width:1,imageSize:tile.z+1});
-    for(const [tile,{levels}] of columns)cameraSubjects.push({tile,width:1,imageSize:levels.at(-1)+1});
+    if(preview)for(const tile of preview.cells.values())cameraSubjects.push({tile:tile.x,width:1,imageSize:tile.z+1,hover:lift(tile.x,1,tile.z)});
+    for(const [tile,{levels}] of columns)cameraSubjects.push({tile,width:1,imageSize:levels.at(-1)+1,hover:lift(tile,1,levels.at(-1))});
     const width=stage.clientWidth,height=stage.clientHeight;
     // Leave room for up to 8px of foot overlap and a 2px gap above the message.
     groundLine=Math.max(1,messageBar.offsetTop-10);
@@ -1057,7 +1085,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       sprites[index].classList.toggle("v39-gacha-defeated",!living(visualHp.visualUnit(fighter.unit)));
       const fighting=living(fighter.unit)&&!finished();
       images[index].classList.toggle("v39-gacha-idle",fighting);
-      images[index].classList.toggle("v39-gacha-flying",fighter.hover>0);
+      images[index].classList.toggle("v39-gacha-flying",fighter.level>0);
       renderBattleUnit(images[index],fighter.unit,fighting,fighter.art,fighter.bounds);
       syncBattleCast(sprites[index],fighting?describeV39Cast(getV39UnitCast(match.state,fighter.unit.id),match.turn()):null);
     }
@@ -1076,7 +1104,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const chargePlan=plan?.charge;
       const chargeInfo=chargePlan?` 移動${chargePlan.distance}マス・威力${plan.attackPower}（+${chargePlan.powerPercent}%）・回避-${chargePlan.evasionPercent}%`:"";
       const info=chargeInfo+(defenseInfo.get(tile)||"");
-      const aimHeight=plan?.enemy?match.map.gachaAltitude(plan.enemy):fighters[occupied]?.hover??base;
+      const aimHeight=plan?.enemy?match.map.gachaAltitude(plan.enemy):fighters[occupied]?.level??base;
       const marker=levels?.includes(aimHeight)?aimHeight:levels?.[0];
       for(const [level,row] of levelTiles.entries()){
         const button=row[tile];
