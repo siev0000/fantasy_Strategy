@@ -1,9 +1,7 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
-    "出現敵",
-    "画像反転"
+    "装備"
   ],
-  "request_id": "enemy-artwork-flip-1797914490101-publish",
-  "review_digest": "2b294bc7864a3be7237fd3782e01cf97174938d6b46fc699e3af19993442a4cd"
+  "request_id": "equipment-1798123596517-preview"
 }
