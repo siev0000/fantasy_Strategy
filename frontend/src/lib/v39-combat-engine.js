@@ -9,6 +9,8 @@ import {applyV39RestraintPenalties} from './v39-restraint.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
 import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
+import {equipmentAttackMethod} from './v39-attack-methods.js';
+import {applyAttackGrants,scaledStateWithGrant,hitGrantAmounts} from './v39-attack-grants.js';
 import {isV39SquadAction,scaleV39SquadSupport} from "./v39-squad-passive-context.js";
 import {hasV39CityAuraSources} from './v39-city-aura.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
@@ -85,15 +87,6 @@ export function resolveActionSkillRows(unit,passives=getV39PassiveRows(unit)) {
   }).map(row => text(row.攻撃手段) === "蹴り" && !text(row.対象)
     ? {...row, 対象:"敵"}
     : row);
-}
-
-function equipmentAttackMethod(item) {
-  const source = item?.source;
-  if ([...(item?.traits || []), source?.特性1, source?.特性2, source?.特性3, source?.特性4].includes("素手")) return "素手";
-  const name = text(source?.装備名 || item?.equipmentName || item?.name);
-  if (/弓|ボウ/.test(name)) return "弓";
-  if (/銃|砲|ライフル|ピストル/.test(name)) return "銃";
-  return "武器";
 }
 
 function weaponMatchesMethod(item, method) {
@@ -275,10 +268,12 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
     &&!['自身','自分','味方'].includes(action.対象)){
     action={...action,攻撃回数:Math.max(1,number(action.攻撃回数))+1,__releaseHit:true};
   }
+  action=applyAttackGrants(action,result.grants);
   const psychic=!action.身体武器&&!action.無刀元&&action.攻撃手段!=="素手"&&isV39WeaponAttackMethod(action.攻撃手段)
     &&(!action.判定||action.判定==="攻撃")&&result.rows.some(p=>p.名前==="念動武装")
     &&(action.装備元||equippedWeaponForMethod(attacker,action.攻撃手段));
   return {attacker:enhanced.unit,skillRow:psychic?{...action,判定:number(enhanced.unit.status?.精神)*4/5,念動武装:true}:action,
+    ...(options.includePassiveRows?{passiveRows:result.rows,passiveGrants:result.grants}:{}),
     appliedPassiveSkillNames:result.rows.map(row=>row.名前),passiveDiagnostics:result.unsupported};
 }
 export function buildWeaponAttackRow(item) {
@@ -546,7 +541,7 @@ export function isV39SupportSkill(skillRow, attacker) {
 }
 
 export function isV39FireSkill(row, unit) {
-  return number(row?.炎)>0 || number(skillWeaponRow(row,unit)?.炎)>0;
+  return number(row?.炎)>0 || number(skillWeaponRow(row,unit)?.炎)>0 || !!row?.__attackGrants?.some(item=>item.key==="炎"&&item.power>0);
 }
 
 export function applyV39GuardToDamage(target, damage) {
@@ -698,6 +693,14 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
   if(isV39SquadAction(skillRow))return 0;
   if (isV39WeaponGeneration(skillRow)||isBodyEnhancement(skillRow)||isV39TimedWeaponEnhancement(skillRow)) return 0;
   const adjusted = options.resolvedContext?{attacker,skillRow}:applyV39PassiveCombatSkills(attacker, skillRow, options);
+  const grants=adjusted.skillRow.__attackGrants;
+  if(!grants)return baseAttackPower(adjusted,options);
+  const base=baseAttackPower(adjusted,{...options,unrounded:true});
+  const total=base+grants.reduce((sum,item)=>sum+(item.damage&&(!options.onlyDamageType||options.onlyDamageType===item.key)?item.power:0),0);
+  return options.unrounded?total:Math.round(total);
+}
+
+function baseAttackPower(adjusted,options){
   const onlyDamageType = options.onlyDamageType;
   let effectiveSkill = Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType?{...adjusted.skillRow,毒:0}:adjusted.skillRow;
   if(!onlyDamageType&&effectiveSkill.効果==='呪詛炸裂'){
@@ -721,10 +724,11 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
     && number(effectiveSkill?.回復) <= 0;
   const base = !pureGuardSkill && !poisonOnly ? inheritedBase : {};
   const additive=isAdditiveAttack(effectiveSkill,base);
+  const passiveFlat=onlyDamageType?0:number(effectiveSkill.__passiveFlatPower);
   const scaledPower=row=>{
     const powerRow = onlyDamageType ? {...row, 全威力:number(row?.[onlyDamageType])} : row;
     const scaled=computeSkillScaledTriplet(powerRow,effectiveAttacker);
-    return Math.max(0,options.unrounded||additive||allPowerMultiplier!==null?scaled.powerBase*scaled.multiplier:scaled.power);
+    return Math.max(0,options.unrounded||additive||passiveFlat||allPowerMultiplier!==null?scaled.powerBase*scaled.multiplier:scaled.power);
   };
   const bodyPower = base.bodyPower??0;
   if(additive&&!pureGuardSkill&&!poisonOnly){
@@ -737,7 +741,7 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
     // Normal P/body enhancements are per-hit bonuses, not authored technique power.
     const contextPower=scaledPower(effectiveSkill)-skillPower;
     const hits=Math.max(1,Math.floor(number(effectiveSkill.攻撃回数,1)));
-    let power=resolveV39AdditiveHitPower(basePower+contextPower,skillPower,hits);
+    let power=resolveV39AdditiveHitPower(basePower+contextPower+passiveFlat,skillPower,hits);
     if(!onlyDamageType)power+=number(effectiveSkill.__timedWeaponFlatPower);
     power*=allPowerMultiplier??1;
     return options.unrounded?Math.max(0,power):Math.max(0,Math.round(power));
@@ -749,7 +753,7 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
     ...(explicitPower === null ? {} : {全威力:explicitPower+bodyPower})
   } : effectiveSkill);
   if (base.row) power += scaledPower(effectiveSkill.念動武装?{...base.row,判定:effectiveSkill.判定}:base.row);
-  if (!onlyDamageType && !pureGuardSkill && !poisonOnly) power += number(effectiveSkill?.__timedWeaponFlatPower);
+  if (!onlyDamageType && !pureGuardSkill && !poisonOnly) power += passiveFlat+number(effectiveSkill?.__timedWeaponFlatPower);
   power *= allPowerMultiplier??1;
   return options.unrounded?power:Math.round(power);
 }
@@ -789,7 +793,9 @@ export function resolveV39SkillStatePower(row,attacker) {
   const judgement=text(skill.判定)||(
     hasV39SkillEffect(skill,'強化解除')&&(number(skill.魔法)>0||skill.攻撃手段==='魔法')?'魔力':undefined
   );
-  return Math.max(0,computeSkillScaledTriplet({...skill,判定:judgement},adjusted.attacker).state);
+  const scaled=computeSkillScaledTriplet({...skill,判定:judgement},adjusted.attacker);
+  const fixed=skill.__attackGrants?.reduce((sum,g)=>sum+(!g.damage&&g.key!=="体幹"?g.power:0),0)??0;
+  return Math.max(0,Math.round(Math.max(0,scaled.stateBase-fixed)*scaled.multiplier+fixed));
 }
 
 export function resolveV39TerrainAttackPower(skillRow,attacker,options={}){
@@ -812,7 +818,8 @@ export function resolveV39HarmfulEffectDefense(row,effectKey){
 }
 export function resolveV39HarmfulEffectPower(attacker,target,row,basePower,effectKey,options={}){
   const scaled=computeSkillScaledTriplet({全威力:basePower,判定:options.judgement??row?.判定,追加威力:row?.追加威力},attacker);
-  const power=options.unrounded?scaled.powerBase*scaled.multiplier:scaled.power;
+  const amount=scaledStateWithGrant(row,effectKey,scaled.powerBase,scaled.multiplier);
+  const power=options.unrounded?amount:Math.round(amount);
   const {defenseKey,resistanceKey}=resolveV39HarmfulEffectDefense(row,effectKey);
   const resistance=number(readV39UnitResistance(target,resistanceKey));
   const reduced=resolveV39ResistanceReduction(power,number(target?.level,1),resistance,number(attacker?.status?.耐性貫通),resistanceKey);
@@ -852,7 +859,7 @@ export function resolveV39StaggerDamage(attacker, target, row, random = Math.ran
     追加威力:adjusted.skillRow.追加威力
   }, adjusted.attacker);
   const reduced = resolveV39ResistanceReduction(
-    basePower * multiplier, target.level, readV39UnitResistance(target, '怯み耐性'),
+    scaledStateWithGrant(adjusted.skillRow,"怯み",basePower,multiplier), target.level, readV39UnitResistance(target, '怯み耐性'),
     adjusted.attacker.status?.耐性貫通, '怯み耐性'
   );
   const defense = number(target.status?.防御) + number(target.hp ?? target.currentHp);
@@ -868,7 +875,7 @@ export function resolvesV39Knockdown(attacker, target, row, random = Math.random
     判定:adjusted.skillRow.判定, 追加威力:adjusted.skillRow.追加威力
   }, adjusted.attacker);
   const defense = number(target.status?.防御) + number(target.skillLevels?.軽業);
-  return resolveV39DefenseReducedPower(160 * power / 35 * multiplier * (0.3 + 0.7 * random()), defense) >= 100;
+  return resolveV39DefenseReducedPower(160 * scaledStateWithGrant(adjusted.skillRow,"体幹",power,multiplier) / 35 * (0.3 + 0.7 * random()), defense) >= 100;
 }
 
 export function resolveV39StateInfliction(attacker,target,row,stateKey,options={}){
@@ -900,7 +907,9 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const ranged=attackType==='射撃'||['弓','銃'].includes(text(adjusted.skillRow?.攻撃手段))||number(adjusted.skillRow?.射撃)>0;
   const stormShotPowerLoss=ranged?resolveV39StormShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const coldWaveShotPowerLoss=ranged?resolveV39ColdWaveShotPowerLoss(fieldMap,adjusted.attacker,target):0;
-  const basePower=(!onlyDamageType && abilityDamageTarget(adjusted.skillRow))||periodicOnly?0:resolveAttackPower(adjusted.skillRow,adjusted.attacker,{damageType,onlyDamageType,unrounded:true,resolvedContext:true})*areaScale*powerScale;
+  const noDirectDamage=(!onlyDamageType&&abilityDamageTarget(adjusted.skillRow))||periodicOnly;
+  const grants=onlyDamageType?null:adjusted.skillRow.__attackGrants;
+  const basePower=noDirectDamage?0:resolveAttackPower(adjusted.skillRow,adjusted.attacker,{damageType,onlyDamageType,unrounded:true,resolvedContext:true})*areaScale*powerScale;
   const power=landedAttack?.detail.power??Math.max(0,basePower-stormShotPowerLoss-coldWaveShotPowerLoss)*attackerDiseaseScale;
   const magicalJudge = text(adjusted.skillRow?.判定).includes("魔");
   const defenseKey = magicalJudge || forceField ? "精神" : "防御";
@@ -908,7 +917,26 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const resistanceKey = forceField?'':normalizeV39ReductionKey(`${attackType}耐性`);
   const resistance = forceField?0:Math.max(0, number(readV39UnitResistance(target,resistanceKey)));
   const resistancePenetration = Math.max(0, number(adjusted.attacker?.status?.耐性貫通, 0));
-  const {effectiveResistance,resistanceRate,targetLevel,levelReduction,reducedPower}=resolveV39ResistanceReduction(power,number(target?.level,target?.status?.Lv||1),resistance,resistancePenetration,resistanceKey);
+  const level=number(target?.level,target?.status?.Lv||1);
+  const grantScale=noDirectDamage?0:areaScale*powerScale*attackerDiseaseScale;
+  const addedPower=grants?.reduce((sum,g)=>sum+(g.damage?g.power*grantScale:0),0)??0;
+  const baseShare=addedPower>power?power/addedPower:1;
+  const mainPower=Math.max(0,power-addedPower);
+  const sameType=grants?.find(g=>g.damage&&g.key===attackType);
+  const combinedPower=mainPower+(sameType?.power??0)*grantScale*baseShare;
+  const {effectiveResistance,resistanceRate,targetLevel,levelReduction,reducedPower}=resolveV39ResistanceReduction(combinedPower,level,resistance,resistancePenetration,resistanceKey);
+  let resistedPower=reducedPower*(1-resistanceRate);
+  const mainResisted=resistedPower;
+  const resolvedGrants=grants?.map(item=>{
+    if(!item.damage)return item;
+    const value=item.power*grantScale*baseShare;
+    if(item.key===attackType)return {...item,resistedPower:combinedPower?mainResisted*value/combinedPower:0};
+    const key=normalizeV39ReductionKey(item.key+"耐性");
+    const part=resolveV39ResistanceReduction(value,level,readV39UnitResistance(target,key),resistancePenetration,key);
+    const remaining=part.reducedPower*(1-part.resistanceRate);
+    resistedPower+=remaining;
+    return {...item,resistedPower:remaining};
+  });
   const attackCount = onlyDamageType || skillRow.生成武器追撃 === true || skillRow.__singleHit ? 1 : landedAttack?.hitResults.length ?? (Math.max(1, Math.floor(number(adjusted.skillRow?.攻撃回数, 1)))
     * Math.max(1,Math.floor(number(adjusted.attacker?.combatProfile?.attackCount,1)))
     + Math.max(0,Math.floor(number(adjusted.attacker?.status?.攻撃回数))));
@@ -953,7 +981,6 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
     }
     const randomRate = landedHit?.randomRate ?? (0.4 + Math.max(0, Math.min(1, number(random(), 0.5))) * 0.1);
     const critical=landedHit ? landedHit.critical===true : criticalRate>0&&Math.max(0,Math.min(1,number(random(),1)))<criticalRate;
-    const resistedPower=reducedPower*(1-resistanceRate);
     const barrierAbsorbed = Math.min(barrierRemaining, resistedPower);
     barrierRemaining -= barrierAbsorbed;
     const afterBarrier=Math.max(0,resistedPower-barrierAbsorbed);
@@ -975,6 +1002,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
     const damage = deferRounding?rawDamage:Math.round(rawDamage);
     hits.push(damage);
     hitResults.push({ hit:true, damage, hitRoll, randomRate, barrierAbsorbed,shieldAbsorbed,guardAbsorbed,
+      ...(resolvedGrants?{grants:hitGrantAmounts(resolvedGrants,resistedPower,rawDamage)}:{}),
       damageBeforeGuard:deferRounding?unguarded:Math.round(unguarded),critical });
   }
   return {

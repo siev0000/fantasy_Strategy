@@ -67,6 +67,8 @@ export const V39_DEFENSE_BALANCE = Object.freeze({
 export const V39_HIT_RATE_MIN = 0.25;
 // 攻撃の最大命中率。1.00 = 100%。
 export const V39_HIT_RATE_MAX = 1.00;
+// 同種の威力・属性・状態付与Pのうち、最大の1件以外に適用する割合（0＝最大のみ、100＝全加算）。
+export const V39_PASSIVE_STACK_PERCENT = 25;
 // 攻撃後の隠密回復ターン数。直後0、1ターンごとに元の値の1/3ずつ回復する。
 export const V39_ATTACK_STEALTH_RECOVERY_TURNS = 3;
 

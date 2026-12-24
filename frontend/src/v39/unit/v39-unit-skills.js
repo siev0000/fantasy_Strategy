@@ -6,7 +6,8 @@ import {getIconSrcByName,hasIconName} from "../../lib/icon-library.js";
 import sheet from "../../../../assets/images/アイコン/シート/スキルアイコン.json";
 import sheetSrc from "../../../../assets/images/アイコン/シート/スキルアイコン.webp";
 import {resolveV39IconSpriteStyle} from "../../lib/v39-icon-assignment.js";
-import {equippedWeaponForMethod} from "../../lib/v39-combat-engine.js";
+import {equippedWeaponForMethod,applyV39PassiveCombatSkills} from "../../lib/v39-combat-engine.js";
+import {skillIconMarkup} from "./v39-skill-enhancements.js";
 import {resolveV39SkillCooldownTurns} from "../../lib/v39-turn-timing.js";
 import {skillModifiers,renderSkillModifiers} from "./v39-skill-summary.js";
 import {skillSortAttributes,sortedSkillMarkup} from "./v39-skill-sort.js";
@@ -144,8 +145,9 @@ export function renderV39UnitSkills(unit, {
           const name = text(source?.名前 ?? row?.name, "名称未設定");
           const action = text(source?.行動 ?? row?.action).toUpperCase();
           const apValue = action === "A" ? resolveAttackApCost(source, adjustedUnit) : num(row?.apCost ?? source?.AP消費, null);
+          const context=action==="A"?applyV39PassiveCombatSkills(adjustedUnit,source,{includePassiveRows:true}):null;
           const powerValue = action === "A"
-            ? resolveAttackPower(source, adjustedUnit)
+            ? resolveAttackPower(context.skillRow, context.attacker,{resolvedContext:true})
             : num(source?.威力 ?? row?.power, null);
           const rangeValue = action === "A"
             ? Math.round(resolveAttackRawRange(source, adjustedUnit)*spatialPercent/100*10)/10
@@ -183,7 +185,7 @@ export function renderV39UnitSkills(unit, {
           const attackAttr = isAttack ? ` data-v39-attack-name="${escapeHtml(name)}" aria-pressed="${selectedAttack}"` : "";
           const html=`<button type="button" data-skill-group="${action==="P"?"passive":"active"}" ${skillSortAttributes(values)} class="technique-card technique-select-card${action === "A" ? " action-technique" : ""}${expanded ? " is-expanded" : ""}${selectedAttack?" active":""}${unavailable?" unavailable":""}" ${interactive ? "data-v39-technique-name" : "data-v39-character-skill"}="${escapeHtml(name)}" aria-expanded="${expanded}"${interactive && action === "A" && !hasV39SkillWeapon(adjustedUnit,source) ? " disabled" : ""}${attackAttr}${interactive && (counterBlock||unavailable) ? ' aria-disabled="true"' : ''}>
             <span class="technique-summary">
-              <span class="technique-icon ${iconAccent}" data-attack-category="${escapeHtml(icon.category)}" title="${escapeHtml(icon.title)}">${icon.markup}</span>
+              ${skillIconMarkup(icon,iconAccent,name,context,adjustedUnit)}
               <b class="technique-name">${escapeHtml(name)}</b>
               <small class="technique-ap">${cast?.aimAfterCast&&cast.skillName===name?'AP 支払済':`AP ${apValue ?? "-"}`}${counterLabel?`<br><span class="${counterBlock?'technique-counter-shortage':''}">${escapeHtml(counterLabel)}</span>`:''}</small>
               ${combatValueText ? `<span class="technique-power">${escapeHtml(combatValueText)}</span>` : ""}

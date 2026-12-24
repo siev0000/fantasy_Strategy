@@ -149,12 +149,19 @@ export function importUnitMotions(data){
 export function attackUnitMotion(action,row,count=1){
   const skill="skill:"+String(row?.名前??"").trim();
   const method="method:"+String(row?.攻撃手段??"").trim();
-  const motion=getV39UnitMotion(action,hasUnitMotion(skill)?skill:hasUnitMotion(method)?method:action);
+  const key=hasUnitMotion(skill)?skill:hasUnitMotion(method)?method:action;
+  const motion=getV39UnitMotion(action,key);
+  // 実移動を伴う突撃も、移動後の攻撃位置から踏み込んで戻る。
+  if(action==="charge"&&key===action&&!hasUnitMotion(action)&&isBodyTackle(row)){
+    motion.distance=60;
+  }
   if(motion)motion.count=count;
   return motion;
 }
 
 export const usesChargeTravel=m=>m?.preset==="charge"&&m.actor==="attacker"&&m.phase==="release"&&!m.sequence.length&&!m.repeat;
+
+const isBodyTackle=row=>row?.名前==="体当たり"||row?.攻撃手段==="体当たり";
 
 export function resolveV39AttackMotionAction(row, {charge=false,ranged=false,magic=false,support=false}={}) {
   const method=String(row?.攻撃手段??"").trim();
@@ -162,6 +169,7 @@ export function resolveV39AttackMotionAction(row, {charge=false,ranged=false,mag
   if(support)return "support";
   if(/吐息|ブレス/.test(method))return "breath";
   if(magic||method==="魔法")return "magic";
+  if(isBodyTackle(row))return "charge";
   if(bodyMethods.has(method)||row?.身体武器===true)return "body";
   return ranged?"ranged":"melee";
 }

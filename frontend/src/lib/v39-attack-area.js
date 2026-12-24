@@ -5,6 +5,13 @@ import {V39_GACHA_LAYERS} from "./v39-gacha-field-rules.js";
 // World maps use offset hexes. The summon field keeps y=0 for map lookups and
 // carries height separately, including when two units share the same column.
 export const areaCellKey=cell=>`${cell.x},${cell.z??cell.y}`;
+
+// 高度は足元で判定する。地上の大型が上段を占めても飛行扱いにはしない。
+export const gachaTargetAltitude=row=>row?.範囲==="円"?"地上":row?.高度;
+export function matchesGachaAltitude(row,level){
+  const altitude=gachaTargetAltitude(row);
+  return !altitude||altitude===(level>0?"空中":"地上");
+}
 export const areaPreviewColor=(scale,blocked=false)=>blocked?0xef5454:scale<1?0xf08a32:0xffdf57;
 export function areaConfirmationKey(area,aim){
   if(!area.directional)return areaCellKey(aim);

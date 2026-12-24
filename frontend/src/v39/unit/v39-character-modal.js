@@ -413,6 +413,9 @@ function render({preserveDrafts=true} = {}) {
 function openCharacterModal(options={}) {
   const modal = document.getElementById("characterModal");
   if (!(modal instanceof HTMLElement)) return false;
+  // 召喚ガチャの直接起動では通常ゲームの共通ボタン登録を読み込まない。
+  const closeButton=modal.querySelector(".modal-head [data-close]");
+  if(closeButton)closeButton.onclick??=()=>modal.classList.remove("open");
   rosterView=Array.isArray(options.roster)
     ? {units:options.roster,filters:{search:""},party:options.party??[],equip:options.equip,equipAllowed:options.equipAllowed,selectedId:options.roster[0]?.id,tab:"status",skillName:"",initialized:false} : null;
   const heading=modal.querySelector(".modal-head h2");

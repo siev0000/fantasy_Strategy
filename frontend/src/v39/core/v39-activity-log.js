@@ -1,6 +1,7 @@
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import { escapeHtml } from "../../lib/escape-html.js";
 import {formatV39EnvironmentDamageEntry} from '../../lib/v39-environment-damage-log.js';
+import {formatGrantLog} from "../../lib/v39-attack-grants.js";
 import {resolveV39LogActor,resolveV39LogActorColor,stripV39LogActorPrefix} from '../../lib/v39-log-actor.js';
 const MAX_LOGS = 300;
 let sequence = 0;
@@ -141,7 +142,7 @@ function installStyles() {
 window.addEventListener("v39:combat-log", event => {
   const state = window.getV39GameState?.({ includeWorlds:false });
   const summary = text(event?.detail?.summary);
-  if (state && summary) appendV39ActivityLog(playerIdsForCombat(state, event.detail), "戦闘", summary, event.detail);
+  if (state && summary) appendV39ActivityLog(playerIdsForCombat(state, event.detail), "戦闘", summary+formatGrantLog(event.detail.entries), event.detail);
 });
 window.addEventListener("v39:terrain-damage", event => {
   const state = window.getV39GameState?.({ includeWorlds:false });

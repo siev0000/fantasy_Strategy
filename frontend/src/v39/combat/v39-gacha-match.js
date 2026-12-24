@@ -1,4 +1,5 @@
 import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
+import {matchesGachaAltitude} from "../../lib/v39-attack-area.js";
 import {resolveV39ChargeSpec,resolveV39RetreatPercent} from "../../lib/v39-charge-rules.js";
 import {attackMovementValue,planV39ChargePower,planV39Retreat} from "../../lib/v39-attack-movement.js";
 import {resolveV39MountedPair,reconcileV39MountedPairs,releaseV39Mount} from "../../lib/v39-mount-rules.js";
@@ -453,7 +454,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         let charge;
         for(const enemy of targets)for(const target of combat.attackTargetFootprint(map,attacker,enemy,row,position)){
           const key=target.x+','+target.y;
-          if(plans.has(key)||!range.has(key))continue;
+          if(plans.has(key)||!range.has(key)||!matchesGachaAltitude(row,map.gachaAltitude(enemy)))continue;
           const area=combat.buildAreaScaleMap(map,attacker,target,row,0,position);
           const fence=area.ray?.structure?.kind==='柵'?area.ray.structure:null;
           const scale=fence?area.structureScales.get(fence.id):area.footprintScale?.(enemy);
@@ -932,6 +933,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       for(const target of targets)for(const tile of combat.attackTargetFootprint(map,enemy,target,row,position)){
         if(!reachable.has(`${tile.x},${tile.y}`))continue;
         const z=map.gachaAltitude(target);
+        if(!matchesGachaAltitude(row,z))continue;
         const area=combat.buildAreaScaleMap(map,enemy,{...tile,z},row,0,position);
         if(area.ray?.structure?.kind==='柵'){
           choices.push({row,tile:tile.x,cost,value:Math.min(area.ray.structure.hp,resolveAttackPower(row,attacker))});
@@ -991,6 +993,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     }
     if(pending||direct.some(choice=>!choice.support))return false;
     const alreadyInRange=actions(side).some(row=>{
+      if(!matchesGachaAltitude(row,map.gachaAltitude(target)))return false;
       if(isV39SupportSkill(row,enemy)||isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row))return false;
       const tiles=combat.targetableTiles(map,enemy,row,state);
       return combat.attackTargetFootprint(map,enemy,target,row,state).some(tile=>tiles.has(`${tile.x},${tile.y}`));

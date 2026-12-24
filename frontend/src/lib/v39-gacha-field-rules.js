@@ -82,7 +82,6 @@ export function getV39GachaPositionCells(allyTiles,enemyTiles,length=V39_GACHA_F
 }
 
 function fittedHeight([,width,height],aspect){
-  // Fit the visible pixels uniformly. Only the shorter footprint axis may overflow.
   return Math.min(height*(width>height?1.15:1),width*(height>width?1.15:1)/aspect);
 }
 
@@ -94,13 +93,27 @@ export function fitGachaFighterImage(siz,shape,aspect=1){
   // Give the open-ended final band the same SIZ span as its predecessor.
   const end=(next?next[0]:start+(start-previous[0]))-1;
   const progress=Math.min(1,(size-start)/(end-start));
+  const grow=(prior,limit)=>{
+    const minimum=Math.max(prior,limit*.75);
+    return minimum+(limit-minimum)*progress;
+  };
+  // Multi-cell bodies fill their main axis. Only compress the other axis
+  // when preserving the aspect ratio would exceed its visual allowance.
+  const [,width,height]=band;
+  if(previous&&sizes===bodySizes.get("直立")){
+    const imageHeight=grow(previous[2],height);
+    return {imageWidth:Math.min(width<height?width+.5:width,imageHeight*aspect),imageHeight};
+  }
+  if(previous&&(sizes===bodySizes.get("四足")||sizes===bodySizes.get("蛇"))){
+    const imageWidth=grow(previous[1],width);
+    return {imageWidth,imageHeight:Math.min(height+.5,imageWidth/aspect)};
+  }
   let maximum=fittedHeight(band,aspect);
   // An unclassified body changes from 3x1 to 2x2. Limit the wider band in
   // advance so that even a very wide sprite fits both sides of that boundary.
   if(next&&next[1]<band[1])maximum=Math.min(maximum,fittedHeight(next,aspect));
   const prior=previous?Math.min(maximum,fittedHeight(previous,aspect)):0;
-  const minimum=Math.max(maximum*.75,prior);
-  const imageHeight=minimum+(maximum-minimum)*progress;
+  const imageHeight=grow(prior,maximum);
   return {imageWidth:imageHeight*aspect,imageHeight};
 }
 

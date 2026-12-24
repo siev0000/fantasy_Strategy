@@ -41,14 +41,14 @@ const STATUS_FIELDS = [
 
 const BODY_FIELDS = ['角','牙','爪','尾','翼','装甲'];
 
-export function renderV39DetailSection(label, content, {empty = false} = {}) {
-  return `<details class="squad-detail-section" data-v39-detail-section="${escapeHtml(label.replace(/ Lv\d+$/,''))}"${empty?' data-v39-empty-section':' open'}><summary class="squad-detail-section-title">${escapeHtml(label)}</summary><div class="squad-detail-section-body">${content}</div></details>`;
+export function renderV39DetailSection(label, content, {empty = false, action = ""} = {}) {
+  return `<details class="squad-detail-section" data-v39-detail-section="${escapeHtml(label.replace(/ Lv\d+$/,''))}"${empty?' data-v39-empty-section':' open'}><summary class="squad-detail-section-title">${escapeHtml(label)}${action}</summary><div class="squad-detail-section-body">${content}</div></details>`;
 }
 
-export function renderV39DetailTabs(tabs, active, attribute) {
+export function renderV39DetailTabs(tabs, active, attribute, action="") {
   return `<div class="squad-detail-tabs" style="--v39-detail-tab-count:${tabs.length}" role="tablist" aria-label="キャラクター詳細">${tabs.map(([key, label]) =>
     `<button type="button" class="squad-detail-tab${key === active ? " active" : ""}" ${attribute}="${escapeHtml(key)}" role="tab" aria-selected="${key === active}">${escapeHtml(label)}</button>`
-  ).join("")}</div>`;
+  ).join("")}${action}</div>`;
 }
 
 export function renderV39GeneratedWeaponMove(unit) {
@@ -71,7 +71,7 @@ export function renderV39UnitEquipment(unit,{readOnly=true,disabled=false}={}){
 }
 
 let growthListId = 0;
-export function renderV39UnitGrowth(unit,{openClassName}={}){
+export function renderV39UnitGrowth(unit,{openClassName,catalogClasses}={}){
   const derived = unit?.derivedCharacter || {};
   const acquiredSkills = new Set(derived.acquiredSkillNames ?? unit?.acquiredSkillNames ?? []);
   const levelOf = value => Math.max(0, Math.floor(Number(value) || 0));
@@ -102,8 +102,13 @@ export function renderV39UnitGrowth(unit,{openClassName}={}){
       const acquired = acquiredSkills.has(skill.name);
       return `<li class="${acquired ? 'v39-growth-skill-acquired' : 'v39-growth-skill-locked'}"><span>Lv${skill.level} ${escapeHtml(skill.name)}</span><small>${acquired ? '習得済み' : '未習得'}</small></li>`;
     }).join('');
-    const value = Number.isFinite(cap) ? `${level} / ${cap}` : level;
-    rows.push(`<details class="v39-growth-branch" data-v39-growth-class="${escapeHtml(name)}" name="${group}"${name===openClassName?' open':''}><summary class="v39-char-growth-row"><span>${escapeHtml(name)}</span><b>Lv${escapeHtml(value)}</b></summary><div class="v39-growth-skills">${skills ? `<ul>${skills}</ul>` : '習得スキルなし'}</div></details>`);
+    const source=catalogClasses?.get(name);
+    const label=source?`${source.type}　${name}`:name;
+    const value=source?`${level}${source.range?`（${source.range}）`:""}`:Number.isFinite(cap)?`${level} / ${cap}`:level;
+    rows.push(`<details class="v39-growth-branch" data-v39-growth-class="${escapeHtml(name)}" name="${group}"${name===openClassName?' open':''}><summary class="v39-char-growth-row"><span>${escapeHtml(label)}</span><b>Lv${escapeHtml(value)}</b></summary><div class="v39-growth-skills">${skills ? `<ul>${skills}</ul>` : '習得スキルなし'}</div></details>`);
+  }
+  if(catalogClasses)for(const [name,source] of catalogClasses){
+    if(!branches.has(name)&&source.range)rows.push(row(`${source.type}　${name}`,`未取得（Lv${source.range}）`));
   }
   if (unit?.fusionGrowth) {
     rows.push(row('合体・基礎EXP', `${Number(unit.fusionGrowth.baseExp || 0).toFixed(1)} / ${unit.fusionGrowth.baseNeed}`));
@@ -252,7 +257,7 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   return section('強化・保護',buffs)+section('状態異常・弱体',debuffs);
 }
 
-export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, compareUnit, showMaxHp = false, showMaxAp = false, hideIdentity = false, statusOnly = false, interactive = false } = {}) {
+export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, compareUnit, showMaxHp = false, showMaxAp = false, hideIdentity = false, compactStats=hideIdentity, statusOnly = false, interactive = false, renderStatusGrid, statusAction } = {}) {
   const {current:adjusted,baseline,deltas}=resolveV39UnitAbilityDisplay(unit,{mapData,state,compareUnit});
   const deltaLabel=compareUnit?"合成前との差":"一時補正";
   const baselineWeather=resolveV39UnitWeatherMovement(baseline,mapData);
@@ -263,7 +268,7 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, c
     const annotation=amount?(amount>0?'+':'')+amount:'';
     return '<span class="v39-ability-value"><b'+(fieldId?id(fieldId):'')+'>'+escapeHtml(value)+'</b>'+(annotation?'<small class="v39-ability-delta '+(amount>0?'is-up':'is-down')+'" aria-label="'+deltaLabel+' '+escapeHtml(annotation)+'">'+escapeHtml(annotation)+'</small>':'')+'</span>';
   };
-  const fields=hideIdentity?STATUS_FIELDS.filter(([,key])=>key!=='APP'&&key!=='飛行')
+  const fields=compactStats?STATUS_FIELDS.filter(([,key])=>key!=='APP'&&key!=='飛行')
     :[...(showMaxHp?[["最大HP","HP"]]:[]),...(showMaxAp?[["最大AP","AP"]]:[]),...STATUS_FIELDS];
   const stats = fields.map(([label, key, fieldId]) => {
     const raw = key==='HP'?adjusted?.maxHp??adjusted?.status?.HP
@@ -291,7 +296,8 @@ export function renderV39UnitAbility(unit, { mapData, state, fieldIds = false, c
   const bodyStyle=art?.src?`background-image:url(&quot;${escapeHtml(art.src)}&quot;);${frame?`background-size:${frame.columns*100}% ${frame.rows*100}%;background-position:${frame.column/Math.max(1,frame.columns-1)*100}% ${frame.row/Math.max(1,frame.rows-1)*100}%`:'background-size:contain;background-position:center'}`:'';
   const auraPortrait=renderV39AuraPortrait(unit,art,bodyStyle);
   const portrait=auraPortrait?`<span class="v39-unit-detail-aura v39-aura-composite" style="${art.flipX?'scale:-1 1':''}" aria-hidden="true">${auraPortrait}</span>`:'';
-  const status=renderV39DetailSection(unit&&!hideIdentity?`ステータス Lv${level}`:'ステータス', `${portrait}${identity}${aura}<div class="squad-detail-stats v39-char-status-grid">${stats}</div>`);
+  const grid=`<div class="squad-detail-stats v39-char-status-grid">${stats}</div>`;
+  const status=renderV39DetailSection(unit&&!hideIdentity?`ステータス Lv${level}`:'ステータス', `${portrait}${identity}${aura}${renderStatusGrid?.(grid)??grid}`,{action:statusAction});
   if (statusOnly) return status;
   const skills = Object.entries(adjusted?.skillLevels || {})
     .filter(([key, value]) => key !== "飛行" && Number.isFinite(Number(value)) && Number(value) !== 0)

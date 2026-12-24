@@ -36,6 +36,24 @@
         position:absolute;right:0;bottom:0;background:#091a20;border-radius:4px;
         font-size:13px;font-weight:900;line-height:14px;padding:0 1px
       }
+      .technique-card .technique-icon .passive-boost{
+        top:0;bottom:auto;color:#ffdc72;background:#102129;pointer-events:none
+      }
+      .technique-card [data-skill-enhancements]{cursor:pointer}
+      .technique-card [data-skill-enhancements]:focus-visible{outline:2px solid #ffdc72}
+      .v39-skill-enhancements{
+        width:min(22rem,calc(100% - 24px));max-height:75dvh;box-sizing:border-box;
+        padding:14px;border:1px solid #6794a3;border-radius:8px;background:#15232b;
+        color:#f3f7f8;overflow-wrap:anywhere;line-height:1.5
+      }
+      .v39-skill-enhancements::backdrop{background:#081318a6}
+      .v39-skill-enhancements form{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+      .v39-skill-enhancements h3,.v39-skill-enhancements dl{margin:0}
+      .v39-skill-enhancements button{
+        padding:6px 12px;border:1px solid #6794a3;border-radius:6px;background:#17323b;color:inherit;font:inherit;cursor:pointer
+      }
+      .v39-skill-enhancements dt{border-top:1px solid #40545a;margin-top:10px;padding-top:8px;color:#ffdc72}
+      .v39-skill-enhancements dd{margin:2px 0 0}
       #footSquad [data-squad-detail-panel="action"] .v39-cast-status{
         position:sticky;top:0;z-index:8;margin-bottom:4px;
         box-shadow:0 3px 8px rgba(0,0,0,.45)

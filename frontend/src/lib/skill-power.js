@@ -34,7 +34,9 @@ export function resolveStatusValue(source, key) {
     if (field === "魔法技術") value = source.skillLevels?.魔術 ?? status.魔術;
     if (field === "移動速度" || field === "移動") value = status.移動 ?? source.movement;
     if (field === "最大HP") value = status.HP ?? source.maxHp;
-    if (field === "装甲") value = source.bodyWeaponLevels?.装甲 * V39_BODY_WEAPON_BALANCE.levelDivisor;
+    // カードの肉体欄と同じ能力値を参照。攻撃の威力や武器の品質倍率は再計算しない。
+    const level = source.bodyWeaponLevels?.[field] ?? source.derivedCharacter?.bodyWeaponLevels?.[field];
+    if (value == null && level != null) value = toSafeNumber(level, 0) * V39_BODY_WEAPON_BALANCE.levelDivisor;
   }
   const num = toSafeNumber(value, 0);
   return key === "-APP" && num !== 0 ? -num : num;
@@ -103,14 +105,19 @@ export function formatV39SkillCombatValues({power,guard,state,healing}) {
     .join(' ');
 }
 
-export function computeSkillScaledTriplet(row, statusSource = null) {
-  const powerBase = resolveSkillBasePower(row);
-  const stateBase = resolveSkillBaseState(row);
-  const guardBase = resolveSkillBaseGuard(row);
+export function resolveSkillPowerScale(row, statusSource = null) {
   const judgeValue = resolveScaleStatValue(row?.判定, statusSource);
   const bonusValue = resolveScaleStatValue(row?.追加威力, statusSource);
   const bonusMultiplier = 1 + bonusValue / 500;
   const multiplier = (1 + judgeValue / 100) * bonusMultiplier;
+  return {judgeValue, bonusValue, bonusMultiplier, multiplier};
+}
+
+export function computeSkillScaledTriplet(row, statusSource = null) {
+  const powerBase = resolveSkillBasePower(row);
+  const stateBase = resolveSkillBaseState(row);
+  const guardBase = resolveSkillBaseGuard(row);
+  const {judgeValue, bonusValue, bonusMultiplier, multiplier} = resolveSkillPowerScale(row, statusSource);
   const guardMultiplier = (1 + resolveScaleStatValue("防御", statusSource) / 100) * bonusMultiplier;
   return {
     multiplier,

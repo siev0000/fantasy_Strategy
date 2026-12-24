@@ -50,6 +50,7 @@ from cs_passive_design import BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, calcul
 
 VERSION = "1.9"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
+BODY_WEAPON_REFERENCES = frozenset("角 牙 爪 尾 翼 装甲 素手 蹴り".split())
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -911,6 +912,19 @@ def row_to_skill(
 
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    # 部位値は使用者ごとに変わる。配分計算後にも参照式をそのまま出力する。
+    body_refs = {
+        key: parsed[key] for key in ("判定", "追加威力")
+        if key in parsed and BODY_WEAPON_REFERENCES.intersection(
+            re.split(r"[_/／・,，\s]+", str(parsed[key])))
+    }
+    if "高度" in parsed or any(token.startswith("高度:") for token in unparsed):
+        if (action != "A" or parsed.get("高度") not in ("地上", "空中")
+                or any(item["field"] == "高度" for item in duplicate_fields)
+                or any(token.startswith("高度:") for token in unparsed)):
+            raise ValueError("高度は行動Aに高度:地上または高度:空中のどちらかを指定してください")
+        if parsed.get("範囲") == "円" and parsed["高度"] == "空中":
+            raise ValueError("範囲:円は地上限定のため高度:空中と併記できません")
     if "カウンター" in parsed:
         raise ValueError("カウンターPは --design-preview または --publish-design で変換")
     if REVENANT_IMMORTALITY in re.split(r"[/／]", str(parsed.get("効果", ""))):
@@ -1086,6 +1100,10 @@ def row_to_skill(
         info["warnings"].append({"unparsed_tokens": unparsed})
 
     record = compact_record(record)
+    if body_refs:
+        if any(record.get(key) != value for key, value in body_refs.items()):
+            raise ValueError(f"CS row {row_no} ({name}): 肉体武器の判定・追加威力を保持できません")
+        info["body_weapon_references"] = body_refs
     target_report = complete_attack_target(record)
     if target_report:
         info["target_inference"] = target_report

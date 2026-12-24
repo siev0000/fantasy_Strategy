@@ -25,6 +25,12 @@ for fields, values in (
 GRANT_FIELDS = frozenset("切断 貫通 打撃 炎 氷 雷 毒 光 闇 音 力場 精神攻撃 盲目 怯み 出血 拘束 幻覚 燃焼 呪い".split())
 GRANT_PARTS = frozenset("牙 爪 角 尾 翼 糸".split())
 GRANT_BASE = {"part": (20, 25, 30, 40), "body": (10, 15, 20, 25)}
+PASSIVE_DAMAGE_FIELDS = frozenset("威力 全威力 物理 魔法 射撃 切断 貫通 打撃 炎 氷 雷 光 闇 音".split())
+# 個人P専用。ガード、回復、部隊支援と限定部位の付与は従来の表を使う。
+PASSIVE_POWER_BASES = {
+    "威力": {"固定": (6, 9, 12, 15), "追加威力": (4, 6, 8, 10), "判定": BASE["威力"]},
+    "肉体": {"固定": GRANT_BASE["body"], "追加威力": (7, 10, 14, 17), "判定": (3, 5, 7, 8)},
+}
 
 ALIASES = {"魔防": "精神", "魔法技術": "魔術"}
 CONDITION_INCLUDED = frozenset(("威力", "ガード", "回復"))
@@ -86,6 +92,15 @@ def round_passive(value, field):
     return int((value / unit).quantize(Decimal(1), rounding=ROUND_HALF_UP)) * unit
 
 
+def passive_power_base(parsed, category):
+    judge = parsed.get("判定") not in (None, "")
+    extra = parsed.get("追加威力") not in (None, "")
+    mode = "判定" if judge else "追加威力" if extra else "固定"
+    base = Decimal(PASSIVE_POWER_BASES[category][mode][parsed["Tier"] - 1])
+    # 両指定時は判定基準を30%減。配分・複合倍率・特化上限の計算前には丸めない。
+    return base * Decimal("0.7") if judge and extra else base
+
+
 def duration_multiplier(duration):
     if duration == "持続":
         return Decimal("2.5")
@@ -129,6 +144,9 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         meta = meta | {"効果", "判定", "追加威力"}
     elif parsed.get("対象") not in (None, "", "自身"):
         raise ValueError("P配分: 自身以外の対象は個別設計")
+    elif action == "P" and not limit and PASSIVE_DAMAGE_FIELDS.intersection(parsed):
+        # 参照指定は基準値の選択に使い、配分合計・強化項目数には含めない。
+        meta = meta | {"判定", "追加威力"}
     parts = {}
     canonical = set()
     grant_scope = None
@@ -146,6 +164,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         if raw in meta:
             continue
         field = ALIASES.get(raw, raw)
+        if action == "P" and not squad and field == "全威力":
+            field = "威力"
         if squad_weapon and field in GRANT_FIELDS:
             grant_scope = "body"
         elif squad_weapon and field == "威力":
@@ -201,13 +221,19 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     for raw, allocation in parts.items():
         field = ALIASES.get(raw, raw)
         is_fixed_power = field == fixed_power_field
-        calculation_field = "威力" if is_fixed_power else field
+        calculation_field = "威力" if is_fixed_power or (action == "P" and field == "全威力") else field
         if calculation_field in CONDITION_INCLUDED and condition == 1:
             raise ValueError(f"Pの{raw}には適用条件が必要")
         is_grant = field in GRANT_FIELDS and not is_fixed_power
         multiplier = 1 if calculation_field in CONDITION_INCLUDED or is_grant else condition
-        base = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
-        single = Decimal(base[tier - 1]) * multiplier * duration * drawback
+        if action == "P" and not squad and calculation_field == "威力":
+            base = passive_power_base(parsed, "威力")
+        elif action == "P" and not squad and is_grant and grant_scope == "body" and field in PASSIVE_DAMAGE_FIELDS:
+            base = passive_power_base(parsed, "肉体")
+        else:
+            table = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
+            base = Decimal(table[tier - 1])
+        single = base * multiplier * duration * drawback
         value = single * Decimal(allocation) / 100 * (bonus if allocation > 0 else 1)
         value *= target_rate
         unrounded[raw] = str(value)

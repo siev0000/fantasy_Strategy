@@ -1,6 +1,7 @@
 // Store the manual view in map cells so a resize keeps the same part of the field.
 export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView,showView,locked}){
   let automatic=null,manual=null;
+  let choosingMove=false,beforeMove=null;
   const pointers=new Map();
   let dragged=false,lastTap=null;
 
@@ -83,9 +84,13 @@ export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView
     if(dragged&&event.detail)event.stopImmediatePropagation();
   },true);
 
-  return (goal,reset=false)=>{
+  return (goal,moving=false)=>{
     automatic=goal;
-    if(reset)manual=null;
+    if(moving!==choosingMove){
+      if(moving)beforeMove=manual;
+      manual=moving?null:beforeMove;
+      choosingMove=moving;
+    }
     return manual?manualView():null;
   };
 }

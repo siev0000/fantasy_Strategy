@@ -1,4 +1,5 @@
 import { tileCenter } from "./v39-combat-tile-center.js";
+import {grantPopup} from "../../lib/v39-attack-grants.js";
 import { firstFieldScene as activeScene } from "../map/v39-field-scene.js";
 import {resolveV39HitOutcome} from "../../lib/v39-combat-engine.js";
 import {V39_COMBAT_POPUPS,resolveV39CombatPopup} from '../../lib/v39-combat-popup-rules.js';
@@ -142,7 +143,7 @@ function showDamagePopups(scene, entry, center, waitUntil, react=showNamedUnitRe
     cumulative += hit;
     critical ||= result?.critical===true;
     const display=resolveV39CombatPopup(critical?'critical':'hpDamage',cumulative);
-    const labelText = hit > 0 ? display.text : outcome || display.text;
+    const labelText = grantPopup(result)+(hit > 0 ? display.text : outcome || display.text);
     const label = scene.add.text(center.x, center.y - 24-offset, labelText, {
       fontFamily:"Noto Sans JP, Meiryo, sans-serif",
       fontSize:display.fontSize+"px",

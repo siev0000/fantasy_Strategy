@@ -4,6 +4,8 @@
 
 Before changing game behavior, read `docs/README.md` and follow its documentation priority.
 
+For combat effects and skill changes affecting their visuals, check the relevant sources in both `fantasy_Strategy` and `MyMapCreater` per [戦闘エフェクトルール](docs/rules/ui/戦闘エフェクトルール.md).
+
 ## Context budget / targeted reading (2026-12-16)
 
 - Read the applicable AGENTS.md and docs/README.md first. Treat README's linked documents as a routing list, not a list to read in full on every task. Preserve all task-specific mandatory reading and verification below.

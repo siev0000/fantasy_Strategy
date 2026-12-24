@@ -35,6 +35,7 @@ const breathBursts = {
   信仰:"信仰・金・白金の神聖光／炸裂（試作）"
 };
 const breathElementAliases={太陽:"炎",月:"氷"};
+export const attackGrantBurst=key=>breathBursts[key]??"";
 
 export function v39BreathSheetKey(name) {
   return String(name).match(/^.+?／(?:唾（玉）|吐息|大きい拡散|大きい直線)(?=（|$)/)?.[0] || "";
@@ -121,7 +122,8 @@ export function resolveV39BundledAttackEffect(row,attributeName,available,attack
   const straight=breathArea?breathArea==="line":/直進|直線/.test(name)||row.範囲==="直線";
   const decorate=effect=>breath?{...effect,breath:true,placementMode:straight?"beam-x":"target"}:effect;
   const sequence=(clips,extra={})=>clips&&decorate({effectName:clips[0].effectName,clips,...extra});
-  if(name){
+  // 同名の旧素材よりも、物理カテゴリの斬撃・刺突・打撃を優先する。
+  if(name&&!["斬撃","刺突","打撃","体当たり"].includes(name)){
     const dedicated=resolveAttackClips(attackCount,hits=>matchingVariant(name,hits,findName,true));
     if(dedicated)return sequence(dedicated,{dedicated:true});
   }
@@ -130,7 +132,7 @@ export function resolveV39BundledAttackEffect(row,attributeName,available,attack
   let fallback=bodyEffects[method];
   // The weapon's damage category already selected the one-hit sheet. Keep
   // the large variants separate from the original unarmed and body sheets.
-  if(["武器","斬撃","剣","刺突","槍","打撃","鈍器"].includes(method)&&categoryEffect.endsWith("（大）（1回）")){
+  if(["武器","近接武器","斬撃","剣","刺突","槍","打撃","鈍器","角","針","肉体","蹴り","装甲","体当たり"].includes(method)&&categoryEffect.endsWith("（大）（1回）")){
     fallback=categoryEffect.replace(/（1回）$/,"");
   }
   if(method==="尾"&&tailThrustNames.has(name))fallback="尾の突き";

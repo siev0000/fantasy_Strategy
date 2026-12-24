@@ -10,7 +10,18 @@ import { v39AttackEffectMethod } from "./v39-attack-count-effect-settings.js";
 import { isV39InvalidDataToken } from "./v39-class-rules.js";
 
 const DAMAGE_CATEGORIES = { 切断:"slash", 貫通:"thrust", 打撃:"strike" };
+const PHYSICAL_METHODS = { 剣:"slash",槍:"thrust",角:"thrust",針:"thrust",蹴り:"strike",体当たり:"strike" };
 const text = value => String(value ?? "").trim();
+
+function physicalCategory(row,method){
+  if(PHYSICAL_METHODS[method])return PHYSICAL_METHODS[method];
+  if(!["肉体","装甲","武器","近接武器"].includes(method))return "";
+  let best=0,id="";
+  for(const [key,category] of Object.entries(DAMAGE_CATEGORIES)){
+    if(Number(row[key])>best){best=Number(row[key]);id=category;}
+  }
+  return id||({肉体:"strike",武器:"slash",近接武器:"slash"})[method];
+}
 
 function supportEffectCategory(row,selfSupport){
   if(text(row.効果).startsWith("召喚_"))return "summon_special";
@@ -81,10 +92,15 @@ function resolveAutomaticEffect(skillRow, attacker, categories, attributes, expl
     const source = weapon?.source || {};
     const type = text(weapon?.攻撃属性 || source.攻撃属性)
       || weaponTypes[text(source.装備名 || weapon?.name || weapon?.equipmentName)];
-    category = categories.find(item => item.id === DAMAGE_CATEGORIES[type]);
+    const id=DAMAGE_CATEGORIES[type]||physicalCategory(skillRow,method);
+    category = categories.find(item => item.id === id);
   } else if(!category) {
     category = categories.find(item => item.name === method || item.aliases?.includes(method)
       || item.id==="breath"&&v39AttackEffectMethod(method)==="ブレス");
+    if(!category?.customized){
+      const physical=physicalCategory(skillRow,method);
+      if(physical)category=categories.find(item=>item.id===physical)??category;
+    }
   }
   category ||= categories.find(item => item.id === (method === "武器" ? "weapon" : "slash"));
   let attribute = null;

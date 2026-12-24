@@ -1,8 +1,9 @@
 import {resolveV39DamageStack} from './v39-skill-counters.js';
+import {collectAttackGrants} from './v39-attack-grants.js';
+import {matchesAttackMethod} from './v39-attack-methods.js';
 import {combineV39Resistance,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import { COMBAT_STATUS_FIELDS, SKILL_LEVEL_FIELDS, SKILL_FIELD_DEFS, RESISTANCE_FIELDS, DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
 import { getGameDataRows } from "./game-data-registry.js";
-import { resolveSkillBasePower, resolveSkillAllPowerMultiplier } from "./skill-power.js";
 import { resolveV39TerrainNameAt } from "./v39-terrain-location.js";
 import {isV39SquadPassive} from "./v39-squad-passive-context.js";
 import {getV39UnitTestSkillRows} from './v39-test-skill-rules.js';
@@ -22,7 +23,7 @@ const isTerrainCondition=condition=>terrainNames.has(condition)||terrainGroups.h
 const matchesTerrainCondition=(condition,currentTerrain)=>terrainNames.has(currentTerrain)
   && (condition===currentTerrain||terrainGroups.get(condition)?.has(currentTerrain)===true);
 const actionFields=new Set([...DAMAGE_TYPE_FIELDS,...SKILL_STATE_KEYS.filter(key=>key!=="精神"),
-  "ガード","回復","射程","射程補正","攻撃回数","AP消費","HP消費","炸裂","耐性貫通","加速距離","回避低下軽減"]);
+  "体幹","燃焼","ガード","回復","射程","射程補正","攻撃回数","AP消費","HP消費","炸裂","耐性貫通","加速距離","回避低下軽減"]);
 
 const passiveStatusKinds=new Set(['狂乱']);
 const hpThreshold=/^HP(\d+(?:\.\d+)?)%以下$/;
@@ -67,12 +68,7 @@ export function isV39ConditionalPassive(row) {
 export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapData,terrainName}={}) {
   if(text(row.発動))return {matches:false};
   if(text(row.対象)&&text(row.対象)!=='自身')return {matches:false,unsupportedCondition:`対象:${row.対象}`};
-  const method=text(row.攻撃手段),actual=text(action?.攻撃手段);
-  if (method&&method!==actual) {
-    const name=text(action?.装備元?.name||action?.装備元?.source?.装備名);
-    if (!(method==="武器"&&["弓","銃"].includes(actual))
-      && !(actual==="武器"&&((method==="弓"&&/弓|ボウ/.test(name))||(method==="銃"&&/銃|砲|ライフル|ピストル/.test(name))))) return {matches:false};
-  }
+  if(!matchesAttackMethod(text(row.攻撃手段),action))return {matches:false};
   // 旧データの割合強化は対象の属性を「系統」に持つ。
   const system=text(row.条件系統)||(row.系統&&
     (powerPercentPattern.test(text(row.威力))||powerPercentPattern.test(text(row.全威力)))?text(row.系統):"");
@@ -86,7 +82,7 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
     return {matches:matchesTerrainCondition(condition,currentTerrain)};
   }
   if (condition==="ガード時") return {matches:isCounter};
-  if (condition===text(action?.名前)||condition===actual) return {matches:true};
+  if (condition===text(action?.名前)||condition===text(action?.攻撃手段)) return {matches:true};
   const hp=matchesV39HpThreshold(unit,condition);
   if (hp!==null) return {matches:hp};
   if (skillNames.has(condition)||bodyFields.has(condition)) return {matches:false};
@@ -176,14 +172,6 @@ export function applyV39TerrainPassiveBonuses(unit, terrainName) {
 export function applyV39PassiveActionBonuses(action,bonuses) {
   const result=addV39PassiveValues(action,bonuses.action);
   if(bonuses.powerPercent)result.__passivePowerMultiplier=Math.max(0,1+bonuses.powerPercent/100);
-  // 全威力は属性合計の代替値なので、補正値だけで既存威力を上書きしない。
-  const damageBonus=DAMAGE_TYPE_FIELDS.reduce((sum,key)=>sum+(bonuses.action[key]||0),0);
-  if (numeric(action?.全威力)) result.全威力=Number(action.全威力)+damageBonus+bonuses.power;
-  else if (bonuses.power) {
-    const multiplier=resolveSkillAllPowerMultiplier(action);
-    if(multiplier!==null)result.__allPowerMultiplier=multiplier;
-    result.全威力=resolveSkillBasePower(result)+bonuses.power;
-  }
   return result;
 }
 
@@ -209,10 +197,17 @@ export function resolveV39PassiveContext(unit,action,options={}) {
     timedPhysical+=scaled;
   }
   const stats=collectV39PassiveBonuses(statRows),bonuses=collectV39PassiveBonuses(rows);
+  const adjusted={...unit,status:addV39PassiveValues(unit?.status,stats.status),
+    skillLevels:addV39PassiveValues(unit?.skillLevels,stats.skillLevels),resistances:mergeV39Resistances(unit?.resistances,stats.resistances)};
+  const grants=collectAttackGrants(action,rows,adjusted);
+  // Pのダメージ成分はAの判定から分離。状態の負補正は従来どおり残す。
+  for(const key of DAMAGE_TYPE_FIELDS)if(key!=="毒")delete bonuses.action[key];
+  for(const {key,damage,flat} of grants)if(!damage&&!flat){
+    bonuses.action[key]=rows.reduce((sum,row)=>sum+Math.min(0,Number(row[key])||0),0);
+  }
   const boostedAction=applyV39PassiveActionBonuses(action,bonuses);
-  return {unit:{...unit,status:addV39PassiveValues(unit?.status,stats.status),
-    skillLevels:addV39PassiveValues(unit?.skillLevels,stats.skillLevels),resistances:mergeV39Resistances(unit?.resistances,stats.resistances)},
-    action:timedPhysical?{...boostedAction,__timedWeaponFlatPower:(Number(boostedAction.__timedWeaponFlatPower)||0)+timedPhysical}:boostedAction,rows,unsupported:[...unsupported,...bonuses.unsupported]};
+  return {unit:adjusted,
+    action:timedPhysical?{...boostedAction,__timedWeaponFlatPower:(Number(boostedAction.__timedWeaponFlatPower)||0)+timedPhysical}:boostedAction,rows,grants,unsupported:[...unsupported,...bonuses.unsupported]};
 }
 
 export function inspectV39Passive(row) {

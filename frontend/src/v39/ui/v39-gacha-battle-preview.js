@@ -10,6 +10,7 @@ import {createGachaFrameCache} from "./v39-gacha-fighter-art.js";
 import {resolveV39GachaDefenseFrame,resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
 import {resolveAttackApCost,resolveAttackRange,resolveAttackRangeScale} from "../../lib/v39-combat-engine.js";
 import {areaConfirmationKey,areaConfirmationMessage,areaPreviewColor} from "../../lib/v39-attack-area.js";
+import {formatGrantLog} from "../../lib/v39-attack-grants.js";
 import {hasV39SkillEffect,resolveV39ArcDeadZone} from "../../lib/v39-combat-ray.js";
 import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
 import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
@@ -486,7 +487,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     },
     onCombatLog(entry,turn){
       effects.presentLog(entry,{state:match.state,mapData:match.map});
-      recordHistory(`T${turn} ${entry.summary}`);
+      recordHistory(`T${turn} ${entry.summary}`+formatGrantLog(entry.entries));
       for(const levelUp of entry.experience?.levelUps??[]){
         if(!levelUp.newSkillNames?.length)continue;
         recordHistory({message:`T${turn} ${levelUp.unitName}がスキルを獲得`,skills:levelUp.newSkillNames.join("、")});
@@ -691,7 +692,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       drawCamera(cameraView);
       return;
     }
-    const manual=manualCamera(goal,!!moveMode&&!grid.classList.contains("v39-gacha-move-grid"));
+    const manual=manualCamera(goal,!!moveMode);
     if(manual||!cameraView||motionPreference.matches)return showCamera(manual??goal);
     tweenCamera(goal);
   }
@@ -825,6 +826,29 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     return {tile:Math.min(...occupiedTiles),width:occupiedTiles.length,occupiedTiles};
   }
 
+  // An outer cell of a large body can point to a different landing anchor.
+  function moveAnchor({route,key,group}){
+    return route?.plan.formations.get(key)?.find(point=>point.id===group.leader.id)??group;
+  }
+
+  function movementFrame(mover){
+    const {origin,levels,group,start,height}=moveMode;
+    const {tile,width}=origin;
+    let left=tile,right=tile+width,top=start+lift(tile,width,start);
+    for(const [level,stops] of levels.entries()){
+      for(const [cell,option] of stops){
+        const x=tile+moveAnchor(option).x-group.x;
+        left=Math.min(left,cell,x);
+        right=Math.max(right,cell+1,x+width);
+        top=Math.max(top,level+lift(x,width,level),level+lift(cell,1,level));
+      }
+    }
+    const overflow=Math.max(0,(mover?.imageWidth??width)-width)/2;
+    // fitGachaFighters already adds half a tile on either side.
+    return {tile:left-overflow-.5,width:right-left+2*overflow+1,
+      imageWidth:right-left,imageHeight:top+Math.max(height,mover?.imageHeight??0)+1};
+  }
+
   function drawMoveGrid(){
     const {group,start,levels,origin,height}=moveMode;
     const path=movePreview?.path??[];
@@ -878,7 +902,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         const distance=Math.max(dx,gap);
         const inRange=gap<=reach&&distance>deadZone&&(!area||distance>0);
         if(distance===reach&&edge<1)weak.add(z);
-        if(attackRow?.範囲検証==="ground"&&z!==0)continue;
+        if(attackRow.範囲==="円"&&z!==0)continue;
+        if(plan.targetLevels&&!plan.targetLevels.has(z))continue;
+        if(attackRow.高度&&plan.enemy&&gachaVerticalGap(map.gachaAltitude(plan.enemy),map.gachaBodyHeight(plan.enemy),z,1)>0)continue;
         if(self?gap===0:ground?z===0:inRange)levels.push(z);
       }
       if(levels.length)columns.set(x,{levels,plan,weak});
@@ -1042,9 +1068,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       defenses.push({structure:wall,tile:wall.tile,width:wall.width,visual:true,imageSize:0});
     }
     const cameraSubjects=[...fighters,...defenses];
-    const mover=movePreview&&fighters.find(f=>f.side===selected&&f.unit.id===match.active(selected).id);
-    destinationSprite.hidden=!mover;
-    if(mover){
+    const mover=moveMode&&fighters.find(f=>f.side===selected&&f.unit.id===match.active(selected).id);
+    destinationSprite.hidden=!(movePreview&&mover);
+    if(movePreview&&mover){
       const {tile,width}=movePreview.footprint;
       const destination={...mover,...movePreview.footprint,hover:movePreview.level+lift(tile,width,movePreview.level)};
       cameraSubjects.push(destination);
@@ -1059,7 +1085,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const leftOffset=fighter.tile-fighter.unit.x;
       cameraSubjects.push(...movingPath.tiles.map(anchor=>({...fighter,tile:anchor+leftOffset,hover:fighter.level+(terrain?.maximum??0)-Math.min(0,movingPath.altitude)})));
     }
-    if(moveMode)cameraSubjects.push({tile:0,width:tileCount,imageSize:V39_GACHA_LAYERS,hover:terrain?.maximum??0});
     const columns=attackCells(range);
     const preview=attackPreview?.row===attackRow?attackPreview?.area:null;
     if(preview)for(const tile of preview.cells.values())cameraSubjects.push({tile:tile.x,width:1,imageSize:tile.z+1,hover:lift(tile.x,1,tile.z)});
@@ -1067,7 +1092,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const width=stage.clientWidth,height=stage.clientHeight;
     // Leave room for up to 8px of foot overlap and a 2px gap above the message.
     groundLine=Math.max(1,messageBar.offsetTop-10);
-    const view=fitGachaFighters(cameraSubjects,width,height,groundLine);
+    const view=fitGachaFighters(moveMode?[movementFrame(mover)]:cameraSubjects,width,height,groundLine);
     const defenseInfo=drawDefenses(defenses,fighters);
     moveCamera(view,fighters);
     for(let index=fighters.length;index<displayedUnitIds.length;index++){
@@ -1404,8 +1429,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(!option)return;
       const {key,route,group}=option;
       const path=key?pathTo(route.plan,group,{x:Number(key.split(",")[0]),y:0}).map(point=>point.x):[group.x];
-      // A tap on a large unit's outer cell can resolve to a different landing anchor.
-      const anchor=route?.plan.formations.get(key)?.find(point=>point.id===group.leader.id)??group;
+      const anchor=moveAnchor(option);
       movePreview={...option,tile,path,anchor,footprint:fighterFootprint(group.leader,anchor)};
       showDetail();
       updateStage();

@@ -67,7 +67,7 @@ import { isV39PlacedDefense, resolveV39DefenseKind, grantV39PersonalDefense, v39
   createV39DefenseStructure, v39DefenseCovers, resolveV39DefenseFootprint } from "../../lib/v39-defense-rules.js";
 import { hasV39CaveLineOfSight, isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import { hasV39SkillEffect, traceV39AttackRay, v39HexRay,resolveV39ArcDeadZone } from "../../lib/v39-combat-ray.js";
-import {areaCellKey,areaConfirmationKey,areaConfirmationMessage,areaPreviewColor,buildV39AttackCells} from "../../lib/v39-attack-area.js";
+import {areaCellKey,areaConfirmationKey,areaConfirmationMessage,areaPreviewColor,buildV39AttackCells,gachaTargetAltitude,matchesGachaAltitude} from "../../lib/v39-attack-area.js";
 import {V39_GACHA_LAYERS} from "../../lib/v39-gacha-field-rules.js";
 import { V39_DEFENSE_BALANCE, V39_SIZ_STATUS_BALANCE } from "../../lib/v39-gameplay-balance.js";
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
@@ -769,6 +769,7 @@ function attackRangeTiles(data,unit,row,state,gaps=columnHeightGaps(data,unit,st
 }
 
 function attackTargetTile(data,attacker,target,row,state) {
+  if(data.gachaAltitude&&!matchesGachaAltitude(row,data.gachaAltitude(target)))return;
   const range=resolveAttackRange(row,attacker,data,state);
   if(data.gachaVerticalGap?.(attacker,target,state)>range)return;
   const tile=attackTargetFootprint(data,attacker,target,row,state).map(point=>attackPointInRange(data,attacker,point,row,state,range))
@@ -881,6 +882,7 @@ function battlefieldCorpses(state){
 function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state = window.getV39GameState?.({includeWorlds:false})) {
   const attackRange=resolveAttackRange(skillRow,attacker,data,state);
   const type=resolveAreaType(skillRow);
+  const altitude=data.gachaAltitude&&gachaTargetAltitude(skillRow);
   const radial=['around','all','ground'].includes(type);
   const shared=isAreaAttack(skillRow,attacker);
   const vertical=shared&&!!data.gachaAltitude;
@@ -898,6 +900,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   const friendlyIds=new Set((owner?.factionState?.units || village?.defenseUnits || []).map(unit=>unit.id));
   const ignoreFriendly=unit=>friendlyIds.has(unit.id) || (!!attacker.nestId && unit.nestId===attacker.nestId);
   for (const unit of combatRayUnits(state)) {
+    if(altitude&&number(unit.hp,unit.currentHp)<=0)continue;
     if(gaps&&data.gachaVerticalGap(attacker,unit,state)>attackRange)continue;
     for(const tile of attackTargetFootprint(data,attacker,unit,skillRow,state)){
       const key=coordKey(tile.x,tile.y);
@@ -927,7 +930,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     const z=target.z??(recipient?levels(recipient)[0]:own[0]);
     if(!Number.isInteger(z)||z<0||z>=V39_GACHA_LAYERS)return new Map();
     origin.z=Math.max(own[0],Math.min(z,own.at(-1)));
-    if(type==="ground"&&z!==0)return new Map();
+    if((type==="ground"||skillRow.範囲==="円")&&z!==0)return new Map();
     if(type==="segment"){
       const start=target.segmentStart;
       if(!Number.isInteger(start?.x)||start.x<0||start.x>=data.w||start.y!==0||
@@ -943,6 +946,8 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
       return levels(unit).includes(Math.round(from.z+(to.z-from.z)*t));
     };
   }
+  if(altitude&&!shared&&!units.get(coordKey(target.x,target.y))?.some(unit=>
+    (support||!ignoreFriendly(unit))&&matchesGachaAltitude(skillRow,data.gachaAltitude(unit))))return new Map();
   let ray=traceV39AttackRay(data,origin,target,units,{...traceOptions,length:piercing?rayLength:null});
   if(!vertical&&coordKey(ray.impact.x,ray.impact.y)!==coordKey(target.x,target.y)){
     for(const candidate of attackTargetFootprint(data,attacker,attacker,skillRow,state)){
@@ -971,6 +976,11 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
       neighbors:tile=>neighbors(data,tile.x,tile.y),
       within:(from,radius)=>tilesWithin(data,from,radius,{ignoreOcclusion:true})
     });
+    // 範囲と射線を作ってから対象を限定する。大型の体があるマスはその足元を参照。
+    if(altitude)for(const [key,cell] of result.cells){
+      const occupant=units.get(coordKey(cell.x,cell.y))?.find(unit=>levels(unit).includes(cell.z));
+      if(!matchesGachaAltitude(skillRow,occupant?data.gachaAltitude(occupant):cell.z))result.cells.delete(key);
+    }
   }else if (support) {
     result=coordKey(ray.impact.x,ray.impact.y)===coordKey(target.x,target.y)
       ? buildUnblockedAreaScaleMap(data,attacker,target,skillRow,facing,origin,range) : new Map();
@@ -1033,6 +1043,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   result.origin=origin;
   const contactRange=usesContactRange(data,attacker,skillRow,state);
   const footprintScale=unit=>{
+    if(altitude&&!matchesGachaAltitude(skillRow,data.gachaAltitude(unit)))return undefined;
     if(vertical){
       let best;
       for(const tile of attackTargetFootprint(data,attacker,unit,skillRow,state))for(const z of levels(unit)){
@@ -3310,6 +3321,25 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
     return new Map(tiles.map(tile=>[coordKey(tile.x,tile.y),tile]));
   }
   const tiles=attackRangeTiles(map,unit,row,state);
+  if(map.gachaAltitude&&gachaTargetAltitude(row)&&!isAreaAttack(row,unit)){
+    const levelsByTile=new Map();
+    const allies=state.players.find(player=>player.factionState.units.some(member=>member.id===unit.id))?.factionState.units;
+    const support=isV39SupportSkill(row,unit);
+    for(const target of combatRayUnits(state)){
+      const base=map.gachaAltitude(target);
+      if(!support&&allies?.includes(target)||number(target.hp,target.currentHp)<=0||!matchesGachaAltitude(row,base))continue;
+      for(const point of attackTargetFootprint(map,unit,target,row,state)){
+        const key=coordKey(point.x,point.y);
+        if(!tiles.has(key))continue;
+        if(!levelsByTile.has(key))levelsByTile.set(key,new Set());
+        for(let i=0;i<map.gachaBodyHeight(target,state);i++)levelsByTile.get(key).add(base+i);
+      }
+    }
+    for(const [key,tile] of tiles){
+      if(!levelsByTile.has(key))tiles.delete(key);
+      else tile.targetLevels=levelsByTile.get(key);
+    }
+  }
   if(row.効果==='呪詛炸裂'){
     const occupied=new Set(cursedEnemies(state,unit).flatMap(target=>getV39UnitFootprint(target,map,state).map(tile=>coordKey(tile.x,tile.y))));
     return new Map([...tiles].filter(([key])=>occupied.has(key)));

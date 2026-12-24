@@ -9,7 +9,7 @@ import {resolveV39AttackCountSpec} from "../../lib/v39-attack-count-rules.mjs";
 
 const round=n=>Math.round(n*100)/100;
 const costs=new Set(["AP消費","HP消費","加速距離"]);
-export function skillModifiers(row,unit){
+export function skillModifiers(row,unit,{actionOnly=false}={}){
   const passive=row.行動==="P";
   const body=isBodyEnhancement(row),weapon=isV39TimedWeaponEnhancement(row);
   const squad=isV39SquadAction(row);
@@ -27,8 +27,9 @@ export function skillModifiers(row,unit){
     const bonus=collectV39PassiveBonuses([scaled]);
     add("威力",bonus.power);
     add("威力",bonus.powerPercent,true);
-    add("脚数",bonus.legCount);
-    for(const group of [bonus.status,bonus.skillLevels,bonus.resistances,bonus.action,bonus.bodyWeaponValues]){
+    if(!actionOnly)add("脚数",bonus.legCount);
+    const groups=actionOnly?[bonus.action]:[bonus.status,bonus.skillLevels,bonus.resistances,bonus.action,bonus.bodyWeaponValues];
+    for(const group of groups){
       for(const [key,n] of Object.entries(group))add(key,n,key==="回避低下軽減");
     }
   }else if(body||weapon||squad||row.効果時間&&isV39SupportSkill(row,unit)){
