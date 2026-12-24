@@ -1,7 +1,8 @@
 {
-  "mode": "preview",
+  "mode": "publish",
   "sheets": [
     "装備"
   ],
-  "request_id": "equipment-1798123596517-preview"
+  "request_id": "equipment-1798123596517-publish",
+  "review_digest": "7ad8f34484c0e223a1f7eeb1a5dca001b099e252f0be62200c13aa2f131b7b16"
 }
