@@ -71,7 +71,7 @@ export function createBattlePreview({scene,view,area,fighterGeometry,targetGeome
    ...target,worldX:center.x,worldY:center.y,attackerTile,aimedTile:target,
    attacker,skillRow:row,effectName:name,power,hitEntries,areaTiles:area,attackArea:area.length>1
   },{player,getScene:()=>closed?null:scene,fighterGeometry,targetGeometry,playUnitMotion,
-    hitPoint:()=>targetGeometry.torso});
+    contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
   if(closed)return false;
   const cached=new Set(player.textureKeys.values());
   for(const key of scene.textures.getTextureKeys()){

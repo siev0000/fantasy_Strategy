@@ -14,7 +14,7 @@ import { getV39EffectCategories, getV39EffectCategory } from "../../lib/v39-effe
 import { getV39EffectAttributes } from "../../lib/v39-effect-attribute-settings.js";
 import { resolveV39CombatEffect } from "../../lib/v39-combat-effect-rules.js";
 import { fitV39BreathSheet,gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
-import {resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod} from '../../lib/v39-combat-engine.js';
+import {resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod,isV39FenceMelee} from '../../lib/v39-combat-engine.js';
 import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {beginV39NamedUnitPose,resolveV39NamedUnitSpecialPose,V39_NAMED_UNIT_POSE} from '../../lib/v39-named-unit-artwork.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
@@ -363,11 +363,23 @@ export async function playV39MapEffect(request = {}, context) {
   const physical=!magic&&(bodyMethod||isV39WeaponAttackMethod(method)||request.skillRow?.身体武器||
     ["slash","thrust","strike","weapon"].includes(combatEffect?.categoryId)||
     ["斬撃","刺突","打撃"].includes(method));
-  const directional=!area&&((targetBody&&(bite||breathAttack||physical||playbackSettings.orientToAttack))||flight);
+  // The automatic category falls back to slash even for unclassified effects.
+  // Only a contact attack belongs between the torsos. Keep the actual endpoint
+  // for attack direction, target reactions and independent impact overlays.
+  const contact=targetBody&&!area&&!beam&&!bite&&!breathAttack&&!magic&&!support&&(
+    context.contactAttack??(
+      (bodyMethod||isV39WeaponAttackMethod(method)||request.skillRow?.身体武器||
+       ["斬撃","刺突","刺突Ⅱ","打撃","触手","触手攻撃"].includes(method))&&
+      isV39FenceMelee(request.skillRow,request.attacker,context.mapData,context.state)
+    ));
+  const primaryPoint=contact
+    ? {x:(origin.x+selectedPoint.x)/2,y:(origin.y+selectedPoint.y)/2}
+    : bite?mouth:selectedPoint;
+  const directional=!area&&((targetBody&&(contact||bite||breathAttack||physical||playbackSettings.orientToAttack))||flight);
   const impactPoint=area??(selfSupport?fighter?.torso:targetBody?.torso)??position;
   const transform = beam || (directional
     ? directionalTransform((from,to,point)=>resolveV39ProjectileTransform(playbackSettings,point,from,to),
-        beamOrigin,endpoint,bite?mouth:selectedPoint,mirror)
+        beamOrigin,endpoint,primaryPoint,mirror)
     : resolveV39EffectTransform(area ? {...playbackSettings,offsetX:0,offsetY:0} : playbackSettings,
         bite?mouth:impactPoint,area&&fighter?attackAngle:flightAngle,request.angleDeg));
   const angleDeg = transform.angleDeg;
