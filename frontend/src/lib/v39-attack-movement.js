@@ -8,7 +8,7 @@ import {canUnitEnterV39Tile,resolveV39UnitMovementStepCost,resolveV39UnitMovemen
 import {V39_SQUAD_MOVEMENT_BALANCE} from './v39-gameplay-balance.js';
 import {hasV39CaveLineOfSight} from './v39-cave-spatial-rules.js';
 import {resolveAttackApCost,resolveAttackRange} from './v39-combat-engine.js';
-import {resolveV39ChargePlan,resolveV39RetreatPercent} from './v39-charge-rules.js';
+import {resolveV39ChargePlan,resolveV39RetreatPercent,v39MinimumChargeDistance} from './v39-charge-rules.js';
 import {resolveV39PassiveContext} from './v39-passive-rules.js';
 import {resolveV39CurrentUnitAbilities} from './v39-current-unit-abilities.js';
 
@@ -82,9 +82,10 @@ export function planV39FieldCharge(state,map,unit,row,target){
   const range=resolveAttackRange(row,unit,map,state);
   const reaches=actor=>getV39AttackFootprint(actor,map,state).some(p=>v39MapHexDistance(map,p,target)<=range
     &&hasV39CaveLineOfSight(map,p,target,{ignorePlacedWalls:true,showWall:true}));
-  if(reaches(unit))return {state,unit,cost:0,path:[{x:unit.x,y:unit.y}]};
+  const minimum=v39MinimumChargeDistance(row);
+  if(!minimum&&reaches(unit))return {state,unit,cost:0,path:[{x:unit.x,y:unit.y}]};
   for(const step of straightSteps(state,map,unit,target,ap,0)){
-    if(!reaches({...unit,...step.point}))continue;
+    if(step.path.length-1<minimum||!reaches({...unit,...step.point}))continue;
     const moved=step.apply();
     if(!moved||!(Number(moved.unit.hp??moved.unit.currentHp)>0)||Number(moved.unit.ap??moved.unit.currentAp)<resolveAttackApCost(row,moved.unit))return null;
     return moved;

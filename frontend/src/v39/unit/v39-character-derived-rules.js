@@ -7,7 +7,8 @@ import { getV39NamedUnitTestRewards, isV39TestSkillModeEnabled } from "../../lib
 import { COMBAT_STATUS_FIELDS, RACE_CLASS_NAME_MAP, RESISTANCE_FIELDS, SKILL_LEVEL_FIELDS, STATUS_GROWTH_FIELDS } from "../../constants/unitCommon.js";
 import { buildCharacterStatusFromRules, buildUnitResistances, buildUnitSkillLevelsFromRules, rowStatusVector } from "../../composables/unitStatusUtils.js";
 import { applyMilitaryProfileToStatus } from "../../composables/militaryUnitUtils.js";
-import { buildV39EquipmentResistanceBonus, normalizeV39EquipmentItem } from "../../lib/v39-equipment-rules.js";
+import { buildV39EquipmentResistanceBonus, getV39EquipmentCategory, normalizeV39EquipmentItem } from "../../lib/v39-equipment-rules.js";
+import {applyV39EquipmentModifiers} from "../../lib/v39-equipment-modifiers.js";
 import {getV39EffectiveEquipment,getV39GeneratedWeapon} from "../../lib/v39-generated-weapon.js";
 import { resolveV39MovementStatFromStatus, V39_BODY_WEAPON_BALANCE, V39_CLASS_SKILL_UNLOCK_LEVELS } from "../../lib/v39-gameplay-balance.js";
 import {applyV39SizStatusModifiers,resolveV39Siz} from '../../lib/v39-siz-status-rules.js';
@@ -446,6 +447,10 @@ export function applyV39DerivedCharacterData(unit = {}) {
       if (Object.prototype.hasOwnProperty.call(status, key)) status[key] = number(status[key]) + number(value);
     }
   }
+  // 武器の命中は実際に使用した攻撃に限定。盾は武器枠でも防具扱い。
+  status.命中=applyV39EquipmentModifiers(number(status.命中),effectiveEquipment
+    .filter(item=>!item.generated&&getV39EquipmentCategory(item.source)!=="武器").map(item=>item.accuracyModifier));
+  status.速度=applyV39EquipmentModifiers(number(status.速度),effectiveEquipment.map(item=>item.speedModifier));
   if(unit.splitBody){
     const split=applyV39SplitBody({...unit,status,skillLevels:derived.skillLevels});
     Object.assign(status,split.status);

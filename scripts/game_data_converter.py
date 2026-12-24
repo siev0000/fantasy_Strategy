@@ -24,6 +24,7 @@ import tempfile
 import zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 import xml.etree.ElementTree as ET
@@ -296,6 +297,7 @@ class CellValue:
     value: Any = None
     formula: str | None = None
     has_cached_value: bool = True
+    percent_format: bool = False
 
 
 @dataclass
@@ -403,6 +405,19 @@ class XlsxReader:
             value = self._parse_number(raw)
         return CellValue(value, formula, has_cached)
 
+    def _percent_styles(self):
+        # XLSX stores e.g. -15% as -0.15 plus a number format.
+        if "xl/styles.xml" not in self._zip.namelist():
+            return set()
+        root = ET.fromstring(self._zip.read("xl/styles.xml"))
+        formats = {"9", "10"}
+        for fmt in root.findall(f"{{{MAIN_NS}}}numFmts/{{{MAIN_NS}}}numFmt"):
+            code = re.sub(r'"[^"]*"|\\.', '', fmt.get("formatCode", ""))
+            if "%" in code:
+                formats.add(fmt.get("numFmtId"))
+        styles = root.findall(f"{{{MAIN_NS}}}cellXfs/{{{MAIN_NS}}}xf")
+        return {str(i) for i, style in enumerate(styles) if style.get("numFmtId") in formats}
+
     def sheet_rows(self, sheet_name: str) -> Iterable[tuple[int, dict[int, CellValue]]]:
         target = self.sheet_targets.get(sheet_name)
         if target is None:
@@ -411,11 +426,14 @@ class XlsxReader:
         data = root.find(f".//{{{MAIN_NS}}}sheetData")
         if data is None:
             return
+        percent_styles = self._percent_styles() if sheet_name == "装備" else set()
         for row in data.findall(f"{{{MAIN_NS}}}row"):
             row_no = int(row.attrib.get("r", "0") or 0)
             cells = {}
             for cell in row.findall(f"{{{MAIN_NS}}}c"):
-                cells[self._column_index(cell.attrib.get("r", ""))] = self._decode_cell(cell)
+                decoded = self._decode_cell(cell)
+                decoded.percent_format = cell.get("s") in percent_styles
+                cells[self._column_index(cell.attrib.get("r", ""))] = decoded
             yield row_no, cells
 
 
@@ -446,6 +464,23 @@ def header_text(value):
         return None
     text = str(value).strip()
     return text or None
+
+
+EQUIPMENT_MODIFIERS = ("命中補正", "速度補正")
+
+
+def equipment_modifier(value, percent_format):
+    if type(value) in (int, float):
+        if not percent_format:
+            return value
+        amount = Decimal(str(value)) * 100
+        return f"{amount.normalize():f}%"
+    text = str(value).strip().replace("％", "%").replace("−", "-")
+    if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%?", text):
+        raise ValueError("固定値または割合で指定してください（例 -15、-15%）")
+    if text.endswith("%"):
+        return text
+    return XlsxReader._parse_number(text)
 
 
 def is_repeated_header_row(pairs):
@@ -902,6 +937,14 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                     continue
 
                 value = normalize_value(raw)
+                if sheet_name == "装備" and h in EQUIPMENT_MODIFIERS and not is_blank(value) and value != h:
+                    try:
+                        value = equipment_modifier(value, cell.percent_format)
+                    except ValueError as exc:
+                        (result.warnings if partial else result.errors).append({
+                            "type": "invalid_equipment_modifier", "row": row_no, "column": col + 1,
+                            "header": h, "value": raw, "message": str(exc)})
+                        continue
                 if not is_blank(value):
                     values.append((col, value))
 
@@ -1001,6 +1044,11 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                                       "message": f"{required_keys[0]}を入力してください"})
             result.skipped_missing_key_rows += 1
             continue
+        if sheet_name == "装備":
+            if any(key in headers.values() for key in EQUIPMENT_MODIFIERS):
+                record.pop("ペナルティ", None)
+            if record.get("装備箇所") == "肉体":
+                record.pop("速度補正", None)
         if sheet_name == "クラス" and "素養" in record:
             raw = record["素養"]
             if isinstance(raw, str) and raw.startswith("[") and raw.endswith("]"):

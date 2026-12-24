@@ -141,7 +141,7 @@ export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, 
   if (![fromXValue, fromYValue, toXValue, toYValue].every(Number.isFinite)) return Number.POSITIVE_INFINITY;
   if (fromXValue === toXValue && fromYValue === toYValue) return 0;
   const state=movementState || globalThis.window?.getV39EnemyTurnState?.() || globalThis.window?.getV39GameState?.({includeWorlds:false});
-  if(isV39GrappleMovementBlocked(unit,state))return Number.POSITIVE_INFINITY;
+  if(isV39GrappleMovementBlocked(unit,state,mapData))return Number.POSITIVE_INFINITY;
   if (state && !mapData?.isUnderground && !mapData?.hegemonyInterior && unit?.id) {
     const owner = state.territoryOwnerByTile?.[`${toXValue},${toYValue}`];
     if (owner) {

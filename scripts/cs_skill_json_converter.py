@@ -564,7 +564,7 @@ def design_condition_factors(condition, restriction, warn):
     if condition not in (None, ""):
         for term in re.split(r"[/／]", str(condition)):
             term = term.strip()
-            if term in weapon_conditions or term in ("通常使用", "武器指定", "攻撃手段指定", "系統指定", "属性指定"):
+            if term in weapon_conditions or term in ("通常使用", "武器指定", "攻撃手段指定", "系統指定", "属性指定", "組み付き中"):
                 continue
             if term in terrain_conditions:
                 categories.add("特定地形")
@@ -912,6 +912,16 @@ def row_to_skill(
 
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    # 組み付きを開始する効果とは別の、攻撃先を限定する条件。配分・威力倍率には加えない。
+    grapple_followup = parsed.get("条件") == "組み付き中"
+    if "組み付き中" in str(parsed.get("条件", "")) or any(
+            item["field"] == "条件" and "組み付き中" in detail for item in duplicate_fields):
+        if (not grapple_followup or action != "A" or parsed.get("対象", "敵") not in ("敵", "相手")
+                or any(item["field"] == "条件" for item in duplicate_fields)):
+            raise ValueError("条件:組み付き中は敵に対する攻撃Aの単独条件として指定してください")
+        parsed.setdefault("対象", "敵")
+    if "組み付き中" in re.split(r"[/／]", str(parsed.get("効果", "")) + "/" + _clean_text(row.get(9))):
+        raise ValueError("組み付き中は効果ではなく条件:組み付き中で指定してください")
     # 部位値は使用者ごとに変わる。配分計算後にも参照式をそのまま出力する。
     body_refs = {
         key: parsed[key] for key in ("判定", "追加威力")
@@ -1100,6 +1110,8 @@ def row_to_skill(
         info["warnings"].append({"unparsed_tokens": unparsed})
 
     record = compact_record(record)
+    if grapple_followup and record.get("条件") != "組み付き中":
+        raise ValueError(f"CS row {row_no} ({name}): 条件:組み付き中を保持できません")
     if body_refs:
         if any(record.get(key) != value for key, value in body_refs.items()):
             raise ValueError(f"CS row {row_no} ({name}): 肉体武器の判定・追加威力を保持できません")

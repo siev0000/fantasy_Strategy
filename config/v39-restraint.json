@@ -7,5 +7,15 @@
     {"ratio": 0.4, "penalty": 0.25},
     {"ratio": 0.7, "penalty": 0.5}
   ],
-  "grapplerPenaltyMultiplier": 0.5
+  "grapplerPenaltyMultiplier": 0.5,
+  "grapple": {
+    "baseAp": 20,
+    "minAp": 10,
+    "maxAp": 40,
+    "escapeAp": 30,
+    "escapeRate": 0.3,
+    "escapeMinScale": 0.8,
+    "escapeMaxScale": 1.2,
+    "bitePower": 0.5
+  }
 }

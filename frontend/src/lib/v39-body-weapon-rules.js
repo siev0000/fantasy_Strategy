@@ -61,6 +61,10 @@ export function bodyAttackTurnCooldown(row, turn) {
   return part ? {[`肉体:${part}`]:turn+1} : {};
 }
 
+export function resolveV39BodyWeaponAccuracy(method) {
+  return bodyWeaponsByName.get(method)?.命中補正??0;
+}
+
 export function resolveV39BodyWeaponBasePower(unit,method) {
   const row = bodyWeaponsByName.get(method);
   const level = bodyWeaponLevel(unit,method);

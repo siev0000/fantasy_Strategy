@@ -17,6 +17,18 @@ export function resolveV39ChargeSpec(row){
   return null;
 }
 
+// 助走条件は技の元の距離で決める。加速距離の補正は威力計算だけに使う。
+export function v39MinimumChargeDistance(row,{basicCharge=false}={}){
+  const spec=resolveV39ChargeSpec(row)??(basicCharge?defaults:null);
+  return !spec||spec.distance<=2?0:spec.distance<=4?1:2;
+}
+
+export function v39ChargeUnavailableMessage(row){
+  const minimum=v39MinimumChargeDistance(row,{basicCharge:true});
+  const hint=minimum?`最低${minimum}マスの助走・`:'';
+  return `突撃できません。${hint}経路・射程・APを確認してください。`;
+}
+
 export function resolveV39ChargePlan(row,distance){
   const spec=resolveV39ChargeSpec(row)??defaults;
   const travelled=Math.max(0,distance);

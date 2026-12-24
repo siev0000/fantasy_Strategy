@@ -7,7 +7,9 @@ import {gainV39DamageStack} from './v39-skill-counters.js';
 import {expandV39SkillHitEntries,aggregateV39CounterEvents,v39DamageByTarget} from './v39-hit-trigger-rules.js';
 import {V39_CONTROL_STATUS_FIELDS,V39_ELEMENTAL_CONTROL_RESISTANCES,resolveV39ControlStatusPower,addV39ControlStatus,advanceV39ControlStatuses,thawV39Unit,getV39ActionBlock} from './v39-control-status.js';
 import {V39_NUMERIC_STATUSES,resolveV39NumericStatusPower,addV39NumericStatus,recoverV39NumericStatus,readV39NumericStatus,resolveV39MaxAp,clearV39WeakerStatuses} from './v39-control-status.js';
-import {addV39Restraint,tickV39Restraint,inspectV39Restraint,reconcileV39RestraintLinks} from './v39-restraint.js';
+import {addV39Restraint,tickV39Restraint,inspectV39Restraint,reconcileV39RestraintLinks,v39GrappleUpkeep,releaseV39Grapple} from './v39-restraint.js';
+import restraintConfig from '../../../config/v39-restraint.json';
+import {resolveV39BodyWeaponAttackRows} from './v39-body-weapon-rules.js';
 import {resolveV39CurrentUnitAbilities} from './v39-current-unit-abilities.js';
 import {isV39RevenantDown,v39RevenantDownPatch,regenerateV39Revenant} from './v39-revenant.js';
 import {addV39PeriodicStatus,tickV39PeriodicStatus,recoverV39PeriodicPoison,resolveV39PeriodicDamage} from './v39-periodic-status.js';
@@ -70,6 +72,7 @@ export function resolveV39TriggeredAttack(row,event){
 }
 
 export function formatV39SkillTriggerLog(log){
+  if(log.kind==='grapple-upkeep')return log.cost?'組み付き維持：AP -'+log.cost:'組み付き解除：AP不足';
   if(log.kind==='passive-stack')return log.skill+'：'+log.count+'/'+log.limit;
   if(log.status==='狂乱')return '狂乱：'+log.amount+'T';
   if(log.kind==='elemental-status')return log.status+(log.amount>0?'：AP -'+log.amount:'：付与');
@@ -484,7 +487,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       const resistance={...receiver,status:{...receiver.status,防御:Math.max(Number(receiver.status?.攻撃)||0,Number(receiver.status?.防御)||0)}};
       const power=resolveV39StateInfliction(source,resistance,row,'拘束',{judgement:'最大_攻撃_防御'});
       const prior=inspectV39Restraint(target).value;
-      target=addV39Restraint(target,power,ctx.turn,grapple?attacker.id:null);storeTarget(target);
+      target=addV39Restraint(target,power,ctx.turn,grapple?attacker.id:null,row.攻撃手段);storeTarget(target);
       const info=inspectV39Restraint(target),amount=info.value-prior;
       if(amount>0){
         ctx.logs.push({kind:'periodic-state',status:grapple?'組み付き':'拘束',targetId:id,amount,hitPopupType:'state',hitIndex:entry.hitIndex});
@@ -562,7 +565,46 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     ctx.logs.push({kind:'periodic-state',status:'狂乱',targetId:id,amount:frenzyTurns,hitPopupType:'state'});
   }
   executeEvents(ctx,events,random,{map,allowCounters});
-  return {state:reconcileV39RestraintLinks(before,ctx.finish()),logs:ctx.logs,events};
+  return {state:reconcileV39RestraintLinks(before,ctx.finish(),map),logs:ctx.logs,events};
+}
+
+// 召喚戦は両陣営ともplayers。通常戦の敵は敵フェーズでAPを回復してから維持する。
+export function advanceV39Grapples(state,turn,actors,{map,random=Math.random}={}){
+  if(!(state.players??[]).some(p=>p.factionState.units.some(u=>u.restraint?.grapplerId))
+    &&!state.enemies?.some(u=>u.restraint?.grapplerId)
+    &&!state.neutralVillages?.some(v=>v.defenseUnits?.some(u=>u.restraint?.grapplerId)))return {state,logs:[]};
+  const ids=new Set(actors.map(unit=>unit.id));
+  const ctx=context(state,map);
+  for(const [id,unit] of ctx.units){
+    const hold=unit.restraint;
+    if(!hold?.grapplerId||!ids.has(hold.grapplerId)||hold.lastUpkeepTurn>=turn)continue;
+    const actor=ctx.units.get(text(hold.grapplerId));
+    if(!alive(actor)||!alive(unit)||!inspectV39Restraint(unit).stage||
+        (actor.worldId||'surface')!==(unit.worldId||'surface')||getV39UnitFootprintDistance(actor,unit,map,state)!==1)continue;
+    const ap=Number(actor.ap??actor.currentAp??actor.actionPoint)||0;
+    const cost=v39GrappleUpkeep(actor,unit,state);
+    ctx.logs.push({kind:'grapple-upkeep',actorId:actor.id,targetId:id,cost:ap>=cost?cost:0});
+    if(ap<cost){
+      ctx.units.set(id,releaseV39Grapple(unit));
+      continue;
+    }
+    ctx.units.set(text(actor.id),{...actor,ap:ap-cost,currentAp:ap-cost,actionPoint:ap-cost});
+    let target={...unit,restraint:{...hold,lastUpkeepTurn:turn}};
+    const bite=hold.grappleMethod==='牙'&&resolveV39BodyWeaponAttackRows(actor).find(row=>row.攻撃手段==='牙');
+    if(bite){
+      const attacker=resolveV39CurrentUnitAbilities(actor,{state,mapData:map});
+      const receiver=resolveV39CurrentUnitAbilities(target,{state,mapData:map});
+      const damage=computeAttackDamage({attacker,target:receiver,skillRow:{...bite,効果:'必中'},
+        powerScale:restraintConfig.grapple.bitePower,state,mapData:map,random});
+      const beforeHp=hp(target);
+      target={...ctx.setHp(target,beforeHp-damage.total,'牙の組み付き'),
+        ...v39ConsumedGuardPatch(target,damage),...v39DefenseDamagePatch(target,damage)};
+      ctx.logs.push({kind:'periodic-damage',status:'牙の組み付き',actorId:actor.id,targetId:id,
+        beforeHp,afterHp:hp(target),damage:beforeHp-hp(target)});
+    }
+    ctx.units.set(id,target);
+  }
+  return {state:ctx.logs.length?reconcileV39RestraintLinks(state,ctx.finish(),map):state,logs:ctx.logs};
 }
 
 export function advanceV39SkillTriggerTurn(state,turn,{random=Math.random,map}={}){
@@ -615,7 +657,9 @@ export function advanceV39SkillTriggerTurn(state,turn,{random=Math.random,map}={
     events.push({name:'ターン開始',ownerId:id,sourceId:id,cause:'ターン'});
   }
   executeEvents(ctx,events,random,{map});
-  return {state:reconcileV39RestraintLinks(state,ctx.finish()),logs:ctx.logs,events,changed};
+  const next=reconcileV39RestraintLinks(state,ctx.finish(),map);
+  const upkeep=advanceV39Grapples(next,turn,next.players.flatMap(player=>player.factionState.units),{map,random});
+  return {state:upkeep.state,logs:[...ctx.logs,...upkeep.logs],events,changed:changed||!!upkeep.logs.length};
 
   function regenerate(unit,power){
     const before=Number(unit.hp??unit.currentHp);

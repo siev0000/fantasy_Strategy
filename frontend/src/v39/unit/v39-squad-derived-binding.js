@@ -1,6 +1,7 @@
 import { escapeHtml } from "../../lib/escape-html.js";
 import { renderV39UnitSkills } from "./v39-unit-skills.js";
 import {canV39ChangeUnitEquipmentSlot} from "../../lib/v39-equipment-rules.js";
+import {v39EquipmentModifierStats} from "../../lib/v39-equipment-modifiers.js";
 import {renderV39EquipmentDisplayRow} from "../ui/v39-equipment-display.js";
 import {visualV39CombatUnit} from '../../lib/v39-combat-visual-state.js';
 import {resolveV39MaxAp} from '../../lib/v39-control-status.js';
@@ -15,6 +16,7 @@ import {renderV39RubbleActions} from '../world/v39-terrain-destruction.js';
 import {renderV39UnitHeading} from './v39-unit-heading.js';
 import {renderV39TeleportGateActions} from './v39-teleport-ui.js';
 import {createV39BasicActionNavigation} from './v39-basic-action-navigation.js';
+import {v39GrappleActions,resolveV39GrappleAction} from '../../lib/v39-grapple-actions.js';
 import {renderV39ScreenIcon} from '../ui/v39-screen-icons.js';
 
 const renderedMarkup = new WeakMap();
@@ -118,7 +120,7 @@ function equipmentDetailMarkup(item) {
     ["Cr率", item?.criticalRate],
     ["Cr威力", item?.criticalPower],
     ["射程", item?.range],
-    ["ペナルティ", item?.penalty]
+    ...v39EquipmentModifierStats(item).map(([label,value,suffix])=>[label,value+suffix])
   ].filter(([, value]) => value !== null && value !== undefined && value !== "" && Number(value) !== 0);
   const status = nonZeroEntries(item?.statusBonus);
   const resistance = nonZeroEntries(item?.resistanceBonus);
@@ -349,6 +351,26 @@ function renderDetail() {
   const unit = units.find((item, index) => unitId(item, index) === selectedUnitId) || units[0];
   const pane = document.getElementById("squadDetailPane");
   pane?.toggleAttribute('data-boarding-pilot',!!unit?.boardingHost);
+  const grappleActions=unit?v39GrappleActions(window.getV39GameState?.({includeWorlds:false}),unit,window.__v39FieldRuntime?.mapData):[];
+  for(const key of ['escape','release']){
+    const host=document.getElementById('v39-basic-'+key);
+    const row=grappleActions.find(action=>action.key===key);
+    updateMarkup(host,row?`<section class="v39-squad-coordination" data-basic-action-label="${row.label}" data-basic-action-meta="${row.meta}"><div>
+      <button type="button" class="technique-card technique-select-card system-action-card v39-squad-order-card" ${row.disabled?'disabled':''}>
+      <span class="technique-summary"><b class="technique-name">${row.label}</b><small class="technique-ap">${row.meta}</small></span></button></div></section>`:'');
+    if(row&&host)host.querySelector('button').onclick=()=>{
+      if(window.isV39MapInputLocked?.())return;
+      const state=window.getV39GameState({includeWorlds:false});
+      const result=resolveV39GrappleAction(state,window.__v39FieldRuntime?.mapData,state.activePlayerId,unit.id,key);
+      if(!result)return;
+      const {message,...patch}=result;
+      window.cancelV39SelectedUnitMove?.();
+      window.cancelV39SelectedUnitAttack?.();
+      window.setV39GameState(patch,{reason:'grapple-'+key});
+      window.showV39TurnBanner?.(message);
+      window.refreshV39SquadDerivedUI?.();
+    };
+  }
   if (!unit) {
     updateMarkup(document.getElementById('v39-rubble-actions'),'');
     updateMarkup(pane?.querySelector('[data-squad-coordination-host]'),'');

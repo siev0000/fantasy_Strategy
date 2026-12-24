@@ -1,7 +1,8 @@
 import { toFiniteNumber as number } from "./finite-number.js";
 import {getV39ActionBlock,isV39Frenzied,standUpV39Unit} from './v39-control-status.js';
 import {resolveV39CombatPayment,matchesV39CurseTarget} from './v39-undead-effects.js';
-import {resolveV39ChargeSpec} from './v39-charge-rules.js';
+import {canV39UseGrappleAttack,requiresV39Grapple} from './v39-restraint.js';
+import {resolveV39ChargeSpec,v39MinimumChargeDistance} from './v39-charge-rules.js';
 import {planV39ChargeAgainstUnit} from './v39-attack-movement.js';
 import { isV39SupportSkill, resolveActionSkillRows, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "./v39-combat-engine.js";
 import { getHexDistance, getHexNeighborCoords } from "./hex-grid.js";
@@ -315,6 +316,8 @@ function rebelTerritoryPlan(state, mapData, enemy, turnNumber) {
   }
   const cooldowns = state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(enemy.id)] || {};
   const skillRows = resolveAttackRows(enemy).filter(skillRow => !isV39SupportSkill(skillRow, enemy)
+    && !requiresV39Grapple(skillRow)
+    && !v39MinimumChargeDistance(skillRow)
     && resolveAttackApCost(skillRow, enemy) <= number(enemy?.ap)
     && remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber) <= 0);
   const skillRow = chooseDeterministically(skillRows, enemy.id, turnNumber);
@@ -490,12 +493,14 @@ function attackSkillsFor(state, enemy, target, turnNumber, mapData) {
     return visible;
   }
   return resolveActionSkillRows(enemy).filter(skillRow => !isV39SupportSkill(skillRow, enemy)
+    && canV39UseGrappleAttack(enemy,skillRow,state,mapData,target.id)
     && !resolveV39CombatPayment(enemy,skillRow,state,hp).block
     && matchesV39CurseTarget(skillRow,target)
     && !getV39ActionBlock(enemy,turnNumber,'skill',skillRow)
     && resolveAttackApCost(skillRow, enemy) <= number(enemy.ap)
-    && (resolveAttackRange(skillRow, enemy, mapData) >= targetDistance
-      || (mapData?.grid&&resolveV39ChargeSpec(skillRow)&&planV39ChargeAgainstUnit(state,mapData,enemy,skillRow,target)))
+    && (resolveV39ChargeSpec(skillRow)&&!requiresV39Grapple(skillRow)
+      ? mapData?.grid&&planV39ChargeAgainstUnit(state,mapData,enemy,skillRow,target)
+      : resolveAttackRange(skillRow, enemy, mapData) >= targetDistance)
     && hasTargetInSight()
     && remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,skillRow), turnNumber) <= 0);
 }

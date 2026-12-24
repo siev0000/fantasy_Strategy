@@ -41,6 +41,8 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
       if(!match.swap(side,id))return null;
     }else if(type==="cancelSustain"){
       if(!match.cancelSustain(side,command.key,name))return null;
+    }else if(type==="escape"||type==="release"){
+      if(!match.grapple(side,type))return null;
     }else if(type==="dismount"){
       if(!match.dismount(side))return null;
     }else if(type==="ascend"||type==="descend"){

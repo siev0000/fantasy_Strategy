@@ -8,8 +8,8 @@ import {isBodyEnhancement} from '../../lib/v39-body-enhancements.js';
 import {getV39SquadTargets,isV39SquadAction,scaleV39SquadSupport} from '../../lib/v39-squad-passive-context.js';
 import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget,isV39SelfTargetSkill,resolveV39GuardAssignments} from '../../lib/v39-unit-guarding.js';
 import {playV39TriggerEffect} from './v39-trigger-presentation.js';
-import {applyV39SkillTriggerCombat,advanceV39SkillTriggerTurn,formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
-import {applyV39RestraintApPenalty} from '../../lib/v39-restraint.js';
+import {applyV39SkillTriggerCombat,advanceV39SkillTriggerTurn,advanceV39Grapples,formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
+import {applyV39RestraintApPenalty,canV39UseGrappleAttack,requiresV39Grapple,v39GrappleAttackTarget,v39GrappleTarget} from '../../lib/v39-restraint.js';
 import {isV39VillageHostileToPlayer,v39VillageHostilePlayerUnits} from '../../lib/v39-village-hostility.js';
 import {recordV39CombatAchievements} from '../../lib/v39-unit-achievements.js';
 import {applyV39SkillForcedMovement} from '../../lib/v39-skill-forced-movement.js';
@@ -38,7 +38,7 @@ import {getV39UnitTestSkillRows} from '../../lib/v39-test-skill-rules.js';
 import {applyV39DerivedCharacterData} from '../unit/v39-character-derived-rules.js';
 import {openV39SplitDialog} from '../ui/v39-split-dialog.js';
 import {resolveV39MountedPair} from '../../lib/v39-mount-rules.js';
-import {resolveV39ChargeSpec,resolveV39RetreatPercent} from '../../lib/v39-charge-rules.js';
+import {resolveV39ChargeSpec,resolveV39RetreatPercent,v39MinimumChargeDistance,v39ChargeUnavailableMessage} from '../../lib/v39-charge-rules.js';
 import {planV39FieldCharge,planV39ChargeAgainstUnit,planV39ChargePower,planV39Retreat} from '../../lib/v39-attack-movement.js';
 import {
   V39_GENERATED_WEAPON_SLOTS,buildV39GeneratedWeaponFollowUp,canV39PlaceGeneratedWeapon,
@@ -428,6 +428,7 @@ function clearDestroyedWallFacilities(state, map, players = state.players) {
 }
 
 function damagePlacedWalls(map, area, attacker, row, log) {
+  if(area.grappleTargetId)return;
   const scales=resolveV39JoinedWallDamageScales(map.defenseStructures||[],area);
   const pairById=new Map(collectV39JoinedWallPairs(map.defenseStructures||[]).flatMap(pair=>pair.map(w=>[w.id,pair.map(p=>p.id).sort().join('|')])));
   const rolls=new Map();
@@ -749,8 +750,23 @@ function columnHeightGaps(data,attacker,state){
   return gaps;
 }
 
+// 密着時は相手の占有マスだけを狙う。上下に重なる別ユニットを巻き込まない。
+function grappleTiles(data,actor,held,state){
+  const origins=getV39UnitFootprint(actor,data,state);
+  const levels=data.gachaAltitude?new Set(Array.from({length:data.gachaBodyHeight(held,state)},(_,i)=>data.gachaAltitude(held)+i)):null;
+  const tiles=new Map();
+  for(const tile of getV39UnitFootprint(held,data,state)){
+    const origin=origins.find(point=>v39MapHexDistance(data,point,tile)<=1);
+    if(origin)tiles.set(coordKey(tile.x,tile.y),{...tile,origin,distance:1,targetLevels:levels});
+  }
+  return tiles;
+}
+
 function attackRangeTiles(data,unit,row,state,gaps=columnHeightGaps(data,unit,state)) {
-  if(data.gachaAltitude&&gaps&&isAreaAttack(row,unit))gaps=null; // A free height remains targetable even with a distant occupant.
+  const held=v39GrappleAttackTarget(unit,row,state,data);
+  if(held)return grappleTiles(data,unit,held,state);
+  if(requiresV39Grapple(row))return new Map();
+  if(data.gachaAltitude&&gaps&&isAreaAttack(row,unit,state,data))gaps=null; // A free height remains targetable even with a distant occupant.
   const range=resolveAttackRange(row,unit,data,state),arc=hasV39SkillEffect(row,'曲射');
   const deadZone=arc?resolveV39ArcDeadZone(row,range):-1;
   const rangeTiles=new Map();
@@ -769,6 +785,9 @@ function attackRangeTiles(data,unit,row,state,gaps=columnHeightGaps(data,unit,st
 }
 
 function attackTargetTile(data,attacker,target,row,state) {
+  const held=v39GrappleAttackTarget(attacker,row,state,data);
+  if(held)return held.id===target.id?grappleTiles(data,attacker,held,state).values().next().value:undefined;
+  if(requiresV39Grapple(row))return;
   if(data.gachaAltitude&&!matchesGachaAltitude(row,data.gachaAltitude(target)))return;
   const range=resolveAttackRange(row,attacker,data,state);
   if(data.gachaVerticalGap?.(attacker,target,state)>range)return;
@@ -839,13 +858,16 @@ function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0
   return result;
 }
 
-function isAreaAttack(row,unit){
+function isAreaAttack(row,unit,state,map){
+  if(requiresV39Grapple(row)||['牙','ブレス','吐息'].includes(row?.攻撃手段)&&v39GrappleAttackTarget(unit,row,
+    state??window.getV39GameState?.({includeWorlds:false}),map??activeRuntime()?.data))return false;
   return !!row&&(resolveAreaType(row)!=="single"||resolveSplashSpec(row).value>0||hasV39SkillEffect(row,"貫通"))
     &&!isV39SustainedTornado(row)&&!isV39DamagePlacement(row)&&!isV39SupportSkill(row,unit)
     &&!resolveV39TileTransformEffect(row,TERRAIN_DATA_ROWS);
 }
 
 function attackEffectGeometry(data,attacker,row,area,aim,state) {
+  if(area.grappleTargetId)return {aimedTile:area.impact,effectRangeEnd:area.impact};
   if(area.cells){
     const tiles=[...area.cells.values()].filter(cell=>!cell.blocked||cell.structure)
       .map(({x,y,z})=>({x,y,z}));
@@ -880,11 +902,21 @@ function battlefieldCorpses(state){
 }
 
 function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state = window.getV39GameState?.({includeWorlds:false})) {
+  const held=v39GrappleAttackTarget(attacker,skillRow,state,data);
+  if(!held&&requiresV39Grapple(skillRow))return new Map();
+  if(held){
+    const key=coordKey(target.x,target.y);
+    const tile=grappleTiles(data,attacker,held,state).get(key);
+    if(!tile||tile.targetLevels&&target.z!=null&&!tile.targetLevels.has(target.z))return new Map();
+    const impact={x:tile.x,y:tile.y,z:target.z??data.gachaAltitude?.(held)};
+    return Object.assign(new Map([[key,1]]),{grappleTargetId:held.id,impact,origin:tile.origin,
+      ray:{impact,tiles:[tile.origin,impact]},footprintScale:unit=>unit.id===held.id?1:undefined});
+  }
   const attackRange=resolveAttackRange(skillRow,attacker,data,state);
   const type=resolveAreaType(skillRow);
   const altitude=data.gachaAltitude&&gachaTargetAltitude(skillRow);
   const radial=['around','all','ground'].includes(type);
-  const shared=isAreaAttack(skillRow,attacker);
+  const shared=isAreaAttack(skillRow,attacker,state,data);
   const vertical=shared&&!!data.gachaAltitude;
   const gaps=vertical?null:columnHeightGaps(data,attacker,state);
   const range=radial&&!shared?attackRangeTiles(data,attacker,skillRow,state,gaps):null;
@@ -1283,6 +1315,7 @@ function unavailableAttackReason(skillName) {
   const state=window.getV39GameState({includeWorlds:false});
   const turn=currentV39TurnNumber(state);
   if(isV39Frenzied(unit,turn))return "狂乱中は自動で攻撃します";
+  if(!canV39UseGrappleAttack(unit,row,state,activeRuntime()?.data))return "自分が組み付いている相手にのみ使用できます";
   if(isV39SlimeSplit(row)&&!splitCountLimit(unit,row))return "分裂に必要なHPまたはSIZが不足しています";
   if (isV39UnitWaiting(unit,turn)) return "このターンは待機済みです";
   if (text(unit?.state) === "死亡" || number(unit?.hp, unit?.currentHp) <= 0) return "死亡したキャラクターは攻撃できません";
@@ -1350,6 +1383,7 @@ function renderActionPanel() {
     const row = rowByName.get(name) || null;
     const timing = unitRuntimeState(faction, unit, row, turnNumber);
     const disabled = !row
+      || (requiresV39Grapple(row)&&!canV39UseGrappleAttack(unit,row,panelState,activeRuntime()?.data))
       || (isV39SlimeSplit(row)&&!splitCountLimit(unit,row))
       || !!resolveV39CombatPayment(unit,row,panelState).block
       || (castAttackLocked&&!isV39SupportSkill(row,unit))
@@ -1699,6 +1733,10 @@ function startAttack() {
   }
   const turn=currentV39TurnNumber(state);
   const counterBlock=getV39SkillCounterBlock(unit,skillRow);
+  const grappleTargetId=requiresV39Grapple(skillRow)?v39GrappleTarget(unit,state,ctx.data)?.id:undefined;
+  if(requiresV39Grapple(skillRow)&&!grappleTargetId){
+    showToast("自分が組み付いている相手にのみ使用できます");return false;
+  }
   if(isV39Frenzied(unit,turn)){showToast("狂乱中は自動で攻撃します");return false;}
   if(counterBlock){showToast(counterBlock);return false;}
   if (isV39UnitWaiting(unit,turn)) {
@@ -1740,20 +1778,21 @@ function startAttack() {
   const testClone=skillRow.検証分身===true;
   const fusion=isV39SlimeFusion(skillRow);
   const range = fusion?slimeFusionRange(skillRow):testClone?1:resolveAttackRange(skillRow,unit,ctx.data,state);
-  const charging=!!resolveV39ChargeSpec(skillRow);
-  const movementAttack=charging||!!resolveV39RetreatPercent(skillRow);
+  const charging=!requiresV39Grapple(skillRow)&&!!resolveV39ChargeSpec(skillRow);
+  const movementAttack=charging||!requiresV39Grapple(skillRow)&&!!resolveV39RetreatPercent(skillRow);
   const rangeTiles = movementAttack?fieldMovementTargets(state,ctx.data,unit,skillRow,charging):testClone
     ?new Map(bodyPlacementTiles(state,ctx.data,unit,buildTestClonePreview(unit)).map(tile=>[coordKey(tile.x,tile.y),tile]))
     :fusion||skillRow.効果==='呪詛炸裂'||isV39CorpseTargetSkill(skillRow)?targetableTiles(ctx.data,unit,skillRow,state):attackRangeTiles(ctx.data,unit,skillRow,state);
 
-  if(movementAttack&&!rangeTiles.size){showToast('攻撃可能な対象がいません。経路・射程・APを確認してください');return false;}
+  if(movementAttack&&!rangeTiles.size){showToast(charging?v39ChargeUnavailableMessage(skillRow):'攻撃可能な対象がいません。経路・射程・APを確認してください');return false;}
   if(fusion&&!rangeTiles.size){showToast('範囲内に融合できる分裂体がいません');return false;}
   if(testClone&&!rangeTiles.size){showToast('分身を置ける隣のマスがありません');return false;}
   if (!canTargetOwnTile(skillRow,unit,ctx.data))for(const tile of getV39UnitFootprint(unit,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
   const support=isV39SupportSkill(skillRow,unit)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
   for (const tile of rangeTiles.values()) tile.rangeScale=support ? 1 : resolveAttackRangeScale(skillRow,unit,tile.distance,ctx.data,state);
   attackSession = { playerId:state.activePlayerId,worldId:state.activeWorldId,turnNumber:state.timeline.turnNumber,
-    unitId:text(unit.id), skillName:text(skillRow.名前), skillRow, range, rangeTiles,releaseCast,movementAttack };
+    unitId:text(unit.id), skillName:text(skillRow.名前), skillRow, range, rangeTiles,releaseCast,movementAttack,
+    targetUnitId:grappleTargetId };
   if(!fusion&&isV39SelfTargetSkill(skillRow)){
     const ownTile=rangeTiles.get(coordKey(unit.x,unit.y));
     if(ownTile)ownTile.rangeScale=1;
@@ -1832,6 +1871,11 @@ function executeAttack(target) {
   const player = state?.players?.find((row) => row.id === state.activePlayerId);
   const attacker = player?.factionState?.units?.find((unit) => text(unit?.id) === session.unitId);
   if (!state || !player || !attacker) return false;
+  if(!canV39UseGrappleAttack(attacker,session.skillRow,state,activeRuntime()?.data,session.targetUnitId)){
+    cancelAttack('grapple-ended');
+    showToast('組み付きが解除されました');
+    return false;
+  }
   if (isV39UnitWaiting(attacker, currentV39TurnNumber())) {
     showToast("このターンは待機済みです");
     cancelAttack("unit-waiting");
@@ -1913,6 +1957,7 @@ function executeAttack(target) {
 }
 
 function queueCombatCast(session,attacker,player,state,target=null){
+  if(!canV39UseGrappleAttack(attacker,session.skillRow,state,activeRuntime()?.data,session.targetUnitId))return false;
   if(isAttackBlockedByCast(state,attacker,session.skillRow))return false;
   if(!hasV39SkillWeapon(attacker,session.skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',session.skillRow))return false;
   const timing=unitRuntimeState(player.factionState,attacker,session.skillRow);
@@ -1931,6 +1976,7 @@ function queueCombatCast(session,attacker,player,state,target=null){
     unitId:text(attacker.id),
     skillName:text(session.skillRow?.名前),
     skillRow:session.skillRow,
+    ...(requiresV39Grapple(session.skillRow)?{grappleTargetId:v39GrappleTarget(attacker,state,activeRuntime()?.data)?.id}:{}),
     target:target?{ x:integer(target.x), y:integer(target.y) }:null,
     aimAfterCast:isV39CastingMagic(session.skillRow),
     origin:{x:attacker.x,y:attacker.y,worldId:attacker.worldId||'surface'},
@@ -2251,9 +2297,10 @@ function performAttack(target, session = attackSession, options = {}) {
   if(session.skillRow.検証分身===true)return generateTestClone(state,player,attacker,session.skillRow,ctx.data,target);
   if(isV39SlimeSplit(session.skillRow))return commitSplit(state,player,attacker,ctx.data,session);
   if(isV39SlimeFusion(session.skillRow))return commitSlimeFusion(state,player,attacker,ctx.data,target,session);
-  if(!options.isCounter&&!ctx.data.getGachaSquadState&&resolveV39ChargeSpec(session.skillRow)){
+  if(!canV39UseGrappleAttack(attacker,session.skillRow,state,ctx.data,session.targetUnitId))return false;
+  if(!options.isCounter&&!ctx.data.getGachaSquadState&&!requiresV39Grapple(session.skillRow)&&resolveV39ChargeSpec(session.skillRow)){
     const move=planV39FieldCharge(state,ctx.data,attacker,session.skillRow,target);
-    if(!move){showToast('突撃できません。経路・射程・APを確認してください');return false;}
+    if(!move){showToast(v39ChargeUnavailableMessage(session.skillRow));return false;}
     state=move.state;
     player=state.players.find(p=>p.id===player.id);
     attacker=move.unit;
@@ -2272,7 +2319,7 @@ function performAttack(target, session = attackSession, options = {}) {
     showToast(`${session.skillRow.名前}の自身への効果は未対応です。`);
     return false;
   }
-  const heightAim=ctx.data.gachaAltitude&&Number.isInteger(target.z)&&isAreaAttack(session.skillRow,attacker);
+  const heightAim=ctx.data.gachaAltitude&&Number.isInteger(target.z)&&isAreaAttack(session.skillRow,attacker,state,ctx.data);
   if(!heightAim&&!canTargetOwnTile(session.skillRow,attacker,ctx.data)){
     for(const tile of getV39UnitFootprint(attacker,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
   }
@@ -2331,7 +2378,7 @@ function performAttack(target, session = attackSession, options = {}) {
     // 設置も通常のAP・CT処理を共有する。味方不在のマスでも設置可能。
   }
   const stealthBreakTurn = currentV39TurnNumber(state);
-  const exposesDirectTarget = resolveAreaType(session.skillRow) === "single" && resolveSplashSpec(session.skillRow).value <= 0;
+  const exposesDirectTarget = !!areaScale.grappleTargetId || resolveAreaType(session.skillRow) === "single" && resolveSplashSpec(session.skillRow).value <= 0;
   const forestRestoration=hasV39SkillEffect(session.skillRow,'森林再生');
   const forestRestorationTarget=forestRestoration&&[...areaScale.keys()].some(key=>{
     const cell=ctx.data.terrainDamage?.fireForestByTile?.[key];
@@ -2381,7 +2428,7 @@ function performAttack(target, session = attackSession, options = {}) {
     ...attackEffectGeometry(ctx.data,attacker,session.skillRow,areaScale,aimedTile,state),
     tileX:target.x,
     tileY:target.y,
-    splash:resolveV39DefenseKind(session.skillRow) ? 0 : resolveSplashSpec(session.skillRow).value
+    splash:areaScale.grappleTargetId||resolveV39DefenseKind(session.skillRow) ? 0 : resolveSplashSpec(session.skillRow).value
   });
   const damageById = new Map();
   const enemyExpRewardedById = new Map();
@@ -2628,7 +2675,8 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   if(isAttackBlockedByCast(state,attacker,skillRow))return false;
   if (!isCounter && remainingV39Turns(resolveV39AttackCooldownDeadline(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)],skillRow),currentV39TurnNumber(state)) > 0) return false;
-  if(!isCounter&&resolveV39ChargeSpec(skillRow)){
+  if(!canV39UseGrappleAttack(attacker,skillRow,state,ctx.data,targetUnit.id))return false;
+  if(!isCounter&&!requiresV39Grapple(skillRow)&&resolveV39ChargeSpec(skillRow)){
     const move=planV39ChargeAgainstUnit(state,ctx.data,attacker,skillRow,targetUnit);
     if(!move)return false;
     state=move.state;
@@ -2674,12 +2722,12 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   }
   const areaScale = buildAreaScaleMap(ctx.data, attacker, targetTile, skillRow,0,state);
   if (!areaScale.size) return false;
-  targetUnit=combatRayUnits(state).find(unit=>v39UnitOccupiesTile(unit,areaScale.impact,ctx.data,state)
+  if(!areaScale.grappleTargetId)targetUnit=combatRayUnits(state).find(unit=>v39UnitOccupiesTile(unit,areaScale.impact,ctx.data,state)
     && number(unit.hp,unit.currentHp)>0)||{...areaScale.impact,id:""};
   const stealthBreakTurn = currentV39TurnNumber(state);
   if(!matchesV39CurseTarget(skillRow,targetUnit))return false;
   const combatLog = [];
-  const exposesDirectTarget = resolveAreaType(skillRow) === "single" && resolveSplashSpec(skillRow).value <= 0;
+  const exposesDirectTarget = !!areaScale.grappleTargetId || resolveAreaType(skillRow) === "single" && resolveSplashSpec(skillRow).value <= 0;
   if (!suppressEffect && window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
       skillRow, attacker,hitEntries:combatLog,
       attackerTile:areaScale.origin,
@@ -2687,7 +2735,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
       tileX:areaScale.impact.x,
       tileY:areaScale.impact.y,
       areaTiles:[...areaScale.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),
-      splash:resolveSplashSpec(skillRow).value
+      splash:areaScale.grappleTargetId?0:resolveSplashSpec(skillRow).value
     });
   damagePlacedWalls(ctx.data, areaScale, attacker, skillRow, combatLog);
   const damageByUnitId = new Map();
@@ -2819,6 +2867,7 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   const target = state?.enemies?.find(enemy => text(enemy?.id) === text(targetEnemyId||targetUnitId))
     || v39VillageHostilePlayerUnits(state||{},village).find(unit=>text(unit.id)===text(targetUnitId||targetEnemyId));
   if (!ctx || !state || !village || !attacker || !target || !skillRow || !isV39UnitInWorld(attacker,state.activeWorldId) || number(attacker?.hp, attacker?.currentHp) <= 0 || number(target?.hp, target?.currentHp) <= 0) return false;
+  if(!isCounter&&v39MinimumChargeDistance(skillRow))return false;
   if(!hasV39SkillWeapon(attacker,skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',skillRow))return false;
   const turn=currentV39TurnNumber(state);
   const cooldown=attacker.skillCooldownsByName;
@@ -2862,7 +2911,7 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
   if (!suppressEffect && window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
     skillRow, attacker,hitEntries:entries, attackerTile:area.origin, tileX:area.impact.x, tileY:area.impact.y,
     ...attackEffectGeometry(ctx.data,attacker,skillRow,area,targetTile,state),
-    areaTiles:[...area.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),splash:resolveSplashSpec(skillRow).value
+    areaTiles:[...area.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),splash:area.grappleTargetId?0:resolveSplashSpec(skillRow).value
   });
   placeV39SkillFog(ctx.data,area,skillRow,currentV39TurnNumber(state));
   applyV39AttackGroundDamage(ctx.data,area,attacker,skillRow,currentV39TurnNumber(state),state);
@@ -2904,6 +2953,13 @@ function runNeutralVillageDefenseTurn() {
       const standing=standUpV39Unit(restored,turn);
       const ap=standing.ap;
       patchGuard({ap,currentAp:ap,actionPoint:ap,knockedDown:standing.knockedDown,lastDefenseTurn:turn,hp,currentHp:hp});
+      if(v39GrappleTarget(original,live,map)){
+        const upkeep=advanceV39Grapples(window.getV39GameState({includeWorlds:false}),turn,[original],{map});
+        if(upkeep.logs.length){
+          const {players,enemies,neutralVillages}=upkeep.state;
+          window.setV39GameState({players,enemies,neutralVillages},{reason:'guard-grapple-upkeep'});
+        }
+      }
       if(standing.knockedDown)continue;
       for(let step=0;step<npcDefense.maximumActions;step++){
         const state=window.getV39GameState({includeWorlds:false}),guard=state.neutralVillages.find(v=>v.id===village.id)?.defenseUnits.find(u=>u.id===original.id);
@@ -2916,6 +2972,8 @@ function runNeutralVillageDefenseTurn() {
           .sort((a,b)=>getHexDistance(guard,a)-getHexDistance(guard,b)||text(a.id).localeCompare(text(b.id)));
         const target=targets[0],retreat=Number(guard.hp??guard.currentHp)/Math.max(1,Number(guard.maxHp))<npcDefense.retreatHpRate;
         const skill=target&&!retreat?resolveAttackRows(guard).find(row=>!isV39SupportSkill(row,guard)
+          &&!v39MinimumChargeDistance(row)
+          &&canV39UseGrappleAttack(guard,row,state,map,target.id)
           &&currentAp(guard)>=resolveAttackApCost(row,guard)
           &&remainingV39Turns(resolveV39AttackCooldownDeadline(guard.skillCooldownsByName,row),turn)<=0
           &&getV39UnitFootprintDistance(guard,target,map,state)<=resolveAttackRange(row,guard,map)):null;
@@ -3044,6 +3102,7 @@ function resolvePendingActions(turnNumber = currentV39TurnNumber()) {
         unitId:text(pending.unitId),
         skillName:text(pending.skillName),
         skillRow:pending.skillRow,
+        targetUnitId:pending.grappleTargetId,
         defenseFacing:pending.defenseFacing || 0
       }, { apPaid:true, clearPending:true });
       if (!resolved) clearPendingAction(player.id, text(pending.unitId), "cast-failed");
@@ -3060,15 +3119,17 @@ function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skil
     const owner=state?.players.find(p=>p.id===playerId),caster=owner?.factionState?.units?.find(u=>u.id===attackerId),pending=owner?.factionState?.combatRuntime?.pendingActionsByUnitId?.[attackerId];
     if(isV39RevenantDown(caster)||isV39RevenantDown(targetUnit))return false;
     const map=activeRuntime()?.data;
-    const targetAtFootprint=map&&caster&&targetUnit&&skillRow&&!isV39SlimeFusion(skillRow)
+    const fieldCharge=map&&!map.getGachaSquadState&&caster&&targetUnit&&!requiresV39Grapple(skillRow)&&resolveV39ChargeSpec(skillRow);
+    const chargeTile=fieldCharge?planV39ChargeAgainstUnit(state,map,caster,skillRow,targetUnit)?.tile:null;
+    if(fieldCharge&&!chargeTile)return false;
+    const targetAtFootprint=!fieldCharge&&map&&caster&&targetUnit&&skillRow&&!isV39SlimeFusion(skillRow)
       ? attackTargetTile(map,caster,targetUnit,pending?.skillRow||skillRow,state) : null;
-    const chargeTile=!targetAtFootprint&&map&&!map.getGachaSquadState&&caster&&targetUnit&&resolveV39ChargeSpec(skillRow)
-      ?planV39ChargeAgainstUnit(state,map,caster,skillRow,targetUnit)?.tile:null;
     const point = targetAtFootprint || chargeTile || (target && Number.isFinite(Number(target.x)) && Number.isFinite(Number(target.y))
       ? target
       : targetUnit ? { x:targetUnit.x, y:targetUnit.y } : null);
     if (!point || !text(playerId) || !text(attackerId) || !skillRow) return false;
     const effectiveRow=pending?.skillRow||skillRow;
+    if(!canV39UseGrappleAttack(caster,effectiveRow,state,map,targetUnitId||pending?.grappleTargetId))return false;
     if(isV39CorpseTargetSkill(effectiveRow)&&(!map||!caster||!targetableTiles(map,caster,effectiveRow,state,targetUnitId).has(coordKey(point.x,point.y))))return false;
     if (caster && isV39WeaponGeneration(skillRow)) {
       const free=V39_GENERATED_WEAPON_SLOTS.find(slot=>slot&&canV39PlaceGeneratedWeapon(caster,slot)
@@ -3136,7 +3197,8 @@ function runFrenzyActions(playerId,id,turn,map){
     if(!target)return;
     const row=resolveAttackRows(actor).find(skill=>!usedFree.has(skill.名前)&&!resolveV39RetreatPercent(skill)
       && !isV39ExplicitSelfTarget(skill)&&!isV39CorpseTargetSkill(skill)&&canPreviewAttack(faction,actor,skill,state)
-      && (attackTargetTile(map,actor,target,skill,state)||resolveV39ChargeSpec(skill)&&planV39ChargeAgainstUnit(state,map,actor,skill,target)));
+      && (resolveV39ChargeSpec(skill)&&!requiresV39Grapple(skill)
+        ?planV39ChargeAgainstUnit(state,map,actor,skill,target):attackTargetTile(map,actor,target,skill,state)));
     if(row){
       if(resolveAttackApCost(row,actor)<=0)usedFree.add(row.名前);
       if(!executeFactionAttack({playerId,attackerId:id,targetUnitId:target.id,skillRow:row}))return;
@@ -3321,6 +3383,7 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
     return new Map(tiles.map(tile=>[coordKey(tile.x,tile.y),tile]));
   }
   const tiles=attackRangeTiles(map,unit,row,state);
+  if(requiresV39Grapple(row)||v39GrappleAttackTarget(unit,row,state,map))return tiles;
   if(map.gachaAltitude&&gachaTargetAltitude(row)&&!isAreaAttack(row,unit)){
     const levelsByTile=new Map();
     const allies=state.players.find(player=>player.factionState.units.some(member=>member.id===unit.id))?.factionState.units;
@@ -3358,6 +3421,7 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
 }
 
 function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
+  if(requiresV39Grapple(row)&&!canV39UseGrappleAttack(unit,row,state,activeRuntime()?.data))return false;
   const turn=currentV39TurnNumber(state);
   const timing=unitRuntimeState(faction,unit,row,turn);
   return number(unit.hp,unit.currentHp)>0 && (!timing.pending||releaseCast) && timing.cooldownRemainingTurns<=0

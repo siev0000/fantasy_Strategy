@@ -5,7 +5,7 @@ import {resolveV39WeaponPhysicalPower} from "./v39-weapon-physical-power.js";
 import {resolveV39PoisonDamageRate} from './v39-periodic-status.js';
 import {combineV39Resistance,isV39FlatReduction,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields,readV39UnitResistance} from './v39-reduction-keys.js';
 import {resolveV39PerceptionDamage,V39_ELEMENTAL_CONTROL_RESISTANCES} from './v39-control-status.js';
-import {applyV39RestraintPenalties} from './v39-restraint.js';
+import {applyV39RestraintPenalties,v39BiteTarget} from './v39-restraint.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
 import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
@@ -25,7 +25,8 @@ import {resolveV39TransformationSpec} from './v39-transformation.js';
 import {resolveV39TransformedSiz,resolveV39TransformationSizeBonus} from './v39-transformation.js';
 import {applyV39SizChangeToDerived} from './v39-siz-status-rules.js';
 import { getV39PassiveRows, matchV39PassiveCondition, resolveV39PassiveContext } from "./v39-passive-rules.js";
-import { resolveV39BodyAttackBaseAp, resolveV39BodyWeaponAttackRows, resolveV39BodyWeaponBasePower } from "./v39-body-weapon-rules.js";
+import { resolveV39BodyAttackBaseAp, resolveV39BodyWeaponAttackRows, resolveV39BodyWeaponBasePower, resolveV39BodyWeaponAccuracy } from "./v39-body-weapon-rules.js";
+import {applyV39EquipmentModifiers} from "./v39-equipment-modifiers.js";
 import { DAMAGE_TYPE_FIELDS, TIMED_EFFECT_FIELDS, SKILL_LEVEL_FIELDS, RESISTANCE_FIELDS } from "../constants/unitCommon.js";
 import {collectV39TimedModifier} from './v39-timed-modifiers.js';
 import {V39_TERRAIN_DESTRUCTION_RULES} from './v39-terrain-destruction.js';
@@ -168,6 +169,15 @@ function skillWeaponRow(skillRow, unit) {
   if (skillRow?.装備元) return buildWeaponAttackRow(skillRow.装備元);
   const item=equippedWeaponForMethod(unit,method);
   return item ? buildWeaponAttackRow(item) : null;
+}
+
+function attackAccuracyModifier(row,attacker,weapon){
+  const method=text(row.攻撃手段);
+  if(row.無刀元||row.身体武器)return resolveV39BodyWeaponAccuracy(method);
+  const item=weapon??(isV39WeaponAttackMethod(method)?equippedWeaponForMethod(attacker,method):null);
+  if(!item)return resolveV39BodyWeaponAccuracy(method);
+  // 盾の補正は装備中の能力に反映済み。
+  return item.source?.武器分類==="盾"?0:item.accuracyModifier??item.source?.命中補正??0;
 }
 
 export function resolveV39AttackChain(skillRow, attacker, {isCounter = false} = {}) {
@@ -898,9 +908,9 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   if(!damageType&&Number(skillRow?.毒)>0)skillRow={...skillRow,毒:0};
   const attackerDiseaseScale=diseaseCombatScale(attacker,state),targetDiseaseScale=diseaseCombatScale(target,state);
   const adjusted = applyV39PassiveCombatSkills(attacker, skillRow, { isCounter });
-  adjusted.attacker=applyV39RestraintPenalties(adjusted.attacker,state);
+  adjusted.attacker=applyV39RestraintPenalties(adjusted.attacker,state,fieldMap);
   target=resolveV39PassiveContext(target,passiveActionContext(target,skillRow),{isCounter:false}).unit;
-  target=applyV39RestraintPenalties(target,state);
+  target=applyV39RestraintPenalties(target,state,fieldMap);
   const attackType=[...DAMAGE_SUM_KEYS,'精神'].includes(damageType)?damageType:strongestDamageType(adjusted.skillRow);
   const forceField=attackType==='力場';
   const areaScale=fieldMap?.hegemonyInterior?hegemonyLightMultiplier(fieldMap,attacker,attackType,state?.activeWorldId):1;
@@ -954,12 +964,16 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const spiritAccuracy = magicalAttack || skillRow.生成武器追撃 === true;
   const accuracyKey = spiritAccuracy ? "精神" : "命中";
   const weatherAccuracy=ranged?Math.min(getV39DisasterFieldAt(fieldMap,attacker?.x,attacker?.y).rangedAccuracyMultiplier,getV39DisasterFieldAt(fieldMap,target?.x,target?.y).rangedAccuracyMultiplier):1;
-  const accuracy = Math.max(0, number(adjusted.attacker?.status?.[accuracyKey])-(spiritAccuracy?0:resolveV39PerceptionDamage(adjusted.attacker)))*weatherAccuracy*(spiritAccuracy?(adjusted.attacker.restraintAppliedMultiplier||1):1)*attackerDiseaseScale;
+  const baseAccuracy=number(adjusted.attacker?.status?.[accuracyKey]);
+  const attackAccuracy=spiritAccuracy?baseAccuracy:applyV39EquipmentModifiers(baseAccuracy,
+    [attackAccuracyModifier(adjusted.skillRow,adjusted.attacker,weapon)]);
+  const accuracy = Math.max(0,attackAccuracy-(spiritAccuracy?0:resolveV39PerceptionDamage(adjusted.attacker)))*weatherAccuracy*(spiritAccuracy?(adjusted.attacker.restraintAppliedMultiplier||1):1)*attackerDiseaseScale;
   const chargeDebuff=target?.gachaChargeEvasion;
   const chargeEvasionMultiplier=chargeDebuff&&number(chargeDebuff.expiresAtTurn)>number(state?.timeline?.turnNumber,0)
     ?1-Math.max(0,Math.min(100,number(chargeDebuff.percent)))/100:1;
   const evasion = Math.max(1, (number(target?.status?.速度, 1)+number(target?.status?.回避)) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale*chargeEvasionMultiplier);
-  const guaranteedHit=hasV39SkillEffect(skillRow,"必中");
+  const guaranteedHit=hasV39SkillEffect(skillRow,"必中")||
+    (['ブレス','吐息'].includes(skillRow.攻撃手段)&&v39BiteTarget(attacker,skillRow,state,fieldMap)?.id===target.id);
   const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75));
   const hits = [];
   const hitResults = [];

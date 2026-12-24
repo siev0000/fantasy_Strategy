@@ -3,6 +3,7 @@ import {recoverAbilityDamage,reduceV39BlockedHealing} from '../../lib/v39-abilit
 import {applyV39ControlTurnAp,resolveV39MaxAp,readV39NumericStatus} from '../../lib/v39-control-status.js';
 import {resolveV39TimeDistortionPercent} from '../../lib/v39-time-distortion.js';
 import {applyV39RestraintApPenalty} from '../../lib/v39-restraint.js';
+import {advanceV39Grapples} from '../../lib/v39-skill-triggers.js';
 import {reduceV39Bleeding} from '../../lib/v39-bleeding.js';
 import {usesV39OperationPhases,isV39TerritoryPhase,normalizeV39OperationTimeline,advanceV39OperationCycle,finishV39TerritoryPlanning} from '../../lib/v39-operation-phases.js';
 import {resolveV39TurnPhaseDisplay} from '../ui/v39-turn-phase-display.js';
@@ -500,6 +501,12 @@ export async function advanceTurn(options = {}) {
     for(const worldId of worldIds.length?worldIds:[visibleWorldId]){
       await withV39WorldContext(worldId,async()=>{
         if(!mineOperations){const current=window.getV39GameState({includeWorlds:false});window.setV39GameState({enemies:current.enemies.map(unit=>restoreEnemyForTurn(unit,current))},{returnState:false});}
+        const current=window.getV39GameState({includeWorlds:false});
+        const upkeep=advanceV39Grapples(current,activeTurn,current.enemies,{map:window.__v39FieldRuntime?.mapData});
+        if(upkeep.logs.length){
+          const {players,enemies,neutralVillages}=upkeep.state;
+          window.setV39GameState({players,enemies,neutralVillages},{reason:'enemy-grapple-upkeep'});
+        }
         timings.enemy[worldId]=await window.runV39EnemyTurn?.(activeTurn,{presentation:presentation&&worldId===visibleWorldId});
       });
     }

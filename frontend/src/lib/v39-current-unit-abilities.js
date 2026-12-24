@@ -41,7 +41,7 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
     status:Object.fromEntries(Object.entries(transformed.status||{}).map(([key,value])=>[key,key==='HP'?value:Math.floor(n(value)*(1-penalty))])),
     skillLevels:Object.fromEntries(Object.entries(transformed.skillLevels||{}).map(([key,value])=>[key,Math.floor(n(value)*(1-penalty))]))}:transformed;
   const environmental=applyV39TerrainModifiers(current,mapData,state);
-  const effective=temporaryEffects?applyV39RestraintPenalties(environmental,state):environmental;
+  const effective=temporaryEffects?applyV39RestraintPenalties(environmental,state,mapData):environmental;
   const siz=effective.status?.SIZ??effective.SIZ;
   return siz==null?effective:{...effective,status:{...effective.status,SIZ:resolveV39Siz(siz)}};
 }

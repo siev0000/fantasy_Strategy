@@ -204,6 +204,8 @@ import {V39_SCREEN_HELP_COPY} from './v39-screen-help-copy.js';
                     <div id="v39-teleport-gate-actions" data-basic-action-group data-basic-action-label="転移門"></div>
                     <div id="v39-rubble-actions" data-basic-action-group data-basic-action-label="瓦礫撤去"></div>
                     <div id="v39-basic-coordination" data-squad-coordination-host></div>
+                    <div id="v39-basic-escape" data-basic-action-group></div>
+                    <div id="v39-basic-release" data-basic-action-group></div>
                     <button type="button" class="technique-card technique-select-card system-action-card" id="mobileBattleMove" data-basic-action-icon data-v39-technique-name="__system_move__" aria-expanded="false">
                       <span class="technique-summary">
                         <span class="technique-icon technique-icon-system-move"><span class="technique-icon-glyph" aria-hidden="true">${renderV39ScreenIcon("移動")}</span></span>

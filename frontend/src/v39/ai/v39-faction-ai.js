@@ -305,8 +305,11 @@ function planAiCombat(state, player, objective) {
         &&(enemy.aggressive===true||enemy.metadata?.aggressive===true||enemy.aggroTargetUnitId===attacker.id)):[];
       const targets = [...threats, ...foreignTargets, ...guardTargets]
         .filter(unit=>alive(unit)&&(unit.worldId||'surface')===(state.activeWorldId||'surface'))
-        .filter(target => distanceTo(target) <= range || (!home&&resolveV39ChargeSpec(skillRow)
-          &&planV39ChargeAgainstUnit(state,map,attacker,skillRow,target)))
+        .filter(target => {
+          if(!resolveV39ChargeSpec(skillRow))return distanceTo(target)<=range;
+          const move=planV39ChargeAgainstUnit(state,map,attacker,skillRow,target);
+          return move&&(!home||move.path.length===1);
+        })
         .sort((left, right) => distanceTo(left) - distanceTo(right)
           || text(left?.id).localeCompare(text(right?.id), "ja"));
       const target = targets[0];

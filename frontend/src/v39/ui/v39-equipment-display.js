@@ -1,4 +1,5 @@
 import "./v39-equipment-display.css";
+import {v39EquipmentModifierStats} from "../../lib/v39-equipment-modifiers.js";
 import {DAMAGE_TYPE_FIELDS} from "../../constants/unitCommon.js";
 import "./v39-resource-item-icon.css";
 import {getV39EquipmentEnhancementDisplay,getV39EquipmentRarity, getV39EquipmentSlotCandidates} from "../../lib/v39-equipment-rules.js";
@@ -49,7 +50,8 @@ export function getV39EquipmentDisplayStats(item) {
       .map(type=>[type,item.enchantAttackFields?.[type]]),
     ["魔力", item.statusBonus?.魔力], ["ガード", item.guard],
     ["攻撃AP", item.attackAp], ["魔法AP", item.magicAp], ["射撃", item.shot], ["射程", item.range],
-    ["Cr率", item.criticalRate, "%"], ["Cr威力", item.criticalPower, "%"], ["ペナルティ", item.penalty]
+    ["Cr率", item.criticalRate, "%"], ["Cr威力", item.criticalPower, "%"],
+    ...v39EquipmentModifierStats(item)
   ].filter(([, value]) => Number.isFinite(Number(value)) && Number(value) !== 0);
 }
 
@@ -128,7 +130,8 @@ function equipmentMetrics(item) {
   if (!item) return new Map();
   return new Map([
     ...getV39EquipmentDisplayStats(item),
-    ...Object.entries(item.statusBonus || {}).filter(([name]) => name !== "魔力").map(([name, value]) => [`${name}補正`, value]),
+    ...Object.entries(item.statusBonus || {}).filter(([name,value]) => name !== "魔力" && value)
+      .map(([name, value]) => [["命中","速度"].includes(name)?name:`${name}補正`, value]),
     ...Object.entries(item.resistanceBonus || {})
   ].map(([name, value, suffix]) => [name, {value:(Number.isFinite(Number(value)) ? Number(value) : 0), suffix}]));
 }
