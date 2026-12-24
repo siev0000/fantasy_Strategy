@@ -55,6 +55,9 @@ jobs:
           VITE_BASE_PATH: /fantasy_Strategy/
         run: npm run build:front
 
+      - name: Build shared effect preview for MyMapCreater
+        run: node scripts/effect-preview/build.cjs --pages
+
       - name: Copy runtime static files for GitHub Pages
         run: |
           mkdir -p web-vue-dist/assets web-vue-dist/config web-vue-dist/data
