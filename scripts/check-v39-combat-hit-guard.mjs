@@ -60,10 +60,17 @@ try{
     techniques:[{名前:'熊爪',行動:'P',条件:'爪',打撃:2,怯み:10}]};
   const bearClaw=resolveAttackRows(bear).find(row=>row.名前==='爪');
   const bearStrong={名前:'熊の強打',行動:'A',攻撃タイプ:'加算',攻撃手段:'爪',怯み:20,判定:'攻撃',効果:'必中'};
-  assert.equal(resolveAttackPower(bearClaw,bear),101);
-  assert.equal(resolveAttackPower(bearStrong,bear),101);
-  assert.equal(resolveV39SkillStatePower(bearClaw,bear),35);
-  assert.equal(resolveV39SkillStatePower(bearStrong,bear),104);
+  // Lv13 claw, attack 247. Typed passive grants use their own scaling and
+  // the two-hit rate, independently of the active skill's attack multiplier.
+  const clawPower=20*(1+12/34)*3.47;
+  const withoutPassive={...bear,techniques:[]};
+  for(const row of [bearClaw,bearStrong]){
+    near(resolveAttackPower(row,withoutPassive,{unrounded:true}),clawPower);
+    near(resolveAttackPower(row,bear,{unrounded:true}),clawPower+2*.6);
+    assert.equal(resolveAttackPower(row,bear),95);
+  }
+  assert.equal(resolveV39SkillStatePower(bearClaw,bear),10*.6);
+  assert.equal(resolveV39SkillStatePower(bearStrong,bear),Math.round(20*3.47+10*.6));
   near(damage(bearStrong,bear).detail.power,resolveAttackPower(bearStrong,bear,{unrounded:true}));
   const weaponPassive={...a,techniques:[{名前:'検証武器P',行動:'P',攻撃手段:'武器',威力:2}]};
   for(const n of [1,2,4]){
