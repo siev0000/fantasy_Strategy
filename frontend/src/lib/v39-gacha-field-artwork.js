@@ -18,6 +18,14 @@ export function resolveV39GachaGroundSurfaceY(config,name) {
   return Number.isFinite(value)?Math.min(384,Math.max(0,value)):304;
 }
 
+// Screen coordinates. The battle log (if present) sits below bottom.
+export const GACHA_GROUND_FRONT=.7;
+export function gachaGroundLayout(bottom,tileHeight){
+  const surfaceY=bottom-tileHeight;
+  const footY=bottom-GACHA_GROUND_FRONT*tileHeight;
+  return {surfaceY,footY,back:footY-surfaceY,front:bottom-footY};
+}
+
 export function resolveV39GachaGroundHeight(config,name,tileHeight,surfaceY=resolveV39GachaGroundSurfaceY(config,name)) {
   // The 384px source is rendered 4.8 tiles tall, so 80 source pixels equal one tile.
   return (384-surfaceY)/80*tileHeight;

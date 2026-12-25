@@ -18,7 +18,12 @@ export function groundPlanes(base,lookup){
     sequenceSources:clips.map(clip=>({...clip,src}))
   });
   const layers=[];
-  if(split)layers.push(place(urls[0],base.x,width,Math.min(width,.94*tile),0));
+  if(split){
+    // The ink of a quake spans about 45% of its transparent square sheet.
+    const quake=/^ground\/(?:大)?地震\.floor\.webp$/.test(sheet.planes?.[0]);
+    const floorHeight=Math.min(width,(quake?2.2:.94)*tile);
+    layers.push(place(urls[0],base.x,width,floorHeight,0));
+  }
   // Repeat local bursts across wide areas instead of flattening the rocks.
   const count=Math.min(6,Math.max(1,Math.ceil(width/(tile*2.6))));
   const stride=width/count;

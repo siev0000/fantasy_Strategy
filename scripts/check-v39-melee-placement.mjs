@@ -75,6 +75,26 @@ try{
  assert.ok(Math.abs(ground.y+(anchor-.5)*ground.fitDiameterPx-68)<.001);
  const layers=groundPlanes(ground,key=>key);
  assert.equal(layers.length,3);
+ assert.equal(layers[0].fitDiameterPx,62*2.2);
+ const {gachaGroundLayout}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-artwork.js');
+ const {projectV39GachaEffectCamera}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-effects.js');
+ for(const tile of [24,59.4,100]){
+  const {surfaceY,footY,front,back}=gachaGroundLayout(300,tile);
+  assert.equal(surfaceY,300-tile);
+  assert.ok(Math.abs(front-.7*tile)<1e-6&&Math.abs(back-.3*tile)<1e-6);
+  for(const artHeight of [tile*.84,tile*1.6]){
+   const game={height:366,groundHeight:artHeight-back,verticalOffset:surfaceY+artHeight-366};
+   const editor={height:300,groundHeight:front};
+   for(const view of [game,editor]){
+    const cam=projectV39GachaEffectCamera({...view,tileWidth:tile,tileHeight:tile,offset:0});
+    assert.ok(Math.abs((68-cam.scrollY)*cam.zoomY-footY)<1e-6);
+   }
+  }
+ }
+ for(const [name,height] of [["大地震",2.2],["氷震",.94],["地面衝撃",.94]]){
+  const split=groundPlanes({...ground,previewSheet:bundledSheetPlayback(name)},key=>key);
+  assert.equal(split[0].fitDiameterPx,62*height);
+ }
  assert.equal(layers[0].stretchLengthPx,248);
  for(const part of layers){
   assert.ok(Math.abs(part.y+(anchor-.5)*part.fitDiameterPx-68)<.001);

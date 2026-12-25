@@ -60,6 +60,7 @@ esbuild.build({absWorkingDir:root,stdin:{resolveDir:root,contents:`
  import Phaser from "phaser/dist/phaser.min.js";
  export {Phaser};
  export {projectV39GachaEffectCamera,fighterEffectGeometry} from "./frontend/src/v39/combat/v39-gacha-effects.js";
+ export {gachaGroundLayout,GACHA_GROUND_FRONT} from "./frontend/src/lib/v39-gacha-field-artwork.js";
  export {fitGachaFighters,fitGachaFighterImage,gachaBodySize,V39_GACHA_FIELD_TILES,V39_GACHA_LAYERS} from "./frontend/src/lib/v39-gacha-field-rules.js";
  export {skillData} from "./frontend/src/lib/game-data-registry.js";
  export {resolveEffectSheetLayout} from "./配布用/アニメーション再生機能/phaser-effect-player.mjs";
