@@ -1,3 +1,7 @@
+【2026-12-25 21:40 JST 吸血鬼専用職ライフドリンカー・ブラッドリンカー】
+siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。@game_data（https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit#gid=1920758998&range=A11823:O11844）のクラス810–811、CS11823–11844、用語辞書331–336を登録・読み戻し済み。総合735/760、技能235継承、両職のSkill1〜10参照式を連番に補正し全20枠一致。新規13＋先行参照7（うち共通魔法4）、専用6効果、設計完成TRUE。既存定義の上書き不要。
+次は docs/ALL_TASKS_UNIFIED_CS.md「吸血鬼の昼夜特殊処理・血カウンター」内の2職タスク（e2dbe783acb8614e9253b88fb8cadd0d53d03f8b）を確認し、最新原本・HEAD・ローカル差分と照合して実装・検証。実効Rank変更なし。Q倍率合成順は未確定。今回コード・生成JSON・戦闘検証は対象外。未実装効果を有効化しない。
+
 【2026-12-25 JST ブラッドブレードの血系統Q2件をアンデッド系の同名定義に統一】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、CSタスク反映 dfaa143541f7fc4388280003e2efee81b4beec24。Q条件効果はdocs/CLASS_SKILL_RULES_ATTACK.md 13.9・ゲーム制作0.9.17に反映。
 ボーンロード廃止確定。@game_data全31シートで参照を検索し、クラス153の定義、出現敵46（No45）の構成・合成条件・画像指定、召喚モンスターリスト46の案を解除。行番号・計算式・前後の行は維持、読戻し済み。CSに専用区画なし。画像ファイル・生成JSON・コード未変更。次回の正式出力時に旧参照残存を確認。代替クラスは未決。
