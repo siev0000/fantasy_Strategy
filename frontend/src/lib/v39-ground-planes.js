@@ -23,6 +23,12 @@ export function groundPlanes(base,lookup){
     const quake=/^ground\/(?:大)?地震\.floor\.webp$/.test(sheet.planes?.[0]);
     const floorHeight=Math.min(width,(quake?2.2:.94)*tile);
     layers.push(place(urls[0],base.x,width,floorHeight,0));
+    // Earthquake has one epicentre. Its raised sheet already contains the entire burst.
+    if(sheet.planes?.[0]==="ground/地震.floor.webp"){
+      const size=Math.min(width,3.6*tile);
+      layers.push(place(urls[1],base.x,size,size,1));
+      return layers;
+    }
   }
   // Repeat local bursts across wide areas instead of flattening the rocks.
   const count=Math.min(6,Math.max(1,Math.ceil(width/(tile*2.6))));

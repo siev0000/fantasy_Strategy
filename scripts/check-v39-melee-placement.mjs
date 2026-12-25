@@ -74,7 +74,15 @@ try{
  const anchor=ground.sequenceSources[0].sheet.anchorY;
  assert.ok(Math.abs(ground.y+(anchor-.5)*ground.fitDiameterPx-68)<.001);
  const layers=groundPlanes(ground,key=>key);
- assert.equal(layers.length,3);
+ assert.equal(layers.length,2);
+ for(const tiles of [1,4,8,12]){
+  const burst=groundPlanes({...ground,stretchLengthPx:tiles*62,planeURLs:["floor","rocks"]},key=>key);
+  assert.equal(burst.length,2);
+  assert.equal(burst[0].stretchLengthPx,tiles*62);
+  assert.equal(burst[1].x,ground.x);
+  assert.equal(burst[1].stretchLengthPx,Math.min(tiles,3.6)*62);
+  assert.equal(burst[1].sequenceSources[0].src,"rocks");
+ }
  assert.equal(layers[0].fitDiameterPx,62*2.2);
  const {gachaGroundLayout}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-artwork.js');
  const {projectV39GachaEffectCamera}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-effects.js');
@@ -93,6 +101,7 @@ try{
  }
  for(const [name,height] of [["大地震",2.2],["氷震",.94],["地面衝撃",.94]]){
   const split=groundPlanes({...ground,previewSheet:bundledSheetPlayback(name)},key=>key);
+  assert.equal(split.length,3);
   assert.equal(split[0].fitDiameterPx,62*height);
  }
  assert.equal(layers[0].stretchLengthPx,248);
@@ -117,7 +126,7 @@ try{
   assert.ok(starts.every(q=>q.totalDurationMs===ground.totalDurationMs));
   starts.length=0;
   await areaPlayer.play({...ground,planeURLs:["blob:floor","blob:raised"]});
-  assert.deepEqual(starts.map(q=>q.sequenceSources[0].src),["blob:floor","blob:raised","blob:raised"]);
+  assert.deepEqual(starts.map(q=>q.sequenceSources[0].src),["blob:floor","blob:raised"]);
   starts.length=0;
   areaPlayer.loadTexture=async()=>{throw Error("missing plane")};
   await areaPlayer.play(ground);
