@@ -48,7 +48,7 @@ from zipfile import ZipFile
 
 from cs_passive_design import (
     BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES,
-    calculate_passive_design, is_preparation_allocation,
+    PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
 )
 
 VERSION = "1.9"
@@ -826,7 +826,7 @@ UNDEAD_EFFECTS = set(UNDEAD_ALLOCATIONS) | {
 }
 
 # Fixed amounts per 100 allocation. Regeneration is measured in 1/30 HP.
-UNDEAD_LOSS_BASE = {"回復量低下": (20, 30, 40, 50), "再生低下": (30, 60, 90, 120)}
+UNDEAD_LOSS_BASE = {"回復量低下": PREPARATION_BASES["回復量低下"], "再生低下": (30, 60, 90, 120)}
 
 
 def undead_allocation_key(name, parsed):
@@ -1020,6 +1020,9 @@ def row_to_skill(
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
     preparation = is_preparation_allocation(action, parsed)
+    if preparation and special in {"腐敗促進", "凍える指先", "壊死の傷痕"}:
+        # Same effect names also occur in A data. Never run both allocation paths.
+        special = None
     if preparation and (special or "攻撃タイプ" in parsed):
         raise ValueError("Qの数値配分と固有効果・直接攻撃の併用は個別確認")
     if special:
@@ -1253,6 +1256,16 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     if known_effects is not None:
         unsupported |= {effect for effect in effect_tokens - known_effects - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
+    if unsupported and is_preparation_allocation(action, parsed):
+        # Check the numeric design even while the runtime effect is unavailable.
+        # Never expose calculated values as a usable action in the partial JSON.
+        held, info = partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
+        try:
+            _, checked = row_to_skill(row_no, row, effects, design_effects, power_table)
+            info["held_preparation_design"] = checked["preparation_design"]
+        except ValueError as exc:
+            info["partial_hold"] += " / " + str(exc)
+        return held, info
     if unsupported:
         # Strip only the independent additional effect, and only when the remaining
         # definition is an explicitly classified attack. Never drop a restriction or
