@@ -9,7 +9,7 @@ import {applyV39RestraintPenalties,v39BiteTarget} from './v39-restraint.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
 import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
-import {equipmentAttackMethod,hasV39WeaponTrait,isV39ShootingMethod} from './v39-attack-methods.js';
+import {equipmentAttackMethod,hasV39WeaponTrait,isV39ShootingMethod,isV39Shot} from './v39-attack-methods.js';
 import {applyAttackGrants,scaledStateWithGrant,hitGrantAmounts} from './v39-attack-grants.js';
 import {isV39SquadAction,scaleV39SquadSupport} from "./v39-squad-passive-context.js";
 import {hasV39CityAuraSources} from './v39-city-aura.js';
@@ -309,7 +309,7 @@ export function buildWeaponAttackRow(item,{melee=false}={}) {
     射撃武器近接:striking,
     対象:"相手",
     判定:shooting&&hasV39WeaponTrait(item,"火器")?null:"攻撃",
-    ...(shooting?{}:resolveV39WeaponPhysicalPower(item)),
+    ...(shooting?{貫通:number(enchantAttack.貫通)}:resolveV39WeaponPhysicalPower(item)),
     魔法:number(enchantAttack.魔法),
     射撃:shooting?resolveV39WeaponShotPower(item):striking?0:number(enchantAttack.射撃),
     炎:number(enchantAttack.炎),
@@ -367,7 +367,7 @@ export function resolveAttackRows(unit) {
 // 隣接していても射撃・魔法は柵を通す。武器指定の技は実際の武器も参照する。
 export function isV39FenceMelee(row,unit,map,state){
   const method=text(row?.攻撃手段);
-  if(method==="魔法"||row?.攻撃タイプ==="魔法"||number(row?.射撃)>0||isV39ShootingMethod(method)||shootingMethods.has(method)
+  if(method==="魔法"||row?.攻撃タイプ==="魔法"||isV39Shot(row)||shootingMethods.has(method)
     ||RANGED_WEAPON_NAMES.test(method)||hasV39SkillEffect(row,"曲射"))return false;
   const weapon=skillWeaponRow(row,unit);
   if(weapon&&(RANGED_WEAPON_NAMES.test(weapon.攻撃手段)||number(weapon.射撃)>0))return false;
@@ -378,7 +378,7 @@ function isMeleeCounterRow(row, unit, allowWeaponSkill = false) {
   if (!row || resolveAttackRange(row, unit) > 1) return false;
   if (resolveAreaType(row) !== "single" || resolveSplashSpec(row).value > 0) return false;
   const method = text(row?.攻撃手段);
-  if (method === "魔法" || isV39ShootingMethod(method) || number(row?.射撃, 0) > 0
+  if (method === "魔法" || isV39Shot(row)
     || (method!=="武器"&&RANGED_WEAPON_NAMES.test(text(row?.名前)))) return false;
   // 武器スキルを受けた場合も反撃対象にするが、反撃に使う技は基礎攻撃だけに限定する。
   if (allowWeaponSkill && method === "武器" && row?.装備攻撃 !== true) {
@@ -698,6 +698,8 @@ export function resolveAreaType(skillRow) {
 }
 
 function strongestDamageType(skillRow,attacker) {
+  // 射撃武器の通常攻撃・加算技は、技の加算分だけで主属性を決めない。
+  if(isV39ShootingMethod(skillRow?.攻撃手段)&&(skillRow.装備攻撃||skillRow.攻撃タイプ==="加算"))return "射撃";
   let selected = "物理";
   let highest = Number.NEGATIVE_INFINITY;
   for (const key of DAMAGE_SUM_KEYS) {
@@ -714,6 +716,9 @@ function strongestDamageType(skillRow,attacker) {
   return selected;
 }
 
+// 射撃は威力の参照元。貫通属性の集計に含めるが、効果「貫通」は付けない。
+const matchesDamageType=(key,type)=>key===type||(type==="貫通"&&key==="射撃");
+
 export function resolveAttackPower(skillRow, attacker, options = {}) {
   if(isV39SquadAction(skillRow))return 0;
   if (isV39WeaponGeneration(skillRow)||isBodyEnhancement(skillRow)||isV39TimedWeaponEnhancement(skillRow)) return 0;
@@ -721,7 +726,7 @@ export function resolveAttackPower(skillRow, attacker, options = {}) {
   const grants=adjusted.skillRow.__attackGrants;
   if(!grants)return baseAttackPower(adjusted,options);
   const base=baseAttackPower(adjusted,{...options,unrounded:true});
-  const total=base+grants.reduce((sum,item)=>sum+(item.damage&&(!options.onlyDamageType||options.onlyDamageType===item.key)?item.power:0),0);
+  const total=base+grants.reduce((sum,item)=>sum+(item.damage&&(!options.onlyDamageType||matchesDamageType(item.key,options.onlyDamageType))?item.power:0),0);
   return options.unrounded?total:Math.round(total);
 }
 
@@ -751,7 +756,7 @@ function baseAttackPower(adjusted,options){
   const additive=isAdditiveAttack(effectiveSkill,base);
   const passiveFlat=onlyDamageType?0:number(effectiveSkill.__passiveFlatPower);
   const scaledPower=row=>{
-    const powerRow = onlyDamageType ? {...row, 全威力:number(row?.[onlyDamageType])} : row;
+    const powerRow = onlyDamageType ? {...row, 全威力:number(row?.[onlyDamageType])+(onlyDamageType==="貫通"?number(row?.射撃):0)} : row;
     // 火器の射撃は加算技でも能力倍率を掛けない。命中・状態・ガードの判定は維持する。
     if(effectiveSkill.__fixedFirearmPower)return Math.max(0,resolveSkillBasePower(powerRow));
     const scaled=computeSkillScaledTriplet(powerRow,effectiveAttacker);
@@ -926,10 +931,11 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   adjusted.attacker=applyV39RestraintPenalties(adjusted.attacker,state,fieldMap);
   target=resolveV39PassiveContext(target,passiveActionContext(target,skillRow),{isCounter:false}).unit;
   target=applyV39RestraintPenalties(target,state,fieldMap);
-  const attackType=[...DAMAGE_SUM_KEYS,'精神'].includes(damageType)?damageType:strongestDamageType(adjusted.skillRow,adjusted.attacker);
+  const sourceType=[...DAMAGE_SUM_KEYS,'精神'].includes(damageType)?damageType:strongestDamageType(adjusted.skillRow,adjusted.attacker);
+  const attackType=sourceType==="射撃"?"貫通":sourceType;
   const forceField=attackType==='力場';
   const areaScale=fieldMap?.hegemonyInterior?hegemonyLightMultiplier(fieldMap,attacker,attackType,state?.activeWorldId):1;
-  const ranged=attackType==='射撃'||isV39ShootingMethod(text(adjusted.skillRow?.攻撃手段))||number(adjusted.skillRow?.射撃)>0;
+  const ranged=sourceType==="射撃"||isV39Shot(adjusted.skillRow);
   const stormShotPowerLoss=ranged?resolveV39StormShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const coldWaveShotPowerLoss=ranged?resolveV39ColdWaveShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const noDirectDamage=(!onlyDamageType&&abilityDamageTarget(adjusted.skillRow))||periodicOnly;
@@ -947,15 +953,20 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const addedPower=grants?.reduce((sum,g)=>sum+(g.damage?g.power*grantScale:0),0)??0;
   const baseShare=addedPower>power?power/addedPower:1;
   const mainPower=Math.max(0,power-addedPower);
-  const sameType=grants?.find(g=>g.damage&&g.key===attackType);
-  const combinedPower=mainPower+(sameType?.power??0)*grantScale*baseShare;
-  const {effectiveResistance,resistanceRate,targetLevel,levelReduction,reducedPower}=resolveV39ResistanceReduction(combinedPower,level,resistance,resistancePenetration,resistanceKey);
+  const sameTypePower=grants?.reduce((sum,g)=>sum+(g.damage&&matchesDamageType(g.key,attackType)?g.power:0),0)??0;
+  const combinedPower=mainPower+sameTypePower*grantScale*baseShare;
+  // 射撃と貫通の付与分も含め、遠隔軽減・貫通耐性を各1回だけ適用する。
+  const rangedReduction=ranged&&attackType==="貫通"
+    ?resolveV39ResistanceReduction(combinedPower,level,readV39UnitResistance(target,"遠隔軽減"),resistancePenetration,"遠隔軽減").levelReduction:0;
+  const {effectiveResistance,resistanceRate,targetLevel,levelReduction:attributeReduction,reducedPower}=resolveV39ResistanceReduction(
+    Math.max(0,combinedPower-rangedReduction),level,resistance,resistancePenetration,resistanceKey);
+  const levelReduction=rangedReduction+attributeReduction;
   let resistedPower=reducedPower*(1-resistanceRate);
   const mainResisted=resistedPower;
   const resolvedGrants=grants?.map(item=>{
     if(!item.damage)return item;
     const value=item.power*grantScale*baseShare;
-    if(item.key===attackType)return {...item,resistedPower:combinedPower?mainResisted*value/combinedPower:0};
+    if(matchesDamageType(item.key,attackType))return {...item,resistedPower:combinedPower?mainResisted*value/combinedPower:0};
     const key=normalizeV39ReductionKey(item.key+"耐性");
     const part=resolveV39ResistanceReduction(value,level,readV39UnitResistance(target,key),resistancePenetration,key);
     const remaining=part.reducedPower*(1-part.resistanceRate);
@@ -1049,7 +1060,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
     criticalCount:hitResults.filter(row=>row.critical).length,
     detail:{
       power, basePower, stormShotPowerLoss, coldWaveShotPowerLoss, damageType:attackType, defenseKey, defense, resistanceKey, resistance, resistancePenetration, effectiveResistance, resistanceRate, targetLevel,
-      levelReduction, reducedPower, attackCount, scale, friendly, damageMultiplier, accuracyKey, accuracy, evasion, hitRate,criticalRate,criticalMultiplier,
+      levelReduction, rangedReduction, reducedPower, attackCount, scale, friendly, damageMultiplier, accuracyKey, accuracy, evasion, hitRate,criticalRate,criticalMultiplier,
       appliedPassiveSkillNames:adjusted.appliedPassiveSkillNames,
       passiveDiagnostics:adjusted.passiveDiagnostics,
       attackerTerrain:text(attacker?.terrainModifierSource),

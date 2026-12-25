@@ -6,14 +6,14 @@ import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
 import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose} from "../../lib/v39-sheet-playback.js";
 import magicSheetManifest from "../../../../assets/effect/manifest.json";
-import { resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
+import { resolveV39EffectCatalogName, resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
 import { normalizeV39EffectTransform, resolveV39EffectTransform, resolveV39ProjectileTransform, resolveV39EffectBeam, resolveV39BreathOrigin, V39_EFFECT_BASE_SCALE_PERCENT } from "../../lib/v39-effect-transform.js";
 import { v39AttackEffectMethod } from "../../lib/v39-attack-count-effect-settings.js";
 import { v39BreathSheetKey,attackGrantBurst } from "../../lib/v39-bundled-attack-effects.js";
 import { getV39UnitFootprint } from "../../lib/v39-unit-footprint.js";
 import { getV39EffectCategories, getV39EffectCategory } from "../../lib/v39-effect-category-settings.js";
 import { getV39EffectAttributes } from "../../lib/v39-effect-attribute-settings.js";
-import { resolveV39CombatEffect } from "../../lib/v39-combat-effect-rules.js";
+import { resolveV39CombatEffect, resolveV39PhysicalHitEffect } from "../../lib/v39-combat-effect-rules.js";
 import { fitV39BreathSheet,gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
 import {resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod,isV39FenceMelee} from '../../lib/v39-combat-engine.js';
 import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
@@ -559,13 +559,41 @@ export async function playV39MapEffect(request = {}, context) {
     context?.onAttackRelease?.(flight?.durationMs);
     playPhase("release");
   };
-  const grantEffects=[];
+  const impactEffects=[];
+  const hasHitSetting=["common","specified"].includes(playbackSettings.hitEffectMode);
+  function playPhysicalHits(){
+    if(hasHitSetting||support||magic||breathAttack||!request.skillRow)return;
+    const groups=new Map();
+    for(const entry of request.hitEntries??[]){
+      if(entry.forcedMovementCollision||entry.chainStage>0)continue;
+      const name=resolveV39PhysicalHitEffect(entry,method,combatEffect?.categoryId);
+      if(!name)continue;
+      const hits=entry.hitResults??[{hit:Number(entry.total??entry.damage)>0}];
+      hits.forEach((hit,index)=>{
+        if(!hit.hit||hit.chainStage>0)return;
+        const key=name+index;
+        if(!groups.has(key))groups.set(key,{name,index,entries:[]});
+        groups.get(key).entries.push(entry);
+      });
+    }
+    const interval=impactDurationMs/attackCount;
+    for(const {name,index,entries} of groups.values()){
+      const source=resolveV39EffectCatalogName(name);
+      if(!source||!sources.has(source))continue;
+      const points=resolveV39HitTargets(entries,context?.hitPoint)
+        .filter(tile=>request.allowInFog===true||tileVisible(tile));
+      if(points.length)impactEffects.push(playHitOverlay(resolveV39EffectPlaybackDescriptor(source),points,
+        {physicalHit:true,delay:index*interval,duration:Math.min(260,interval)})
+        .catch(error=>console.warn("物理被弾演出を省略",name,error)));
+    }
+  }
   let impactLate=false;
   const markImpactLate=()=>{
     if(impactLate)return;
     impactLate=true;
     if(getScene()===sceneAtStart&&(!impactStarted||impactRequestId===targetPlayer.requestId)){
       playPhase("impact");
+      playPhysicalHits();
       const groups=new Map();
       for(const entry of request.hitEntries??[]){
         for(const hit of entry.hitResults??[]){
@@ -581,23 +609,32 @@ export async function playV39MapEffect(request = {}, context) {
       for(const [name,entries] of groups){
         const points=resolveV39HitTargets([...entries],context?.hitPoint)
           .filter(tile=>request.allowInFog===true||tileVisible(tile));
-        if(points.length)grantEffects.push(playHitOverlay(resolveV39EffectPlaybackDescriptor(name),points,true)
+        if(points.length)impactEffects.push(playHitOverlay(resolveV39EffectPlaybackDescriptor(name),points,{grant:true,duration:320})
           .catch(error=>console.warn("追加属性演出を省略",name,error)));
       }
     }
     if(presentationKey)emit('v39:attack-effect-late',{key:presentationKey});
     request.onImpactLate?.();
   };
-  async function playHitOverlay(descriptor,tiles,grant=false){
+  async function playHitOverlay(descriptor,tiles,{grant=false,physicalHit=false,delay=0,duration=EFFECT_TOTAL_DURATION_MS}={}){
     if(!descriptor)return;
-    const scene=getScene(),hitPlayer=new V39AreaEffectPlayer(scene,{totalDurationMs:grant?320:EFFECT_TOTAL_DURATION_MS,depth:1000001});
+    const scene=getScene(),hitPlayer=new V39AreaEffectPlayer(scene,{totalDurationMs:duration,depth:1000001});
     const transform=normalizeV39EffectTransform(descriptor);
     const release=()=>hitPlayer.destroy();
     scene.events?.once('sleep',release);
     scene.events?.once('shutdown',release);
     try{
-      await hitPlayer.play({...descriptor,instances:tiles.map(tile=>resolveV39EffectTransform(descriptor,tile.point??tileCenter(tile.x,tile.y),attackAngle)),
-        scalePercent:V39_EFFECT_BASE_SCALE_PERCENT*descriptor.scaleMultiplierPercent/100*(grant ? 0.55*(fighter?.scale??1) : 1),
+      if(delay&&(!await hitPlayer.waitForAreaStart(delay)||getScene()!==scene||impactRequestId!==targetPlayer.requestId))return;
+      const scale=V39_EFFECT_BASE_SCALE_PERCENT*descriptor.scaleMultiplierPercent/100;
+      const instances=tiles.map(tile=>{
+        const point=tile.point??tileCenter(tile.x,tile.y);
+        if(!physicalHit)return resolveV39EffectTransform(descriptor,point,attackAngle);
+        const angle=origin?Math.atan2(point.y-origin.y,point.x-origin.x)*180/Math.PI:attackAngle;
+        return {...resolveV39EffectTransform(descriptor,point,angle,angle+transform.rotationDeg),
+          scalePercent:scale*.65*(point.scale??1)};
+      });
+      await hitPlayer.play({...descriptor,instances,
+        scalePercent:scale*(grant ? 0.55*(fighter?.scale??1) : 1),
         powerScale:1,angleDeg:transform.rotationDeg,showPreviousFrameGhost:false,renderStyle:'soft',displayName:'v39-hit-effect'});
     }finally{
       scene.events?.off('sleep',release);
@@ -715,7 +752,7 @@ export async function playV39MapEffect(request = {}, context) {
     }
     finishPortrait();
     const hitTiles=resolveV39HitTargets(request.hitEntries,context?.hitPoint).filter(tile=>request.allowInFog===true || tileVisible(tile));
-    if(played && generation===targetPlayer.requestId && hitTiles.length && getScene()===sceneAtStart && playbackSettings.hitEffectMode!=='none'){
+    if(played && generation===targetPlayer.requestId && hitTiles.length && getScene()===sceneAtStart && hasHitSetting){
       const descriptor=playbackSettings.hitEffectMode==='common'
         ? resolveV39FieldEffectDescriptor('hit','小打撃')
         : sources.has(playbackSettings.hitEffectName)?resolveV39EffectPlaybackDescriptor(playbackSettings.hitEffectName):null;
@@ -728,7 +765,7 @@ export async function playV39MapEffect(request = {}, context) {
     if(shakeTimer)clearTimeout(shakeTimer);
     if(presentationKey){
       markImpactLate();
-      if(grantEffects.length)await Promise.allSettled(grantEffects);
+      if(impactEffects.length)await Promise.allSettled(impactEffects);
       playPhase("finish");
       emit('v39:attack-effect-finished',{key:presentationKey});
     }

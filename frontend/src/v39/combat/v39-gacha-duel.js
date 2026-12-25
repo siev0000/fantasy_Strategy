@@ -39,6 +39,11 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
       actor=1-actor;
     }else if(type==="swap"){
       if(!match.swap(side,id))return null;
+    }else if(type==="prepareSkill"){
+      const row=match.actions(side).find(skill=>skill.名前===name);
+      if(!row||!match.prepareSkill(side,row))return null;
+    }else if(type==="cancelPreparation"){
+      if(!match.cancelPreparation(side))return null;
     }else if(type==="cancelSustain"){
       if(!match.cancelSustain(side,command.key,name))return null;
     }else if(type==="escape"||type==="release"){

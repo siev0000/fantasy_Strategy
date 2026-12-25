@@ -237,12 +237,12 @@ function applyEnemyPlan(plan, presentationEvents) {
 function resolvePendingAction(turnNumber, presentationEvents) {
   const state = enemyTurnState();
   const pending = Object.values(state?.enemyCombatRuntime?.pendingActionsByEnemyId || {})
-    .find(row => remainingV39Turns(row?.resolvesAtTurn, turnNumber) <= 0&&Number(row.readyCheckedTurn)!==turnNumber);
+    .find(row => !(row.apRemaining>0)&&remainingV39Turns(row?.resolvesAtTurn, turnNumber) <= 0&&Number(row.readyCheckedTurn)!==turnNumber);
   if (!pending) return false;
   const enemy = state.enemies.find(row => text(row?.id) === text(pending.enemyId));
   const inspection = enemy ? inspectEnemyAiState(state, enemy.id, turnNumber, window.__v39FieldRuntime?.mapData) : null;
-  const magic=String(pending.skillRow?.攻撃手段).includes('魔法')||String(pending.skillRow?.判定).includes('魔');
-  const plan = { type:"attack", enemyId:text(pending.enemyId), targetUnitId:text(magic?inspection?.targetId:pending.targetUnitId), skillRow:pending.skillRow, skillName:text(pending.skillName), turnNumber, inspection };
+  const aimAfterCast=pending.aimAfterCast||String(pending.skillRow?.攻撃手段).includes('魔法')||String(pending.skillRow?.判定).includes('魔');
+  const plan = { type:"attack", enemyId:text(pending.enemyId), targetUnitId:text(aimAfterCast?inspection?.targetId:pending.targetUnitId), skillRow:pending.skillRow, skillName:text(pending.skillName), turnNumber, inspection };
   const result = captureEnemyAttack(plan, { apPaid:true });
   const latest = enemyTurnState() || state;
   const runtime = {
@@ -251,7 +251,7 @@ function resolvePendingAction(turnNumber, presentationEvents) {
     lastActionTurnByEnemyId:{ ...(latest.enemyCombatRuntime?.lastActionTurnByEnemyId || {}), [text(pending.enemyId)]:turnNumber },
     cooldownsByEnemyId:{ ...(latest.enemyCombatRuntime?.cooldownsByEnemyId || {}) }
   };
-  if(magic&&enemy&&number(enemy.hp??enemy.currentHp)>0&&!result.resolved){
+  if(aimAfterCast&&enemy&&number(enemy.hp??enemy.currentHp)>0&&!result.resolved){
     runtime.pendingActionsByEnemyId[text(pending.enemyId)]={...pending,readyCheckedTurn:turnNumber};
     patchEnemyTurnState({enemyCombatRuntime:runtime},'enemy-cast-ready');return true;
   }

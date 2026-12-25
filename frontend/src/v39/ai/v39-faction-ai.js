@@ -29,6 +29,7 @@ import { canV39FactionAttack } from "../../lib/v39-diplomacy-rules.js";
 import {resolveV39ChargeSpec} from '../../lib/v39-charge-rules.js';
 import {planV39ChargeAgainstUnit} from '../../lib/v39-attack-movement.js';
 import { isV39SupportSkill, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "../../lib/v39-combat-engine.js";
+import {describeV39Cast,v39OpeningAp} from "../../lib/v39-casting-rules.js";
 import { selectV39NpcResourceObjective, executeV39NpcResourceObjective, isV39NpcResourceReturnComplete } from '../../lib/v39-npc-resource-policy.js';
 
 const text = value => String(value ?? "").trim();
@@ -284,11 +285,11 @@ function planAiCombat(state, player, objective) {
   for (const attacker of attackers) {
     if(isV39Frenzied(attacker,state.timeline?.turnNumber))continue;
     const pending=player.factionState.combatRuntime?.pendingActionsByUnitId?.[attacker.id];
-    if(pending?.aimAfterCast&&Number(pending.resolvesAtTurn)>Number(state.timeline.turnNumber))continue;
+    if(pending?.aimAfterCast&&!describeV39Cast(pending,state.timeline.turnNumber).ready)continue;
     const rows = (pending?.aimAfterCast?[pending.skillRow]:resolveAttackRows(attacker))
       .filter(row => !isV39SupportSkill(row, attacker))
       .filter(row => !getV39ActionBlock(attacker,state.timeline?.turnNumber,'skill',row))
-      .filter(row => pending?.aimAfterCast||number(attacker?.ap ?? attacker?.currentAp) >= resolveAttackApCost(row, attacker));
+      .filter(row => pending?.aimAfterCast||number(attacker?.ap ?? attacker?.currentAp) >= v39OpeningAp(attacker,resolveAttackApCost(row,attacker)));
     for (const skillRow of rows) {
       const map=window.__v39FieldRuntime?.mapData;
       const range = resolveAttackRange(skillRow, attacker, map);

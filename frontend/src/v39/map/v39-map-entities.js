@@ -776,6 +776,10 @@ function addCastVisual(scene,marker,unit,radius,state,fill=MAP_ENTITY_SIZE_RULES
   if(!cast)return;
   const {color,alpha}=castRingStyle(cast.ready);
   const size=radius*2*fill*fieldUnitImageScale(unit,state);
+  if(cast.physical){
+    addV39FieldSymbol(scene,marker,cast.ready?'ready':'cast',size*.36,-size*.39,size*.425,{color,name:'v39-cast-icon',label:cast.label});
+    return;
+  }
   // Rotate inside the flattened plane so its long axis stays on the ground.
   const plane=scene.add.container(0,size*(V39_CAST_RING.footY-.5))
     .setScale(1,V39_CAST_RING.aspect).setAlpha(alpha);

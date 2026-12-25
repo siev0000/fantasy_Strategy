@@ -42,7 +42,18 @@ try {
           range:combat.resolveAttackRawRange(skillRow,attacker),melee:combat.isV39FenceMelee(skillRow,attacker)};
       };
       const typedGun={...gun,source:{...gun.source,打撃:8,特性1:"片手補正",特性2:"火器"},enchantAttackFields:{射撃:5}};
+      const pierceBonus={名前:"貫通強化",行動:"P",条件系統:"貫通",貫通:10};
+      const reduction=(item,skillRow,techniques=[])=>{
+        const attacker={...actor,equipment:[item],techniques};
+        const defender={...target,level:10,resistances:{遠隔軽減:5,貫通耐性:20}};
+        const {detail}=combat.computeAttackDamage({attacker,target:defender,skillRow,random:()=>0.5});
+        return [detail.damageType,detail.power,detail.rangedReduction,detail.levelReduction,detail.reducedPower,detail.resistanceRate];
+      };
       const checks={
+        shotReduction:reduction(bow,combat.buildWeaponAttackRow(bow),[shotBonus,pierceBonus]),
+        gunReduction:reduction(gun,combat.buildWeaponAttackRow(gun)),
+        arrowReduction:reduction(bow,arrow,[shotBonus,pierceBonus]),
+        meleeReduction:reduction({...gun,source:{...gun.source,貫通:10}},melee,[shotBonus]),
         bowCritical:attack(bow,100).critical,
         skillCritical:attack({...gun,criticalRate:20,criticalPower:180},100,{...melee,Cr率:3,Cr威力:10},
           [{名前:"武器の会心",行動:"P",攻撃手段:"武器",Cr率:5,Cr威力:15}]).critical,
@@ -80,14 +91,18 @@ try {
         arrowData:arrow,passiveData:passive};
     });
     assert.deepEqual(report.checks,{
+      shotReduction:["貫通",100,5,25,75,0.2],
+      gunReduction:["貫通",40,5,25,15,0.2],
+      arrowReduction:["貫通",130,5,25,105,0.2],
+      meleeReduction:["貫通",60,0,20,40,0.2],
       bowCritical:[0.1,1.35],skillCritical:[0.13,1.4],swordCritical:[0.08,1.2],
       bows:[40,80],guns:[40,40,40],
-      shot:{power:45,type:"射撃",hits:3,range:20,melee:false,critical:[0.1,1.4]},
+      shot:{power:45,type:"貫通",hits:3,range:20,melee:false,critical:[0.1,1.4]},
       strike:{power:56,type:"打撃",hits:1,range:0,melee:true,critical:[0.05,1.15]},
       bowStrike:{power:90,type:"物理",hits:1,range:0,melee:true,critical:[0.05,1.15]},
       gunStrike:{power:60,type:"物理",hits:1,range:0,melee:true,critical:[0.05,1.15]},
       boosted:90,nonFirearm:80,
-      skill:{power:45,type:"射撃",hits:3,range:20,melee:false,critical:[0.1,1.4]}
+      skill:{power:45,type:"貫通",hits:3,range:20,melee:false,critical:[0.1,1.4]}
     });
     assert.equal(report.arrowPower,110);assert.equal(report.swordPower,240);assert.equal(report.accuracy,110);
     assert.equal(report.rangeBonus,5);assert.equal(report.passiveBonus,10);

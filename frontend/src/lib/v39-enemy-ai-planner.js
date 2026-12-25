@@ -5,6 +5,7 @@ import {canV39UseGrappleAttack,requiresV39Grapple} from './v39-restraint.js';
 import {resolveV39ChargeSpec,v39MinimumChargeDistance} from './v39-charge-rules.js';
 import {planV39ChargeAgainstUnit} from './v39-attack-movement.js';
 import { isV39SupportSkill, resolveActionSkillRows, resolveAttackApCost, resolveAttackRange, resolveAttackRows } from "./v39-combat-engine.js";
+import {v39OpeningAp} from "./v39-casting-rules.js";
 import { getHexDistance, getHexNeighborCoords } from "./hex-grid.js";
 import {resolveV39AttackCooldownDeadline} from "./v39-body-weapon-rules.js";
 import {v39HazardRiskAt} from './v39-hazard-zones.js';
@@ -497,7 +498,7 @@ function attackSkillsFor(state, enemy, target, turnNumber, mapData) {
     && !resolveV39CombatPayment(enemy,skillRow,state,hp).block
     && matchesV39CurseTarget(skillRow,target)
     && !getV39ActionBlock(enemy,turnNumber,'skill',skillRow)
-    && resolveAttackApCost(skillRow, enemy) <= number(enemy.ap)
+    && v39OpeningAp(enemy,resolveAttackApCost(skillRow,enemy)) <= number(enemy.ap)
     && (resolveV39ChargeSpec(skillRow)&&!requiresV39Grapple(skillRow)
       ? mapData?.grid&&planV39ChargeAgainstUnit(state,mapData,enemy,skillRow,target)
       : resolveAttackRange(skillRow, enemy, mapData) >= targetDistance)
@@ -667,9 +668,11 @@ export function planNextEnemyAction(state, mapData, turnNumber) {
     const skillRow = chooseDeterministically(attackSkillsFor(state, enemy, target, turnNumber, mapData), id, turnNumber);
     if (!skillRow) action = movePlan(state, mapData, enemy, target, turnNumber, "toward") || waitPlan(enemy, turnNumber);
     else {
-      const delay = castTurns(skillRow);
+      const totalAp=resolveAttackApCost(skillRow,enemy),apCost=v39OpeningAp(enemy,totalAp);
+      const delay = Math.max(totalAp>apCost?1:0,castTurns(skillRow));
       action = delay > 0
-        ? { type:"queue-attack", enemyId:id, targetUnitId:text(target.id), turnNumber, skillRow, skillName:text(skillRow?.名前), delay, apCost:resolveAttackApCost(skillRow, enemy) }
+        ? { type:"queue-attack", enemyId:id, targetUnitId:text(target.id), turnNumber, skillRow, skillName:text(skillRow?.名前), delay, apCost,
+            ...(totalAp>apCost?{apRemaining:totalAp-apCost}:{}) }
         : { type:"attack", enemyId:id, targetUnitId:text(target.id), turnNumber, skillRow, skillName:text(skillRow?.名前), requiresSync:true };
     }
   }
@@ -749,6 +752,7 @@ export function applyEnemyPlanToSimulation(state, plan) {
     runtime.pendingActionsByEnemyId[id] = {
       enemyId:id, targetUnitId:text(plan.targetUnitId), skillRow:plan.skillRow, skillName:text(plan.skillName),
       startedTurn:plan.turnNumber, resolvesAtTurn:resolveV39DeadlineTurn(plan.turnNumber, plan.delay), apCost:plan.apCost,
+      ...(plan.apRemaining>0?{unitId:id,aimAfterCast:true,apPaid:false,apRemaining:plan.apRemaining,apCost:plan.apCost+plan.apRemaining}:{}),
       origin:(()=>{const unit=enemies.find(u=>u.id===id);return {x:unit.x,y:unit.y,worldId:unit.worldId||'surface'};})()
     };
   }

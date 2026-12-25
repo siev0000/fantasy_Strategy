@@ -28,7 +28,7 @@ export function getV39UnitWaitTint(unit, turnNumber) {
 
 export function isV39UnitUnacted(unit, turnNumber, faction = {}) {
   const cast=faction.combatRuntime?.pendingActionsByUnitId?.[unit?.id];
-  if(cast&&(!cast.aimAfterCast||Number(cast.resolvesAtTurn)>Number(turnNumber)))return false;
+  if(cast&&(!cast.aimAfterCast||cast.apRemaining>0||Number(cast.resolvesAtTurn)>Number(turnNumber)))return false;
   const ap = Number(unit?.ap ?? unit?.currentAp ?? 0);
   // 移動中の新教官と交代前の現教官は、どちらも任務中として扱う。
   const instructor = [faction.recruitInstructorByTile, faction.recruitInstructorTransfers]

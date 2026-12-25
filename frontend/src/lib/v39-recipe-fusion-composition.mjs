@@ -60,9 +60,8 @@ export function allocateV39ResolvedRecipeFusion({composition,materialLevels,clas
 }
 
 /** Encounter Lv ranges are independent of the level earned by fusion. */
-export function resolveV39RecipeFusionPlan({composition,materialLevels,classRows,totalLevel,requiredBonusNames=[],classCap,canUseUndead=()=>false}={}){
-  const pool=resolveV39RecipeFusionInheritanceCandidates({composition,materialLevels,classRows});
-  if(!pool.ok)return pool;
+export function resolveV39RecipeFusionPlan({composition,classRows,totalLevel,requiredBonusNames=[],classCap}={}){
+  if(!composition?.ok||!composition.classNames?.length||!Array.isArray(classRows))return fail('invalid-composition');
   const rows=new Map(classRows.map(row=>[row.名前,row]));
   const complete=row=>row&&['HP','攻撃','防御','魔力','精神','速度','命中'].every(key=>typeof row[key]==='number'&&Number.isFinite(row[key]));
   if(typeof classCap!=='function'||!Number.isSafeInteger(totalLevel)||totalLevel<1)return fail('invalid-trial-bounds');
@@ -90,21 +89,11 @@ export function resolveV39RecipeFusionPlan({composition,materialLevels,classRows
   }
   const base=composition.classNames;
   if(requiredBonusNames.some(name=>!base.includes(name)))return fail('recipe-bonus-composition-mismatch');
-  let selectedNames=[];
-  let checked=bounds(base);
+  const checked=bounds(base);
   if(!checked.ok)return checked;
   if(Object.values(checked.boundsByClass).reduce((sum,row)=>sum+row.min,0)>totalLevel)return fail('insufficient-level-budget');
-  // Stable material/class order wins a conflict; never remove base classes.
-  for(const candidate of pool.candidates){
-    const name=candidate.name;
-    if(['ゾンビ','スケルトン','ゴースト'].includes(name)&&!canUseUndead(name))continue;
-    const next=[...selectedNames,name];
-    if(!selectV39RecipeFusionInheritance({...pool,selectedNames:next}).ok)continue;
-    const proposed=bounds([...base,...next]);
-    if(!proposed.ok||Object.values(proposed.boundsByClass).reduce((sum,row)=>sum+row.min,0)>totalLevel)continue;
-    selectedNames=next;checked=proposed;
-  }
-  return {ok:true,composition,selectedNames,boundsByClass:checked.boundsByClass};
+  // 素材クラスは合成条件にのみ使用。配分するクラスは出現敵の構成に固定する。
+  return {ok:true,composition,selectedNames:[],boundsByClass:checked.boundsByClass};
 }
 
 export {resolveV39RecipeFusionPlan as resolveV39RecipeFusionTrialPlan};

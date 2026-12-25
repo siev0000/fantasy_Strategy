@@ -20,7 +20,7 @@ import { V39_TURN_PHASE } from "../../lib/v39-turn-timing.js";
 import { restoreV39SquadMovementForTurn } from "../../lib/v39-squad-movement-rules.js";
 import { normalizeV39PlayerTurnTimeline } from "../../lib/v39-local-multiplayer-session.js";
 import { isV39UnitUnacted } from "../../lib/v39-unit-action-rules.js";
-import {settleV39CastingActions} from '../../lib/v39-casting-rules.js';
+import {settleV39CastingActions,settleV39CarryAp,settleV39EnemyCarryAp} from '../../lib/v39-casting-rules.js';
 import {advanceV39SustainedEffects} from '../../lib/v39-sustained-effects.js';
 import {finishV39RecoveryWait} from '../../lib/v39-recovery-wait.js';
 import { focusV39MapTile } from '../map/v39-map-focus.js';
@@ -501,7 +501,12 @@ export async function advanceTurn(options = {}) {
     for(const worldId of worldIds.length?worldIds:[visibleWorldId]){
       await withV39WorldContext(worldId,async()=>{
         if(!mineOperations){const current=window.getV39GameState({includeWorlds:false});window.setV39GameState({enemies:current.enemies.map(unit=>restoreEnemyForTurn(unit,current))},{returnState:false});}
-        const current=window.getV39GameState({includeWorlds:false});
+        let current=window.getV39GameState({includeWorlds:false});
+        const payments=settleV39EnemyCarryAp(current,activeTurn);
+        if(payments){
+          window.setV39GameState(payments,{reason:'enemy-carry-ap'});
+          current=window.getV39GameState({includeWorlds:false});
+        }
         const upkeep=advanceV39Grapples(current,activeTurn,current.enemies,{map:window.__v39FieldRuntime?.mapData});
         if(upkeep.logs.length){
           const {players,enemies,neutralVillages}=upkeep.state;
@@ -596,7 +601,7 @@ export async function advanceTurn(options = {}) {
                 {counterHoldTurns:player.isPlayer===false?counterHoldTurns:undefined});
             })
       };
-      return { ...player, factionState:restoreV39SquadMovementForTurn(factionState) };
+      return { ...player, factionState:restoreV39SquadMovementForTurn(settleV39CarryAp(factionState,nextTurn)) };
     });
     const recoveredEnemies = resolved?.enemies || [];
     const completedTimeline = {

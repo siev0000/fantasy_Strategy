@@ -69,7 +69,7 @@ function legacyLayerImage(name,layer) {
 }
 
 function syncBattleCast(sprite,cast){
-  const phase=cast?(cast.ready?"ready":"casting"):"";
+  const phase=cast?(cast.physical?"physical-":"")+(cast.ready?"ready":"casting"):"";
   if((sprite.dataset.castPhase??"")===phase)return;
   sprite.querySelectorAll(".v39-battle-cast-ring,.v39-battle-cast-bubble").forEach(node=>node.remove());
   if(!cast){delete sprite.dataset.castPhase;return;}
@@ -84,12 +84,12 @@ function syncBattleCast(sprite,cast){
   ring.style.transform=`translate(-50%,-50%) scaleY(${V39_CAST_RING.aspect})`;
   ring.style.setProperty("--cast-period",V39_CAST_RING.periodMs+"ms");
   ring.innerHTML=renderV39CastSymbol(true,24);
-  sprite.prepend(ring);
-  if(!cast.ready){
+  if(!cast.physical)sprite.prepend(ring);
+  if(!cast.ready||cast.physical){
     const bubble=document.createElement("span");
     bubble.className="v39-battle-cast-bubble";
     bubble.style.color=ring.style.color;
-    bubble.innerHTML=renderV39CastSymbol(false);
+    bubble.innerHTML=renderV39CastSymbol(cast.ready);
     sprite.append(bubble);
   }
 }
@@ -146,6 +146,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let activeTab="basic";
   let expandedSkill="";
   let attackRow=null;
+  let prepareRow=null;
   const chargeUnits=new Set(checkpoint?.chargeUnits);
   const historyEntries=(Array.isArray(checkpoint?.history)?checkpoint.history:initialHistory).slice(0,100);
   let openingPending=checkpoint?.openingPending??null;
@@ -1168,7 +1169,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   const reserveUnit=()=>match.faction(own).units.find(unit=>unit.id===selectedReserveId&&unit.id!==match.active(own).id);
   function actionRow(key,label,meta,options){
-    const glyph=renderV39ScreenIcon(label)||({swap:"⇄",charge:"»",magic:"✦",areaTest:"▦",escape:"↔",release:"×"})[key];
+    const glyph=renderV39ScreenIcon(label)||({swap:"⇄",charge:"»",magic:"✦",areaTest:"▦",escape:"↔",release:"×",prepareSkill:"◷",releasePreparation:"⌖",cancelPreparation:"×"})[key];
     return renderV39BasicActionOption({key,label,meta,icon:'<span class="technique-icon">'+glyph+'</span>'},options);
   }
 
@@ -1208,8 +1209,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const displayOptions={state:match.state,mapData:match.map};
     const possibleAttacks=activeTab==="skills"&&!reserve?attackActions():[];
     const showMagic=testMagic&&activeTab==="skills"&&!reserve&&canControl(selected)&&!finished();
-    const cast=showMagic?getV39UnitCast(match.state,current.id):null;
-    const magicLabel=cast?.aimAfterCast?`${cast.skillName} / ${describeV39Cast(cast,match.turn()).label}`
+    const cast=!reserve&&activeTab==="skills"?getV39UnitCast(match.state,current.id):null;
+    const plan=prepareRow&&match.carryPlan(selected,prepareRow);
+    const preparation=cast?.apRemaining!=null?describeV39Cast(cast,match.turn()):null;
+    const magicLabel=cast?.aimAfterCast&&!preparation?`${cast.skillName} / ${describeV39Cast(cast,match.turn()).label}`
       :testMagic?.has(attackRow)?attackRow.名前:"";
     const unavailable=activeTab==="skills"&&!reserve&&chargeEnabled()&&expandedSkill
       &&match.actions(selected).some(row=>row.名前===expandedSkill&&!usesDirectSelection(row))
@@ -1218,6 +1221,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       ? `${unavailable?'<p>突撃は武器・肉体攻撃で使えます。</p>':''}
         ${attackRow?(usesCharge(attackRow)||resolveV39RetreatPercent(attackRow)?'<p>照準（⌖）で経路を確認し、同じマスをもう一度押して攻撃します。</p>':areaSelected()?'<p>方向・地点を選択し、再タップで発動。黄＝通常、橙＝減衰、赤＝遮蔽</p>':'<p>照準（⌖）のマスを押すと攻撃します。</p>'):''}
         ${attackRow?'<button type="button" data-v39-battle-cancel>取消</button>':''}
+        ${plan?actionRow("prepareSkill","構える",prepareRow.名前+" / AP-"+plan.opening+"・残りAP "+plan.remaining):""}
+        ${preparation&&canControl(selected)&&!finished()&&!attackRow
+          ?(preparation.ready?actionRow("releasePreparation","発動",cast.skillName+" / AP支払済"):"")
+            +actionRow("cancelPreparation","構え解除",cast.skillName+" / "+preparation.label+"・返還なし"):""}
         ${showMagic?actionRow("magic","魔法リスト",magicLabel):""}
         ${showMagic&&testAreas?actionRow("areaTest","範囲検証",attackRow?.範囲検証?attackRow.名前:testAreas.length+"種"):""}
         <div class="technique-list">${renderV39UnitSkills(current,{...displayOptions,expandedName:expandedSkill,interactive:!reserve&&canControl(selected),
@@ -1299,6 +1306,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   function clearAction(){
     attackPreview=null;
+    prepareRow=null;
     attackRow=null;
     moveMode=null;
     movePreview=null;
@@ -1445,6 +1453,15 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(fighter)selectFighter(fighter.side,fighter.unit.id);
     }
   });
+  function previewPreparation(row){
+    if(!match.carryPlan(selected,row))return false;
+    prepareRow=row;
+    attackRow=null;
+    showDetail();
+    updateStage();
+    detail.querySelector(".squad-detail-tab-panel").scrollTop=0;
+    return true;
+  }
   detail.addEventListener("click",event=>{
     const cancel=event.target.closest("[data-v39-sustain-cancel]");
     if(cancel)event.stopPropagation();
@@ -1473,6 +1490,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       clearAction();
       if(attackName&&!wasSelected&&!finished()&&!reserveUnit()){
         attackRow=attackActions().find(row=>row.名前===attackName)||null;
+        if(previewPreparation(attackRow))return;
         if(isV39ExplicitSelfTarget(attackRow)||isV39SlimeFusion(attackRow))return useSelectedSkill(match.active(selected).x);
         if(usesCharge(attackRow)){
           const targets=match.chargeTargets(selected,attackRow);
@@ -1485,7 +1503,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           }
         }else if(attackRow){
           const hint=isV39EdgeDefense(attackRow)?" / 選択したマスの敵側の辺に設置":"";
-          report(`${attackRow.名前} / AP ${resolveAttackApCost(attackRow,match.active(selected))}${hint}`);
+          const cast=getV39UnitCast(match.state,match.active(selected).id);
+          const cost=cast?.aimAfterCast&&cast.skillName===attackRow.名前?"支払済":resolveAttackApCost(attackRow,match.active(selected));
+          report(`${attackRow.名前} / AP ${cost}${hint}`);
         }
       }
       showDetail();
@@ -1497,6 +1517,24 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
     const action=event.target.closest("[data-basic-action-option]")?.dataset.basicActionOption;
     if(action&&match.frenzied(selected))return;
+    if(action==="prepareSkill"||action==="cancelPreparation"||action==="releasePreparation"){
+      if(!canControl(selected)||reserveUnit()||finished())return;
+      if(action==="releasePreparation"){
+        const row=match.actions(selected)[0];
+        if(!row||!match.canAim(selected,row))return;
+        clearAction();
+        attackRow=row;
+        if(isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row))return useSelectedSkill(match.active(selected).x);
+        showDetail();
+        updateStage();
+        return;
+      }
+      if(duel)return sendAction({type:action,name:prepareRow?.名前});
+      if(action==="prepareSkill"?match.prepareSkill(selected,prepareRow):match.cancelPreparation(selected)){
+        clearAction();saveCheckpoint();render();
+      }
+      return;
+    }
     const areaTest=action==="areaTest";
     if((areaTest?testAreas:action==="magic"&&testMagic)&&canControl(selected)&&!reserveUnit()&&!finished()){
       const side=selected,unit=match.active(side);
@@ -1508,6 +1546,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
             ||!canControl(side)||!match.canAim(side,row))return;
           clearAction();
           expandedSkill="";
+          if(previewPreparation(row))return;
           attackRow=row;
           const cast=getV39UnitCast(match.state,unit.id);
           const cost=cast?.aimAfterCast&&cast.skillName===row.名前?"支払済":resolveAttackApCost(row,unit);

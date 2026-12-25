@@ -503,37 +503,38 @@ export function calculateV39MonsterFusionGrowth({materials=[],requiredClasses=[]
   const addedValue=gachaLevelGain===null?(sourceLevel-highestLevel)/5:gachaLevelGain*(materials.length-1);
   const catalogEntries=Object.entries(catalogLevels||{});
   const catalogTotal=catalogEntries.reduce((sum,[,lv])=>sum+lv,0);
-  const targetValue=gachaLevelGain===null?highestLevel+addedValue:Math.min(levelCap,highestLevel+addedValue);
+  const rawLevel=highestLevel+addedValue;
+  const targetValue=gachaLevelGain===null&&recipeAllocation===null?rawLevel:Math.min(levelCap,rawLevel);
   if(targetValue>levelCap)return fail(`合体後のLvが上限${levelCap}を超えます`);
   if(recipeAllocation!==null){
     if(evolutionSpecies||retainMainClassLevels||catalogLevels)return fail('新規レシピ配分と既存進化・カタログ配分を同時に指定できません');
     const classRows=getGameDataRows('クラス');
-    const totalLevel=Math.floor(targetValue);
     let plan=recipeAllocation;
     if(recipeAllocation.auto===true||recipeAllocation.trial===true){
       const composition=recipeAllocation.composition;
       plan=resolveV39RecipeFusionPlan({
-        composition,materialLevels,classRows,totalLevel,requiredBonusNames:acquired,
+        composition,classRows,totalLevel:Math.floor(targetValue),requiredBonusNames:acquired,
         classCap:(name,row)=>['動物','蟲','動物/蟲'].includes(row.種類)
-          ?resolveV39AnimalFusionClassCap(name):V39_CLASS_PROGRESSION_BALANCE.classLevelLimit,
-        canUseUndead:name=>Boolean(resolveV39AnimalMutationArtworkReference({
-          race:composition.resultName,prerequisiteClassLevels:{[name]:1}
-        },hasV39MonsterSheetFrame))
+          ?resolveV39AnimalFusionClassCap(name):V39_CLASS_PROGRESSION_BALANCE.classLevelLimit
       });
-      if(!plan.ok)return fail('基本構成・継承条件を確認してください: '+plan.reason+(plan.detail?.length?' / '+plan.detail.join('、'):''));
+      if(!plan.ok)return fail('出現敵の構成・クラス条件を確認してください: '+plan.reason+(plan.detail?.length?' / '+plan.detail.join('、'):''));
     }
+    const names=plan.composition?.classNames;
+    if(!Array.isArray(names)||!names.length||names.some(name=>!Number.isSafeInteger(plan.boundsByClass?.[name]?.max)))return fail('合成先のクラスLv上限を確認できません');
+    const recipeCap=Math.min(levelCap,names.reduce((sum,name)=>sum+plan.boundsByClass[name].max,0));
+    const cappedLevel=Math.min(targetValue,recipeCap);
     const result=allocateV39ResolvedRecipeFusion({
-      ...plan,materialLevels,classRows,totalLevel,requiredBonusNames:acquired
+      ...plan,selectedNames:[],materialLevels:{},classRows,totalLevel:Math.floor(cappedLevel),requiredBonusNames:acquired
     });
     if(!result.ok)return fail('結果構成・配分を確定できません: '+result.reason);
     const levelsByClass=result.levelsByClass;
     const acquiredPool=acquired.reduce((sum,name)=>sum+levelsByClass[name],0);
-    const baseValue=targetValue-acquiredPool;
+    const baseValue=cappedLevel-acquiredPool;
     const baseProgress=fractionalProgress(baseValue,resolveV39UnitRaceCategory({race:result.race}));
     const acquiredProgress=Object.fromEntries(acquired.map(name=>[name,{
       ...fractionalProgress(levelsByClass[name],resolveV39UnitRaceCategory({race:name})),finalLevel:levelsByClass[name]
     }]));
-    return {ok:true,sourceLevel,highestLevel,targetValue,baseValue,baseProgress,
+    return {ok:true,sourceLevel,highestLevel,targetValue:cappedLevel,rawLevel,recipeCap,baseValue,baseProgress,
       baseLevels:Object.fromEntries(Object.entries(levelsByClass).filter(([name])=>!acquired.includes(name))),
       acquiredProgress,acquiredPool,levelsByClass,level:result.totalLevel,requiredClasses:[...required],
       race:result.race,className:result.className,inheritedClassNames:result.inheritedClassNames,

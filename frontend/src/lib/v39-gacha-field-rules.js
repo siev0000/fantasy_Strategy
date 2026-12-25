@@ -104,9 +104,12 @@ export function fitGachaFighterImage(siz,shape,aspect=1){
     const imageHeight=grow(previous[2],height);
     return {imageWidth:Math.min(width<height?width+.5:width,imageHeight*aspect),imageHeight};
   }
-  if(previous&&(sizes===bodySizes.get("四足")||sizes===bodySizes.get("蛇"))){
+  const snake=sizes===bodySizes.get("蛇");
+  if(previous&&(sizes===bodySizes.get("四足")||snake)){
     const imageWidth=grow(previous[1],width);
-    return {imageWidth,imageHeight:Math.min(height+.5,imageWidth/aspect)};
+    // 蛇型は占有幅2・3・4マスに対し、表示高だけを1.5・2・2.5マスまで許容する。
+    const maxImageHeight=snake?(width+1)/2:height+.5;
+    return {imageWidth,imageHeight:Math.min(maxImageHeight,imageWidth/aspect)};
   }
   let maximum=fittedHeight(band,aspect);
   // An unclassified body changes from 3x1 to 2x2. Limit the wider band in

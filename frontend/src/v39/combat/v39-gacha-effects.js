@@ -189,8 +189,10 @@ export function createV39GachaEffects(host,onBusyChange,{mirrored=false,visualHp
             const target=recipients.find(f=>f.occupiedTiles.includes(column))
               ??(request.aimedTile?null:recipients[0])??resolveFighter?.(null,column);
             const targetGeometry=target?.unit.id!==attackerId?fighterEffectGeometry(target,view):undefined;
-            const hitPoint=entry=>entry.targetId==null?undefined:
-              fighterEffectGeometry(resolveFighter?.(entry.targetId),view)?.torso;
+            const hitPoint=entry=>{
+              const body=entry.targetId==null?null:fighterEffectGeometry(resolveFighter?.(entry.targetId),view);
+              return body?{...body.torso,scale:body.scale}:undefined;
+            };
             await playV39MapEffect({...request,onImpactLate:showImpact},{...context,player,playUnitMotion,onAttackRelease,stormLayout,
               fighterGeometry,targetGeometry,hitPoint,getScene:()=>closed?null:scene});
           }catch(error){

@@ -1,6 +1,6 @@
 import {resolveV39DamageStack} from './v39-skill-counters.js';
 import {collectAttackGrants} from './v39-attack-grants.js';
-import {matchesAttackMethod} from './v39-attack-methods.js';
+import {matchesAttackMethod,isV39Shot} from './v39-attack-methods.js';
 import {combineV39Resistance,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import { COMBAT_STATUS_FIELDS, SKILL_LEVEL_FIELDS, SKILL_FIELD_DEFS, RESISTANCE_FIELDS, DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
 import { getGameDataRows } from "./game-data-registry.js";
@@ -73,9 +73,11 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
   const system=text(row.条件系統)||(row.系統&&
     (powerPercentPattern.test(text(row.威力))||powerPercentPattern.test(text(row.全威力)))?text(row.系統):"");
   const condition=text(row.条件);
-  if(condition==='搭乗')return {matches:!!unit?.boardingPilot&&(!system||system===text(action?.系統)||Number(action?.[system])>0)};
+  const matchesSystem=!system||system===text(action?.系統)||Number(action?.[system])>0
+    ||((system==="貫通"||system==="射撃")&&isV39Shot(action));
+  if(condition==='搭乗')return {matches:!!unit?.boardingPilot&&matchesSystem};
   if(condition==='変身中')return {matches:!!text(unit?.activeTransformationSystem)&&(!system||system===text(unit.activeTransformationSystem))};
-  if (system&&text(action?.系統)!==system&&!(Number(action?.[system])>0)) return {matches:false};
+  if (!matchesSystem) return {matches:false};
   if (!condition) return {matches:true};
   if (isTerrainCondition(condition)) {
     const currentTerrain=terrainName ?? resolveV39TerrainNameAt(mapData ?? globalThis.window?.__v39FieldRuntime?.mapData,unit?.x,unit?.y);

@@ -8,6 +8,7 @@ import {canUnitEnterV39Tile,resolveV39UnitMovementStepCost,resolveV39UnitMovemen
 import {V39_SQUAD_MOVEMENT_BALANCE} from './v39-gameplay-balance.js';
 import {hasV39CaveLineOfSight} from './v39-cave-spatial-rules.js';
 import {resolveAttackApCost,resolveAttackRange} from './v39-combat-engine.js';
+import {getV39UnitCast,isV39PaidCastRelease,v39OpeningAp} from './v39-casting-rules.js';
 import {resolveV39ChargePlan,resolveV39RetreatPercent,v39MinimumChargeDistance} from './v39-charge-rules.js';
 import {resolveV39PassiveContext} from './v39-passive-rules.js';
 import {resolveV39CurrentUnitAbilities} from './v39-current-unit-abilities.js';
@@ -77,7 +78,9 @@ export function planV39Retreat(state,map,unit,row,target,reserve=0){
 }
 
 export function planV39FieldCharge(state,map,unit,row,target){
-  const ap=resolveAttackApCost(row,unit);
+  const pending=getV39UnitCast(state,unit.id);
+  const paid=isV39PaidCastRelease(pending,unit.id,row.名前,state.timeline?.turnNumber);
+  const ap=paid?0:v39OpeningAp(unit,resolveAttackApCost(row,unit));
   if(Number(unit.ap??unit.currentAp)<ap)return null;
   const range=resolveAttackRange(row,unit,map,state);
   const reaches=actor=>getV39AttackFootprint(actor,map,state).some(p=>v39MapHexDistance(map,p,target)<=range
@@ -87,7 +90,7 @@ export function planV39FieldCharge(state,map,unit,row,target){
   for(const step of straightSteps(state,map,unit,target,ap,0)){
     if(step.path.length-1<minimum||!reaches({...unit,...step.point}))continue;
     const moved=step.apply();
-    if(!moved||!(Number(moved.unit.hp??moved.unit.currentHp)>0)||Number(moved.unit.ap??moved.unit.currentAp)<resolveAttackApCost(row,moved.unit))return null;
+    if(!moved||!(Number(moved.unit.hp??moved.unit.currentHp)>0)||!paid&&Number(moved.unit.ap??moved.unit.currentAp)<v39OpeningAp(moved.unit,resolveAttackApCost(row,moved.unit)))return null;
     return moved;
   }
   return null;

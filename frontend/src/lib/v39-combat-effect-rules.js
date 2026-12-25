@@ -11,6 +11,23 @@ import { isV39InvalidDataToken } from "./v39-class-rules.js";
 
 const DAMAGE_CATEGORIES = { 切断:"slash", 貫通:"thrust", 打撃:"strike" };
 const PHYSICAL_METHODS = { 剣:"slash",槍:"thrust",角:"thrust",針:"thrust",蹴り:"strike",体当たり:"strike" };
+const PHYSICAL_HITS = {
+  slash:"ヒット単体＋金属火花（1回）",
+  thrust:"ヒット単体＋貫通・衝突（1回）",
+  strike:"ヒット単体＋重打・炸裂（1回）"
+};
+const HIT_METHODS = {...PHYSICAL_METHODS,斬撃:"slash",爪:"slash",刺突:"thrust",牙:"thrust",射撃:"thrust",
+  弓:"thrust",銃:"thrust",銃器:"thrust",打撃:"strike",素手:"strike",尾:"strike",翼:"strike",鈍器:"strike",装甲:"strike"};
+
+export function resolveV39PhysicalHitEffect(entry,method,categoryId){
+  const type=entry.detail?.damageType;
+  // ダメージ判定を優先。無属性の物理攻撃だけ攻撃手段と演出カテゴリで補う。
+  if(type&&type!=="物理")return PHYSICAL_HITS[type==="射撃"?"thrust":DAMAGE_CATEGORIES[type]];
+  const kind=HIT_METHODS[method];
+  if(kind)return PHYSICAL_HITS[kind];
+  // 未分類の演出も自動的にslashになるため、状態付与などには流用しない。
+  if(type==="物理"||["武器","近接武器","肉体"].includes(method))return PHYSICAL_HITS[categoryId]??PHYSICAL_HITS.strike;
+}
 const text = value => String(value ?? "").trim();
 
 function physicalCategory(row,method){

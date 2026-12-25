@@ -141,7 +141,7 @@ function renderRecipeAllocation(unit,check){
   const inherited=new Set(unit.fusionGrowth.inheritedClassNames||[]);
   const bounds=check.growth?.boundsByClass||{};
   return `<section class="fusion-recipe-allocation"><h4>自動Lv配分</h4>
-    <div>総合Lv ${esc(unit.level)}${check.growth?.recipeAllocation?` / 最低Lv ${esc(check.growth.minimumLevel)} / 余剰 ${esc(unit.level-check.growth.minimumLevel)}`:''}</div>
+    <div>総合Lv ${esc(unit.level)}${check.growth?.recipeAllocation?` / 最低Lv ${esc(check.growth.minimumLevel)} / 上限Lv ${esc(check.growth.recipeCap)}`:''}</div>
     <div class="fusion-toolbar" style="flex-wrap:wrap">${names.map(name=>`<button type="button" data-fusion-recipe-skill-class="${esc(name)}" aria-pressed="${name===selected}">${esc(name)} Lv${esc(levels[name])}${bounds[name]?` / ${esc(bounds[name].max)}`:''}${inherited.has(name)?' 継承':''}</button>`).join('')}</div>
     <h4>${esc(selected)} の習得スキル</h4>
     <div class="technique-list">${schedule.length?schedule.map(skill=>`<div class="fusion-recipe-skill-row">Lv${esc(skill.level)}　${esc(skill.name)}　<span>${levels[selected]>=skill.level?'習得済み':'未習得'}</span></div>`).join(''):'習得スキルなし'}</div></section>`;
@@ -154,7 +154,8 @@ function detail(unit,check,growthOpenClass){
   const content=session.detailTab==='allocation'&&recipeAllocation?renderRecipeAllocation(unit,check):session.detailTab==='skills'?`<div class="technique-list">${renderV39UnitSkills(unit,{...display,expandedName:session.expandedSkillName})}</div>`
     :session.detailTab==='equipment'?renderV39UnitEquipment(unit)
     :session.detailTab==='growth'?renderV39UnitGrowth(unit,{openClassName:growthOpenClass}):renderV39UnitAbility(unit,display);
-  const allocation=session.detailSource==='result'&&check.growth?.ok&&!session.source?`<details><summary>合成Lvの計算</summary><p>最高Lv${check.growth.highestLevel} ＋ 残りLv${check.growth.sourceLevel-check.growth.highestLevel} × 20% ＝ ${check.growth.targetValue}</p><p>${check.growth.recipeAllocation?'基本構成・継承の最低必要Lvを確保し、余剰Lvを均等に配分。':'条件・獲得クラスは最低Lv1。残りは元のLv比率で配分。'}</p><p>端数EXP ${check.growth.baseProgress.exp.toFixed(1)}</p></details>`:'';
+  const growth=check.growth;
+  const allocation=session.detailSource==='result'&&growth?.ok&&!session.source?`<details><summary>合成Lvの計算</summary><p>最高Lv${growth.highestLevel} ＋ 残りLv${growth.sourceLevel-growth.highestLevel} × 20% ＝ ${growth.rawLevel??growth.targetValue}${growth.rawLevel>growth.recipeCap?` → 上限Lv${growth.recipeCap}`:''}</p><p>${growth.recipeAllocation?'出現敵のクラスごとに最低必要Lvを確保し、残りを上限まで均等に配分。':'条件・獲得クラスは最低Lv1。残りは元のLv比率で配分。'}</p><p>端数EXP ${growth.baseProgress.exp.toFixed(1)}</p></details>`:'';
   return `<div class="squad-detail-header">${renderV39UnitHeading(unit,{skillSort:session.detailTab==='skills'})}${unit.soulStored?'<span>魂</span>':''}</div>
     ${renderV39DetailTabs([['status','能力'],['skills','スキル'],['equipment','装備'],['growth','成長'],...(recipeAllocation?[['allocation','配分']]:[])],session.detailTab,'data-fusion-detail-tab')}
     <div class="squad-detail-tab-content"><div class="squad-detail-tab-panel" data-fusion-detail-scroll>${content}${allocation}</div></div>`;

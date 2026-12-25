@@ -187,7 +187,7 @@ export function renderV39UnitSkills(unit, {
             <span class="technique-summary">
               ${skillIconMarkup(icon,iconAccent,name,context,adjustedUnit)}
               <b class="technique-name">${escapeHtml(name)}</b>
-              <small class="technique-ap">${cast?.aimAfterCast&&cast.skillName===name?'AP 支払済':`AP ${apValue ?? "-"}`}${counterLabel?`<br><span class="${counterBlock?'technique-counter-shortage':''}">${escapeHtml(counterLabel)}</span>`:''}</small>
+              <small class="technique-ap">${cast?.aimAfterCast&&cast.skillName===name?(cast.apRemaining>0?`残りAP ${cast.apRemaining}`:'AP 支払済'):`AP ${apValue ?? "-"}`}${counterLabel?`<br><span class="${counterBlock?'technique-counter-shortage':''}">${escapeHtml(counterLabel)}</span>`:''}</small>
               ${combatValueText ? `<span class="technique-power">${escapeHtml(combatValueText)}</span>` : ""}
               ${effects.length&&!Number(rangeValue)?"":`<span class="technique-range">射 ${escapeHtml(rangeValue ?? "-")}</span>`}
             </span>

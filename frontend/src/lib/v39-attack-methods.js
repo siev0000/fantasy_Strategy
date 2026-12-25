@@ -14,6 +14,10 @@ export function isV39ShootingMethod(method){
   return method==="射撃"||V39_ATTACK_METHOD_GROUPS.射撃.includes(method);
 }
 
+export function isV39Shot(action){
+  return isV39ShootingMethod(action?.攻撃手段)||Number(action?.射撃)>0;
+}
+
 export function equipmentAttackMethod(item){
   const source=item?.source;
   if(hasV39WeaponTrait(item,"素手"))return "素手";
