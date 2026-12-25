@@ -9,6 +9,8 @@
 - frame は開始コマ（1始まり）。seconds、fadeIn、fadeOut は秒。strength は百分率。tint は color に #RRGGBB を指定。
 - target は background（背景）、units（背景とユニット）、all（エフェクトを含む戦闘画面）。ログや操作欄は対象外。
 - shake は表示マス幅が強さの基準。axis（x/y/xy）、hz（振動数）、decay（減衰）を指定。
+- count は初回を含め1～32回。interval は開始間隔（秒）、最短1コマ。trend は flat（一定）、up（半分から指定値）、down（指定値から半分）。単発時は変化させない。
+- intervalRandom と strengthRandom は各値に対する振れ幅（±0～100%）。seed を使い、同じ素材の再生・シーク・ループで再現する。最終コマを超える開始分は再生しない。
 - 分離素材では先頭の再生だけが制御。表示設定の戦闘演出は標準・弱め・オフ。動きを減らす設定では揺れ・閃光・色反転を停止。
 
 ## 実戦確認の範囲

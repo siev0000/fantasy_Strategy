@@ -1,6 +1,38 @@
 import {shakeCues,shakeOffset,fadeWeight} from "./v39-screen-shake.js";
 
 const kinds=["shake","dark","flash","invert","tint","mono"];
+function repeatOptions(c){
+  const value=(n,min,max,fallback)=>Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback;
+  return {
+    count:Math.floor(value(c.count,1,32,1)),interval:value(c.interval,.01,10,.5),
+    trend:["up","down"].includes(c.trend)?c.trend:"flat",
+    intervalRandom:value(c.intervalRandom,0,100,0),strengthRandom:value(c.strengthRandom,0,100,0),
+    seed:Number.isInteger(c.seed)?c.seed>>>0:1
+  };
+}
+
+// Use the saved seed and absolute time so pausing and seeking never redraw the sequence.
+// Independent samples keep timing unchanged when only strength variation is edited.
+export function screenPulses(c,frames,fps){
+  const {count,interval,trend,intervalRandom,strengthRandom,seed}=repeatOptions(c);
+  if(count===1)return [c];
+  const pulses=[];
+  let state=seed,elapsed=0,start=c.frame;
+  function jitter(percent){
+    state=(Math.imul(state,1664525)+1013904223)>>>0;
+    return 1+(state/2147483648-1)*percent/100;
+  }
+  for(let i=0;i<count&&start<=frames;i++){
+    const t=i/(count-1);
+    const gain=trend==="up" ? .5+.5*t : trend==="down" ? 1-.5*t : 1;
+    const strength=Math.min(c.type==="shake"?25:100,c.strength*gain*jitter(strengthRandom));
+    pulses.push({...c,frame:start,strength,count:1});
+    elapsed+=interval*jitter(intervalRandom);
+    start=Math.max(start+1,c.frame+Math.round(elapsed*fps));
+  }
+  return pulses;
+}
+
 export function screenCues(sheet){
   const list=Array.isArray(sheet.screenEffects)?sheet.screenEffects:
     shakeCues(sheet).map(c=>({...c,type:"shake"}));
@@ -10,7 +42,7 @@ export function screenCues(sheet){
     (c.type!=="shake"||shakeCues({...sheet,shake:[c]}).length)&&
     (c.type!=="tint"||typeof c.color==="string"&&/^#[\da-f]{6}$/i.test(c.color))&&
     [c.fadeIn??0,c.fadeOut??0].every(n=>Number.isFinite(n)&&n>=0&&n<=10)
-  ).map(c=>({...c,target:["background","units"].includes(c.target)?c.target:"all"}));
+  ).map(c=>({...c,...repeatOptions(c),target:["background","units"].includes(c.target)?c.target:"all"}));
 }
 
 export function colorFilter(c,frame,fps,scale,tint){
@@ -56,7 +88,8 @@ export function battleScreenEffects(scene,sheet){
   if(!scale)return;
   const reduced=root?.classList.contains("v39-reduce-motion")||
     globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const active=cues.filter(c=>!reduced||!["shake","flash","invert"].includes(c.type));
+  const active=cues.filter(c=>!reduced||!["shake","flash","invert"].includes(c.type))
+    .flatMap(c=>screenPulses(c,sheet.frames,sheet.fps));
   if(!active.length)return;
   const groups=[[],[],[]],tints=new Map();
   for(const el of stage.children){
