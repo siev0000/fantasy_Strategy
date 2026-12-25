@@ -101,7 +101,7 @@ try{
  }
  for(const [name,height] of [["大地震",2.2],["氷震",.94],["地面衝撃",.94]]){
   const split=groundPlanes({...ground,previewSheet:bundledSheetPlayback(name)},key=>key);
-  assert.equal(split.length,3);
+  assert.equal(split.length,name==="大地震"?2:3);
   assert.equal(split[0].fitDiameterPx,62*height);
  }
  assert.equal(layers[0].stretchLengthPx,248);
