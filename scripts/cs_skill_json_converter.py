@@ -500,7 +500,7 @@ def project_cs_row(row, headers):
 
 # Explicit allocation mode uses the same validated table for staging and publishing.
 DESIGN_FIELDS = frozenset(ATTACK_POWER_FIELDS) | frozenset(
-    "威力 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
+    "威力 回復 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
 )
 DESIGN_BASE = {"独立": (40, 50, 70, 90), "加算": (20, 25, 35, 45), "牽制": (20, 25, 35, 45)}
 MAGIC_BASE = (50, 75, 85, 100, 110, 125, 135)
@@ -597,11 +597,20 @@ def design_blast_multiplier(shape, radius):
     return rate
 
 
+def is_immediate_heal_allocation(action, parsed):
+    # 攻撃タイプなしの旧固定値・持続強化は配分に読み替えない。
+    return (action == "A" and "効果時間" not in parsed and parsed.get("回復") == 100
+            and ("Tier" in parsed or "Rank" in parsed))
+
+
 def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost=0, ap=None, power_table=None):
     """Return staging fields and calculation audit. Never infer a missing Tier or Rank."""
     from decimal import Decimal, ROUND_HALF_UP
     out = dict(parsed)
     mode = out.get("攻撃タイプ")
+    if mode is None and is_immediate_heal_allocation("A", out):
+        # 表の選択だけに使用。回復Aに攻撃タイプを新設しない。
+        mode = "魔法" if "Rank" in out else "独立"
     warnings = []
     factors = []
     def warn(message):
@@ -630,16 +639,15 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         base = table[mode][tier - 1]
     else:
         raise ValueError(f"unknown attack type: {mode!r}")
-    # Only 生命力吸収 splits its attack budget between damage and healing.
-    fields = DESIGN_FIELDS | {"回復"} if out.get("効果") == "生命力吸収" else DESIGN_FIELDS
-    invalid_parts = {k: v for k, v in out.items() if k in fields
+    invalid_parts = {k: v for k, v in out.items() if k in DESIGN_FIELDS
                      and type(v) in (int, float) and (not math.isfinite(v) or v < 0)}
     if invalid_parts:
         raise ValueError(f"invalid negative or non-finite allocation: {invalid_parts!r}")
-    parts = {k: v for k, v in out.items() if k in fields
+    parts = {k: v for k, v in out.items() if k in DESIGN_FIELDS
              and type(v) in (int, float) and v > 0}
     if not parts or sum(Decimal(str(v)) for v in parts.values()) != 100:
         raise ValueError(f"allocation must total 100: {parts!r}")
+    immediate_heal = parts.keys() == {"回復"}
     if len(parts) > 5:
         warn("six or more power components require review")
     # 2026-12-03: only weapon-independent attacks use the half range deduction.
@@ -672,7 +680,12 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         ("独立", 3, 40, "直線", 80): ("1", "1.2"),
     }
     breath = None
-    if out.get("攻撃手段") == "吐息" and str(out.get("CT", "")).lower() == "3t":
+    if immediate_heal and "CT" in out:
+        ct = re.fullmatch(r"(\d+)[tT]?", str(out["CT"]))
+        if not ct:
+            raise ValueError(f"即時回復のCTはターン数で指定してください: {out['CT']}")
+        factor("CT", Decimal(1) + Decimal("0.15") * max(0, min(int(ct[1]), 5) - 1))
+    elif out.get("攻撃手段") == "吐息" and str(out.get("CT", "")).lower() == "3t":
         breath = breath_forms.get((mode, tier, out.get("射程"), out.get("範囲"), ap))
         if breath is None:
             warn("breath CT3 form does not match an approved AP/range/area combination")
@@ -762,7 +775,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
             warn(f"unconfirmed effect correction: {effect}")
     for _, multiplier in factors:
         total *= multiplier
-    total += Decimal(str(hp_cost or 0)) / 2
+    if not immediate_heal:
+        total += Decimal(str(hp_cost or 0)) / 2
     for key, allocation in parts.items():
         out[key] = int((total * Decimal(str(allocation)) / 100 * component_factors.get(key, Decimal(1)))
                        .quantize(Decimal(1), rounding=ROUND_HALF_UP))
@@ -1057,7 +1071,7 @@ def row_to_skill(
                 info["warnings"].append({"passive_design_review": "複数条件のOR実行対応は要検証"})
         except ValueError as exc:
             raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
-    elif "攻撃タイプ" in parsed:
+    elif "攻撃タイプ" in parsed or is_immediate_heal_allocation(action, parsed):
         if design_effects is None:
             raise ValueError(f"CS row {row_no}: design allocation requires --design-preview or --publish-design")
         try:
@@ -1172,6 +1186,8 @@ def looks_like_allocation(action, parsed, detail):
     """
     if action == "Q":
         return is_preparation_allocation(action, parsed)
+    if is_immediate_heal_allocation(action, parsed):
+        return True
     if action not in ("A", "P") or "Tier" not in parsed:
         return False
     if "攻撃タイプ" in parsed:
@@ -1179,12 +1195,13 @@ def looks_like_allocation(action, parsed, detail):
     if is_fixed_defense(action, parsed) or is_damage_placement(action, parsed):
         return False
     if action == "A" and "効果時間" not in parsed:
-        # Immediate recovery and guard are separate designs, not buff allocations.
-        fields = (DESIGN_FIELDS - {"ガード"}) | (set(BUFF_BASE) - {"回復", "ガード", "射程補正"})
+        # Other untyped recovery and guard values are not buff allocations.
+        attack_fields = DESIGN_FIELDS - {"回復", "ガード"}
+        fields = attack_fields | (set(BUFF_BASE) - {"回復", "ガード", "射程補正"})
         values = [v for k, v in parsed.items()
                   if BUFF_ALIASES.get(k, k) in fields and type(v) is int]
         attack_values = [v for k, v in parsed.items()
-                         if k in DESIGN_FIELDS - {"ガード"} and type(v) is int]
+                         if k in attack_fields and type(v) is int]
         return bool(values) and (sum(values) == 100 or (bool(attack_values) and sum(attack_values) == 100))
     # Only signed, integral modifier tokens count here. Tier, time, range, and
     # real percentage modifiers (e.g. +10%) must not be mistaken for allocation.
@@ -1279,7 +1296,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     if tiered_buff and trigger and not (parsed.get("効果") == "破滅の代償" and trigger == "HP消費"):
         return partial_placeholder(row_no, row, "発動付きTier A/Pは固定値の個別設計が必要")
     try:
-        if action == "A" and "Tier" in parsed and "攻撃タイプ" not in parsed and "効果時間" not in parsed and allocation_like and not undead_allocation_key(name, parsed):
+        if (action == "A" and "Tier" in parsed and "攻撃タイプ" not in parsed and "効果時間" not in parsed
+                and allocation_like and not is_immediate_heal_allocation(action, parsed) and not undead_allocation_key(name, parsed)):
             raise ValueError("Tier付きAの攻撃タイプ・効果時間・固定値分類を確認")
         record, info = row_to_skill(row_no, row, effects, design_effects, power_table,
             passive_design_preview=True, active_buff_design_preview=True,
@@ -1287,7 +1305,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     except ValueError as exc:
         # An unchanged, previously published fixed A/P definition can retain its legacy
         # source notation until its individual migration is complete. Never apply this
-        if undead_allocation_key(name, parsed) or effect_tokens & UNDEAD_EFFECTS:
+        if is_immediate_heal_allocation(action, parsed) or undead_allocation_key(name, parsed) or effect_tokens & UNDEAD_EFFECTS:
             return partial_placeholder(row_no, row, str(exc))
         # exception to explicit attack allocations, changed inputs or held effects.
         if ("Tier" in parsed and "攻撃タイプ" not in parsed and action in ("A", "P") and parsed.get("効果") != "部隊支援"
