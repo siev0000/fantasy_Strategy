@@ -1,5 +1,15 @@
 # エフェクト制作ツール用の再生処理
 
+## ゲーム用ZIPの取り込み
+
+制作ツールの「出力」でゲーム用ZIPを選ぶ。正方形のコマを横一列にした透過WebPと同名の `*.playback.json` を、ZIP内の `sheets/` ごと `assets/effect/` に配置して再ビルドする。既存ファイルの置換時は差分を確認する。一括出力の manifest.json は出力記録なので、本体の既存マニフェストを上書きしない。素材の選択は既存のスキル・攻撃種別・回数の割当に従う。
+
+- `battle-effect` 版1。file は sheets/ からの相対パス。width・height は1コマの寸法、frames・columns はコマ数と列数。標準尺は frames ÷ fps。再生速度や指定尺は本体側で調整する。
+- placement は auto（既存設定）、contact（接近）、thrust（刺突）、extend（伸縮）、bite（口元）、travel（飛翔）、ground（接地）、column（柱）、impact（対象発動）。reach は接近後に残す距離をマスで指定。start・end は画像幅に対する根元と先端、または飛翔の始点と終点。anchorY は上端からの接地位置の比率。
+- JSON未同梱の既存シートには config/v39-sheet-placement.json の名称別設定を適用する。対象の範囲、高度、判定、実際の移動は戦闘データ側で決定する。前面・背面・ヒットは個別素材で、1枚に合成済みの部品を再生時に分離しない。
+
+## 実戦確認
+
 MyMapCreater の実戦確認用。ゲーム画面への追加読み込みはない。
 モーション選択・発動順は v39-effect-player.js、動作フレームと残像は v39-unit-motion.js を使用する。
 runtime.mjs は編集中のシートを差し替え、通常命中の例を渡し、制作側のキャンバス用に動作をサンプリングする。

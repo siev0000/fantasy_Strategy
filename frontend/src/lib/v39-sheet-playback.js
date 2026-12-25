@@ -7,10 +7,11 @@ export function readSheetPlayback(data,file){
     data.width!==data.height||data.columns!==data.frames||
     ![data.width,data.frames].every(v=>Number.isInteger(v)&&v>0)||data.width*data.frames>16384||
     !Number.isFinite(data.fps)||data.fps<=0||data.fps>240||
-    !["auto","contact","bite","thrust","extend","ground","column","impact"].includes(data.placement))return null;
+    !["auto","travel","contact","bite","thrust","extend","ground","column","impact"].includes(data.placement))return null;
   const fraction=v=>Number.isFinite(v)&&v>=0&&v<=1;
   if(["ground","column"].includes(data.placement)&&!fraction(data.anchorY))return null;
-  if(["thrust","extend"].includes(data.placement)&&
+  if(data.reach!=null&&(!Number.isFinite(data.reach)||data.reach<.1||data.reach>8))return null;
+  if(["thrust","extend","travel"].includes(data.placement)&&
     (!fraction(data.start)||!fraction(data.end)||data.end-data.start<.2))return null;
   return data;
 }
@@ -26,7 +27,7 @@ export function contactPose(sheet,from,to,canStep){
   if(!d)return null;
   const along=n=>({x:from.x+dx*n/d,y:from.y+dy*n/d});
   const kind=sheet.placement;
-  const reach=kind==="thrust"?1.45:kind==="bite"?.32:.88;
+  const reach=sheet.reach??(kind==="thrust"?1.45:kind==="bite"?.32:.88);
   const advance=canStep&&kind!=="extend"?Math.max(0,d-reach*tile):0;
   if(kind==="bite")return {point:along(advance),advance};
   if(kind==="contact")return {point:along((advance+d)/2),advance};

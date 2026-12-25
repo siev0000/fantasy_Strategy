@@ -14,7 +14,8 @@ export function createBattlePreview({scene,view,area,fighterGeometry,targetGeome
  const sheet=readSheetPlayback(data,data?.file);
  if(data&&(!sheet||sheet.frames!==frames||sheet.fps!==fps))throw Error("再生設定とシートが一致しません");
  const attacker={id:"caster",SIZ:170};
- const row=skill||(physical?{名前:name,攻撃手段:physical.method,攻撃回数:physical.count}:undefined);
+ const baseName=name.replace(/（大）|（1回）|・[2-4](連撃|回)/g,"");
+ const row=skill||(physical?{行動:"A",名前:baseName,攻撃手段:physical.method,攻撃回数:physical.count}:undefined);
  const hit=row&&!isV39ExplicitSelfTarget(row)&&!isV39SupportSkill(row,attacker);
  const hitEntries=hit?[{...target,targetId:"defender",total:1}]:[];
  const player=new V39AreaEffectPlayer(scene),original=player.play.bind(player);
@@ -75,7 +76,7 @@ export function createBattlePreview({scene,view,area,fighterGeometry,targetGeome
    ...target,worldX:center.x,worldY:center.y,attackerTile,aimedTile:target,
    attacker,skillRow:row,effectName:name,power,hitEntries,areaTiles:area,attackArea:area.length>1
   },{player,getScene:()=>closed?null:scene,fighterGeometry,targetGeometry,playUnitMotion,
-    sheet,contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
+    sheet,singleSheet:editorTiming||(!skill&&physical?.count>1),contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
   if(closed)return false;
   const cached=new Set(player.textureKeys.values());
   for(const key of scene.textures.getTextureKeys()){

@@ -328,8 +328,9 @@ export async function playV39MapEffect(request = {}, context) {
       endpoint={x:launch.x+dx*factor,y:launch.y+(selectedPoint.y-launch.y)*factor};
     }
   }
-  const surface=fighter&&["ground","column"].includes(sheet?.placement)&&!directed&&!support
-    ?surfacePose(sheet,area,aim?effectCenter(aim):position):null;
+  const surfaceSheet=request.skillRow?.範囲==="円"&&(!sheet||sheet.placement==="auto")?{placement:"ground",anchorY:.7}:sheet;
+  const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&!support
+    ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position):null;
   const projectile=!surface&&sheet?.placement!=="impact"&&origin&&!request.radialArea&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
   let beamOrigin=launch;
   if (!fighter&&!mouth&&origin&&(directed||projectile)) {
@@ -376,13 +377,21 @@ export async function playV39MapEffect(request = {}, context) {
   // The automatic category falls back to slash even for unclassified effects.
   // Only a contact attack belongs between the torsos. Keep the actual endpoint
   // for attack direction, target reactions and independent impact overlays.
-  const contact=targetBody&&!area&&!beam&&!bite&&!breathAttack&&!magic&&!support&&(
+  // A spear or tentacle can reach across multiple squares without being a shot.
+  const extendedContact=(sheet?.placement==="extend"||sheet?.placement==="thrust")&&
+    ["槍","刺突","刺突Ⅱ","触手","触手攻撃","角","肉体"].includes(method)&&
+    !(Number(request.skillRow?.射撃)>0)&&!/(射撃|投擲|曲射)/.test(request.skillRow?.攻撃タイプ||"");
+  const contact=targetBody&&!area&&!beam&&!bite&&!breathAttack&&!magic&&!support&&
+    !["travel","impact","ground","column"].includes(sheet?.placement)&&(
     context.contactAttack??(
       (bodyMethod||isV39WeaponAttackMethod(method)||request.skillRow?.身体武器||
        ["斬撃","刺突","刺突Ⅱ","打撃","触手","触手攻撃"].includes(method))&&
-      isV39FenceMelee(request.skillRow,request.attacker,context.mapData,context.state)
+      (extendedContact||isV39FenceMelee(request.skillRow,request.attacker,context.mapData,context.state))
     ));
-  const closeSheet=contact&&["contact","thrust","extend"].includes(sheet?.placement);
+  const travel=targetBody&&!area&&!beam&&!support&&!magic&&sheet?.placement==="travel"
+    ?{from:origin,start:sheet.start,end:sheet.end,returning:sheet.returning}:null;
+  const stream=targetBody&&!area&&!beam&&!support&&!magic&&sheet?.placement==="extend";
+  const closeSheet=stream||contact&&["contact","thrust","extend"].includes(sheet?.placement);
   const vector={x:endpoint.x-(origin?.x??endpoint.x),y:endpoint.y-(origin?.y??endpoint.y)};
   const attackAction=origin&&request.attacker?.id&&request.skillRow
     ? resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge&&!request.motionAfterCharge,
@@ -404,7 +413,7 @@ export async function playV39MapEffect(request = {}, context) {
   const primaryPoint=pose?pose.point:contact
     ? {x:(origin.x+selectedPoint.x)/2,y:(origin.y+selectedPoint.y)/2}
     : bite?mouth:selectedPoint;
-  const directional=!area&&((targetBody&&(contact||bite||breathAttack||physical||playbackSettings.orientToAttack))||flight);
+  const directional=!area&&((targetBody&&(travel||stream||contact||bite||breathAttack||physical||playbackSettings.orientToAttack))||flight);
   const impactPoint=area??(selfSupport?fighter?.torso:targetBody?.torso)??position;
   const transform = surface || beam || (directional
     ? directionalTransform((from,to,point)=>resolveV39ProjectileTransform(playbackSettings,point,from,to),
@@ -467,7 +476,7 @@ export async function playV39MapEffect(request = {}, context) {
   const attackSequence=resolveAttackClipSources(combatEffect,attackCount);
   const isolatedSource = Number.isInteger(request.previewSequenceIndex) ? (attackSequence||sequence)[request.previewSequenceIndex] : null;
   const repeatCount=isolatedSource||attackSequence?1:attackCount;
-  const hitDurationMs = repeatCount>1 ? Math.max(16,Math.round(effectDurationMs/repeatCount)) : effectDurationMs;
+  const hitDurationMs = context?.singleSheet?effectDurationMs:repeatCount>1 ? Math.max(16,Math.round(effectDurationMs/repeatCount)) : effectDurationMs;
   const playbackSequence=isolatedSource?[isolatedSource]:attackSequence||Array.from({length:repeatCount},()=>sequence).flat();
   const presentationKey=request.attacker?.id&&request.skillRow
     ? String(request.attacker.id)+'|'+String(request.skillRow.名前||'') : '';
@@ -646,6 +655,7 @@ export async function playV39MapEffect(request = {}, context) {
       fitDiameterPx:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
       stretchLengthPx:surface?.width??pose?.width??(fitGrid?area.span:beam?.stretchLengthPx),
       stretchAxis:surface||pose?.width||fitGrid?"x":beam?.stretchAxis,
+      sheetTravel:travel,
       flight:areaFlight?undefined:flight,
       angleDeg,
       tint,
@@ -662,7 +672,7 @@ export async function playV39MapEffect(request = {}, context) {
       grayscaleBase:requestValue(request,"grayscaleBase",playbackSettings.grayscaleBase) === true,
       brightnessPercent:requestValue(request,"brightnessPercent",playbackSettings.brightnessPercent),
       renderStyle:text(request.renderStyle, "soft"),
-      showPreviousFrameGhost:!flight&&request.showPreviousFrameGhost !== false,
+      showPreviousFrameGhost:!flight&&!travel&&request.showPreviousFrameGhost !== false,
       totalDurationMs:hitDurationMs,
       sequenceGapMs:number(request.sequenceGapMs,attackSequence?0:10),
       depth:number(request.depth, 1000000),

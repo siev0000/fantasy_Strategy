@@ -16,6 +16,19 @@ const DEFAULT_OPTIONS = Object.freeze({
 
 let instanceSerial = 0;
 
+// A baked projectile already travels between two local anchors.
+export function resolveSheetTravel(track,to,width,index,count){
+  // The WebP already contains the local trajectory. Add only the missing distance,
+  // so the projectile retains its shape and the vertical arc stays in the sheet.
+  const dx=to.x-track.from.x,dy=to.y-track.from.y,length=Math.hypot(dx,dy);
+  if(!length||count<2)return {x:0,y:0};
+  const progress=count<=2?index/(count-1):Math.max(0,index-1)/(count-2);
+  const t=track.returning?Math.sin(Math.PI*index/count):progress;
+  const local=track.start+(track.end-track.start)*t;
+  const delta=(t-1)*length-(local-.5)*width;
+  return {x:dx/length*delta,y:dy/length*delta};
+}
+
 // Local image axes, before rotation. Beams keep their endpoint-fitted length.
 export function resolveEffectPowerAxes(request = {}) {
   const power = Number(request.powerScale);
@@ -437,7 +450,8 @@ export class PhaserEffectPlayer {
     const duration=Math.max(16,Math.floor(numberOr(request.totalDurationMs,this.options.totalDurationMs)));
     const flight=request.staticFrame?null:request.flight;
     const flightDuration=flight?clamp(numberOr(flight.durationMs,duration),1,Math.max(1,duration-16)):0;
-    const flightOffset=elapsedMs=>{
+    const flightOffset=(elapsedMs,index)=>{
+      if(request.sheetTravel)return resolveSheetTravel(request.sheetTravel,position,layout.frameWidth*Math.abs(scaleX),index,layout.frameCount);
       const remaining=flightDuration?1-clamp(elapsedMs/flightDuration,0,1):0;
       return {
         x:(numberOr(flight?.from?.x,destinationX)-destinationX)*remaining,
@@ -452,7 +466,7 @@ export class PhaserEffectPlayer {
       const frameOffset = frameOffsets[frameIndex] || frameOffsets[String(frameIndex)] || {};
       const localX = ((layout.sourceWidth / 2) - cropX - (layout.frameWidth / 2)) * scaleX;
       const localY = ((layout.sourceHeight / 2) - cropY - (layout.frameHeight / 2)) * scaleY;
-      const travel=flightOffset(elapsedMs);
+      const travel=flightOffset(elapsedMs,frameIndex);
       return {
         cropX,
         cropY,
@@ -544,7 +558,7 @@ export class PhaserEffectPlayer {
       texture.refresh();
       image.setTexture(key).setCrop(0, 0, layout.frameWidth, layout.frameHeight).clearTint();
       const frameOffset = frameOffsets[frameIndex] || frameOffsets[String(frameIndex)] || {};
-      const travel=flightOffset(elapsedMs);
+      const travel=flightOffset(elapsedMs,frameIndex);
       placeImage(image,position.x+numberOr(frameOffset.x,0)+travel.x,position.y+numberOr(frameOffset.y,0)+travel.y);
     };
 
@@ -556,8 +570,8 @@ export class PhaserEffectPlayer {
       applyColor(image, frameIndex, elapsedMs);
       if (image === this.effectImage) {
         const offset = frameOffsets[frameIndex] || frameOffsets[String(frameIndex)] || {};
-        const travel=flightOffset(elapsedMs);
-        if(flight)this.maskImage?.setPosition(position.x+travel.x,position.y+travel.y);
+        const travel=flightOffset(elapsedMs,frameIndex);
+        if(flight||request.sheetTravel)this.maskImage?.setPosition(position.x+travel.x,position.y+travel.y);
         request.onFrame?.({ x:position.x+numberOr(offset.x,0)+travel.x, y:position.y+numberOr(offset.y,0)+travel.y,
           width:layout.frameWidth * Math.abs(scaleX), height:layout.frameHeight * Math.abs(scaleY), flipX:step.flipX===true, flipY:step.flipY===true, angleDeg:angle, screenScaleX:screenX, screenScaleY:screenY, anchorX:impactBounds.anchorX+numberOr(offset.x,0)+travel.x, anchorY:impactBounds.anchorY+numberOr(offset.y,0)+travel.y, frameIndex });
       }

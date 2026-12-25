@@ -1,20 +1,21 @@
 import {createServer} from 'vite';
 import assert from 'node:assert/strict';
 const vite=await createServer({root:'frontend',configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}});
-await vite.ssrLoadModule('/src/lib/game-data-registry.js');
+const {skillData}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
 globalThis.window={localStorage:{getItem:()=>null,setItem(){}},dispatchEvent(){},addEventListener(){}};
 try{
  const {playV39MapEffect}=await vite.ssrLoadModule('/src/v39/combat/v39-effect-player.js');
  async function placement(method,from,to,extra={},context={},options={}){
   let result;
-  const player={play:async request=>{result=request;return true;}};
+  const player={play:async request=>{result=request;if(context.playUnitMotion)request.onFrame?.({frameIndex:0});return true;}};
   const target={x:2,y:0,z:0};
   await playV39MapEffect({...target,worldX:to.x,worldY:to.y,attackerTile:{x:0,y:0,z:0},attacker:{id:"caster"},power:0,totalDurationMs:16,skillRow:{名前:"テスト",攻撃手段:method,...extra},...options},
     {player,getScene:()=>null,fighterGeometry:{torso:from,scale:1,mouthToward:()=>from},targetGeometry:{torso:to,spriteWidth:30},...context});
+  if(context.inspect)return result;
   return [result.x,result.y];
  }
  const a={x:15,y:80},b={x:175,y:20};
- for(const method of ["斬撃","刺突","刺突Ⅱ","剣","槍","打撃","武器","爪","触手攻撃"]){
+ for(const method of ["斬撃","刺突Ⅱ","剣","打撃","武器","爪","触手攻撃"]){
   assert.deepEqual(await placement(method,a,b),[95,50],method);
   assert.deepEqual(await placement(method,b,a),[95,50],method+" reverse");
  }
@@ -27,5 +28,48 @@ try{
  assert.deepEqual(await placement("特殊攻撃",a,b,{},{contactAttack:true}),[95,50]);
  assert.deepEqual(await placement("刺突",a,b,{},{targetGeometry:null}),[175,20]);
  assert.deepEqual(await placement("刺突",a,b,{},{},{attackArea:true}),[175,20]);
- console.log('Melee midpoint and unchanged target placement passed');
+ const {buildV39UnitMotionFrames,sampleV39UnitMotionFrame}=await vite.ssrLoadModule('/src/lib/v39-unit-motion.js');
+ const {readSheetPlayback,bundledSheetPlayback}=await vite.ssrLoadModule('/src/lib/v39-sheet-playback.js');
+ const file="sheets/直線突きⅡ・2回（大）.webp";
+ const config={format:"battle-effect",version:1,file,width:256,height:256,columns:6,frames:6,fps:12,placement:"thrust",start:.1,end:.92};
+ assert.equal(readSheetPlayback({...config,end:.1},file),null);
+ assert.equal(readSheetPlayback(config,"sheets/別名.webp"),null);
+ assert.equal(readSheetPlayback(config,file),config);
+ assert.equal(bundledSheetPlayback("直線突きⅡ・2回（大）").placement,"thrust");
+ for(const [from,to] of [[a,b],[b,a],[{x:31,y:37},{x:279,y:37}]]){
+  for(const method of ["槍","刺突"]){
+   let frames;
+   const ctx={inspect:true,playUnitMotion(id,motion,vector){
+    if(id==="caster")frames=buildV39UnitMotionFrames(motion,vector,62);
+    return {finished:Promise.resolve()};
+   }};
+   const run=async sheet=>placement(method,from,to,{射程:40},{...ctx,sheet},{totalDurationMs:500});
+   const original=await run(undefined);
+   const preview=await run(config);
+   assert.equal(preview.x,original.x);
+   assert.equal(preview.stretchLengthPx,original.stretchLengthPx);
+   const length=Math.hypot(to.x-from.x,to.y-from.y);
+   for(const axis of ["x","y"]){
+    const unit=(to[axis]-from[axis])/length;
+    assert.ok(Math.abs(preview[axis]+unit*.42*preview.stretchLengthPx-to[axis])<.001);
+    const step=sampleV39UnitMotionFrame(frames,.6);
+    const expected=unit*(length-1.45*62);
+    if(axis==="x")assert.ok(Math.abs(step.x-expected)<.01);
+    else assert.ok(step.y<=expected+.01&&step.y>=expected-6.21); // existing lunge lift
+    assert.ok(Math.abs(frames.at(-1)[axis])<.001);
+   }
+  }
+ }
+ const tentacle=await placement("触手攻撃",a,b,{射程:40},{inspect:true,sheet:bundledSheetPlayback("触手突き（吸盤型）（1回）")});
+ assert.ok(tentacle.stretchLengthPx>160);
+ const ranged=await placement("射撃",a,b,{射撃:1},{inspect:true,sheet:bundledSheetPlayback("矢（1回）")});
+ assert.deepEqual(ranged.sheetTravel.from,a);
+ assert.equal(ranged.stretchLengthPx,undefined);
+ const column=await placement("魔法",a,b,skillData.find(x=>x.名前==="酸の落流"),{inspect:true});
+ assert.ok(column.fitDiameterPx>column.stretchLengthPx&&!column.flight);
+ const ground=await placement("魔法",a,b,skillData.find(x=>x.名前==="地震"),{inspect:true},{attackArea:true,areaTiles:[0,1,2,3].map(x=>({x,y:0,z:0}))});
+ assert.equal(ground.stretchLengthPx,248);
+ assert.ok(Math.abs(ground.y+.18*ground.fitDiameterPx-68)<.001);
+ assert.ok(!ground.flight);
+ console.log('Contact reach, mirrored movement, ground anchor and excluded attacks passed');
 }finally{await vite.close()}

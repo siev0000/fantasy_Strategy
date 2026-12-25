@@ -222,7 +222,7 @@ export function buildV39UnitMotionFrames(motion, vector, tileSize) {
     return offsets.map(offset=>{
       const pose=sampleV39UnitMotionFrame(frames,offset);
       const amount=travel*Math.min(1,offset/arrive,(1-offset)/(1-hold));
-      const lift=Math.min(tileSize*.1,Math.max(0,pose.x*dy*dx-pose.y*dx*dx));
+      const lift=Math.min(tileSize*.1,Math.max(0,(pose.x*dy-pose.y*dx)*dx));
       return {...pose,offset,x:amount*dx,y:amount*dy-lift,scale:1};
     });
   }
