@@ -1,10 +1,11 @@
 {
-  "mode": "preview",
+  "mode": "publish",
   "sheets": [
     "CS",
     "クラス",
     "出現敵",
     "召喚モンスターリスト"
   ],
-  "request_id": "cs-sprint-20261226-1798213390826-preview"
+  "review_digest": "a064d3f5232934f0c1511a169f3b452a69dd91ee370c0d124e0fe7af1584fa7d",
+  "request_id": "cs-sprint-20261226-1798213452602-publish"
 }
