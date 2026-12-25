@@ -2,7 +2,9 @@
   "mode": "preview",
   "sheets": [
     "CS",
-    "クラス"
+    "クラス",
+    "出現敵",
+    "召喚モンスターリスト"
   ],
-  "request_id": "cs-class-20261226-1798212878873-preview"
+  "request_id": "cs-class-related-20261226-1798213192689-preview"
 }
