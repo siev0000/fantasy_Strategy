@@ -6,13 +6,16 @@
 .playback.json の screenEffects 配列を順に重ね、空配列で無効。省略時は従来の shake 配列、shakePreset（地震・大地震）を使用。
 
 - screenPreset は素材IDで本体の初期値を参照。雷雨・暗闇・毒霧は発動のみ。停止と隕石軍にも適用。個別の screenEffects は初期値より優先する。
-- type は shake / dark / flash / invert / tint / mono。enabled が false なら停止。
+- type は shake / dark / flash / invert / tint / mono / zoom / stop / slow。enabled が false なら停止。
 - frame は開始コマ（1始まり）。seconds、fadeIn、fadeOut は秒。strength は百分率。tint は color に #RRGGBB を指定。
 - target は background（背景）、units（背景とユニット）、all（エフェクトを含む戦闘画面）。ログや操作欄は対象外。
 - shake は表示マス幅が強さの基準。axis（x/y/xy）、hz（振動数）、decay（減衰）を指定。
+- zoom は focus（target / caster / center）を中心に strength % 拡大。フェードで拡大・復帰する。zoom / stop / slow は戦闘画面共通で、個別レイヤーの target は使わない。
+- stop は指定コマを seconds 秒保持。slow は元の seconds 秒分を strength % 減速（上限90%）。重複時は最も遅い速度を使い、停止中はスロー区間を消費しない。全体の再生速度は停止時間にも適用。
+- v39-screen-time.js が素材時間と再生時間を変換。命中演出、ユニット、飛翔、分離素材に反映し、画面の外のタイマーや音声は変更しない。
 - count は初回を含め1～32回。interval は開始間隔（秒）、最短1コマ。trend は flat（一定）、up（半分から指定値）、down（指定値から半分）。単発時は変化させない。
 - intervalRandom と strengthRandom は各値に対する振れ幅（±0～100%）。seed を使い、同じ素材の再生・シーク・ループで再現する。最終コマを超える開始分は再生しない。
-- 分離素材では先頭の再生だけが制御。表示設定の戦闘演出は標準・弱め・オフ。動きを減らす設定では揺れ・閃光・色反転を停止。
+- 分離素材では先頭の再生だけが制御。表示設定の戦闘演出は標準・弱め・オフ。動きを減らす設定では揺れ・閃光・色反転・拡大・ヒットストップ・スローを停止。
 
 ## 実戦確認の範囲
 

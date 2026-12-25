@@ -78,9 +78,10 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
     this.areaPlayers = children;
     // Only the first player drives the camera, including split floor/rock passes.
     const sheet=base.previewSheet??base.sequenceSources?.[0]?.sheet;
-    const screenTrack=battleScreenEffects(this.scene,sheet);
+    const screenTrack=battleScreenEffects(this.scene,sheet,base.screenFocus);
     if(screenTrack){
       const notify=base.onFrame;
+      base.createTimeline=screenTrack.createTimeline;
       const interval=Math.max(16,Math.floor(base.totalDurationMs/sheet.frames))||1000/sheet.fps;
       let timer;
       this.endScreenEffects=()=>{
@@ -90,6 +91,12 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
       };
       base.onFrame=data=>{
         clearInterval(timer);
+        if(data.timeline){
+          screenTrack.draw(data.sourceFrame+1);
+          notify?.(data);
+          screenTrack.setRate(data.timeline.sample(performance.now()-data.playbackStartedAt).rate);
+          return;
+        }
         const start=performance.now(),frame=data.frameIndex+1;
         screenTrack.draw(frame);
         if(method==="play")timer=setInterval(()=>{

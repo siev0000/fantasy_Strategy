@@ -18,6 +18,20 @@ try{
   assert.deepEqual(frames,[3,4,5,3,4,5,3,4]);player.stop();await promise;assert.equal(intervals.size,0);
   frames.length=0;const finite=player.play(request);await flush();for(let i=0;i<3;i++)[...intervals.values()][0].fn();await finite;assert.deepEqual(frames,[3,4,5]);assert.equal(intervals.size,0);
   frames.length=0;const normal=player.play({...request,frameStart:0,frameEnd:7});await flush();for(let i=0;i<8;i++)[...intervals.values()][0].fn();await normal;assert.deepEqual(frames,[0,1,2,3,4,5,6,7]);
+  const perf=globalThis.performance;
+  try{
+    let now=0;
+    globalThis.performance={now:()=>now};
+    frames.length=0;
+    const timed=player.play({...request,createTimeline:()=>({
+      step:120,length:600,sample:ms=>({elapsed:ms<=120?ms:ms<=240?120:ms<=480?120+(ms-240)/2:ms-240})
+    })});
+    await flush();
+    for(now of [120,190,240,360,479,480,599,600])[...intervals.values()][0].fn();
+    await timed;
+    assert.deepEqual(frames,[3,4,4,4,4,4,5,5]);
+    assert.equal(intervals.size,0);
+  }finally{globalThis.performance=perf}
   const loop=player.play({...request,loop:true});await flush();player.destroy();await loop;assert.equal(intervals.size,0);
   let resolveLoad;const pending=new PhaserEffectPlayer(scene,{textureLoader:()=>new Promise(resolve=>{resolveLoad=resolve;})});const cancelled=pending.play(request);pending.destroy();resolveLoad('shared');assert.equal(await cancelled,false);assert.equal(intervals.size,0);
   console.log('PASS: existing effect player loops frames 4/5/6, finite/default playback unchanged, timer period, stop/destroy and async-load cancellation. No browser.');

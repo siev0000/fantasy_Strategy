@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {createServer} from "vite";
 const vite=await createServer({root:"frontend",configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}});
+const {screenTimeline}=await vite.ssrLoadModule("/src/lib/v39-screen-time.js");
 const {bundledSheetPlayback}=await vite.ssrLoadModule("/src/lib/v39-sheet-playback.js");
 const {battleScreenEffects,screenCues,screenPulses,colorFilter}=await vite.ssrLoadModule("/src/lib/v39-screen-effects.js").finally(()=>vite.close());
 
@@ -16,6 +17,22 @@ for(const [name,expected] of [
  assert.deepEqual(screenCues({...s,screenEffects:[]}),[]);
 }
 assert.equal(bundledSheetPlayback("雷雨（持続）")?.screenPreset,undefined);
+const range={start:0,count:10};
+const timing=[{type:"slow",frame:3,seconds:.4,strength:50},{type:"stop",frame:5,seconds:.12,strength:100}];
+const map=screenTimeline(timing,range,1000,10);
+assert.equal(map.length,1520);
+assert.equal(map.realAt(400),600);
+assert.deepEqual(map.sample(610),{elapsed:400,rate:0});
+assert.deepEqual(map.sample(820),{elapsed:450,rate:.5});
+assert.deepEqual(map.sample(1220),{elapsed:700,rate:1});
+assert.equal(map.realAt(750),1270);
+const overlay=map.follow(640,200,4);
+assert.equal(overlay.length,480);
+assert.deepEqual(overlay.sample(40),{elapsed:0,rate:0});
+assert.deepEqual(overlay.sample(180),{elapsed:50,rate:.5});
+assert.equal(screenTimeline(timing,range,500,10).length,760);
+assert.equal(screenTimeline(timing,{start:6,count:4},400,10),undefined);
+assert.equal(screenTimeline([{type:"stop",frame:1,seconds:.1}],range,1000,10,.5).length,1050);
 const base={frames:40,fps:12,shakePreset:"地震"};
 assert.equal(screenCues(base)[0].frame,17);
 assert.deepEqual(screenCues({...base,screenEffects:[]}),[]);
@@ -50,6 +67,25 @@ const layer=name=>({style:{translate:"",filter:""},matches:sel=>sel.split(",").i
 const bg=layer("#battleGrid"),units=layer("#battleUnits"),fx=layer("#battleLayer"),ui=layer("output");
 const stage={ownerDocument:doc,children:[bg,units,fx,ui],style:{getPropertyValue:()=>"100px"}};
 const scene={sys:{game:{canvas:{closest:()=>stage}}}};
+Object.assign(stage,{clientWidth:360,clientHeight:240});
+for(const el of stage.children)Object.assign(el,{offsetLeft:0,offsetTop:0,offsetWidth:360,offsetHeight:240});
+scene.cameras={main:{scrollX:10,scrollY:0,zoomX:2,zoomY:2}};
+const anim={playState:"running",playbackRate:1.5};
+const landscape=layer("[data-layer]");
+Object.assign(landscape,{offsetLeft:0,offsetTop:0,offsetWidth:360,offsetHeight:240,getAnimations:()=>[anim]});
+stage.children.push(landscape);
+scene.tweens={timeScale:1};scene.time={timeScale:2};
+const zoom=battleScreenEffects(scene,{...base,screenEffects:[cue("zoom"),...timing]},{target:{x:140,y:40}});
+zoom.draw(4);
+for(const el of [units,fx,bg]){
+ assert.equal(el.style.scale,"1.5");
+ assert.equal(el.style.translate,"-40px 20px");
+}
+assert.equal(ui.style.translate,"");
+zoom.setRate(.5);assert.equal(anim.playbackRate,.75);
+zoom.setRate(0);assert.equal(anim.playbackRate,0);
+assert.equal(scene.time.timeScale,0);assert.equal(scene.tweens.timeScale,0);
+zoom.reset();assert.equal(scene.time.timeScale,2);assert.equal(scene.tweens.timeScale,1);assert.equal(anim.playbackRate,1.5);assert.equal(bg.style.translate,"");
 const playback=battleScreenEffects(scene,{...base,screenEffects:[{...repeated,seconds:.1}]});
 playback.draw(9);
 assert.equal(fx.style.filter,"invert(1) brightness(0.625) invert(1)");

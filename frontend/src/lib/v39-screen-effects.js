@@ -1,6 +1,7 @@
+import {screenTimeline} from "./v39-screen-time.js";
 import {shakeCues,shakeOffset,fadeWeight} from "./v39-screen-shake.js";
 
-const kinds=["shake","dark","flash","invert","tint","mono"];
+const kinds=["shake","dark","flash","invert","tint","mono","zoom","stop","slow"];
 function repeatOptions(c){
   const value=(n,min,max,fallback)=>Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback;
   return {
@@ -25,7 +26,7 @@ export function screenPulses(c,frames,fps){
   for(let i=0;i<count&&start<=frames;i++){
     const t=i/(count-1);
     const gain=trend==="up" ? .5+.5*t : trend==="down" ? 1-.5*t : 1;
-    const strength=Math.min(c.type==="shake"?25:100,c.strength*gain*jitter(strengthRandom));
+    const strength=Math.min(c.type==="shake"?25:c.type==="slow"?90:100,c.strength*gain*jitter(strengthRandom));
     pulses.push({...c,frame:start,strength,count:1});
     elapsed+=interval*jitter(intervalRandom);
     start=Math.max(start+1,c.frame+Math.round(elapsed*fps));
@@ -108,7 +109,38 @@ function makeTint(doc){
   }};
 }
 
-export function battleScreenEffects(scene,sheet){
+// Scale the roots together, leaving the world's existing transform and the HUD untouched.
+function cameraZoom(stage,scene,cues,focus,fps,scale){
+  const layers=[...stage.children].filter(el=>el.matches("[data-layer],.v39-gacha-battle-world,.v39-gacha-battle-effects,#battleGrid,#battleUnits,#battleLayer"))
+    .map(el=>({el,scale:el.style.scale,translate:el.style.translate}));
+  const reset=()=>{for(const l of layers){l.el.style.scale=l.scale;l.el.style.translate=l.translate}};
+  return {reset,draw(frame,translations){
+    let amount=0,point;
+    for(const cue of cues){
+      const t=(frame-cue.frame)/fps;
+      if(t<0||t>=cue.seconds)continue;
+      const a=cue.strength*.01*fadeWeight(cue,t)*scale;
+      if(a>amount){amount=a;point=focus[cue.focus||"target"]}
+    }
+    const camera=scene.cameras?.main;
+    const x=point&&camera?(point.x-camera.scrollX)*camera.zoomX:stage.clientWidth/2;
+    const y=point&&camera?(point.y-camera.scrollY)*camera.zoomY:stage.clientHeight/2;
+    for(const l of layers){
+      const {el}=l,offset=translations.get(el);
+      if(!amount){
+        el.style.scale=l.scale;
+        if(!offset)el.style.translate=l.translate;
+        continue;
+      }
+      const dx=(el.offsetLeft+el.offsetWidth/2-x)*amount+(offset?.[0]||0);
+      const dy=(el.offsetTop+el.offsetHeight/2-y)*amount+(offset?.[1]||0);
+      el.style.scale=String(1+amount);
+      el.style.translate=dx+"px "+dy+"px";
+    }
+  }};
+}
+
+export function battleScreenEffects(scene,sheet,focus={}){
   if(!sheet?.frames||!sheet.fps)return;
   const cues=screenCues(sheet).filter(c=>c.enabled!==false);
   if(!cues.length)return;
@@ -119,9 +151,14 @@ export function battleScreenEffects(scene,sheet){
   if(!scale)return;
   const reduced=root?.classList.contains("v39-reduce-motion")||
     globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const active=cues.filter(c=>!reduced||!["shake","flash","invert"].includes(c.type))
+  const active=cues.filter(c=>!reduced||!["shake","flash","invert","zoom","stop","slow"].includes(c.type))
     .flatMap(c=>screenPulses(c,sheet.frames,sheet.fps));
   if(!active.length)return;
+  const zooms=active.filter(c=>c.type==="zoom");
+  const zoom=zooms.length?cameraZoom(stage,scene,zooms,focus,sheet.fps,scale):null;
+  const timings=active.filter(c=>c.type==="stop"||c.type==="slow");
+  const rates=new Map(),clocks=new Map();
+  const colorsOnly=active.filter(c=>["dark","flash","invert","mono","tint"].includes(c.type));
   const groups=[[],[],[]],tints=new Map();
   for(const el of stage.children){
     if(el.matches(".v39-gacha-battle-world")&&active.some(c=>c.target==="background")){
@@ -132,11 +169,33 @@ export function battleScreenEffects(scene,sheet){
   }
   const tracks=groups.map((els,i)=>{
     const applicable=active.filter(c=>!i||c.target==="all"||i===1&&c.target==="units");
-    const layers=els.map(el=>({style:el.style,translate:el.style.translate,filter:el.style.filter}));
-    return {layers,shakes:applicable.filter(c=>c.type==="shake"),colors:applicable.filter(c=>c.type!=="shake")};
+    const layers=els.map(el=>({el,style:el.style,translate:el.style.translate,filter:el.style.filter}));
+    return {layers,shakes:applicable.filter(c=>c.type==="shake"),colors:applicable.filter(c=>colorsOnly.includes(c))};
   }).filter(track=>track.layers.length);
   return {
+    createTimeline:timings.length?(range,duration)=>screenTimeline(timings,range,duration,sheet.fps,scale):undefined,
+    setRate(rate){
+      if(rate!==1){
+        // Only the dedicated battle scene is affected, never the field or page clock.
+        for(const clock of [scene.tweens,scene.time]){
+          if(Number.isFinite(clock?.timeScale)&&!clocks.has(clock))clocks.set(clock,clock.timeScale);
+        }
+        for(const el of stage.children){
+          if(!el.matches(".v39-gacha-battle-world,[data-layer]"))continue;
+          for(const anim of el.getAnimations?.({subtree:true})||[]){
+            if(!rates.has(anim)&&anim.playState==="running")rates.set(anim,anim.playbackRate);
+          }
+        }
+      }
+      for(const [anim,normal] of rates){
+        if(anim.playState!=="idle"&&anim.playbackRate!==normal*rate)anim.playbackRate=normal*rate;
+      }
+      for(const [clock,normal] of clocks)clock.timeScale=normal*rate;
+      if(rate===1){rates.clear();clocks.clear()}
+    },
     reset(){
+      this.setRate(1);
+      zoom?.reset();
       for(const {layers,shakes,colors} of tracks)for(const l of layers){
         if(shakes.length)l.style.translate=l.translate;
         if(colors.length)l.style.filter=l.filter;
@@ -146,8 +205,8 @@ export function battleScreenEffects(scene,sheet){
     },
     draw(frame){
       const tile=parseFloat(stage.style.getPropertyValue("--v39-gacha-tile-width"))||0;
-      const filters=new Map();
-      for(const c of active)if(c.type!=="shake"){
+      const filters=new Map(),translations=zoom?new Map():null;
+      for(const c of colorsOnly){
         filters.set(c,colorFilter(c,frame,sheet.fps,scale,(color,a)=>{
           if(!tints.has(c))tints.set(c,makeTint(stage.ownerDocument));
           return tints.get(c).mix(color,a);
@@ -157,10 +216,12 @@ export function battleScreenEffects(scene,sheet){
         const [x,y]=shakeOffset(shakes,frame,sheet.fps,tile*scale);
         const filter=colors.map(c=>filters.get(c)).filter(Boolean).join(" ");
         for(const l of layers){
+          if(zoom&&shakes.length)translations.set(l.el,[x,y]);
           if(shakes.length)l.style.translate=x||y?x+"px "+y+"px":l.translate;
           if(colors.length)l.style.filter=filter?[l.filter==="none"?"":l.filter,filter].filter(Boolean).join(" "):l.filter;
         }
       }
+      zoom?.draw(frame,translations);
     }
   };
 }

@@ -483,6 +483,7 @@ export async function playV39MapEffect(request = {}, context) {
   if(presentationKey)emit('v39:attack-effect-queued',{key:presentationKey});
   let impactTimer;
   let impactDueAt;
+  let effectTiming;
   let shakeTimer;
   let portrait;
   let minimumAttackMotion;
@@ -634,6 +635,8 @@ export async function playV39MapEffect(request = {}, context) {
           scalePercent:scale*.65*(point.scale??1)};
       });
       await hitPlayer.play({...descriptor,instances,
+        createTimeline:effectTiming?((range,length,start)=>effectTiming.timeline.follow(
+          start-effectTiming.playbackStartedAt,length,range.count)):undefined,
         scalePercent:scale*(grant ? 0.55*(fighter?.scale??1) : 1),
         powerScale:1,angleDeg:transform.rotationDeg,showPreviousFrameGhost:false,renderStyle:'soft',displayName:'v39-hit-effect'});
     }finally{
@@ -681,6 +684,7 @@ export async function playV39MapEffect(request = {}, context) {
     const fitGrid=area?.span&&!beam&&!perTile&&!playbackSettings.breathStream;
     const playback = targetPlayer.play({
       instances,
+      screenFocus:{target:context?.targetGeometry?.torso??position,caster:origin},
       areaTiming:playbackSettings.areaTiming,
       areaDelayMs:playbackSettings.areaDelayMs,
       x:transform.x,
@@ -715,6 +719,7 @@ export async function playV39MapEffect(request = {}, context) {
       depth:number(request.depth, 1000000),
       displayName:"v39-effect-image",
       onFrame:frame=>{
+        effectTiming=frame?.timeline?frame:null;
         if(!impactStarted){
           impactStarted=true;
           impactRequestId=targetPlayer.requestId;
@@ -725,8 +730,9 @@ export async function playV39MapEffect(request = {}, context) {
             const delay=flight&&!areaFlight?flight.durationMs
               :request.motionTravel&&!request.motionAfterCharge?0:attackAction==="charge"&&attackMotion?.phase==="release"&&attackMotion.preset==="charge"
                 ?Math.round(attackMotion.duration*.66):configuredDelay;
-            impactDueAt=Date.now()+delay;
-            impactTimer=setTimeout(markImpactLate,delay);
+            const impactDelay=frame?.timeline?.realAt(delay)??delay;
+            impactDueAt=Date.now()+impactDelay;
+            impactTimer=setTimeout(markImpactLate,impactDelay);
             releaseAttack();
           }
           if(request.skillRow&&!support&&power>=500){

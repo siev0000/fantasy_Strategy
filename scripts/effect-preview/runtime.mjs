@@ -22,19 +22,23 @@ export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeome
  const hitEntries=hit?[{...target,targetId:"defender",total:1}]:[];
  const player=new V39AreaEffectPlayer(scene),original=player.play.bind(player);
  const tracks=new Map();
- let closed=false;
+ let closed=false,clipStart=0,clipTimeline,priorDelay=0;
+ function motionNow(){
+  const elapsed=clock.now()-clipStart;
+  return (clipTimeline?clipStart+clipTimeline.sample(elapsed).elapsed:clock.now())-priorDelay;
+ }
  function playUnitMotion(id,motion,vector){
   const poses=buildV39UnitMotionFrames(motion,vector,view.tileWidth);
   if(!poses.length)return null;
   const duration=motion.duration;
   const overlays=buildV39UnitOverlayTracks(poses,duration,motion);
-  tracks.set(id,{phase:motion.phase,start:clock.now(),layers:[...overlays,{frames:poses,duration}]});
+  tracks.set(id,{phase:motion.phase,start:motionNow(),layers:[...overlays,{frames:poses,duration}]});
   return {finished:new Promise(resolve=>clock.later(resolve,duration))};
  }
  function poses(id){
   const track=tracks.get(id);
   if(!track)return [];
-  const elapsed=clock.now()-track.start;
+  const elapsed=motionNow()-track.start;
   return track.layers.map((layer,i)=>{
    const main=i===track.layers.length-1;
    if(elapsed>=layer.duration)return main?{}:null;
@@ -58,12 +62,18 @@ export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeome
   let first=true;
   const notify=request.onFrame;
   request.onFrame=data=>{
+   if(data.timeline!==clipTimeline){
+    priorDelay=clock.now()-motionNow();
+    clipTimeline=data.timeline;clipStart=data.playbackStartedAt??clock.now();
+   }
    if(first&&editorTiming){
-    for(const track of tracks.values())if(track.phase==="prepare")track.start=clock.now();
+    for(const track of tracks.values())if(track.phase==="prepare")track.start=motionNow();
    }
    first=false;
    notify?.(data);
-   if(!closed)onFrame(data.frameIndex,request.sequenceSources.length===1);
+   // Single-shot previews retain the last frame. Let a final hold finish first.
+   const ending=!data.timeline||clock.now()-data.playbackStartedAt+16>=data.timeline.length;
+   if(!closed)onFrame(data.frameIndex,request.sequenceSources.length===1&&ending);
   };
   onSource({exact,fit:!!request.fitDiameterPx,scale:request.scalePercent,powerScale:request.powerScale});
   return original(request);
@@ -72,6 +82,7 @@ export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeome
  async function play(){
   if(closed)return false;
   tracks.clear();
+  clipTimeline=null;priorDelay=0;
   const before=new Set(scene.textures.getTextureKeys());
   const ok=await playV39MapEffect({
    ...(editorTiming?{totalDurationMs:1000*frames/fps}:{}),
