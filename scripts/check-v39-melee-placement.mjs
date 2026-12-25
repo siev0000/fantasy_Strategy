@@ -69,7 +69,41 @@ try{
  assert.ok(column.fitDiameterPx>column.stretchLengthPx&&!column.flight);
  const ground=await placement("魔法",a,b,skillData.find(x=>x.名前==="地震"),{inspect:true},{attackArea:true,areaTiles:[0,1,2,3].map(x=>({x,y:0,z:0}))});
  assert.equal(ground.stretchLengthPx,248);
- assert.ok(Math.abs(ground.y+.18*ground.fitDiameterPx-68)<.001);
+ const {V39AreaEffectPlayer}=await vite.ssrLoadModule('/src/lib/v39-area-effect-player.js');
+ const {groundPlanes}=await vite.ssrLoadModule('/src/lib/v39-ground-planes.js');
+ const anchor=ground.sequenceSources[0].sheet.anchorY;
+ assert.ok(Math.abs(ground.y+(anchor-.5)*ground.fitDiameterPx-68)<.001);
+ const layers=groundPlanes(ground,key=>key);
+ assert.equal(layers.length,3);
+ assert.equal(layers[0].stretchLengthPx,248);
+ for(const part of layers){
+  assert.ok(Math.abs(part.y+(anchor-.5)*part.fitDiameterPx-68)<.001);
+  if(part!==layers[0])assert.equal(part.stretchLengthPx,part.fitDiameterPx);
+ }
+ assert.equal(groundPlanes(ground,()=>null),null);
+ assert.equal(groundPlanes({...ground,stretchLengthPx:undefined},key=>key),null);
+ const areaPlayer=new V39AreaEffectPlayer({add:{},textures:{}});
+ const proto=Object.getPrototypeOf(V39AreaEffectPlayer.prototype);
+ const orig=proto.play;
+ const starts=[],loads=[];
+ try{
+  areaPlayer.loadTexture=async src=>{loads.push(src);return "ok"};
+  proto.play=async function(req){starts.push(req);return true};
+  await areaPlayer.play(ground);
+  assert.equal(loads.length,2);
+  assert.equal(starts.length,layers.length);
+  assert.ok(loads[0].endsWith(".floor.webp")&&loads[1].endsWith(".raised.webp"));
+  assert.equal(starts.filter(q=>q.onFrame).length,1);
+  assert.ok(starts.every(q=>q.totalDurationMs===ground.totalDurationMs));
+  starts.length=0;
+  await areaPlayer.play({...ground,planeURLs:["blob:floor","blob:raised"]});
+  assert.deepEqual(starts.map(q=>q.sequenceSources[0].src),["blob:floor","blob:raised","blob:raised"]);
+  starts.length=0;
+  areaPlayer.loadTexture=async()=>{throw Error("missing plane")};
+  await areaPlayer.play(ground);
+  assert.equal(starts.length,1);
+  assert.equal(starts[0].sequenceSources[0].src,ground.sequenceSources[0].src);
+ }finally{proto.play=orig;areaPlayer.destroy()}
  assert.ok(!ground.flight);
  console.log('Contact reach, mirrored movement, ground anchor and excluded attacks passed');
 }finally{await vite.close()}

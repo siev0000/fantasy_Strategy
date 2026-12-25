@@ -35,6 +35,7 @@ const plugin={name:"preview",setup(build){
      return key+":require("+key+")";
     }).join(",")+"}";
    }
+   if(glob.includes("/effect/ground/"))return catalog(["ground"]);
    if(glob.includes(".playback.json")){
     const prefix="../../../../assets/effect/sheets/";
     return "{"+fs.readdirSync(path.resolve(path.dirname(file),prefix)).filter(n=>n.endsWith(".playback.json")).map(n=>{

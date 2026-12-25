@@ -13,12 +13,21 @@ export function readSheetPlayback(data,file){
   if(data.reach!=null&&(!Number.isFinite(data.reach)||data.reach<.1||data.reach>8))return null;
   if(["thrust","extend","travel"].includes(data.placement)&&
     (!fraction(data.start)||!fraction(data.end)||data.end-data.start<.2))return null;
+  if(data.planes){
+    const stem=file.slice("sheets/".length,-5);
+    if(data.placement!=="ground"||!Array.isArray(data.planes)||data.planes.length!==2||
+      data.planes[0]!=="ground/"+stem+".floor.webp"||data.planes[1]!=="ground/"+stem+".raised.webp")return null;
+  }
   return data;
 }
 
 export function bundledSheetPlayback(id){
   const key=id.replace(/（大）|（1回）|・[2-4](連撃|回)|（前面）|（背面）/g,"");
-  return Object.hasOwn(legacy,key)?legacy[key]:null;
+  if(!Object.hasOwn(legacy,key))return null;
+  if(["地震","大地震","氷震","地面衝撃"].includes(key)){
+    return {...legacy[key],planes:["ground/"+id+".floor.webp","ground/"+id+".raised.webp"]};
+  }
+  return legacy[key];
 }
 
 // Only the displayed pose moves. Keep tile coordinates, range and hit checks intact.
@@ -40,7 +49,7 @@ export function surfacePose(sheet,area,point){
   const ground=sheet.placement==="ground";
   const width=area?.span??tile*1.6;
   // Preserve the height of rocks and debris when spreading cracks horizontally.
-  const height=ground?Math.min(width,1.6*tile):Math.max(area?.rise||0,tile*1.75);
+  const height=ground?Math.min(width,(sheet.planes||sheet.raisedOnly?1.6:1)*tile):Math.max(area?.rise||0,tile*1.75);
   const base=ground?HEX_TILE_CONFIG.height/2+tile/2:(area||point).y+(area?.rise??tile)/2;
   return {x:(area||point).x,y:base-(sheet.anchorY-.5)*height,width,height};
 }

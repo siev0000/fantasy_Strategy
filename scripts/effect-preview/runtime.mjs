@@ -9,7 +9,7 @@ import {isV39ExplicitSelfTarget} from "../../frontend/src/lib/v39-unit-guarding.
 import * as clock from "./battle-clock.mjs";
 
 export function createBattlePreview({scene,view,area,fighterGeometry,targetGeometry,attackerTile,target,
- skill,physical,name,url,playbackJSON,frames,fps,editorTiming,power,onFrame,onSource}){
+ skill,physical,name,url,playbackJSON,planeURLs,frames,fps,editorTiming,power,onFrame,onSource}){
  const data=playbackJSON?JSON.parse(playbackJSON):null;
  const sheet=readSheetPlayback(data,data?.file);
  if(data&&(!sheet||sheet.frames!==frames||sheet.fps!==fps))throw Error("再生設定とシートが一致しません");
@@ -45,7 +45,7 @@ export function createBattlePreview({scene,view,area,fighterGeometry,targetGeome
   const match=s=>s.src.endsWith("/"+name+".webp")||s.src.endsWith("/"+encodeURIComponent(name)+".webp");
   const exact=sources.some(match);
   const selected=exact?match:s=>s.src===sources[0].src;
-  request={...request,sequenceSources:sources.map(s=>selected(s)?{...s,src:url}:s)};
+  request={...request,previewSheet:sheet,planeURLs,sequenceSources:sources.map(s=>selected(s)?{...s,src:url}:s)};
   if(editorTiming||(!skill&&physical&&physical.count>1)){
    const clip=request.sequenceSources.find(s=>s.src===url);
    request.sequenceSources=[{...clip,durationShare:1,frameStart:0,frameEnd:frames-1}];

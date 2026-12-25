@@ -1,6 +1,11 @@
 import { PhaserEffectPlayer } from '../../../配布用/アニメーション再生機能/phaser-effect-player.mjs';
 import { normalizeV39EffectTransform } from './v39-effect-transform.js';
 
+import {groundPlanes} from './v39-ground-planes.js';
+
+const planeAssets=import.meta.glob("../../../assets/effect/ground/*.webp",{eager:true,query:"?url",import:"default"});
+const planeSources=new Map(Object.entries(planeAssets).map(([path,url])=>[path.split("/effect/").at(-1),url]));
+
 export function resolveV39AreaEffectDelays(count, setting = {}, random = Math.random) {
   const maximum = normalizeV39EffectTransform(setting).areaDelayMs;
   if (setting.areaTiming !== 'random' || count < 2 || maximum === 0) return Array(count).fill(0);
@@ -49,8 +54,20 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
     if (this.destroyed || !this.scene) return false;
     this.stop();
     const { instances, ...base } = request;
-    const positions = instances?.length ? instances : [{}];
-    const delays = resolveV39AreaEffectDelays(positions.length, method === 'play' ? base : {});
+    let planes=!instances?.length&&groundPlanes(base,path=>planeSources.get(path));
+    if(planes){
+      // Allocate texture keys in sequence, then start every layer together.
+      const generation=this.requestId;
+      for(const url of new Set(planes.map(layer=>layer.sequenceSources[0].src))){
+        try{
+          if(!await this.loadTexture(url))planes=null;
+        }catch{planes=null}
+        if(this.destroyed||generation!==this.requestId)return false;
+        if(!planes)break;
+      }
+    }
+    const positions = planes||(instances?.length ? instances : [{}]);
+    const delays = resolveV39AreaEffectDelays(positions.length, method === 'play' && !planes ? base : {});
     const children = positions.map(() => {
       const child = new PhaserEffectPlayer(this.scene, { ...this.options, textureLoader:src => this.loadTexture(src) });
       child.ensureSoftMaskTexture = () => this.ensureSoftMaskTexture();
