@@ -13,6 +13,13 @@ export function matchesGachaAltitude(row,level){
   return !altitude||altitude===(level>0?"空中":"地上");
 }
 export const areaPreviewColor=(scale,blocked=false)=>blocked?0xef5454:scale<1?0xf08a32:0xffdf57;
+// Both the battle and the creator draw the cells left after occlusion.
+export function squareAttackEffectGeometry(area){
+  const tiles=[...area.cells.values()].filter(cell=>!cell.blocked||cell.structure)
+    .map(({x,y,z})=>({x,y,z}));
+  return {aimedTile:area.aim,effectAreaTiles:tiles,attackArea:true,radialArea:area.radial,
+    effectRangeEnd:area.directional?area.end:undefined};
+}
 export function areaConfirmationKey(area,aim){
   if(!area.directional)return areaCellKey(aim);
   return [...area.cells].map(([key,cell])=>key+":"+(cell.blocked?0:cell.scale)).join("|");

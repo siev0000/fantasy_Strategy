@@ -1,5 +1,11 @@
 # エフェクト制作ツール用の再生処理
 
+## 実戦確認の範囲
+
+MyMapCreater がスキル一覧から選んだ行を createAreaPreview().resolve に渡す。直立 SIZ 170 の2体だけの独立した対戦で match.previewArea を実行し、盤面には減衰・遮蔽を含む候補、再生には本体と同じ squareAttackEffectGeometry の結果を渡す。未指定時は単体。手動範囲は範囲検証用の一時的な行で計算し、スキル表・出力には保存しない。炸裂は単体に炸裂値を加え、半径0.5マスの減衰も本体に任せる。
+
+確認はリポジトリ直下で `node scripts/check-effect-preview-area.mjs` を実行する。
+
 ## ゲーム用ZIPの取り込み
 
 制作ツールの「出力」でゲーム用ZIPを選ぶ。正方形のコマを横一列にした透過WebPと同名の `*.playback.json` を、ZIP内の `sheets/` ごと `assets/effect/` に配置して再ビルドする。既存ファイルの置換時は差分を確認する。一括出力の manifest.json は出力記録なので、本体の既存マニフェストを上書きしない。素材の選択は既存のスキル・攻撃種別・回数の割当に従う。

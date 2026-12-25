@@ -67,7 +67,7 @@ import { isV39PlacedDefense, resolveV39DefenseKind, grantV39PersonalDefense, v39
   createV39DefenseStructure, v39DefenseCovers, resolveV39DefenseFootprint } from "../../lib/v39-defense-rules.js";
 import { hasV39CaveLineOfSight, isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import { hasV39SkillEffect, traceV39AttackRay, v39HexRay,resolveV39ArcDeadZone } from "../../lib/v39-combat-ray.js";
-import {areaCellKey,areaConfirmationKey,areaConfirmationMessage,areaPreviewColor,buildV39AttackCells,gachaTargetAltitude,matchesGachaAltitude} from "../../lib/v39-attack-area.js";
+import {squareAttackEffectGeometry,areaCellKey,areaConfirmationKey,areaConfirmationMessage,areaPreviewColor,buildV39AttackCells,gachaTargetAltitude,matchesGachaAltitude} from "../../lib/v39-attack-area.js";
 import {V39_GACHA_LAYERS} from "../../lib/v39-gacha-field-rules.js";
 import { V39_DEFENSE_BALANCE, V39_SIZ_STATUS_BALANCE } from "../../lib/v39-gameplay-balance.js";
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
@@ -868,12 +868,7 @@ function isAreaAttack(row,unit,state,map){
 
 function attackEffectGeometry(data,attacker,row,area,aim,state) {
   if(area.grappleTargetId)return {aimedTile:area.impact,effectRangeEnd:area.impact};
-  if(area.cells){
-    const tiles=[...area.cells.values()].filter(cell=>!cell.blocked||cell.structure)
-      .map(({x,y,z})=>({x,y,z}));
-    return {aimedTile:area.aim,effectAreaTiles:tiles,attackArea:true,radialArea:area.radial,
-      effectRangeEnd:area.directional?area.end:undefined};
-  }
+  if(area.cells)return squareAttackEffectGeometry(area);
   const method=text(row.攻撃手段);
   if(isV39SupportSkill(row,attacker)||!isV39CastingMagic(row)&&!["ブレス","吐息"].includes(method))return {};
   const aimedTile={x:aim.x,y:aim.y};

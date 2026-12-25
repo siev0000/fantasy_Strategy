@@ -8,7 +8,7 @@ import {isV39SupportSkill} from "../../frontend/src/lib/v39-combat-engine.js";
 import {isV39ExplicitSelfTarget} from "../../frontend/src/lib/v39-unit-guarding.js";
 import * as clock from "./battle-clock.mjs";
 
-export function createBattlePreview({scene,view,area,fighterGeometry,targetGeometry,attackerTile,target,
+export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeometry,targetGeometry,attackerTile,target,
  skill,physical,name,url,playbackJSON,planeURLs,frames,fps,editorTiming,power,onFrame,onSource}){
  const data=playbackJSON?JSON.parse(playbackJSON):null;
  const sheet=readSheetPlayback(data,data?.file);
@@ -16,7 +16,7 @@ export function createBattlePreview({scene,view,area,fighterGeometry,targetGeome
  const attacker={id:"caster",SIZ:170};
  const baseName=name.replace(/（大）|（1回）|・[2-4](連撃|回)/g,"");
  const row=skill||(physical?{行動:"A",名前:baseName,攻撃手段:physical.method,攻撃回数:physical.count}:undefined);
- const hit=row&&!isV39ExplicitSelfTarget(row)&&!isV39SupportSkill(row,attacker);
+ const hit=areaPreview?.hit!==false&&row&&!isV39ExplicitSelfTarget(row)&&!isV39SupportSkill(row,attacker);
  const hitEntries=hit?[{...target,targetId:"defender",total:1}]:[];
  const player=new V39AreaEffectPlayer(scene),original=player.play.bind(player);
  const tracks=new Map();
@@ -74,9 +74,9 @@ export function createBattlePreview({scene,view,area,fighterGeometry,targetGeome
   const ok=await playV39MapEffect({
    ...(editorTiming?{totalDurationMs:1000*frames/fps}:{}),
    ...target,worldX:center.x,worldY:center.y,attackerTile,aimedTile:target,
-   attacker,skillRow:row,effectName:name,power,hitEntries,areaTiles:area,attackArea:area.length>1
+   attacker,skillRow:row,effectName:name,power,hitEntries,areaTiles:area,attackArea:area.length>1,...areaPreview?.geometry
   },{player,getScene:()=>closed?null:scene,fighterGeometry,targetGeometry,playUnitMotion,
-    sheet,singleSheet:editorTiming||(!skill&&physical?.count>1),contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
+    sheet:areaPreview?.ground&&sheet?.placement==="auto"?{...sheet,placement:"ground",anchorY:.7}:sheet,singleSheet:editorTiming||(!skill&&physical?.count>1),contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
   if(closed)return false;
   const cached=new Set(player.textureKeys.values());
   for(const key of scene.textures.getTextureKeys()){

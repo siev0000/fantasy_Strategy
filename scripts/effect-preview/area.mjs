@@ -1,0 +1,55 @@
+import {createV39GachaMatch} from "../../frontend/src/v39/combat/v39-gacha-match.js";
+import {resolveAttackRange,resolveAttackRawRange,resolveSplashSpec,resolveAreaType,isV39SupportSkill} from "../../frontend/src/lib/v39-combat-engine.js";
+import {areaPreviewColor,squareAttackEffectGeometry} from "../../frontend/src/lib/v39-attack-area.js";
+import {V39_SQUAD_MOVEMENT_BALANCE} from "../../frontend/src/lib/v39-gameplay-balance.js";
+
+const shapes={single:"単体",ground:"円",circle:"炸裂",all:"全体",around:"周囲",line:"直線",
+  fan:"放射",front:"前方",column:"縦",row:"横",segment:"ライン"};
+const unit=id=>({id,name:id,SIZ:170,hp:100,maxHp:100,status:{SIZ:170,HP:100}});
+
+// Only this private two-unit match moves. Never edit the shared skill table.
+export function createAreaPreview(){
+  const match=createV39GachaMatch([unit("caster")],"caster",unit("defender"),()=>{});
+  const actor=match.active(0),enemy=match.active(1),map=match.map;
+  const step=V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile;
+  function place(unit,{x,z}){
+    Object.assign(unit,{x,position:[x,0]});
+    map.gachaAltitudes[unit.id]=z;
+  }
+  function range(skill){
+    return skill?resolveAttackRange(skill,actor,map,match.state):null;
+  }
+  function resolve(skill,caster,target,{shape="auto",reach,radius=1,start}={}){
+    place(actor,caster);
+    place(enemy,target);
+    const manual=Object.hasOwn(shapes,shape);
+    const aim={...target,y:0};
+    const basic={cells:[{...aim,scale:1}],geometry:{aimedTile:aim,attackArea:false},hit:true};
+    if(!manual&&!skill)return {...basic,label:"単体（スキル未指定）"};
+    // Use the game's area-test hook so overrides never change the actual skill,
+    // including for breaths whose default area is derived from their name.
+    const row=manual?{
+      名前:"範囲プレビュー",行動:"A",対象:"敵",攻撃タイプ:"独立",攻撃手段:"独立攻撃",判定:"攻撃",打撃:10,
+      範囲検証:shape==="circle"?"single":shape,範囲:shapes[shape],炸裂:shape==="circle"?radius*step:0,
+      射程:reach!=null?reach*step/map.attackRangeMultiplier:skill?resolveAttackRawRange(skill,actor,match.state):map.w*step/map.attackRangeMultiplier
+    }:skill;
+    const tiles=range(row);
+    const splash=resolveSplashSpec(row).value;
+    const label=[splash&&(!row.範囲||row.範囲==="単体"||row.範囲==="炸裂")?"":row.範囲||"単体",
+      splash?"炸裂半径"+splash+"マス":"","射程"+tiles+"マス"].filter(Boolean).join(" ／ ");
+    if(!manual&&isV39SupportSkill(row,actor))return {...basic,label:"支援効果"};
+    const type=resolveAreaType(row);
+    const startTile=type==="segment"&&start?{...start,y:0}:undefined;
+    const area=match.previewArea(0,row,target.x,target.z,startTile);
+    if(!area.size){
+      const reason=(type==="ground"||row.範囲==="円")&&target.z!==0?"地上を指定してください":
+        type==="segment"?"射程内の異なる始点と終点を指定してください":"射程外または対象外";
+      return {cells:[],label,error:reason,hit:false};
+    }
+    if(!area.cells)return {...basic,label};
+    const geometry=squareAttackEffectGeometry(area);
+    const cells=Array.from(area.cells.values(),cell=>({...cell,color:areaPreviewColor(cell.scale,cell.blocked)}));
+    return {label,cells,geometry,ground:type==="ground",hit:area.footprintScale(enemy)>0};
+  }
+  return {resolve,range,isSegment:skill=>!!skill&&resolveAreaType(skill)==="segment"};
+}
