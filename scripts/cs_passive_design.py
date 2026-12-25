@@ -30,7 +30,24 @@ GRANT_PARTS = frozenset("牙 爪 角 尾 翼 糸".split())
 GRANT_BASE = {"part": (20, 25, 30, 40), "body": (10, 15, 20, 25)}
 PASSIVE_DAMAGE_FIELDS = frozenset("威力 全威力 物理 魔法 射撃 切断 貫通 打撃 炎 氷 雷 光 闇 音".split())
 PREPARATION_GRANTS = (GRANT_FIELDS | PASSIVE_DAMAGE_FIELDS) - {"威力", "全威力"}
-PREPARATION_FIELDS = PREPARATION_GRANTS | {"威力", "全威力", "命中", "Cr率", "Cr威力"}
+# Q-only spellings reuse the matching personal base. Keep the original key in JSON.
+PREPARATION_BASES = {
+    "精神接続": BASE["魔術"],  # legacy skill, same scale as other skills
+    "速度低下": BASE["速度"], "防御低下": BASE["防御"],
+    "防御ダメージ": BASE["防御"], "回復量低下": (20, 30, 40, 50),
+}
+PREPARATION_FIELDS = (PREPARATION_GRANTS | set(SKILL_FIELDS.split()) | set(PREPARATION_BASES)
+                      | set("威力 全威力 命中 Cr率 Cr威力 攻撃 防御 魔力 精神 速度 物理軽減 装甲 回復 耐性貫通".split()))
+# Only these named triggers have an approved numeric payload. Other effects stay held.
+PREPARATION_PAYLOADS = {
+    "腐敗促進": ({"毒", "防御低下"}, {"攻撃手段": "肉体"}),
+    "凍える指先": ({"速度低下"}, {"攻撃手段": "素手"}),
+    "壊死の傷痕": ({"回復量低下"}, {"攻撃手段": "爪"}),
+    "吸血強化": ({"回復"}, {"条件効果": "吸血"}),
+    "毒血付与": ({"毒", "防御ダメージ"}, {}),
+    "骨武装増幅": ({"威力"}, {}),
+    "吸血": ({"出血"}, {"攻撃手段": "武器"}),
+}
 PREPARATION_META = frozenset("条件範囲 条件属性 条件効果 判定 追加威力 CT 発動".split())
 PREPARATION_RATE_PER_AP = Decimal("2.5") / 40
 # 個人Pと攻撃準備Qで共有。ガード、回復、部隊支援と限定部位の付与は従来の表を使う。
@@ -155,6 +172,18 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             raise ValueError("Q配分には消費AP列に正の整数が必要")
         ap_rate = PREPARATION_RATE_PER_AP * ap
         meta = META | PREPARATION_META
+        if "射程補正" in parsed:
+            distance = parsed["射程補正"]
+            if type(distance) is not int or distance != 10:
+                raise ValueError("Q配分と併用できる射程補正は+10")
+            meta = meta | {"射程補正"}
+        if "攻撃回数" in parsed:
+            if (parsed["攻撃回数"] not in ("2倍", "2倍加") or parsed.get("全威力") != "-50%"
+                    or parsed.get("攻撃手段") != "武器"):
+                raise ValueError("Q配分と併用する連撃補正を確認してください")
+            meta = meta | {"攻撃回数"}
+        if parsed.get("効果") in PREPARATION_PAYLOADS:
+            meta = meta | {"効果"}
     limit = parsed.get("カウンター")
     if "カウンター" in parsed:
         if action != "P" or type(limit) is not int or not 1 <= limit <= 5:
@@ -221,6 +250,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             if action != "P" or (method != "肉体" and method not in GRANT_PARTS):
                 raise ValueError(f"属性・状態付与Pは単一の対応部位または肉体限定: {raw}")
             grant_scope = "body" if method == "肉体" else "part"
+        elif action == "Q" and field in PREPARATION_BASES:
+            pass
         elif field not in BASE or (action == "A" and field in CONDITION_INCLUDED):
             raise ValueError(f"P配分未対応の項目: {raw}（固定値Pとして個別設計）")
         if field in canonical:
@@ -231,6 +262,11 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             raise ValueError(f"属性・状態付与の負配分は個別設計: {raw}")
         canonical.add(field)
         parts[raw] = value
+    if action == "Q" and parsed.get("効果") in PREPARATION_PAYLOADS:
+        required, gates = PREPARATION_PAYLOADS[parsed["効果"]]
+        if parts.keys() != required or any(v <= 0 for v in parts.values()) or any(
+                parsed.get(k) != v for k, v in gates.items()):
+            raise ValueError("Q固有効果の配分項目または適用条件が不正です")
     if sum(parts.values()) != 100:
         raise ValueError(f"{action}配分合計は100: {parts!r}")
     damage_gate = re.fullmatch(r"被ダメージ_([1-9][0-9]?|100)", str(parsed.get("条件", "")))
@@ -277,6 +313,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             base = passive_power_base(parsed, "威力")
         elif action in ("P", "Q") and not squad and is_grant and grant_scope == "body" and field in PASSIVE_DAMAGE_FIELDS:
             base = passive_power_base(parsed, "肉体")
+        elif action == "Q" and calculation_field in PREPARATION_BASES:
+            base = Decimal(PREPARATION_BASES[calculation_field][tier - 1])
         else:
             table = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
             base = Decimal(table[tier - 1])
