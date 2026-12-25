@@ -46,11 +46,12 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from cs_passive_design import BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, calculate_passive_design
+from cs_passive_design import (
+    BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES, calculate_passive_design,
+)
 
 VERSION = "1.9"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
-BODY_WEAPON_REFERENCES = frozenset("角 牙 爪 尾 翼 装甲 素手 蹴り".split())
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"

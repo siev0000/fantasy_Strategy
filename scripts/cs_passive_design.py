@@ -5,10 +5,13 @@ from decimal import Decimal, ROUND_HALF_UP, ROUND_FLOOR
 import re
 
 # Confirmed section 11.1 field categories; unknown/special effects require a fixed P.
+SKILL_FIELDS = "指揮 威圧 騙す 変装 看破 索敵 隠密 早業 軽業 飛行 遊泳 鑑定 知識 装置 制作 芸術 統治 交渉 魔術 信仰 農業 林業 漁業 鉱業 技術 工業"
+BODY_WEAPON_REFERENCES = frozenset("角 牙 爪 尾 翼 装甲 素手 蹴り".split())
+SKILL_OR_BODY_REFERENCES = frozenset(SKILL_FIELDS.split()) | BODY_WEAPON_REFERENCES
 BASE = {}
 for fields, values in (
     ("HP MP ST 攻撃 防御 魔力 精神 速度 命中 SIZ APP", (10, 15, 20, 25)),
-    ("指揮 威圧 騙す 変装 看破 索敵 隠密 早業 軽業 飛行 遊泳 鑑定 知識 装置 制作 芸術 統治 交渉 魔術 信仰 農業 林業 漁業 鉱業 技術 工業", (20, 30, 40, 50)),
+    (SKILL_FIELDS, (20, 30, 40, 50)),
     ("物理軽減 魔法軽減 遠隔軽減 切断耐性 貫通耐性 打撃耐性 炎耐性 氷耐性 雷耐性 毒耐性 光耐性 闇耐性 音耐性 精神耐性 盲目耐性 怯み耐性 出血耐性 拘束耐性 幻覚耐性 体幹耐性", (10, 15, 20, 25)),
     ("再生", (15, 30, 45, 60)),
     ("装甲", (20, 30, 40, 50)),
@@ -29,7 +32,10 @@ PASSIVE_DAMAGE_FIELDS = frozenset("威力 全威力 物理 魔法 射撃 切断 
 # 個人P専用。ガード、回復、部隊支援と限定部位の付与は従来の表を使う。
 PASSIVE_POWER_BASES = {
     "威力": {"固定": (6, 9, 12, 15), "追加威力": (4, 6, 8, 10), "判定": BASE["威力"]},
-    "肉体": {"固定": GRANT_BASE["body"], "追加威力": (7, 10, 14, 17), "判定": (3, 5, 7, 8)},
+    "肉体": {
+        "固定": GRANT_BASE["body"], "追加威力": (7, 10, 14, 17),
+        "技能・肉体武器": (8, 12, 16, 20), "判定": (3, 5, 7, 8),
+    },
 }
 
 ALIASES = {"魔防": "精神", "魔法技術": "魔術"}
@@ -92,13 +98,24 @@ def round_passive(value, field):
     return int((value / unit).quantize(Decimal(1), rounding=ROUND_HALF_UP)) * unit
 
 
+def is_skill_or_body_reference(value):
+    # 複数候補に基礎能力やLvが混ざる場合は通常の基準を使う。
+    refs = re.split(r"[_/／・,，\s]+", str(value).strip().removeprefix("最大_"))
+    return all(ALIASES.get(ref, ref) in SKILL_OR_BODY_REFERENCES for ref in refs)
+
+
 def passive_power_base(parsed, category):
     judge = parsed.get("判定") not in (None, "")
     extra = parsed.get("追加威力") not in (None, "")
+    skill_or_body = extra and is_skill_or_body_reference(parsed["追加威力"])
     mode = "判定" if judge else "追加威力" if extra else "固定"
+    if not judge and category == "肉体" and skill_or_body:
+        mode = "技能・肉体武器"
     base = Decimal(PASSIVE_POWER_BASES[category][mode][parsed["Tier"] - 1])
-    # 両指定時は判定基準を30%減。配分・複合倍率・特化上限の計算前には丸めない。
-    return base * Decimal("0.7") if judge and extra else base
+    # 判定基準への補正は配分・複合倍率・特化上限の計算前には丸めない。
+    if judge and extra:
+        return base * (Decimal("0.8") if skill_or_body else Decimal("0.7"))
+    return base
 
 
 def duration_multiplier(duration):
