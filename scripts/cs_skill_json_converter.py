@@ -51,7 +51,7 @@ from cs_passive_design import (
     STAT_DAMAGE_BASES, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
 )
 
-VERSION = "1.9"
+VERSION = "1.10"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -779,6 +779,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         # Charge power is calculated at runtime from the actual travel distance.
         if is_movement_attack_effect(effect) or effect in DAMAGE_PLACEMENT_EFFECTS:
             continue
+        if effect == "外向攻撃不可" and "結界" in effects:
+            continue  # 結界の方向フラグであり、別個の攻撃威力項目ではない。
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
             warn("curve and accuracy penalty overlap; no extra curve modifier")
@@ -929,6 +931,7 @@ def row_to_skill(
     active_buff_design_preview: bool = False,
     known_passive_conditions=(),
     known_passive_terrains=(),
+    allow_unresolved_buff_scope=False,
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     # CS: A Lv / B スキル名 / C ルビ / D 系統 / E 行動 / F HP / G AP /
     #     H データ / I 効果 / J 効果説明 / K 取得条件 / N アニメ
@@ -1065,6 +1068,7 @@ def row_to_skill(
             calculated, audit = calculate_passive_design(
                 parsed, known_passive_conditions, known_terrains=known_passive_terrains,
                 action=action, hp_cost=hp_cost, ap=_json_scalar(row.get(7)) if preparation else None,
+                allow_unresolved_buff_scope=allow_unresolved_buff_scope,
             )
             if name == "限界無視" and parsed.get("CT") == "3t" and set(audit["allocation"]) == {"攻撃"}:
                 from decimal import Decimal
@@ -1256,6 +1260,9 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         return partial_placeholder(row_no, row, "個別定義・移行未完成")
     if not parsed and not _clean_text(row.get(9)):
         return partial_placeholder(row_no, row, "効果未設定")
+    # 明示保留を未知トークンの取りこぼしと区別し、効果は実行させない。
+    if "未確定" in unparsed:
+        return partial_placeholder(row_no, row, "実行記法未確定")
     # Unparsed prose inside parentheses is explanatory; unknown executable tokens are not.
     if duplicates or any(not (t.startswith("(") and t.endswith(")")) for t in unparsed):
         return partial_placeholder(row_no, row, "重複または未解析記法")
@@ -1275,6 +1282,9 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     if known_effects is not None:
         unsupported |= {effect for effect in effect_tokens - known_effects - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
+    # 結界の既存方向フラグはランタイムで処理済み。単独では許容しない。
+    if "結界" in effect_tokens:
+        unsupported.discard("外向攻撃不可")
     # A status attack loses its targeting, timing or condition if a linked
     # effect is dropped. Audit the power, but never emit an incomplete attack.
     if (unsupported and action == "A" and "攻撃タイプ" in parsed and
@@ -1355,7 +1365,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
             raise ValueError("Tier付きAの攻撃タイプ・効果時間・固定値分類を確認")
         record, info = row_to_skill(row_no, row, effects, design_effects, power_table,
             passive_design_preview=True, active_buff_design_preview=True,
-            known_passive_conditions=known_passive_conditions, known_passive_terrains=known_passive_terrains)
+            known_passive_conditions=known_passive_conditions, known_passive_terrains=known_passive_terrains,
+            allow_unresolved_buff_scope=True)
     except ValueError as exc:
         # An unchanged, previously published fixed A/P definition can retain its legacy
         # source notation until its individual migration is complete. Never apply this
@@ -1371,6 +1382,11 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                 info["allocation_review"] = "公開済み旧固定値との完全一致。配分との区別を個別確認"
         else:
             return partial_placeholder(row_no, row, str(exc))
+    if info.get("active_buff_design", {}).get("scope_review"):
+        audit = info["active_buff_design"]
+        held, report = partial_placeholder(row_no, row, audit["scope_review"])
+        report["held_active_buff_design"] = audit
+        return held, report
     if record is not None and unsupported:
         # Preserve calculated numerical power and the original design's reduction.
         removed = []

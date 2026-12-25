@@ -158,7 +158,24 @@ def is_preparation_allocation(action, parsed):
     )
 
 
-def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1, hp_cost=0, ap=None):
+def magic_ally_buff_scope(parsed, action):
+    """Explicit targeted magic buff, not a condition on the recipient's attack method."""
+    if (action != "A" or parsed.get("攻撃手段") != "魔法" or "攻撃タイプ" in parsed
+            or parsed.get("対象") not in ("味方単体", "味方")):
+        return None
+    distance = parsed.get("射程")
+    if type(distance) is not int or distance <= 0:
+        raise ValueError("味方強化魔法は正の整数の射程を指定してください")
+    shape, blast = parsed.get("範囲"), parsed.get("炸裂")
+    if parsed["対象"] == "味方単体" and shape in (None, "", "単体") and blast in (None, 0):
+        return "single"
+    if parsed["対象"] == "味方" and shape == "単体" and type(blast) is int and blast > 0:
+        return "area"
+    raise ValueError("味方強化魔法の指定地点範囲は範囲:単体 炸裂:正の整数、単体は炸裂なし")
+
+
+def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1, hp_cost=0, ap=None,
+                             allow_unresolved_buff_scope=False):
     """Share the allocation budget, caps and rounding. Q scales the P base by preparation AP."""
     if action not in ("A", "P", "Q"):
         raise ValueError("数値強化配分はA/P/Qのみ")
@@ -204,6 +221,18 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     squad = parsed.get("効果") == "部隊支援"
     squad_weapon = squad and parsed.get("攻撃手段") == "武器"
     target_rate = Decimal(1)
+    magic_scope = magic_ally_buff_scope(parsed, action) if not squad else None
+    scope_review = None
+    if magic_scope:
+        meta = meta | {"射程", "範囲", "炸裂"}
+        if "効果" in parsed:
+            raise ValueError("味方強化魔法と特殊効果の併用は個別確認")
+        if magic_scope == "area":
+            scope_review = "範囲強化の対象数・範囲倍率は未確定"
+        if parsed.get("条件系統") or parsed.get("条件"):
+            scope_review = (scope_review + " / " if scope_review else "") + "味方時限強化の適用条件の戦闘接続未確認"
+        if scope_review and not allow_unresolved_buff_scope:
+            raise ValueError(scope_review)
     if squad:
         if action == "Q":
             raise ValueError("部隊支援はQ配分対象外")
@@ -212,7 +241,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             raise ValueError("部隊支援の対象は自身・他部隊員・部隊全員")
         target_rate = rates[parsed["対象"]]
         meta = meta | {"効果", "判定", "追加威力"}
-    elif parsed.get("対象") not in (None, "", "自身"):
+    elif not magic_scope and parsed.get("対象") not in (None, "", "自身"):
         raise ValueError(f"{action}配分: 自身以外の対象は個別設計")
     elif action == "P" and not limit and PASSIVE_DAMAGE_FIELDS.intersection(parsed):
         # 参照指定は基準値の選択に使い、配分合計・強化項目数には含めない。
@@ -283,7 +312,9 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         # A gain gate does not change the magnitude of a stack.
         condition = Decimal(1)
     else:
-        condition = condition_multiplier(parsed, known_conditions, known_terrains=known_terrains, action=action)
+        # 魔法は発動手段。雷系統等の明示条件のみ既存のA条件補正を適用。
+        condition_input = {k: v for k, v in parsed.items() if k != "攻撃手段"} if magic_scope else parsed
+        condition = condition_multiplier(condition_input, known_conditions, known_terrains=known_terrains, action=action)
     if limit:
         if grant_scope or fixed_power_field in parts or canonical & CONDITION_INCLUDED:
             raise ValueError("条件込み威力・属性付与はカウンター配分対象外")
@@ -298,6 +329,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         raise ValueError(f"{label}配分: 強化1〜5項目、各配分の絶対値20以上")
     if penalty_total > MAX_PENALTY_ALLOCATION:
         raise ValueError(f"{label}ペナルティ配分の合計は最大50")
+    if magic_scope and penalties:
+        raise ValueError("味方強化魔法の負配分は個別確認")
     if penalties and drawback != 1:
         raise ValueError("負の配分とデメリット倍率の併用は個別確認（二重計上防止）")
     bonus = 1 + BONUS_PER_EXTRA * max(0, count - 1)
@@ -378,6 +411,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         "grant_scope": grant_scope,
         **({"ap": ap, "ap_multiplier": str(ap_rate)} if action == "Q" else {}),
         **({"target_multiplier": str(target_rate)} if squad else {}),
+        **({"magic_buff_scope": magic_scope} if magic_scope else {}),
+        **({"scope_review": scope_review, "values_are_single_target_reference": True} if scope_review else {}),
         "condition_multiplier": str(condition), "multi_effect_multiplier": str(bonus),
         "unrounded": unrounded, "values": {raw: out[raw] for raw in parts},
     }
