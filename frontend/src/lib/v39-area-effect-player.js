@@ -1,7 +1,7 @@
 import { PhaserEffectPlayer } from '../../../配布用/アニメーション再生機能/phaser-effect-player.mjs';
 import { normalizeV39EffectTransform } from './v39-effect-transform.js';
 
-import {battleShake} from './v39-screen-shake.js';
+import {battleScreenEffects} from './v39-screen-effects.js';
 import {groundPlanes} from './v39-ground-planes.js';
 
 const planeAssets=import.meta.glob("../../../assets/effect/ground/*.webp",{eager:true,query:"?url",import:"default"});
@@ -31,7 +31,7 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
   }
 
   stop() {
-    this.endShake?.();
+    this.endScreenEffects?.();
     for (const cancel of this.areaDelayCancels || []) cancel();
     this.areaDelayCancels?.clear();
     for (const child of this.areaPlayers || []) child.destroy();
@@ -78,23 +78,23 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
     this.areaPlayers = children;
     // Only the first player drives the camera, including split floor/rock passes.
     const sheet=base.previewSheet??base.sequenceSources?.[0]?.sheet;
-    const shake=battleShake(this.scene,sheet);
-    if(shake){
+    const screenTrack=battleScreenEffects(this.scene,sheet);
+    if(screenTrack){
       const notify=base.onFrame;
       const interval=Math.max(16,Math.floor(base.totalDurationMs/sheet.frames))||1000/sheet.fps;
       let timer;
-      this.endShake=()=>{
+      this.endScreenEffects=()=>{
         clearInterval(timer);
-        shake.reset();
-        this.endShake=null;
+        screenTrack.reset();
+        this.endScreenEffects=null;
       };
       base.onFrame=data=>{
         clearInterval(timer);
         const start=performance.now(),frame=data.frameIndex+1;
-        shake.draw(frame);
+        screenTrack.draw(frame);
         if(method==="play")timer=setInterval(()=>{
           const fraction=(performance.now()-start)/interval;
-          if(fraction<1)shake.draw(frame+fraction);
+          if(fraction<1)screenTrack.draw(frame+fraction);
         },16);
         notify?.(data);
       };
@@ -113,7 +113,7 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
       if (method === 'play') {
         for (const child of children) child.destroy();
         if (this.areaPlayers === children) {
-          this.endShake?.();
+          this.endScreenEffects?.();
           this.areaPlayers = [];
         }
       }

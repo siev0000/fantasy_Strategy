@@ -20,6 +20,7 @@ const DEFAULTS = Object.freeze({
   showCoordinateRuler: true,
   showTerritoryOwnership: true,
   reduceMotion: false,
+  screenIntensity: 1,
   focusUnactedUnits: true,
   precomputeEnemyAi: true,
   testMode: false,
@@ -198,6 +199,10 @@ function applySettings({ emit = true, changedKeys } = {}) {
   if (ruler) ruler.checked = settings.showCoordinateRuler !== false;
   const territory=document.getElementById('v39-show-territory-ownership');
   if(territory)territory.checked=settings.showTerritoryOwnership!==false;
+  const intensity=[0,.5,1].includes(settings.screenIntensity)?settings.screenIntensity:1;
+  document.documentElement.dataset.v39ScreenIntensity=String(intensity);
+  const screenIntensity=document.getElementById("v39-screen-intensity");
+  if(screenIntensity)screenIntensity.value=String(intensity);
   if (reduceMotion) reduceMotion.checked = !!settings.reduceMotion;
   const focusUnacted = document.getElementById("v39-focus-unacted-units");
   if (focusUnacted) focusUnacted.checked = settings.focusUnactedUnits !== false;
@@ -307,6 +312,9 @@ function bindControls() {
   });
   document.getElementById("v39-show-zoom-controls")?.addEventListener("change", event => {
     updateControlSetting("showZoomControls", !!event.target.checked);
+  });
+  document.getElementById("v39-screen-intensity")?.addEventListener("change",event=>{
+    updateControlSetting("screenIntensity",Number(event.target.value));
   });
   document.getElementById("v39-reduce-motion")?.addEventListener("change", event => {
     updateControlSetting("reduceMotion", !!event.target.checked);

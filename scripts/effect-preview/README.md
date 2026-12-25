@@ -1,11 +1,15 @@
 # エフェクト制作ツール用の再生処理
 
-## 画面揺れ
+## 画面演出
 
-四角マス戦闘と実戦確認で v39-screen-shake.js を共用。WebP は揺らさない。
-.playback.json の shakePreset は「地震」「大地震」に対応。個別指定は shake 配列を優先し、空配列で無効。
-各要素は frame（1始まり）、seconds（秒）、strength（表示マス幅の百分率）、axis（x/y/xy）、hz（振動数）、decay（減衰）を指定。
-シートのコマに同期し、分離レイヤーの先頭だけが揺れを制御。端末の動きを減らす設定では無効。
+四角マス戦闘と実戦確認で v39-screen-effects.js を共用。WebP には焼き込まない。
+.playback.json の screenEffects 配列を順に重ね、空配列で無効。省略時は従来の shake 配列、shakePreset（地震・大地震）を使用。
+
+- type は shake / dark / flash / invert / tint / mono。enabled が false なら停止。
+- frame は開始コマ（1始まり）。seconds、fadeIn、fadeOut は秒。strength は百分率。tint は color に #RRGGBB を指定。
+- target は background（背景）、units（背景とユニット）、all（エフェクトを含む戦闘画面）。ログや操作欄は対象外。
+- shake は表示マス幅が強さの基準。axis（x/y/xy）、hz（振動数）、decay（減衰）を指定。
+- 分離素材では先頭の再生だけが制御。表示設定の戦闘演出は標準・弱め・オフ。動きを減らす設定では揺れ・閃光・色反転を停止。
 
 ## 実戦確認の範囲
 

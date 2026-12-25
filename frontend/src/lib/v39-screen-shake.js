@@ -20,7 +20,7 @@ export function shakeOffset(cues,frame,fps,tile){
   for(const c of cues){
     const t=(frame-c.frame)/fps;
     if(t<0||t>=c.seconds)continue;
-    const a=tile*c.strength/100*(c.decay===false?1:1-t/c.seconds);
+    const a=tile*c.strength/100*fadeWeight(c,t)*(c.decay===false?1:1-t/c.seconds);
     const phase=t*c.hz*2*Math.PI;
     if(c.axis==="x")x+=a*Math.cos(phase);
     if(c.axis==="xy")x+=.6*a*Math.sin(phase*.73);
@@ -30,21 +30,6 @@ export function shakeOffset(cues,frame,fps,tile){
   return [x*scale,y*scale];
 }
 
-// DOM layers share a camera offset. Preserve transforms used for zoom and mirroring.
-export function battleShake(scene,sheet){
-  if(!sheet?.frames||!sheet.fps||!sheet.shakePreset&&!sheet.shake?.length)return;
-  const cues=shakeCues(sheet);
-  const stage=scene.sys?.game?.canvas?.closest?.(".v39-gacha-battle-stage,#battleBoard");
-  if(!stage||!cues.length||globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
-  const layers=[...stage.children].filter(el=>el.matches(
-    "[data-layer],.v39-gacha-battle-world,.v39-gacha-battle-effects,#battleGrid,#battleLayer"
-  )).map(el=>[el.style,el.style.translate]);
-  const reset=()=>{for(const [style,old] of layers)style.translate=old};
-  return {reset,draw(frame){
-    const tile=parseFloat(stage.style.getPropertyValue("--v39-gacha-tile-width"));
-    if(!(tile>0))return reset();
-    const [x,y]=shakeOffset(cues,frame,sheet.fps,tile);
-    if(!x&&!y)return reset();
-    for(const [style] of layers)style.translate=x+"px "+y+"px";
-  }};
+export function fadeWeight(c,t){
+  return Math.max(0,Math.min(1,c.fadeIn?t/c.fadeIn:1,c.fadeOut?(c.seconds-t)/c.fadeOut:1));
 }
