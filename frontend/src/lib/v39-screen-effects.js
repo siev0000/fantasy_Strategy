@@ -33,9 +33,40 @@ export function screenPulses(c,frames,fps){
   return pulses;
 }
 
+// Time presets in seconds and relative positions so a sheet can be re-exported at another FPS.
+const presets={
+  "thunder-thunder-rain":[
+    {type:"flash",at:.14,seconds:.18,strength:27,fadeOut:.18,count:5,interval:.54,intervalRandom:26,seed:37}
+  ],
+  "utility-time-stop-v1":[
+    {type:"invert",at:0,seconds:.22,strength:100,fadeOut:.13},
+    {type:"mono",at:.09,untilEnd:true,strength:100,fadeIn:.1,fadeOut:.15}
+  ],
+  "magic-cs-386":[
+    {type:"dark",target:"units",at:.04,untilEnd:true,strength:68,fadeIn:.48,fadeOut:.38}
+  ],
+  "magic-cs-357":[
+    {type:"tint",target:"units",color:"#79b740",at:.10,untilEnd:true,strength:34,fadeIn:.48,fadeOut:.45}
+  ],
+  // Meteor impacts span 65–93% of the sheet. Group the nine hits into four beats.
+  "magic-cs-509":[
+    {type:"shake",at:.66,seconds:.24,strength:7,hz:8,axis:"xy",decay:true,count:4,interval:.33},
+    {type:"flash",at:.66,seconds:.16,strength:15,fadeOut:.16,count:4,interval:.33}
+  ]
+};
+export function hasScreenPreset(id){return Object.hasOwn(presets,id)}
+function presetCues(sheet){
+  if(!hasScreenPreset(sheet.screenPreset))return shakeCues(sheet).map(c=>({...c,type:"shake"}));
+  return presets[sheet.screenPreset].map(({at,untilEnd,...c})=>{
+    const frame=1+Math.ceil((sheet.frames-1)*at);
+    if(untilEnd)c.seconds=Math.ceil((sheet.frames-frame+1)*100/(sheet.fps||12))/100;
+    return {...c,frame};
+  });
+}
+
 export function screenCues(sheet){
   const list=Array.isArray(sheet.screenEffects)?sheet.screenEffects:
-    shakeCues(sheet).map(c=>({...c,type:"shake"}));
+    presetCues(sheet);
   return list.filter(c=>kinds.includes(c?.type)&&Number.isInteger(c.frame)&&c.frame>=1&&
     c.frame<=sheet.frames&&Number.isFinite(c.seconds)&&c.seconds>0&&c.seconds<=10&&
     Number.isFinite(c.strength)&&c.strength>0&&c.strength<=(c.type==="shake"?25:100)&&

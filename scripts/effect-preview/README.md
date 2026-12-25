@@ -5,6 +5,7 @@
 四角マス戦闘と実戦確認で v39-screen-effects.js を共用。WebP には焼き込まない。
 .playback.json の screenEffects 配列を順に重ね、空配列で無効。省略時は従来の shake 配列、shakePreset（地震・大地震）を使用。
 
+- screenPreset は素材IDで本体の初期値を参照。雷雨・暗闇・毒霧は発動のみ。停止と隕石軍にも適用。個別の screenEffects は初期値より優先する。
 - type は shake / dark / flash / invert / tint / mono。enabled が false なら停止。
 - frame は開始コマ（1始まり）。seconds、fadeIn、fadeOut は秒。strength は百分率。tint は color に #RRGGBB を指定。
 - target は background（背景）、units（背景とユニット）、all（エフェクトを含む戦闘画面）。ログや操作欄は対象外。

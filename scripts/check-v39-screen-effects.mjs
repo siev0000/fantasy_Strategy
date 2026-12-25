@@ -1,8 +1,21 @@
 import assert from "node:assert/strict";
 import {createServer} from "vite";
 const vite=await createServer({root:"frontend",configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}});
+const {bundledSheetPlayback}=await vite.ssrLoadModule("/src/lib/v39-sheet-playback.js");
 const {battleScreenEffects,screenCues,screenPulses,colorFilter}=await vite.ssrLoadModule("/src/lib/v39-screen-effects.js").finally(()=>vite.close());
 
+for(const [name,expected] of [
+ ["雷雨（発動）",[["flash",7,14,19,25,31]]],
+ ["停止",[["invert",1],["mono",3]]],
+ ["暗闇（発動）",[["dark",3]]],
+ ["毒霧（発動）",[["tint",4]]],
+ ["隕石軍",[["shake",28,32,36,40],["flash",28,32,36,40]]]
+]){
+ const s=bundledSheetPlayback(name);
+ assert.deepEqual(screenCues(s).map(c=>[c.type,...screenPulses(c,s.frames,s.fps).map(p=>p.frame)]),expected);
+ assert.deepEqual(screenCues({...s,screenEffects:[]}),[]);
+}
+assert.equal(bundledSheetPlayback("雷雨（持続）")?.screenPreset,undefined);
 const base={frames:40,fps:12,shakePreset:"地震"};
 assert.equal(screenCues(base)[0].frame,17);
 assert.deepEqual(screenCues({...base,screenEffects:[]}),[]);

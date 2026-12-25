@@ -1,3 +1,4 @@
+import {hasScreenPreset} from "./v39-screen-effects.js";
 import manifest from "../../../assets/effect/manifest.json";
 import legacy from "../../../config/v39-sheet-placement.json";
 import { HEX_TILE_CONFIG } from "./phaser-map-panel-config.js";
@@ -22,8 +23,14 @@ export function readSheetPlayback(data,file){
   return data;
 }
 
+const screenSheets=new Map(manifest.items.filter(row=>hasScreenPreset(row.id))
+  .map(row=>[row.file.slice("sheets/".length,-5),row]));
+
 export function bundledSheetPlayback(id){
   const key=id.replace(/（大）|（1回）|・[2-4](連撃|回)|（前面）|（背面）/g,"");
+  // The utility clock sheet is outside the magic manifest (19 frames at 12 FPS).
+  const preset=key==="停止"?{id:"utility-time-stop-v1",frames:19,fps:12}:screenSheets.get(id);
+  if(preset)return {placement:"auto",...legacy[key],screenPreset:preset.id,frames:preset.frames,fps:preset.fps};
   if(!Object.hasOwn(legacy,key))return null;
   if(["地震","大地震","氷震","地面衝撃"].includes(key)){
     const item=(key==="地震"||key==="大地震")&&manifest.items.find(row=>row.name===key);
