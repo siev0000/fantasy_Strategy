@@ -47,7 +47,8 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from cs_passive_design import (
-    BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES, calculate_passive_design,
+    BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES,
+    calculate_passive_design, is_preparation_allocation,
 )
 
 VERSION = "1.9"
@@ -1004,6 +1005,9 @@ def row_to_skill(
         (passive_design_preview and action == "P") or
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
+    preparation = is_preparation_allocation(action, parsed)
+    if preparation and (special or "攻撃タイプ" in parsed):
+        raise ValueError("Qの数値配分と固有効果・直接攻撃の併用は個別確認")
     if special:
         if duplicate_fields or unparsed or _clean_text(row.get(9)) not in ("", special):
             raise ValueError(f"{special} の追加効果を確認してください")
@@ -1011,10 +1015,10 @@ def row_to_skill(
         info["undead_design"] = {"allocation": allocation, "source": detail}
         detail = " ".join(f"{key}{parsed[key]:+d}" if key in allocation and key in parsed else token
                           for token in _split_tokens(detail) for key in [next(iter(parse_data_field(token)[0]), None)])
-    elif numeric_buff:
+    elif numeric_buff or preparation:
         try:
             if duplicate_fields or unparsed or _clean_text(row.get(9)):
-                raise ValueError("P配分: 重複・未解析トークン・追加効果は個別確認")
+                raise ValueError(f"{action}配分: 重複・未解析トークン・追加効果は個別確認")
             hp_cost = _json_scalar(row.get(6)) if action == "A" else 0
             if hp_cost in (None, ""):
                 hp_cost = 0
@@ -1022,7 +1026,10 @@ def row_to_skill(
                 hp_cost = int(hp_cost)
             if type(hp_cost) is float and hp_cost.is_integer():
                 hp_cost = int(hp_cost)
-            calculated, audit = calculate_passive_design(parsed, known_passive_conditions, known_terrains=known_passive_terrains, action=action, hp_cost=hp_cost)
+            calculated, audit = calculate_passive_design(
+                parsed, known_passive_conditions, known_terrains=known_passive_terrains,
+                action=action, hp_cost=hp_cost, ap=_json_scalar(row.get(7)) if preparation else None,
+            )
             if name == "限界無視" and parsed.get("CT") == "3t" and set(audit["allocation"]) == {"攻撃"}:
                 from decimal import Decimal
                 from cs_passive_design import round_passive
@@ -1037,15 +1044,16 @@ def row_to_skill(
                 key = next(iter(token_values), None)
                 if key in audit["allocation"]:
                     if key in seen:
-                        raise ValueError(f"P配分項目の重複: {key}")
+                        raise ValueError(f"{action}配分項目の重複: {key}")
                     seen.add(key)
                     label = "射程" if key == "射程補正" else key
                     tokens.append(f"{label}{calculated[key]:+d}")
                 else:
                     tokens.append(token)
             parsed, detail = calculated, " ".join(tokens)
-            info["passive_design" if action == "P" else "active_buff_design"] = audit
-            if "/" in str(parsed.get("条件", "")) or "／" in str(parsed.get("条件", "")):
+            design_key = {"P": "passive_design", "A": "active_buff_design", "Q": "preparation_design"}
+            info[design_key[action]] = audit
+            if not preparation and re.search(r"[/／]", str(parsed.get("条件", ""))):
                 info["warnings"].append({"passive_design_review": "複数条件のOR実行対応は要検証"})
         except ValueError as exc:
             raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
@@ -1162,6 +1170,8 @@ def looks_like_allocation(action, parsed, detail):
     A matching total is only a reason to hold an ambiguous definition; never
     infer attack type, duration, or a numerical formula from it.
     """
+    if action == "Q":
+        return is_preparation_allocation(action, parsed)
     if action not in ("A", "P") or "Tier" not in parsed:
         return False
     if "攻撃タイプ" in parsed:
@@ -1529,6 +1539,7 @@ def convert(
         "attack": sum("design_power" in i for i in infos),
         "passive": sum("passive_design" in i for i in infos),
         "active_buff": sum("active_buff_design" in i for i in infos),
+        "preparation": sum("preparation_design" in i for i in infos),
         "counter_exported": sum("counter_design" in i and "partial_hold" not in i for i in infos),
         "counter_preview": sum("counter_design" in i for i in infos),
         "legacy_fixed": sum("partial_legacy_fixed" in i for i in infos),
@@ -1565,8 +1576,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="同名重複: first=先頭採用, error=内容差があれば停止, all=全部出力",
     )
     mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--design-preview", action="store_true", help="検証用: 攻撃A・数値強化A/Pの配分を計算する（本番出力不可）")
-    mode.add_argument("--publish-design", action="store_true", help="確認済みの攻撃A・数値強化A/P配分を正式出力する（ティア威力表が必須）")
+    mode.add_argument("--design-preview", action="store_true", help="検証用: 攻撃A・数値強化A/P・攻撃準備Qの配分を計算する（本番出力不可）")
+    mode.add_argument("--publish-design", action="store_true", help="確認済みの攻撃A・数値強化A/P・攻撃準備Qの配分を正式出力する（ティア威力表が必須）")
     p.add_argument("--passive-design-preview", action="store_true", help="移行検証専用: Tier付きPを配分100として計算。本番出力不可")
     p.add_argument("--active-buff-design-preview", action="store_true", help="移行検証専用: Tier付き持続数値強化Aを配分100として計算。本番出力不可")
     p.add_argument("--partial", action="store_true", help="完成済みを随時出力し、未完成は効果なしの非実行定義として記録")

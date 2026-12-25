@@ -1,4 +1,4 @@
-"""A/P numeric buff allocation (CLASS_SKILL_RULES.md, sections 11–12).
+"""A/P/Q numeric buff allocation (CLASS_SKILL_RULES.md, sections 11–13).
 Shared by design preview and publish modes. No runtime recalculation.
 """
 from decimal import Decimal, ROUND_HALF_UP, ROUND_FLOOR
@@ -29,7 +29,11 @@ GRANT_FIELDS = frozenset("切断 貫通 打撃 炎 氷 雷 毒 光 闇 音 力�
 GRANT_PARTS = frozenset("牙 爪 角 尾 翼 糸".split())
 GRANT_BASE = {"part": (20, 25, 30, 40), "body": (10, 15, 20, 25)}
 PASSIVE_DAMAGE_FIELDS = frozenset("威力 全威力 物理 魔法 射撃 切断 貫通 打撃 炎 氷 雷 光 闇 音".split())
-# 個人P専用。ガード、回復、部隊支援と限定部位の付与は従来の表を使う。
+PREPARATION_GRANTS = (GRANT_FIELDS | PASSIVE_DAMAGE_FIELDS) - {"威力", "全威力"}
+PREPARATION_FIELDS = PREPARATION_GRANTS | {"威力", "全威力", "命中", "Cr率", "Cr威力"}
+PREPARATION_META = frozenset("条件範囲 条件属性 条件効果 判定 追加威力 CT 発動".split())
+PREPARATION_RATE_PER_AP = Decimal("2.5") / 40
+# 個人Pと攻撃準備Qで共有。ガード、回復、部隊支援と限定部位の付与は従来の表を使う。
 PASSIVE_POWER_BASES = {
     "威力": {"固定": (6, 9, 12, 15), "追加威力": (4, 6, 8, 10), "判定": BASE["威力"]},
     "肉体": {
@@ -127,15 +131,30 @@ def duration_multiplier(duration):
     return Decimal(str({1: 5, 2: 4, 3: 3, 4: 2.5}.get(int(match[1]), 2)))
 
 
-def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1, hp_cost=0):
-    """Convert Tier numeric buff allocation; A uses the same budget with reduced condition bonus and duration."""
-    if action not in ("A", "P"):
-        raise ValueError("数値強化配分はA/Pのみ")
+def is_preparation_allocation(action, parsed):
+    # Tierなしの旧Q、割合や範囲変更だけのQは配分へ移行しない。
+    return action == "Q" and "Tier" in parsed and any(
+        not str(parsed[field]).endswith("%") for field in PREPARATION_FIELDS.intersection(parsed)
+    )
+
+
+def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1, hp_cost=0, ap=None):
+    """Share the allocation budget, caps and rounding. Q scales the P base by preparation AP."""
+    if action not in ("A", "P", "Q"):
+        raise ValueError("数値強化配分はA/P/Qのみ")
     duration = duration_multiplier(parsed.get("効果時間")) if action == "A" else Decimal(1)
     drawback = Decimal(str(drawback))
-    if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action == "P" and drawback != 1):
+    if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action != "A" and drawback != 1):
         raise ValueError("未分類のデメリット倍率")
     meta = META | {"効果時間", "CT"} if action == "A" else META
+    ap_rate = Decimal(1)
+    if action == "Q":
+        if type(ap) is float and ap.is_integer():
+            ap = int(ap)
+        if type(ap) is not int or ap <= 0:
+            raise ValueError("Q配分には消費AP列に正の整数が必要")
+        ap_rate = PREPARATION_RATE_PER_AP * ap
+        meta = META | PREPARATION_META
     limit = parsed.get("カウンター")
     if "カウンター" in parsed:
         if action != "P" or type(limit) is not int or not 1 <= limit <= 5:
@@ -143,30 +162,33 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         if not parsed.get("発動") or parsed.get("効果") or parsed.get("攻撃手段") or parsed.get("条件系統"):
             raise ValueError("カウンターには発動と自身の数値強化が必要")
         meta = meta | {"発動", "カウンター"}
-    if "CT" in parsed and (action != "A" or not re.fullmatch(r"[1-9]\d*[tT]", str(parsed["CT"]))):
-        raise ValueError("数値強化AのCTは1t以上")
+    if "CT" in parsed and (action not in ("A", "Q") or not re.fullmatch(r"[1-9]\d*[tT]", str(parsed["CT"]))):
+        raise ValueError("QのCTは1t以上" if action == "Q" else "数値強化AのCTは1t以上")
     if type(hp_cost) is not int or hp_cost < 0 or (action != "A" and hp_cost):
         raise ValueError("数値強化AのHP消費は非負整数")
     tier = parsed.get("Tier")
     if type(tier) is not int or not 1 <= tier <= 4:
-        raise ValueError(f"P Tier must be an integer 1..4: {tier!r}")
+        raise ValueError(f"{action} Tier must be an integer 1..4: {tier!r}")
     squad = parsed.get("効果") == "部隊支援"
     squad_weapon = squad and parsed.get("攻撃手段") == "武器"
     target_rate = Decimal(1)
     if squad:
+        if action == "Q":
+            raise ValueError("部隊支援はQ配分対象外")
         rates = {"自身": Decimal(1), "他部隊員": Decimal("0.5"), "部隊全員": Decimal("0.4")}
         if parsed.get("対象") not in rates:
             raise ValueError("部隊支援の対象は自身・他部隊員・部隊全員")
         target_rate = rates[parsed["対象"]]
         meta = meta | {"効果", "判定", "追加威力"}
     elif parsed.get("対象") not in (None, "", "自身"):
-        raise ValueError("P配分: 自身以外の対象は個別設計")
+        raise ValueError(f"{action}配分: 自身以外の対象は個別設計")
     elif action == "P" and not limit and PASSIVE_DAMAGE_FIELDS.intersection(parsed):
         # 参照指定は基準値の選択に使い、配分合計・強化項目数には含めない。
         meta = meta | {"判定", "追加威力"}
     parts = {}
     canonical = set()
     grant_scope = None
+    grant_fields = PREPARATION_GRANTS if action == "Q" else GRANT_FIELDS
     # Fixed physical-component power is distinct from body-part attribute grants.
     # Preserve the earlier sword-only scope and extend only matching physical systems.
     method = parsed.get("攻撃手段")
@@ -181,9 +203,14 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         if raw in meta:
             continue
         field = ALIASES.get(raw, raw)
-        if action == "P" and not squad and field == "全威力":
+        if action == "Q":
+            if field not in PREPARATION_FIELDS:
+                raise ValueError(f"Q配分対象外の項目は個別設計: {raw}")
+            if isinstance(value, str) and re.fullmatch(r"[+-]?\d+(?:\.\d+)?%", value):
+                continue  # 固定割合は配分に含めず、原文を維持。
+        if action in ("P", "Q") and not squad and field == "全威力":
             field = "威力"
-        if squad_weapon and field in GRANT_FIELDS:
+        if (action == "Q" or squad_weapon) and field in grant_fields:
             grant_scope = "body"
         elif squad_weapon and field == "威力":
             pass
@@ -197,17 +224,19 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         elif field not in BASE or (action == "A" and field in CONDITION_INCLUDED):
             raise ValueError(f"P配分未対応の項目: {raw}（固定値Pとして個別設計）")
         if field in canonical:
-            raise ValueError(f"P配分項目の重複: {field}")
+            raise ValueError(f"{action}配分項目の重複: {field}")
         if type(value) is not int or value == 0:
-            raise ValueError(f"P配分はゼロ以外の整数: {raw}={value!r}")
-        if field in GRANT_FIELDS and value < 0:
+            raise ValueError(f"{action}配分はゼロ以外の整数: {raw}={value!r}")
+        if field in grant_fields and value < 0:
             raise ValueError(f"属性・状態付与の負配分は個別設計: {raw}")
         canonical.add(field)
         parts[raw] = value
     if sum(parts.values()) != 100:
-        raise ValueError(f"P配分合計は100: {parts!r}")
+        raise ValueError(f"{action}配分合計は100: {parts!r}")
     damage_gate = re.fullmatch(r"被ダメージ_([1-9][0-9]?|100)", str(parsed.get("条件", "")))
-    if "被ダメージ_" in str(parsed.get("条件", "")):
+    if action == "Q":
+        condition = Decimal(1)  # 攻撃対象の絞り込みによる追加倍率なし。
+    elif "被ダメージ_" in str(parsed.get("条件", "")):
         if not damage_gate or not limit or parsed.get("発動") != "被弾":
             raise ValueError("被ダメージ_N は被弾カウンターP専用。Nは最大HPの1〜100%（整数）")
         # A gain gate does not change the magnitude of a stack.
@@ -223,34 +252,35 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     penalty_total = -sum(penalties.values())
     positive_budget = sum(positive.values())
     count = len(positive)
+    label = "Q" if action == "Q" else "A/P"
     if not 1 <= count <= MAX_COUNTED_FIELDS or any(abs(value) < MIN_COUNTED_ALLOCATION for value in parts.values()):
-        raise ValueError("A/P配分: 強化1〜5項目、各配分の絶対値20以上")
+        raise ValueError(f"{label}配分: 強化1〜5項目、各配分の絶対値20以上")
     if penalty_total > MAX_PENALTY_ALLOCATION:
-        raise ValueError("A/Pペナルティ配分の合計は最大50")
+        raise ValueError(f"{label}ペナルティ配分の合計は最大50")
     if penalties and drawback != 1:
         raise ValueError("負の配分とデメリット倍率の併用は個別確認（二重計上防止）")
     bonus = 1 + BONUS_PER_EXTRA * max(0, count - 1)
     if count > 1 and any(Decimal(value) * bonus * target_rate > Decimal(positive_budget) * Decimal("0.75") for value in positive.values()):
-        raise ValueError("A/P複数配分: 特化型の75%を超える配分")
+        raise ValueError(f"{label}複数配分: 特化型の75%を超える配分")
     out = dict(parsed)
     unrounded = {}
     caps = {}
     for raw, allocation in parts.items():
         field = ALIASES.get(raw, raw)
         is_fixed_power = field == fixed_power_field
-        calculation_field = "威力" if is_fixed_power or (action == "P" and field == "全威力") else field
-        if calculation_field in CONDITION_INCLUDED and condition == 1:
+        calculation_field = "威力" if is_fixed_power or (action in ("P", "Q") and field == "全威力") else field
+        if action != "Q" and calculation_field in CONDITION_INCLUDED and condition == 1:
             raise ValueError(f"Pの{raw}には適用条件が必要")
-        is_grant = field in GRANT_FIELDS and not is_fixed_power
+        is_grant = field in grant_fields and not is_fixed_power
         multiplier = 1 if calculation_field in CONDITION_INCLUDED or is_grant else condition
-        if action == "P" and not squad and calculation_field == "威力":
+        if action in ("P", "Q") and not squad and calculation_field == "威力":
             base = passive_power_base(parsed, "威力")
-        elif action == "P" and not squad and is_grant and grant_scope == "body" and field in PASSIVE_DAMAGE_FIELDS:
+        elif action in ("P", "Q") and not squad and is_grant and grant_scope == "body" and field in PASSIVE_DAMAGE_FIELDS:
             base = passive_power_base(parsed, "肉体")
         else:
             table = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
             base = Decimal(table[tier - 1])
-        single = base * multiplier * duration * drawback
+        single = base * ap_rate * multiplier * duration * drawback
         value = single * Decimal(allocation) / 100 * (bonus if allocation > 0 else 1)
         value *= target_rate
         unrounded[raw] = str(value)
@@ -265,7 +295,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             rounded = min(rounded, int((cap / unit).to_integral_value(rounding=ROUND_FLOOR)) * unit)
             caps[raw] = str(cap)
         if allocation < 0 and rounded >= 0:
-            raise ValueError(f"A/Pペナルティが丸めで消失: {raw}")
+            raise ValueError(f"{label}ペナルティが丸めで消失: {raw}")
         out[raw] = rounded
     hp_bonus = {}
     if hp_cost:
@@ -303,6 +333,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,
         "positive_budget": positive_budget, "penalty_allocation": penalties, "penalty_total": penalty_total,
         "grant_scope": grant_scope,
+        **({"ap": ap, "ap_multiplier": str(ap_rate)} if action == "Q" else {}),
         **({"target_multiplier": str(target_rate)} if squad else {}),
         "condition_multiplier": str(condition), "multi_effect_multiplier": str(bonus),
         "unrounded": unrounded, "values": {raw: out[raw] for raw in parts},
