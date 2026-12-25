@@ -185,8 +185,9 @@ assert.deepEqual(tester.derivedCharacter.prerequisiteClassLevels,{ファイタ�
 assert.equal(targets.length,2);
 assert.ok(targets.every(unit=>m.resolveCounterAttackRow(unit)===null));
 const bare=m.resolveAttackRows(tester).find(row=>row.名前==='素手');
-assert.equal(bare.物理,20);
-assert.equal(bare.AP消費,30);
+assert.equal(bare.打撃,20);
+assert.equal(bare.物理,0);
+assert.equal(bare.AP消費,40);
 assert.equal(bare.攻撃回数,2);
 assert.ok(m.applyV39PassiveCombatSkills(tester,bare).appliedPassiveSkillNames.includes('素手の扱い'));
 assert.ok(!m.resolveAttackRows({...tester,techniques:tester.techniques.filter(row=>(row.source||row).名前!=='素手')}).some(row=>row.名前==='素手'));

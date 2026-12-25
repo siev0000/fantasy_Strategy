@@ -21,14 +21,16 @@ try {
       strongAnimalClassName:"エヴォリューション・クロー", strongAnimalClassLevel:10 });
     const extraRow = window.getGameDataRows("クラス").find(row => row.名前 === "エヴォリューション・クロー");
     const clawEquipment=window.getGameDataRows('装備').find(row=>row.装備名==='爪');
+    const physicalKeys=["物理","切断","貫通","打撃"];
     const wolfClass=window.getGameDataRows('クラス').find(row=>row.名前==='ウルフ');
     return {
       max, multipliers:[1,10,10.1,35,40,50,60].map(level => body.resolveV39BodyWeaponMultiplier(level)),
       rows:rows.filter(row => row.身体武器), clawCount:rows.filter(row => row.名前 === "爪").length,
-      ap:combat.resolveAttackApCost(claw, unit), hits:claw.攻撃回数, grownPower:grown.物理,
+      ap:combat.resolveAttackApCost(claw, unit), hits:claw.攻撃回数, grownPower:physicalKeys.map(key=>grown[key]),
       counter:counter.身体武器, strongClaw:strong.bodyWeaponLevels.爪,
       expectedStrongClaw:(Math.max(Number(wolfClass.爪), Number(extraRow.爪))+(strong.derivedCharacter.passiveBonuses.bodyWeaponValues.爪 || 0)) / 10,
-      expectedAp:Number(clawEquipment.攻撃AP),expectedHits:Number(clawEquipment.攻撃回数),expectedGrownPower:Number(clawEquipment.威力)*3.5,
+      expectedAp:Number(clawEquipment.攻撃AP),expectedHits:Number(clawEquipment.攻撃回数),
+      expectedGrownPower:physicalKeys.map(key=>Number(clawEquipment[key]??0)*3.5),
       empty:body.resolveV39BodyWeaponAttackRows({ bodyWeaponLevels:{ 爪:0, 装甲:50 } }).length
     };
   });
@@ -40,7 +42,7 @@ try {
   assert.equal(report.clawCount, 1);
   assert.equal(report.ap, report.expectedAp);
   assert.equal(report.hits, report.expectedHits);
-  assert.equal(report.grownPower, report.expectedGrownPower);
+  assert.deepEqual(report.grownPower, report.expectedGrownPower);
   assert.equal(report.counter, true);
   assert.equal(report.strongClaw, report.expectedStrongClaw);
   assert.equal(report.empty, 0);

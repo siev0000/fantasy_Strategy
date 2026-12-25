@@ -1,4 +1,5 @@
 // Adapter for the external editor. Game code decides placement, action, phase and hit timing.
+import {readSheetPlayback} from "../../frontend/src/lib/v39-sheet-playback.js";
 import {playV39MapEffect} from "../../frontend/src/v39/combat/v39-effect-player.js";
 import {V39AreaEffectPlayer} from "../../frontend/src/lib/v39-area-effect-player.js";
 import {gachaEffectCenter} from "../../frontend/src/lib/v39-effect-area-geometry.js";
@@ -8,7 +9,10 @@ import {isV39ExplicitSelfTarget} from "../../frontend/src/lib/v39-unit-guarding.
 import * as clock from "./battle-clock.mjs";
 
 export function createBattlePreview({scene,view,area,fighterGeometry,targetGeometry,attackerTile,target,
- skill,physical,name,url,frames,fps,editorTiming,power,onFrame,onSource}){
+ skill,physical,name,url,playbackJSON,frames,fps,editorTiming,power,onFrame,onSource}){
+ const data=playbackJSON?JSON.parse(playbackJSON):null;
+ const sheet=readSheetPlayback(data,data?.file);
+ if(data&&(!sheet||sheet.frames!==frames||sheet.fps!==fps))throw Error("再生設定とシートが一致しません");
  const attacker={id:"caster",SIZ:170};
  const row=skill||(physical?{名前:name,攻撃手段:physical.method,攻撃回数:physical.count}:undefined);
  const hit=row&&!isV39ExplicitSelfTarget(row)&&!isV39SupportSkill(row,attacker);
@@ -71,7 +75,7 @@ export function createBattlePreview({scene,view,area,fighterGeometry,targetGeome
    ...target,worldX:center.x,worldY:center.y,attackerTile,aimedTile:target,
    attacker,skillRow:row,effectName:name,power,hitEntries,areaTiles:area,attackArea:area.length>1
   },{player,getScene:()=>closed?null:scene,fighterGeometry,targetGeometry,playUnitMotion,
-    contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
+    sheet,contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
   if(closed)return false;
   const cached=new Set(player.textureKeys.values());
   for(const key of scene.textures.getTextureKeys()){

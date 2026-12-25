@@ -212,6 +212,20 @@ export function buildV39UnitMotionFrames(motion, vector, tileSize) {
       frames.push(frame);
     }
   }
+  // Retain the selected pose and overlays, replacing its forward translation
+  // with one approach, a hold throughout all hits and a return to the tile.
+  if(motion.approachTiles>0&&frames.length){
+    const travel=motion.approachTiles*tileSize;
+    const hold=(motion.duration-120)/motion.duration;
+    const arrive=Math.min(140/motion.duration,hold*.16);
+    const offsets=[...new Set([0,arrive,hold,1,...frames.map(f=>f.offset)])].sort((a,b)=>a-b);
+    return offsets.map(offset=>{
+      const pose=sampleV39UnitMotionFrame(frames,offset);
+      const amount=travel*Math.min(1,offset/arrive,(1-offset)/(1-hold));
+      const lift=Math.min(tileSize*.1,Math.max(0,pose.x*dy*dx-pose.y*dx*dx));
+      return {...pose,offset,x:amount*dx,y:amount*dy-lift,scale:1};
+    });
+  }
   return frames;
 }
 

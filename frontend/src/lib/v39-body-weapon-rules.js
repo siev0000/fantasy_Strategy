@@ -1,5 +1,6 @@
 import { getGameDataRows, findGameDataRow } from "./game-data-registry.js";
 import { V39_BODY_WEAPON_BALANCE } from "./v39-gameplay-balance.js";
+import {resolveV39WeaponPhysicalPower} from "./v39-weapon-physical-power.js";
 
 const bodyEquipment = getGameDataRows("装備").filter(row => ["肉体", "肉体防具"].includes(row.装備箇所));
 const bodyWeaponsByName = new Map(bodyEquipment.filter(row => row.装備箇所 === "肉体").map(row => [row.装備名,row]));
@@ -65,10 +66,18 @@ export function resolveV39BodyWeaponAccuracy(method) {
   return bodyWeaponsByName.get(method)?.命中補正??0;
 }
 
-export function resolveV39BodyWeaponBasePower(unit,method) {
+function bodyWeaponBase(row,multiplier) {
+  return {
+    ...resolveV39WeaponPhysicalPower({source:row,rarityMultiplier:multiplier}),
+    ガード:(Number(row.ガード)||0)*multiplier,
+    AP消費:Number(row.攻撃AP)||0, 攻撃回数:Number(row.攻撃回数)||1
+  };
+}
+
+export function resolveV39BodyWeaponBase(unit,method) {
   const row = bodyWeaponsByName.get(method);
   const level = bodyWeaponLevel(unit,method);
-  return row && level > 0 ? (Number(row.威力) || 0) * resolveV39BodyWeaponMultiplier(level) : 0;
+  return row && level > 0 ? bodyWeaponBase(row,resolveV39BodyWeaponMultiplier(level)) : null;
 }
 
 export function resolveV39BodyWeaponAttackRows(unit) {
@@ -79,9 +88,7 @@ export function resolveV39BodyWeaponAttackRows(unit) {
     const skill = findGameDataRow("スキル一覧", "名前", row.装備名);
     return {
       名前:row.装備名, 行動:"A", 対象:"相手", 攻撃手段:row.装備名, 判定:"攻撃",
-      物理:(Number(row.威力) || 0) * multiplier,
-      ガード:(Number(row.ガード) || 0) * multiplier,
-      AP消費:Number(row.攻撃AP) || 0, 攻撃回数:Number(row.攻撃回数) || 1,
+      ...bodyWeaponBase(row,multiplier),
       射程:row.射程 ?? null, 範囲:null, 炸裂:null, アニメ:skill?.アニメ || "",
       装備攻撃:true, 身体武器:true, 身体武器Lv:level, 品質倍率:multiplier,
       詳細:`身体武器Lv${level} / ${quality?.品質名 || ""} / 性能${multiplier.toFixed(3)}倍`

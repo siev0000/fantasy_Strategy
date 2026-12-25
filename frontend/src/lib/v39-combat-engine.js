@@ -1,7 +1,7 @@
 import {undeadSupport,nextAttackEffects,doomMultiplier} from './v39-undead-effects.js';
 import {resolveV39BreathArea} from "./v39-breath-rules.js";
 import {getV39EffectiveEquipment,isV39WeaponGeneration,normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
-import {resolveV39WeaponPhysicalPower} from "./v39-weapon-physical-power.js";
+import {resolveV39WeaponPhysicalPower,resolveV39WeaponShotPower} from "./v39-weapon-physical-power.js";
 import {resolveV39PoisonDamageRate} from './v39-periodic-status.js';
 import {combineV39Resistance,isV39FlatReduction,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields,readV39UnitResistance} from './v39-reduction-keys.js';
 import {resolveV39PerceptionDamage,V39_ELEMENTAL_CONTROL_RESISTANCES} from './v39-control-status.js';
@@ -9,7 +9,7 @@ import {applyV39RestraintPenalties,v39BiteTarget} from './v39-restraint.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
 import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
-import {equipmentAttackMethod} from './v39-attack-methods.js';
+import {equipmentAttackMethod,hasV39WeaponTrait,isV39ShootingMethod} from './v39-attack-methods.js';
 import {applyAttackGrants,scaledStateWithGrant,hitGrantAmounts} from './v39-attack-grants.js';
 import {isV39SquadAction,scaleV39SquadSupport} from "./v39-squad-passive-context.js";
 import {hasV39CityAuraSources} from './v39-city-aura.js';
@@ -25,7 +25,7 @@ import {resolveV39TransformationSpec} from './v39-transformation.js';
 import {resolveV39TransformedSiz,resolveV39TransformationSizeBonus} from './v39-transformation.js';
 import {applyV39SizChangeToDerived} from './v39-siz-status-rules.js';
 import { getV39PassiveRows, matchV39PassiveCondition, resolveV39PassiveContext } from "./v39-passive-rules.js";
-import { resolveV39BodyAttackBaseAp, resolveV39BodyWeaponAttackRows, resolveV39BodyWeaponBasePower, resolveV39BodyWeaponAccuracy } from "./v39-body-weapon-rules.js";
+import { resolveV39BodyAttackBaseAp, resolveV39BodyWeaponAttackRows, resolveV39BodyWeaponBase, resolveV39BodyWeaponAccuracy } from "./v39-body-weapon-rules.js";
 import {applyV39EquipmentModifiers} from "./v39-equipment-modifiers.js";
 import { DAMAGE_TYPE_FIELDS, TIMED_EFFECT_FIELDS, SKILL_LEVEL_FIELDS, RESISTANCE_FIELDS } from "../constants/unitCommon.js";
 import {collectV39TimedModifier} from './v39-timed-modifiers.js';
@@ -42,6 +42,7 @@ import {resolveV39EquipmentAttackCount,resolveV39SkillAttackCount,resolveV39Atta
 
 const NATURAL_COUNTER_METHODS = new Set(["素手", "角", "牙", "爪", "翼", "尾", "針"]);
 const RANGED_WEAPON_NAMES = /弓|銃|砲|ボウ|ライフル|ピストル/;
+const RANGED_MELEE_CRITICAL = Object.freeze({criticalRate:5,criticalPower:115});
 const diseaseCombatScale=(unit,state)=>{
   if(!Number.isFinite(Number(unit?.x))||!Number.isFinite(Number(unit?.y))
     ||(unit.worldId||'surface')!==(state?.activeWorldId||'surface'))return 1;
@@ -94,18 +95,20 @@ function weaponMatchesMethod(item, method) {
   const actual = equipmentAttackMethod(item);
   const name = text(item?.source?.装備名 || item?.equipmentName || item?.name);
   if (method === "剣" || method === "槍") return name.includes(method);
+  if (method === "射撃") return isV39ShootingMethod(actual);
+  if (method === "銃器") return actual === "銃";
   if (method === "武器") return actual !== "素手" && item?.source?.武器分類 !== "盾" && !name.endsWith("盾");
   return actual === method || name === method;
 }
 
-const requiredWeaponMethods = new Set(["武器","弓","銃","剣","槍",...getGameDataRows("装備")
+const requiredWeaponMethods = new Set(["武器","弓","銃","銃器","射撃","剣","槍",...getGameDataRows("装備")
   .filter(row=>row.装備箇所==="武器"&&row.武器分類!=="盾").map(row=>text(row.装備名)).filter(Boolean)]);
 export const isV39WeaponAttackMethod = value => requiredWeaponMethods.has(text(value));
 
 const shootingMethods=new Set(getGameDataRows("装備").filter(row=>/射撃|射出/.test(row.武器分類)).map(row=>row.装備名));
 function canUseUnarmed(row){
   const method=text(row?.攻撃手段);
-  return isV39WeaponAttackMethod(method)&&!shootingMethods.has(method)&&!/弓|銃|砲|ボウ|ライフル|ピストル/.test(method)
+  return isV39WeaponAttackMethod(method)&&!isV39ShootingMethod(method)&&!shootingMethods.has(method)&&!RANGED_WEAPON_NAMES.test(method)
     &&!row.身体武器&&!row.装備攻撃&&!row.獲得元装備&&!number(row.射撃)
     &&!["自身","自分","味方"].includes(text(row.対象))&&!isV39TimedWeaponEnhancement(row)&&!isV39WeaponGeneration(row);
 }
@@ -163,12 +166,11 @@ function skillWeaponRow(skillRow, unit) {
   if(skillRow?.無刀元)return innateAttackRow("素手");
   const method=text(skillRow?.攻撃手段);
   if (skillRow?.装備攻撃 && skillRow?.装備元) return buildWeaponAttackRow(skillRow.装備元);
-  const legacyWeaponMethod=["武器","弓","銃"].includes(method);
+  const legacyWeaponMethod=method==="武器"||isV39ShootingMethod(method);
   const additiveWeaponMethod=text(skillRow?.攻撃タイプ)==="加算"&&isV39WeaponAttackMethod(method);
   if(!legacyWeaponMethod&&!additiveWeaponMethod)return null;
-  if (skillRow?.装備元) return buildWeaponAttackRow(skillRow.装備元);
-  const item=equippedWeaponForMethod(unit,method);
-  return item ? buildWeaponAttackRow(item) : null;
+  const item=skillRow?.装備元??equippedWeaponForMethod(unit,method);
+  return item ? buildWeaponAttackRow(item,{melee:method==="武器"}) : null;
 }
 
 function attackAccuracyModifier(row,attacker,weapon){
@@ -216,15 +218,15 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
     skillRow=unarmedVariant(skillRow);
   }
   // Resolve the source notation before passive/body effects add numeric hit bonuses.
+  const base=resolveAttackBase(skillRow,attacker);
+  const additive=isAdditiveAttack(skillRow,base);
   if(!skillRow.__resolvedSkillAttackCount&&["","A"].includes(text(skillRow.行動).toUpperCase())
     &&!["自身","自分","味方"].includes(text(skillRow.対象))){
-    const base=resolveAttackBase(skillRow,attacker);
-    const baseCount=isAdditiveAttack(skillRow,base)?(base.row?.攻撃回数??base.bodyCount??1):1;
+    const baseCount=additive?(base.row?.攻撃回数??1):1;
     skillRow={...skillRow,攻撃回数:resolveV39SkillAttackCount(skillRow,baseCount),__resolvedSkillAttackCount:true};
   }
   // Preserve the authored damage components before P and body enhancements merge into the action.
   const intrinsicPower=Object.fromEntries([...DAMAGE_SUM_KEYS,"威力","全威力"].map(key=>[key,skillRow[key]]));
-  const additive=isAdditiveAttack(skillRow,resolveAttackBase(skillRow,attacker));
   const result=resolveV39PassiveContext(attacker,passiveActionContext(attacker,skillRow),options);
   const enhanced=enhanceBodyAttack(result.unit,result.action);
   let action=additive?{...enhanced.action,__intrinsicAttackPower:intrinsicPower}:enhanced.action;
@@ -279,15 +281,21 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
     action={...action,攻撃回数:Math.max(1,number(action.攻撃回数))+1,__releaseHit:true};
   }
   action=applyAttackGrants(action,result.grants);
-  const psychic=!action.身体武器&&!action.無刀元&&action.攻撃手段!=="素手"&&isV39WeaponAttackMethod(action.攻撃手段)
+  const fixedShot=isV39ShootingMethod(action.攻撃手段)&&hasV39WeaponTrait(actualWeapon,"火器");
+  if(fixedShot)action={...action,__fixedFirearmPower:true};
+  const psychic=!fixedShot&&!action.身体武器&&!action.無刀元&&action.攻撃手段!=="素手"&&isV39WeaponAttackMethod(action.攻撃手段)
     &&(!action.判定||action.判定==="攻撃")&&result.rows.some(p=>p.名前==="念動武装")
     &&(action.装備元||equippedWeaponForMethod(attacker,action.攻撃手段));
   return {attacker:enhanced.unit,skillRow:psychic?{...action,判定:number(enhanced.unit.status?.精神)*4/5,念動武装:true}:action,
     ...(options.includePassiveRows?{passiveRows:result.rows,passiveGrants:result.grants}:{}),
     appliedPassiveSkillNames:result.rows.map(row=>row.名前),passiveDiagnostics:result.unsupported};
 }
-export function buildWeaponAttackRow(item) {
+export function buildWeaponAttackRow(item,{melee=false}={}) {
   const source = item?.source && typeof item.source === "object" ? item.source : {};
+  const method=equipmentAttackMethod(item);
+  const rangedWeapon=isV39ShootingMethod(method);
+  const shooting=rangedWeapon&&!melee;
+  const striking=rangedWeapon&&melee;
   const name = text(item?.name ?? item?.equipmentName ?? source?.装備名, "武器");
   const attackAp = Math.abs(number(item?.attackAp, number(source?.攻撃AP, 0)));
   const magicAp = Math.abs(number(item?.magicAp, number(source?.魔法AP, 0)));
@@ -297,12 +305,13 @@ export function buildWeaponAttackRow(item) {
   return {
     名前:item?.generated ? `${name}（${item.slot}）` : name,
     行動:"A",
-    攻撃手段:equipmentAttackMethod(item),
+    攻撃手段:striking?"武器":method,
+    射撃武器近接:striking,
     対象:"相手",
-    判定:"攻撃",
-    ...resolveV39WeaponPhysicalPower(item),
+    判定:shooting&&hasV39WeaponTrait(item,"火器")?null:"攻撃",
+    ...(shooting?{}:resolveV39WeaponPhysicalPower(item)),
     魔法:number(enchantAttack.魔法),
-    射撃:number(enchantAttack.射撃),
+    射撃:shooting?resolveV39WeaponShotPower(item):striking?0:number(enchantAttack.射撃),
     炎:number(enchantAttack.炎),
     氷:number(enchantAttack.氷),
     雷:number(enchantAttack.雷),
@@ -318,10 +327,10 @@ export function buildWeaponAttackRow(item) {
     拘束:number(enchantAttack.拘束),
     効果:(item?.enchantEffects||[]).join("/"),
     AP消費:rawAp > 0 ? rawAp : 25,
-    射程:range,
+    射程:striking?0:range,
     範囲:null,
     炸裂:null,
-    攻撃回数:resolveV39EquipmentAttackCount(item),
+    攻撃回数:striking?1:resolveV39EquipmentAttackCount(item),
     ガード:Math.max(0,number(item?.guard,Math.round(number(source.ガード)*number(item?.rarityMultiplier,1)))),
     アニメ:"",
     装備攻撃:true,
@@ -340,7 +349,7 @@ function innateAttackRow(method) {
 export function resolveAttackRows(unit) {
   const weapons = getV39EffectiveEquipment(unit)
     .filter((item) => ["武器1", "武器2"].includes(text(item?.slot)))
-    .map(buildWeaponAttackRow);
+    .map(item=>buildWeaponAttackRow(item));
   const bodyWeapons = resolveV39BodyWeaponAttackRows(unit);
   const passives=getV39PassiveRows(unit);
   const noWeapon=!weapons.some(row=>text(row.装備元?.source?.武器分類)!=="盾");
@@ -358,7 +367,7 @@ export function resolveAttackRows(unit) {
 // 隣接していても射撃・魔法は柵を通す。武器指定の技は実際の武器も参照する。
 export function isV39FenceMelee(row,unit,map,state){
   const method=text(row?.攻撃手段);
-  if(method==="魔法"||row?.攻撃タイプ==="魔法"||number(row?.射撃)>0||shootingMethods.has(method)
+  if(method==="魔法"||row?.攻撃タイプ==="魔法"||number(row?.射撃)>0||isV39ShootingMethod(method)||shootingMethods.has(method)
     ||RANGED_WEAPON_NAMES.test(method)||hasV39SkillEffect(row,"曲射"))return false;
   const weapon=skillWeaponRow(row,unit);
   if(weapon&&(RANGED_WEAPON_NAMES.test(weapon.攻撃手段)||number(weapon.射撃)>0))return false;
@@ -369,10 +378,11 @@ function isMeleeCounterRow(row, unit, allowWeaponSkill = false) {
   if (!row || resolveAttackRange(row, unit) > 1) return false;
   if (resolveAreaType(row) !== "single" || resolveSplashSpec(row).value > 0) return false;
   const method = text(row?.攻撃手段);
-  if (method === "魔法" || number(row?.射撃, 0) > 0 || RANGED_WEAPON_NAMES.test(text(row?.名前))) return false;
+  if (method === "魔法" || isV39ShootingMethod(method) || number(row?.射撃, 0) > 0
+    || (method!=="武器"&&RANGED_WEAPON_NAMES.test(text(row?.名前)))) return false;
   // 武器スキルを受けた場合も反撃対象にするが、反撃に使う技は基礎攻撃だけに限定する。
   if (allowWeaponSkill && method === "武器" && row?.装備攻撃 !== true) {
-    return isMeleeCounterRow(primaryWeaponRow(unit), unit);
+    return isMeleeCounterRow(skillWeaponRow(row,unit), unit);
   }
   return row?.装備攻撃 === true || NATURAL_COUNTER_METHODS.has(method) || NATURAL_COUNTER_METHODS.has(text(row?.名前));
 }
@@ -428,7 +438,7 @@ export function resolveAttackApCost(skillRow, attacker = null) {
   const method = text(skillRow?.攻撃手段);
   if (skillRow?.無刀元||text(skillRow?.攻撃タイプ) === "加算") {
     const base = resolveAttackBase(skillRow, attacker);
-    const baseAp = base.row?.AP消費 ?? base.bodyAp ?? 0;
+    const baseAp = base.body ? resolveV39BodyAttackBaseAp(skillRow) : base.row?.AP消費 ?? 0;
     const magicAp = method === "魔法" ? resolveEquipmentMagicApCost(attacker) : 0;
     return Math.max(0, skillAp + Math.max(0, Math.floor(number(baseAp))) + magicAp);
   }
@@ -469,7 +479,7 @@ export function resolveSkillGuard(skillRow, attacker, options = {}) {
   const base=resolveAttackBase(row,adjusted.attacker);
   const own=number(computeSkillScaledTriplet(row,adjusted.attacker).guard);
   const inherited=isAdditiveAttack(row,base)
-    ?number(computeSkillScaledTriplet(base.row??{ガード:base.bodyGuard},adjusted.attacker).guard):0;
+    ?number(computeSkillScaledTriplet(base.row??{},adjusted.attacker).guard):0;
   return Math.max(0,Math.floor(own+inherited));
 }
 
@@ -687,7 +697,7 @@ export function resolveAreaType(skillRow) {
   return "single";
 }
 
-function strongestDamageType(skillRow) {
+function strongestDamageType(skillRow,attacker) {
   let selected = "物理";
   let highest = Number.NEGATIVE_INFINITY;
   for (const key of DAMAGE_SUM_KEYS) {
@@ -695,6 +705,11 @@ function strongestDamageType(skillRow) {
     if (value === null || value <= highest) continue;
     selected = key;
     highest = value;
+  }
+  // 属性指定のない加算攻撃も、参照した武器・部位の主属性で判定する。
+  if(highest<=0&&attacker){
+    const base=resolveAttackBase(skillRow,attacker);
+    if(base.row&&isAdditiveAttack(skillRow,base))return strongestDamageType(base.row);
   }
   return selected;
 }
@@ -718,7 +733,7 @@ function baseAttackPower(adjusted,options){
   }
   // An inherited weapon attack does not become poison-only just because a P adds poison.
   const inheritedBase=resolveAttackBase(effectiveSkill,adjusted.attacker);
-  const inheritedAttack=isAdditiveAttack(effectiveSkill,inheritedBase)&&!!(inheritedBase.row||inheritedBase.bodyPower);
+  const inheritedAttack=isAdditiveAttack(effectiveSkill,inheritedBase)&&!!inheritedBase.row;
   const passivePoison=inheritedAttack&&!Number(effectiveSkill.__intrinsicAttackPower?.毒);
   const poisonOnly=!passivePoison&&Number(adjusted.skillRow.毒)>0&&resolveSkillBasePower({...adjusted.skillRow,毒:0})<=0;
   const effectiveAttacker = adjusted.attacker;
@@ -737,13 +752,15 @@ function baseAttackPower(adjusted,options){
   const passiveFlat=onlyDamageType?0:number(effectiveSkill.__passiveFlatPower);
   const scaledPower=row=>{
     const powerRow = onlyDamageType ? {...row, 全威力:number(row?.[onlyDamageType])} : row;
+    // 火器の射撃は加算技でも能力倍率を掛けない。命中・状態・ガードの判定は維持する。
+    if(effectiveSkill.__fixedFirearmPower)return Math.max(0,resolveSkillBasePower(powerRow));
     const scaled=computeSkillScaledTriplet(powerRow,effectiveAttacker);
     return Math.max(0,options.unrounded||additive||passiveFlat||allPowerMultiplier!==null?scaled.powerBase*scaled.multiplier:scaled.power);
   };
-  const bodyPower = base.bodyPower??0;
+  const baseRow=base.body?{...base.row,判定:effectiveSkill.判定,追加威力:effectiveSkill.追加威力}
+    :base.row&&effectiveSkill.念動武装?{...base.row,判定:effectiveSkill.判定}:base.row;
   if(additive&&!pureGuardSkill&&!poisonOnly){
-    const basePower=base.row?scaledPower(effectiveSkill.念動武装?{...base.row,判定:effectiveSkill.判定}:base.row)
-      :bodyPower>0?scaledPower({物理:bodyPower,判定:effectiveSkill.判定,追加威力:effectiveSkill.追加威力}):0;
+    const basePower=baseRow?scaledPower(baseRow):0;
     const intrinsic=effectiveSkill.__intrinsicAttackPower;
     const intrinsicRow=intrinsic?{...effectiveSkill,...intrinsic}:effectiveSkill;
     if(intrinsic&&Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType)intrinsicRow.毒=0;
@@ -756,13 +773,15 @@ function baseAttackPower(adjusted,options){
     power*=allPowerMultiplier??1;
     return options.unrounded?Math.max(0,power):Math.max(0,Math.round(power));
   }
-  const explicitPower = toSafeNumber(effectiveSkill.全威力);
-  let power = scaledPower(bodyPower > 0 ? {
-    ...effectiveSkill,
-    物理:number(effectiveSkill.物理)+bodyPower,
-    ...(explicitPower === null ? {} : {全威力:explicitPower+bodyPower})
-  } : effectiveSkill);
-  if (base.row) power += scaledPower(effectiveSkill.念動武装?{...base.row,判定:effectiveSkill.判定}:base.row);
+  // 既存の身体攻撃は技と部位を合わせてから一度だけ丸める。
+  let power;
+  if(base.body){
+    const key=onlyDamageType||"全威力";
+    const component=row=>onlyDamageType?number(row[key]):resolveSkillBasePower(row);
+    power=scaledPower({...effectiveSkill,[key]:component(effectiveSkill)+component(baseRow)});
+  }else{
+    power=scaledPower(effectiveSkill)+(baseRow?scaledPower(baseRow):0);
+  }
   if (!onlyDamageType && !pureGuardSkill && !poisonOnly) power += passiveFlat+number(effectiveSkill?.__timedWeaponFlatPower);
   power *= allPowerMultiplier??1;
   return options.unrounded?power:Math.round(power);
@@ -775,7 +794,7 @@ function isAdditiveAttack(row,base={}){
   const type=text(row?.攻撃タイプ);
   // Legacy weapon/body A rows with a real base already added it; treat that same
   // path as additive, without reclassifying explicitly independent/magic rows.
-  return type==="加算"||!!row?.無刀元||(!type&&row?.Rank==null&&text(row?.攻撃手段)!=="魔法"&&text(row?.判定)!=="魔力"&&!!(base.row||base.bodyPower));
+  return type==="加算"||!!row?.無刀元||(!type&&row?.Rank==null&&text(row?.攻撃手段)!=="魔法"&&text(row?.判定)!=="魔力"&&!!base.row);
 }
 
 function resolveAttackBase(row,attacker) {
@@ -784,12 +803,8 @@ function resolveAttackBase(row,attacker) {
   if(weapon)return {row:weapon};
   if(text(row.行動).toUpperCase()!=="A"||["自身","自分","味方"].includes(text(row.対象)))return {};
   const method=text(row.攻撃手段);
-  const bodyPower=resolveV39BodyWeaponBasePower(attacker,method);
-  if(bodyPower>0){
-    const source=findGameDataRow("装備","装備名",method);
-    return {bodyPower,bodyAp:resolveV39BodyAttackBaseAp(row),bodyCount:number(source?.攻撃回数,1),
-      bodyGuard:number(source?.威力)>0?number(source?.ガード)*bodyPower/number(source.威力):0};
-  }
+  const body=resolveV39BodyWeaponBase(attacker,method);
+  if(body&&resolveSkillBasePower(body)>0)return {row:body,body:true};
   if(text(row.攻撃タイプ)!=="加算"&&!(resolveSkillAllPowerMultiplier(row)!==null&&!text(row.攻撃タイプ)))return {};
   const innateMethod=innateBaseMethods.get(method);
   const innate=innateMethod&&innateAttackRow(innateMethod);
@@ -911,10 +926,10 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   adjusted.attacker=applyV39RestraintPenalties(adjusted.attacker,state,fieldMap);
   target=resolveV39PassiveContext(target,passiveActionContext(target,skillRow),{isCounter:false}).unit;
   target=applyV39RestraintPenalties(target,state,fieldMap);
-  const attackType=[...DAMAGE_SUM_KEYS,'精神'].includes(damageType)?damageType:strongestDamageType(adjusted.skillRow);
+  const attackType=[...DAMAGE_SUM_KEYS,'精神'].includes(damageType)?damageType:strongestDamageType(adjusted.skillRow,adjusted.attacker);
   const forceField=attackType==='力場';
   const areaScale=fieldMap?.hegemonyInterior?hegemonyLightMultiplier(fieldMap,attacker,attackType,state?.activeWorldId):1;
-  const ranged=attackType==='射撃'||['弓','銃'].includes(text(adjusted.skillRow?.攻撃手段))||number(adjusted.skillRow?.射撃)>0;
+  const ranged=attackType==='射撃'||isV39ShootingMethod(text(adjusted.skillRow?.攻撃手段))||number(adjusted.skillRow?.射撃)>0;
   const stormShotPowerLoss=ranged?resolveV39StormShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const coldWaveShotPowerLoss=ranged?resolveV39ColdWaveShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const noDirectDamage=(!onlyDamageType&&abilityDamageTarget(adjusted.skillRow))||periodicOnly;
@@ -951,14 +966,17 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
     * Math.max(1,Math.floor(number(adjusted.attacker?.combatProfile?.attackCount,1)))
     + Math.max(0,Math.floor(number(adjusted.attacker?.status?.攻撃回数))));
   const magicalAttack = text(adjusted.skillRow?.攻撃手段) === "魔法" || magicalJudge;
-  const weapon=skillWeaponRow(adjusted.skillRow,adjusted.attacker)?.装備元;
-  const physicalCritical=!magicalAttack&&['物理','射撃','切断','貫通','打撃'].includes(damageType||strongestDamageType(adjusted.skillRow));
+  const weaponRow=skillWeaponRow(adjusted.skillRow,adjusted.attacker);
+  const weapon=weaponRow?.装備元;
+  // 射撃武器で殴る場合も命中補正は使用し、装備由来のCrだけを除く。
+  const criticalWeapon=weaponRow?.射撃武器近接?RANGED_MELEE_CRITICAL:weapon;
+  const physicalCritical=!magicalAttack&&['物理','射撃','切断','貫通','打撃'].includes(attackType);
   const criticalRate=physicalCritical?Math.max(0,Math.min(100,
     number(adjusted.attacker?.status?.Cr率)+number(adjusted.skillRow?.Cr率)
-    +number(weapon?.criticalRate,number(weapon?.source?.Cr率))
+    +number(criticalWeapon?.criticalRate,number(criticalWeapon?.source?.Cr率))
     -number(readV39UnitResistance(target,'Cr率耐性'))))/100:0;
   const criticalMultiplier=Math.max(1,(
-    number(weapon?.criticalPower,number(weapon?.source?.Cr威力,100))
+    number(criticalWeapon?.criticalPower,number(criticalWeapon?.source?.Cr威力,100))
     +number(adjusted.attacker?.status?.Cr威力)+number(adjusted.skillRow?.Cr威力)
     -number(readV39UnitResistance(target,'Cr威力耐性')))/100);
   const spiritAccuracy = magicalAttack || skillRow.生成武器追撃 === true;

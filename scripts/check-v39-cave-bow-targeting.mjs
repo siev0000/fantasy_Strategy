@@ -40,7 +40,7 @@ try {
       assert.equal(initial.underground,true);
       await page.locator('[data-foot="squad"]').click();
       await page.locator('[data-squad-detail-tab="action"]').click();
-      assert.equal((await page.locator('[data-v39-technique-name="弓"] .technique-range').textContent()).trim(),"射 25");
+      assert.equal((await page.locator('[data-v39-technique-name="弓"] .technique-range').textContent()).trim(),"射 20");
       await page.locator('[data-v39-technique-name="弓"]').click();
       const result=await page.evaluate(()=>{
         const session=window.getV39AttackSession();
@@ -50,7 +50,7 @@ try {
         return {session,outsideAp,log:window.__bowLog,ap:window.getV39ActiveFactionState().units[0].ap,
           hp:window.getV39GameState().enemies[0].hp};
       });
-      assert.equal(result.session.range,5);
+      assert.equal(result.session.range,4);
       assert.equal(result.outsideAp,100);
       assert.ok(!result.session.rangeTileKeys.includes("11,10"));
       assert.ok(result.session.rangeTileKeys.includes("9,10"));

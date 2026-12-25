@@ -30,7 +30,8 @@ try {
     const visible = window.getV39VisibilityStatus().scoutRanges.find(row=>row.id===actor.id).range;
     const missingRange = combat.resolveAttackRange({},actor,map);
     const weaponUnit = {equipment:[{slot:"武器1",range:20,power:10,source:{装備名:"試験弓",射程:20}}]};
-    const weaponRange = combat.resolveAttackRange({攻撃手段:"武器"},weaponUnit,map);
+    const weaponRange = combat.resolveAttackRange({攻撃手段:"弓"},weaponUnit,map);
+    const meleeRange = combat.resolveAttackRange({攻撃手段:"武器"},weaponUnit,map);
     const registry=await import("/src/lib/game-data-registry.js");
     registry.getGameDataTable("テストスキル").push({...skill,テスト専用:true});
     window.setV39TestMode(true);
@@ -62,7 +63,7 @@ try {
     const profile=await window.runV39EnemyTurn(2);
     window.playV39EnemyTurnPresentation=presentation;
     const finalAp=window.getV39GameState().enemies[0].ap;
-    return { ranges,baseVision,caveVision,visible,missingRange,weaponRange,playerPreview,groundAction,caveAction,aiVision,
+    return { ranges,baseVision,caveVision,visible,missingRange,weaponRange,meleeRange,playerPreview,groundAction,caveAction,aiVision,
       expectedAiVision:vision.resolveV39UnitVisionRange(enemy,map),attackEvents,finalAp,profile };
   });
   assert.deepEqual(report.ranges.map(row=>row.ground),[1,1,2,4]);
@@ -71,6 +72,7 @@ try {
   assert.equal(report.visible,report.caveVision);
   assert.equal(report.missingRange,1);
   assert.equal(report.weaponRange,4);
+  assert.equal(report.meleeRange,1);
   assert.equal(report.playerPreview,4);
   assert.equal(report.groundAction,"move");
   assert.equal(report.caveAction,"attack");

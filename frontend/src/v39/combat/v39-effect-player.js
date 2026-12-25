@@ -4,6 +4,7 @@ import { resolveV39AttackEffectCount,resolveV39HitTargets } from '../../lib/v39-
 import { V39AreaEffectPlayer } from "../../lib/v39-area-effect-player.js";
 import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
+import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose} from "../../lib/v39-sheet-playback.js";
 import magicSheetManifest from "../../../../assets/effect/manifest.json";
 import { resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
 import { normalizeV39EffectTransform, resolveV39EffectTransform, resolveV39ProjectileTransform, resolveV39EffectBeam, resolveV39BreathOrigin, V39_EFFECT_BASE_SCALE_PERCENT } from "../../lib/v39-effect-transform.js";
@@ -58,6 +59,7 @@ for (const [path, src] of Object.entries(extraImages)) {
   while(sources.has(key))key=name+(index++===1?'（追記）':`（追記${index-1}）`);
   sources.set(key, { src, sourceScaleMultiplier:1, folder:"アニメーション追記" });
 }
+const sheetSettings=import.meta.glob("../../../../assets/effect/sheets/*.playback.json",{eager:true,import:"default"});
 const magicSheetImages = import.meta.glob([
   "../../../../assets/effect/sheets/*.webp",
   "../../../../assets/effect/*.webp"
@@ -82,7 +84,9 @@ for (const [path,src] of Object.entries(magicSheetImages)) {
     :breathSheet||id.includes("／炸裂（試作）")?"ブレス・炸裂"
     :/(?:（1回）|・[2-4](?:連撃|回)(?:（大）)?(?:（前面）|（背面）)?)$/.test(id)?"物理攻撃"
     :"魔法エフェクト";
-  sources.set(name,{src,sourceScaleMultiplier:1,breathStream:breath,folder});
+  const sheet=readSheetPlayback(sheetSettings[path.slice(0,-5)+".playback.json"],relativePath)
+    ??(inSheets?bundledSheetPlayback(id):null);
+  sources.set(name,{src,sourceScaleMultiplier:1,breathStream:breath,folder,sheet});
   if(item?.name)sheetAliases.push([id,name],[item.name,name]);
   if(breathSheet)sheetAliases.push([breathSheet,name]);
 
@@ -284,10 +288,14 @@ export async function playV39MapEffect(request = {}, context) {
     getV39EffectCategories(), getV39EffectAttributes(),{attackCount,selfSupport}) : null;
   const requestedEffectName = combatEffect?.effectName || text(request.effectName ?? request.name ?? request.animation, "斬撃");
   const playbackSettings = effectPlaybackSettings(requestedEffectName,combatEffect?.settings);
+  const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
+  if (!sequence.length) return false;
+  const sheet=context?.sheet??sources.get(requestedEffectName)?.sheet??sequence[0].source.sheet;
+  const authoredMs=sheet?.fps?1000*sheet.frames/sheet.fps:EFFECT_TOTAL_DURATION_MS;
   const effectDurationMs=Math.max(16,Math.round(number(request.totalDurationMs,
-    EFFECT_TOTAL_DURATION_MS*100/number(request.previewPlaybackSpeedPercent ?? playbackSettings.playbackSpeedPercent,100))));
+    authoredMs*100/number(request.previewPlaybackSpeedPercent ?? playbackSettings.playbackSpeedPercent,100))));
   const impactDurationMs=combatEffect?.defaultSpeedPercent == null ? effectDurationMs : Math.max(16,Math.round(number(
-    request.totalDurationMs,EFFECT_TOTAL_DURATION_MS*100/combatEffect.defaultSpeedPercent)));
+    request.totalDurationMs,authoredMs*100/combatEffect.defaultSpeedPercent)));
   const fighter=context?.fighterGeometry;
   const tileOrigin=request.attackerTile ? effectCenter(request.attackerTile) : null;
   const origin=fighter?.torso??tileOrigin;
@@ -296,7 +304,7 @@ export async function playV39MapEffect(request = {}, context) {
   const method=v39AttackEffectMethod(request.skillRow?.攻撃手段);
   const breathAttack=request.skillRow?!selfSupport&&method==="ブレス":playbackSettings.breathStream;
   const spit=breathAttack&&text(request.skillRow?.名前).includes("唾");
-  const bite=fighter&&method==="牙"&&!area&&!(request.skillRow.射程>0||request.skillRow.射程補正>0)
+  const bite=fighter&&(method==="牙"||sheet?.placement==="bite")&&!area&&!(request.skillRow.射程>0||request.skillRow.射程補正>0)
     &&!support;
   const attackMagic=magic&&!support;
   const directed=!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
@@ -320,7 +328,9 @@ export async function playV39MapEffect(request = {}, context) {
       endpoint={x:launch.x+dx*factor,y:launch.y+(selectedPoint.y-launch.y)*factor};
     }
   }
-  const projectile=origin&&!request.radialArea&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
+  const surface=fighter&&["ground","column"].includes(sheet?.placement)&&!directed&&!support
+    ?surfacePose(sheet,area,aim?effectCenter(aim):position):null;
+  const projectile=!surface&&sheet?.placement!=="impact"&&origin&&!request.radialArea&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
   let beamOrigin=launch;
   if (!fighter&&!mouth&&origin&&(directed||projectile)) {
     let frontTile=origin;
@@ -341,7 +351,7 @@ export async function playV39MapEffect(request = {}, context) {
   const flight=projectile?{from:beamOrigin,durationMs:Math.min(effectDurationMs*0.75,420,
     150+Math.hypot(endpoint.x-beamOrigin.x,endpoint.y-beamOrigin.y)*1.5)}:null;
   const areaFlight=flight&&area;
-  const perTile = !bite && !beam && (!flight||areaFlight) && !(fighter&&!area) &&
+  const perTile = !surface && !bite && !beam && (!flight||areaFlight) && !(fighter&&!area) &&
     playbackSettings.areaDisplay === 'tiles' && visualTiles.length > 0;
   let instances;
   if (perTile) {
@@ -372,19 +382,36 @@ export async function playV39MapEffect(request = {}, context) {
        ["斬撃","刺突","刺突Ⅱ","打撃","触手","触手攻撃"].includes(method))&&
       isV39FenceMelee(request.skillRow,request.attacker,context.mapData,context.state)
     ));
-  const primaryPoint=contact
+  const closeSheet=contact&&["contact","thrust","extend"].includes(sheet?.placement);
+  const vector={x:endpoint.x-(origin?.x??endpoint.x),y:endpoint.y-(origin?.y??endpoint.y)};
+  const attackAction=origin&&request.attacker?.id&&request.skillRow
+    ? resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge&&!request.motionAfterCharge,
+      support,
+      ranged:/射撃|投擲|弓|銃/.test([request.skillRow.攻撃手段,request.skillRow.攻撃タイプ].join(" "))||
+        Number(request.skillRow.射撃)>0||(!closeSheet&&!bite&&Math.hypot(vector.x,vector.y)>HEX_TILE_CONFIG.width*1.2)})
+    : "";
+  const attackMotion=attackUnitMotion(attackAction,request.skillRow,attackCount);
+  const canStep=!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches&&!!context?.playUnitMotion&&!request.hideAttackerMotion&&!request.motionTravel&&
+    attackMotion?.actor==="attacker"&&attackMotion.preset!=="none";
+  const pose=(closeSheet||bite&&sheet?.placement==="bite")&&targetBody
+    ?contactPose(sheet,bite?mouth:origin,endpoint,canStep):null;
+  if(pose?.advance){
+    attackMotion.approachTiles=pose.advance/HEX_TILE_CONFIG.width;
+    if(bite)Object.assign(vector,{x:endpoint.x-mouth.x,y:endpoint.y-mouth.y});
+    attackMotion.phase="release";
+    attackMotion.duration=effectDurationMs+120;
+  }
+  const primaryPoint=pose?pose.point:contact
     ? {x:(origin.x+selectedPoint.x)/2,y:(origin.y+selectedPoint.y)/2}
     : bite?mouth:selectedPoint;
   const directional=!area&&((targetBody&&(contact||bite||breathAttack||physical||playbackSettings.orientToAttack))||flight);
   const impactPoint=area??(selfSupport?fighter?.torso:targetBody?.torso)??position;
-  const transform = beam || (directional
+  const transform = surface || beam || (directional
     ? directionalTransform((from,to,point)=>resolveV39ProjectileTransform(playbackSettings,point,from,to),
         beamOrigin,endpoint,primaryPoint,mirror)
     : resolveV39EffectTransform(area ? {...playbackSettings,offsetX:0,offsetY:0} : playbackSettings,
         bite?mouth:impactPoint,area&&fighter?attackAngle:flightAngle,request.angleDeg));
-  const angleDeg = transform.angleDeg;
-  const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
-  if (!sequence.length) return false;
+  const angleDeg = transform.angleDeg??0;
   const splash = Math.max(0, number(request.splash, 0));
   const requestedScalePercent = Math.max(10, number(request.scalePercent,
     V39_EFFECT_BASE_SCALE_PERCENT * (perTile || playbackSettings.breathStream ? 1 : 1 + splash)));
@@ -450,14 +477,6 @@ export async function playV39MapEffect(request = {}, context) {
   let shakeTimer;
   let portrait;
   let minimumAttackMotion;
-  const vector={x:endpoint.x-(origin?.x??endpoint.x),y:endpoint.y-(origin?.y??endpoint.y)};
-  const attackAction=origin&&request.attacker?.id&&request.skillRow
-    ? resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge&&!request.motionAfterCharge,
-      support,
-      ranged:/射撃|投擲|弓|銃/.test([request.skillRow.攻撃手段,request.skillRow.攻撃タイプ].join(" "))||
-        Number(request.skillRow.射撃)>0||Math.hypot(vector.x,vector.y)>HEX_TILE_CONFIG.width*1.2})
-    : "";
-  const attackMotion=attackUnitMotion(attackAction,request.skillRow,attackCount);
   const alreadyRushed=!request.motionAfterCharge&&request.motionTravel&&attackMotion?.preset==="charge"&&attackMotion.actor==="attacker";
   const getReactions=()=>(attackAction&&Array.isArray(request.hitEntries)?request.hitEntries:[]).flatMap(entry=>{
     if(!entry.targetId||!Number.isFinite(entry.x)||!Number.isFinite(entry.y)||!tileVisible(entry))return [];
@@ -622,11 +641,11 @@ export async function playV39MapEffect(request = {}, context) {
       y:transform.y,
       sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional)?mirrorSource(source):source),
       scalePercent,
-      powerScale:fitGrid||breathFit?1:powerScale,
+      powerScale:surface||fitGrid||breathFit?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
-      fitDiameterPx:breathFit?breathFit.diameter:fitGrid?area.rise:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
-      stretchLengthPx:fitGrid?area.span:beam?.stretchLengthPx,
-      stretchAxis:fitGrid?"x":beam?.stretchAxis,
+      fitDiameterPx:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
+      stretchLengthPx:surface?.width??pose?.width??(fitGrid?area.span:beam?.stretchLengthPx),
+      stretchAxis:surface||pose?.width||fitGrid?"x":beam?.stretchAxis,
       flight:areaFlight?undefined:flight,
       angleDeg,
       tint,

@@ -35,6 +35,13 @@ const plugin={name:"preview",setup(build){
      return key+":require("+key+")";
     }).join(",")+"}";
    }
+   if(glob.includes(".playback.json")){
+    const prefix="../../../../assets/effect/sheets/";
+    return "{"+fs.readdirSync(path.resolve(path.dirname(file),prefix)).filter(n=>n.endsWith(".playback.json")).map(n=>{
+     const key=JSON.stringify(prefix+n);
+     return key+":require("+key+")";
+    }).join(",")+"}";
+   }
    if(file.endsWith("v39-effect-player.js"))return catalog(glob.includes("追記")?["アニメーション追記"]:["sheets",""]);
    return "{}";
   });
