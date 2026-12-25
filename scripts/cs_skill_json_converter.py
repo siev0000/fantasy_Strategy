@@ -48,7 +48,7 @@ from zipfile import ZipFile
 
 from cs_passive_design import (
     BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES,
-    PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
+    STAT_DAMAGE_BASES, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
 )
 
 VERSION = "1.9"
@@ -222,12 +222,19 @@ def is_relative_summon_effect(effect: str) -> bool:
 
 
 LEGACY_POWER_KEYS = {"スタン": "怯み", "ノックバック": "体幹"}
+LEGACY_POWER_KEYS.update({key.removesuffix("ダメージ") + "低下": key for key in STAT_DAMAGE_BASES})
 LEGACY_PUSH_SKILLS = {"打ち倒す一撃", "守りの去なし"}
 FORCED_MOVEMENT_EFFECTS = {"吹き飛ばし", "吹飛ばし", "押し出し", "引き寄せ"}
 
 
 def normalize_power_detail(detail, name="", warnings=None):
     """Normalize complete power tokens before allocation, without rewriting prose or effect names."""
+    # Compatibility for older CS exports. Only enemy auras use negative
+    # allocations here. Never rewrite a self penalty or an accuracy trade-off.
+    if "対象:敵" in detail.split() and {"効果:腐臭", "効果:災厄の腐臭"}.intersection(detail.split()):
+        detail = re.sub(r"(?<!\S)(命中|速度|防御|精神)-(\d+)(?=\s|$)", r"\1ダメージ+\2", detail)
+    if "効果:朽ちる力" in detail and "呪い/防御+" in detail:
+        detail = detail.replace("呪い/防御+", "呪い+").replace("効果:朽ちる力", "効果:朽ちる力/防御ダメージ")
     if not any(key in detail for key in LEGACY_POWER_KEYS):
         return detail
     fields, _, _ = _parse_raw_data_field(detail)
@@ -499,6 +506,7 @@ def project_cs_row(row, headers):
 
 
 # Explicit allocation mode uses the same validated table for staging and publishing.
+ATTACK_STAT_DAMAGE = frozenset(STAT_DAMAGE_BASES) | {"回避ダメージ", "遠隔命中ダメージ"}
 DESIGN_FIELDS = frozenset(ATTACK_POWER_FIELDS) | frozenset(
     "威力 回復 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
 )
@@ -639,11 +647,20 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         base = table[mode][tier - 1]
     else:
         raise ValueError(f"unknown attack type: {mode!r}")
-    invalid_parts = {k: v for k, v in out.items() if k in DESIGN_FIELDS
+    fields = DESIGN_FIELDS
+    # A curse supplies the power once, while the effect names its recipient stat.
+    if ATTACK_STAT_DAMAGE.intersection(out):
+        fields = fields | ATTACK_STAT_DAMAGE | {"死霊", "酸"}
+    if out.get("効果") == "災厄の大顎":
+        fields = fields | {"酸"}
+    if "恐怖" in out and (ATTACK_STAT_DAMAGE.intersection(out) or
+            ("呪い" in out and "防御ダメージ" in str(out.get("効果", "")).split("/"))):
+        fields = fields | {"恐怖"}
+    invalid_parts = {k: v for k, v in out.items() if k in fields
                      and type(v) in (int, float) and (not math.isfinite(v) or v < 0)}
     if invalid_parts:
         raise ValueError(f"invalid negative or non-finite allocation: {invalid_parts!r}")
-    parts = {k: v for k, v in out.items() if k in DESIGN_FIELDS
+    parts = {k: v for k, v in out.items() if k in fields
              and type(v) in (int, float) and v > 0}
     if not parts or sum(Decimal(str(v)) for v in parts.values()) != 100:
         raise ValueError(f"allocation must total 100: {parts!r}")
@@ -804,20 +821,20 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
 UNDEAD_ALLOCATIONS = {
     "死者の号令": ("A", "攻撃 命中"),
     "死者の指揮官": ("P", "防御 精神"),
-    "腐臭": ("P", "命中 速度"),
-    "災厄の腐臭": ("P", "防御 精神"),
+    "腐臭": ("P", "命中ダメージ 速度ダメージ"),
+    "災厄の腐臭": ("P", "防御ダメージ 精神ダメージ"),
     "破滅の代償": ("P", "攻撃"),
     "破滅の力": ("P", "命中"),
-    "朽ちる力": ("P", "呪い/防御"),
+    "朽ちる力": ("P", "呪い"),
     "破滅の王": ("P", "攻撃 速度 威圧"),
     "破滅の武装": ("A", "闇 呪い"),
     "血の狂乱": ("P", "攻撃 速度 防御"),
-    "凍える指先": ("A", "速度低下"),
-    "生命枯渇": ("A", "回復量低下 再生低下"),
-    "死者への誘い": ("A", "恐怖 移動低下"),
+    "凍える指先": ("A", "速度ダメージ"),
+    "生命枯渇": ("A", "回復量低下 再生ダメージ"),
+    "死者への誘い": ("A", "恐怖 移動ダメージ"),
     "壊死の傷痕": ("A", "回復量低下"),
     "毒性強化": ("A", "毒"),
-    "腐敗促進": ("A", "毒 防御低下"),
+    "腐敗促進": ("A", "毒 防御ダメージ"),
     "限界突破": ("A", "速度 命中"),
     "破滅の刻印": ("A", "破滅被ダメージ"),
 }
@@ -826,7 +843,7 @@ UNDEAD_EFFECTS = set(UNDEAD_ALLOCATIONS) | {
 }
 
 # Fixed amounts per 100 allocation. Regeneration is measured in 1/30 HP.
-UNDEAD_LOSS_BASE = {"回復量低下": PREPARATION_BASES["回復量低下"], "再生低下": (30, 60, 90, 120)}
+UNDEAD_LOSS_BASE = {"回復量低下": PREPARATION_BASES["回復量低下"], "再生ダメージ": (30, 60, 90, 120)}
 
 
 def undead_allocation_key(name, parsed):
@@ -852,9 +869,10 @@ def convert_undead_allocation(effect, action, parsed, hp_cost):
     unknown = set(out) - set(parts) - {"Tier", "条件", "効果", "発動", "対象", "範囲", "効果時間", "射程", "判定", "攻撃手段"}
     if unknown or not all(type(v) is int and v for v in parts.values()):
         raise ValueError(f"{effect} の配分項目を確認してください")
-    negative = effect in ("腐臭", "災厄の腐臭")
-    if sum(parts.values()) != (-100 if negative else 100) or any(
-        (value < 0) != negative for key, value in parts.items() if not (effect == "血の狂乱" and key == "防御")
+    if effect == "朽ちる力" and "防御ダメージ" not in str(out.get("効果", "")).split("/"):
+        raise ValueError("朽ちる力には防御ダメージの指定が必要です")
+    if sum(parts.values()) != 100 or any(
+        value < 0 for key, value in parts.items() if not (effect == "血の狂乱" and key == "防御")
     ):
         raise ValueError(f"{effect} の配分または符号が不正です")
     if effect == "破滅の刻印":
@@ -868,21 +886,20 @@ def convert_undead_allocation(effect, action, parsed, hp_cost):
     elif effect in ("破滅の武装", "朽ちる力", "毒性強化", "腐敗促進", "死者への誘い"):
         # Grants use the body-wide base. Fear has a separate fixed duration.
         for field, share in parts.items():
-            base = BUFF_BASE.get(field.removesuffix("低下"), GRANT_BASE["body"])[tier - 1]
+            base = BUFF_BASE.get(field.removesuffix("ダメージ"), GRANT_BASE["body"])[tier - 1]
             budget = Decimal(base) + (Decimal(str(hp_cost or 0)) / 2 if effect == "破滅の武装" else 0)
             out[field] = int((budget * share / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
         if effect == "死者への誘い":
-            out["移動"] = -out.pop("移動低下")
             del out["恐怖"]
     else:
-        canonical = {field.removesuffix("低下"): (-v if negative else v) for field, v in parts.items()}
+        canonical = {field.removesuffix("ダメージ"): v for field, v in parts.items()}
         if effect == "死者の号令":
             values, _ = calculate_passive_design({"Tier": tier, "効果時間": out.get("効果時間"),
                                                   "効果": "部隊支援", "対象": "部隊全員", **canonical}, action="A")
         else:
             values, _ = calculate_passive_design({"Tier": tier, **canonical})
         for field in parts:
-            out[field] = values[field.removesuffix("低下")] * (-1 if negative else 1)
+            out[field] = values[field.removesuffix("ダメージ")]
     return out, parts
 
 
@@ -1030,8 +1047,10 @@ def row_to_skill(
             raise ValueError(f"{special} の追加効果を確認してください")
         parsed, allocation = convert_undead_allocation(special, action, parsed, _json_scalar(row.get(6)))
         info["undead_design"] = {"allocation": allocation, "source": detail}
+        # Do not show the source share as a final value for fixed-duration fear.
         detail = " ".join(f"{key}{parsed[key]:+d}" if key in allocation and key in parsed else token
-                          for token in _split_tokens(detail) for key in [next(iter(parse_data_field(token)[0]), None)])
+                          for token in _split_tokens(detail) for key in [next(iter(parse_data_field(token)[0]), None)]
+                          if key not in allocation or key in parsed)
     elif numeric_buff or preparation:
         try:
             if duplicate_fields or unparsed or _clean_text(row.get(9)):
@@ -1256,6 +1275,28 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     if known_effects is not None:
         unsupported |= {effect for effect in effect_tokens - known_effects - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
+    # A status attack loses its targeting, timing or condition if a linked
+    # effect is dropped. Audit the power, but never emit an incomplete attack.
+    if (unsupported and action == "A" and "攻撃タイプ" in parsed and
+            (ATTACK_STAT_DAMAGE.intersection(parsed) or ATTACK_STAT_DAMAGE.intersection(effect_tokens)
+             or "災厄の大顎" in effect_tokens)):
+        held, info = partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
+        try:
+            _, checked = row_to_skill(row_no, row, effects, design_effects, power_table)
+            info["held_design_power"] = checked["design_power"]
+            info["warnings"].extend(checked["warnings"])
+        except ValueError as exc:
+            info["partial_hold"] += " / " + str(exc)
+        return held, info
+    if unsupported and action == "A" and "攻撃タイプ" not in parsed and "Tier" in parsed and ATTACK_STAT_DAMAGE.intersection(parsed):
+        # Validate only the shares. Do not guess the timed enemy effect multiplier.
+        held, info = partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
+        shares = {k: v for k, v in parsed.items() if k in ATTACK_STAT_DAMAGE}
+        if any(type(v) is not int or v <= 0 for v in shares.values()) or sum(shares.values()) != 100:
+            info["partial_hold"] += " / 能力ダメージの配分は正の整数で合計100"
+        else:
+            info["held_status_allocation"] = shares
+        return held, info
     if unsupported and is_preparation_allocation(action, parsed):
         # Check the numeric design even while the runtime effect is unavailable.
         # Never expose calculated values as a usable action in the partial JSON.
