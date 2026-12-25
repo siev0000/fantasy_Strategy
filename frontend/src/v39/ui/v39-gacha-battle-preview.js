@@ -654,6 +654,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     // Align the artwork to the far edge and the logical grid to the feet.
     const verticalOffset=surfaceY+artHeight-height;
     const groundHeight=artHeight-back;
+    stage.style.setProperty("--v39-gacha-ground-depth",`${front+back}px`);
     stage.style.setProperty("--v39-gacha-ground-front",`${front}px`);
     const footInset=0;
     effects.setView({tileWidth,tileHeight,groundHeight,offset,verticalOffset,width,height,footInset});

@@ -19,9 +19,10 @@ export function resolveV39GachaGroundSurfaceY(config,name) {
 }
 
 // Screen coordinates. The battle log (if present) sits below bottom.
-export const GACHA_GROUND_FRONT=.7;
+export const GACHA_GROUND_FRONT=1;
+const GACHA_GROUND_BACK=.5;
 export function gachaGroundLayout(bottom,tileHeight){
-  const surfaceY=bottom-tileHeight;
+  const surfaceY=bottom-(GACHA_GROUND_FRONT+GACHA_GROUND_BACK)*tileHeight;
   const footY=bottom-GACHA_GROUND_FRONT*tileHeight;
   return {surfaceY,footY,back:footY-surfaceY,front:bottom-footY};
 }

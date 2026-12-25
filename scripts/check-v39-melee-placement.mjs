@@ -88,8 +88,9 @@ try{
  const {projectV39GachaEffectCamera}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-effects.js');
  for(const tile of [24,59.4,100]){
   const {surfaceY,footY,front,back}=gachaGroundLayout(300,tile);
-  assert.equal(surfaceY,300-tile);
-  assert.ok(Math.abs(front-.7*tile)<1e-6&&Math.abs(back-.3*tile)<1e-6);
+  assert.equal(surfaceY,300-1.5*tile);
+  assert.equal(footY,300-tile);
+  assert.ok(Math.abs(front-tile)<1e-6&&Math.abs(back-.5*tile)<1e-6);
   for(const artHeight of [tile*.84,tile*1.6]){
    const game={height:366,groundHeight:artHeight-back,verticalOffset:surfaceY+artHeight-366};
    const editor={height:300,groundHeight:front};
