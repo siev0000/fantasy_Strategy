@@ -129,6 +129,31 @@ try{
   await areaPlayer.play({...ground,planeURLs:["blob:floor","blob:raised"]});
   assert.deepEqual(starts.map(q=>q.sequenceSources[0].src),["blob:floor","blob:raised"]);
   starts.length=0;
+  const {shakeCues,shakeOffset}=await vite.ssrLoadModule('/src/lib/v39-screen-shake.js');
+  const quake=ground.sequenceSources[0].sheet;
+  assert.deepEqual(shakeCues(quake).map(c=>c.frame),[17]);
+  assert.deepEqual(shakeCues(bundledSheetPlayback("大地震")).map(c=>c.frame),[16,25,33]);
+  assert.deepEqual(shakeCues({...quake,shake:[]}),[]);
+  assert.deepEqual(shakeCues(bundledSheetPlayback("氷震")),[]);
+  assert.deepEqual(shakeOffset(shakeCues(quake),24,12,100),[0,0]);
+  const children=[true,true,false].map(active=>({matches:()=>active,style:{translate:""}}));
+  const stage={children,style:{getPropertyValue:()=>"50px"}};
+  areaPlayer.scene.sys={game:{canvas:{closest:()=>stage}}};
+  for(const previewSheet of [undefined,{...quake,shake:[{frame:17,seconds:.5,strength:10,hz:6,axis:"x"}]}]){
+   proto.play=async req=>{
+    if(req.onFrame){
+     req.onFrame({frameIndex:15});
+     assert.equal(children[0].style.translate,"");
+     req.onFrame({frameIndex:16});
+     const delta=previewSheet?"5px 0px":"0px 4px";
+     assert.deepEqual(children.map(x=>x.style.translate),[delta,delta,""]);
+    }
+    return true;
+   };
+   await areaPlayer.play({...ground,previewSheet,onFrame:undefined});
+   assert.ok(children.every(x=>!x.style.translate));
+  }
+  proto.play=async function(req){starts.push(req);return true};
   areaPlayer.loadTexture=async()=>{throw Error("missing plane")};
   await areaPlayer.play(ground);
   assert.equal(starts.length,1);

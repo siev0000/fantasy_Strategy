@@ -1,4 +1,5 @@
 // Adapter for the external editor. Game code decides placement, action, phase and hit timing.
+export {shakeCues} from "../../frontend/src/lib/v39-screen-shake.js";
 import {readSheetPlayback} from "../../frontend/src/lib/v39-sheet-playback.js";
 import {playV39MapEffect} from "../../frontend/src/v39/combat/v39-effect-player.js";
 import {V39AreaEffectPlayer} from "../../frontend/src/lib/v39-area-effect-player.js";

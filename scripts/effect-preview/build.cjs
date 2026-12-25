@@ -55,7 +55,7 @@ const plugin={name:"preview",setup(build){
 }};
 esbuild.build({absWorkingDir:root,stdin:{resolveDir:root,contents:`
  export {createAreaPreview} from "./scripts/effect-preview/area.mjs";
- export {createBattlePreview} from "./scripts/effect-preview/runtime.mjs";
+ export {createBattlePreview,shakeCues} from "./scripts/effect-preview/runtime.mjs";
  export * as previewClock from "battle-clock";
  import Phaser from "phaser/dist/phaser.min.js";
  export {Phaser};

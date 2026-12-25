@@ -1,3 +1,4 @@
+import manifest from "../../../assets/effect/manifest.json";
 import legacy from "../../../config/v39-sheet-placement.json";
 import { HEX_TILE_CONFIG } from "./phaser-map-panel-config.js";
 
@@ -25,7 +26,9 @@ export function bundledSheetPlayback(id){
   const key=id.replace(/（大）|（1回）|・[2-4](連撃|回)|（前面）|（背面）/g,"");
   if(!Object.hasOwn(legacy,key))return null;
   if(["地震","大地震","氷震","地面衝撃"].includes(key)){
-    return {...legacy[key],planes:["ground/"+id+".floor.webp","ground/"+id+".raised.webp"]};
+    const item=(key==="地震"||key==="大地震")&&manifest.items.find(row=>row.name===key);
+    const shake=item?{shakePreset:key,frames:item.frames,fps:item.fps}:{};
+    return {...legacy[key],...shake,planes:["ground/"+id+".floor.webp","ground/"+id+".raised.webp"]};
   }
   return legacy[key];
 }

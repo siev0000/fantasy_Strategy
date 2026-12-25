@@ -1,5 +1,12 @@
 # エフェクト制作ツール用の再生処理
 
+## 画面揺れ
+
+四角マス戦闘と実戦確認で v39-screen-shake.js を共用。WebP は揺らさない。
+.playback.json の shakePreset は「地震」「大地震」に対応。個別指定は shake 配列を優先し、空配列で無効。
+各要素は frame（1始まり）、seconds（秒）、strength（表示マス幅の百分率）、axis（x/y/xy）、hz（振動数）、decay（減衰）を指定。
+シートのコマに同期し、分離レイヤーの先頭だけが揺れを制御。端末の動きを減らす設定では無効。
+
 ## 実戦確認の範囲
 
 MyMapCreater がスキル一覧から選んだ行を createAreaPreview().resolve に渡す。直立 SIZ 170 の2体だけの独立した対戦で match.previewArea を実行し、盤面には減衰・遮蔽を含む候補、再生には本体と同じ squareAttackEffectGeometry の結果を渡す。未指定時は単体。手動範囲は範囲検証用の一時的な行で計算し、スキル表・出力には保存しない。炸裂は単体に炸裂値を加え、半径0.5マスの減衰も本体に任せる。

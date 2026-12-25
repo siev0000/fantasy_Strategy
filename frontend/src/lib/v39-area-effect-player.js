@@ -1,6 +1,7 @@
 import { PhaserEffectPlayer } from '../../../配布用/アニメーション再生機能/phaser-effect-player.mjs';
 import { normalizeV39EffectTransform } from './v39-effect-transform.js';
 
+import {battleShake} from './v39-screen-shake.js';
 import {groundPlanes} from './v39-ground-planes.js';
 
 const planeAssets=import.meta.glob("../../../assets/effect/ground/*.webp",{eager:true,query:"?url",import:"default"});
@@ -30,6 +31,7 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
   }
 
   stop() {
+    this.endShake?.();
     for (const cancel of this.areaDelayCancels || []) cancel();
     this.areaDelayCancels?.clear();
     for (const child of this.areaPlayers || []) child.destroy();
@@ -74,6 +76,29 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
       return child;
     });
     this.areaPlayers = children;
+    // Only the first player drives the camera, including split floor/rock passes.
+    const sheet=base.previewSheet??base.sequenceSources?.[0]?.sheet;
+    const shake=battleShake(this.scene,sheet);
+    if(shake){
+      const notify=base.onFrame;
+      const interval=Math.max(16,Math.floor(base.totalDurationMs/sheet.frames))||1000/sheet.fps;
+      let timer;
+      this.endShake=()=>{
+        clearInterval(timer);
+        shake.reset();
+        this.endShake=null;
+      };
+      base.onFrame=data=>{
+        clearInterval(timer);
+        const start=performance.now(),frame=data.frameIndex+1;
+        shake.draw(frame);
+        if(method==="play")timer=setInterval(()=>{
+          const fraction=(performance.now()-start)/interval;
+          if(fraction<1)shake.draw(frame+fraction);
+        },16);
+        notify?.(data);
+      };
+    }
     try {
       const results = await Promise.all(children.map(async (child, index) => {
         if (!await this.waitForAreaStart(delays[index]) || child.destroyed) return false;
@@ -87,7 +112,10 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
     } finally {
       if (method === 'play') {
         for (const child of children) child.destroy();
-        if (this.areaPlayers === children) this.areaPlayers = [];
+        if (this.areaPlayers === children) {
+          this.endShake?.();
+          this.areaPlayers = [];
+        }
       }
     }
   }
