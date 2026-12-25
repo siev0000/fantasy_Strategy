@@ -34,6 +34,21 @@ for(const radius of [.5,1.5]){
 }
 assert.equal(api.resolve(null,caster,target).cells.length,1);
 assert.deepEqual(api.resolve(row,caster,target),auto);
+const far={x:8,z:0};
+for(const name of ["雷雨","地震","毒霧","暗闇"]){
+  const magic=skillData.find(r=>r.名前===name&&r.行動==="A");
+  assert.ok(magic,name);
+  const preview=api.resolve(magic,caster,far);
+  assert.ok(preview.redirected,name);
+  assert.equal(preview.hit,false,name);
+  assert.equal(preview.geometry.aimedTile.x,caster.x+api.range(magic),name);
+  if(name==="地震"||name==="雷雨")assert.deepEqual(preview.geometry.effectAreaTiles,api.resolve(magic,caster,target).geometry.effectAreaTiles);
+}
+const self=api.resolve(skillData.find(r=>r.名前==="再誕の炎"&&r.対象==="自身"),caster,far);
+assert.equal(self.self,true);
+assert.deepEqual(self.geometry.aimedTile,{...caster,y:0});
+assert.equal(self.hit,false);
+assert.deepEqual(far,{x:8,z:0});
 assert.equal(JSON.stringify(row),before);
 console.log("effect preview area OK");
 }finally{await v.close()}

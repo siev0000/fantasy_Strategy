@@ -78,7 +78,9 @@ export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeome
   onSource({exact,fit:!!request.fitDiameterPx,scale:request.scalePercent,powerScale:request.powerScale});
   return original(request);
  };
- const center=gachaEffectCenter(target);
+ const aim=areaPreview?.geometry?.aimedTile??target;
+ const center=gachaEffectCenter(aim);
+ const recipient=areaPreview?.self?fighterGeometry:areaPreview?.redirected?{...targetGeometry,torso:center}:targetGeometry;
  async function play(){
   if(closed)return false;
   tracks.clear();
@@ -86,9 +88,9 @@ export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeome
   const before=new Set(scene.textures.getTextureKeys());
   const ok=await playV39MapEffect({
    ...(editorTiming?{totalDurationMs:1000*frames/fps}:{}),
-   ...target,worldX:center.x,worldY:center.y,attackerTile,aimedTile:target,
+   ...aim,worldX:center.x,worldY:center.y,attackerTile,aimedTile:aim,
    attacker,skillRow:row,effectName:name,power,hitEntries,areaTiles:area,attackArea:area.length>1,...areaPreview?.geometry
-  },{player,getScene:()=>closed?null:scene,fighterGeometry,targetGeometry,playUnitMotion,
+  },{player,getScene:()=>closed?null:scene,fighterGeometry,targetGeometry:recipient,playUnitMotion,
     sheet:areaPreview?.ground&&sheet?.placement==="auto"?{...sheet,placement:"ground",anchorY:.7}:sheet,singleSheet:editorTiming||(!skill&&physical?.count>1),contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
   if(closed)return false;
   const cached=new Set(player.textureKeys.values());

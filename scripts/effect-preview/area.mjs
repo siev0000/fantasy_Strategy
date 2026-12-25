@@ -3,6 +3,8 @@ import {resolveAttackRange,resolveAttackRawRange,resolveSplashSpec,resolveAreaTy
 import {areaPreviewColor,squareAttackEffectGeometry} from "../../frontend/src/lib/v39-attack-area.js";
 import {V39_SQUAD_MOVEMENT_BALANCE} from "../../frontend/src/lib/v39-gameplay-balance.js";
 
+import {isV39ExplicitSelfTarget} from "../../frontend/src/lib/v39-unit-guarding.js";
+
 const shapes={single:"単体",ground:"円",circle:"炸裂",all:"全体",around:"周囲",line:"直線",
   fan:"放射",front:"前方",column:"縦",row:"横",segment:"ライン"};
 const unit=id=>({id,name:id,SIZ:170,hp:100,maxHp:100,status:{SIZ:170,HP:100}});
@@ -37,19 +39,44 @@ export function createAreaPreview(){
     const splash=resolveSplashSpec(row).value;
     const label=[splash&&(!row.範囲||row.範囲==="単体"||row.範囲==="炸裂")?"":row.範囲||"単体",
       splash?"炸裂半径"+splash+"マス":"","射程"+tiles+"マス"].filter(Boolean).join(" ／ ");
+    if(!manual&&isV39ExplicitSelfTarget(row)){
+      const self={...caster,y:0};
+      return {label:"自身",cells:[{...self,scale:1}],geometry:{aimedTile:self,attackArea:false},self:true,hit:false};
+    }
     if(!manual&&isV39SupportSkill(row,actor))return {...basic,label:"支援効果"};
     const type=resolveAreaType(row);
     const startTile=type==="segment"&&start?{...start,y:0}:undefined;
-    const area=match.previewArea(0,row,target.x,target.z,startTile);
+    let area=match.previewArea(0,row,target.x,target.z,startTile);
+    // A retained formation can be wider than the next spell's reach. Retarget
+    // only the preview aim, never the units or the game's actual range.
+    let redirected=false;
+    if(!area.size&&!manual){
+      const ground=type==="ground"||row.範囲==="円";
+      const dx=target.x-caster.x,dz=target.z-caster.z;
+      const distance=Math.max(Math.abs(dx),Math.abs(dz),1);
+      for(let n=distance;n>0;n--){
+        const x=caster.x+Math.round(dx*n/distance),z=ground?0:caster.z+Math.round(dz*n/distance);
+        if(x===target.x&&z===target.z)continue;
+        const candidate=match.previewArea(0,row,x,z,startTile);
+        if(!candidate.size)continue;
+        redirected=true;
+        if(!candidate.cells){
+          const tile={x,y:0,z};
+          return {label,cells:[{...tile,scale:1}],geometry:{aimedTile:tile,attackArea:false},redirected,hit:false};
+        }
+        area=candidate;
+        break;
+      }
+    }
     if(!area.size){
       const reason=(type==="ground"||row.範囲==="円")&&target.z!==0?"地上を指定してください":
         type==="segment"?"射程内の異なる始点と終点を指定してください":"射程外または対象外";
-      return {cells:[],label,error:reason,hit:false};
+      return {cells:[],label,error:reason,hit:false,previewOnly:!manual};
     }
     if(!area.cells)return {...basic,label};
     const geometry=squareAttackEffectGeometry(area);
     const cells=Array.from(area.cells.values(),cell=>({...cell,color:areaPreviewColor(cell.scale,cell.blocked)}));
-    return {label,cells,geometry,ground:type==="ground",hit:area.footprintScale(enemy)>0};
+    return {label,cells,geometry,redirected,ground:type==="ground",hit:area.footprintScale(enemy)>0};
   }
   return {resolve,range,isSegment:skill=>!!skill&&resolveAreaType(skill)==="segment"};
 }
