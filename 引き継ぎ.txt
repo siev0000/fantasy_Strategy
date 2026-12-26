@@ -1,3 +1,6 @@
+【2026-12-26 13:57 JST　能力ダメージ_1T共通記法】
+ユーザー確定：`効果:防御ダメージ_1T` 等は発動ターン中だけ有効、終了時解除。通常能力ダメージとは別管理。scripts/cs_passive_design.py、scripts/cs_skill_json_converter.py v1.12、scripts/test_cs_q_migration.py、docs/CLASS_SKILL_RULES_ATTACK.md、docs/ALL_TASKS_UNIFIED_CS.mdを変更。最新CSの9494/9689/9702の効果名はそのまま。最新XLSXで旧版と新版の部分変換JSON完全一致、3行の保留理由のみ更新。関連16テスト成功、従来Pテスト失敗17件は同一。戦闘接続・本番JSON公開・CS変更未実施。残りの提案（未承認）：破砕の音波→音、破滅への導き/破滅の眼光/破滅撃の重複専用効果を共通タグのみに、破滅撃のO列自己参照を修正。死蝕・魂魄侵食・毒血付与・災厄の大顎は固有条件/継続の確認が必要。旧技はクラス設計・行動/配分確定と分離。精神攻撃4件の実行未対応を維持。
+
 【2026-12-26 13:11 JST　CS能力ダメージの記法訂正（下記11:37の配分規則に優先）】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912 / 045dd6533f09157a97d4b40f263ba395fe290a11
 確定・反映済み。A/P/Qの能力ダメージは効果:にのみ記載。複数は / で連結し数値配分・複合倍率に含めない。威力・属性・状態等で配分。自己減算・回復阻害は別扱い。scripts/cs_skill_json_converter.py 1.11、scripts/cs_passive_design.py、scripts/test_cs_q_migration.py、docs/CLASS_SKILL_RULES_ATTACK.md を変更。

@@ -34,6 +34,9 @@ PREPARATION_GRANTS = (GRANT_FIELDS | PASSIVE_DAMAGE_FIELDS) - {"威力", "全威
 STAT_DAMAGE_EFFECTS = frozenset(stat + "ダメージ" for stat in (
     "AP HP 攻撃 防御 魔力 精神 速度 命中 技能 隠密 APP 回避 遠隔命中 移動 再生 索敵 "
     "魔法軽減 Cr率耐性 Cr威力耐性 装甲").split())
+# A suffix is a duration marker on an existing effect, never a separate power field.
+TIMED_STAT_DAMAGE_EFFECTS = frozenset(key + "_1T" for key in STAT_DAMAGE_EFFECTS)
+ALL_STAT_DAMAGE_EFFECTS = STAT_DAMAGE_EFFECTS | TIMED_STAT_DAMAGE_EFFECTS
 # Q-only spellings reuse the matching personal base. Keep the original key in JSON.
 PREPARATION_BASES = {
     "精神接続": BASE["魔術"],  # legacy skill, same scale as other skills
@@ -203,7 +206,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
                 raise ValueError("Q配分と併用する連撃補正を確認してください")
             meta = meta | {"攻撃回数"}
         if (parsed.get("効果") in PREPARATION_PAYLOADS or
-                set(str(parsed.get("効果", "")).split("/")) <= STAT_DAMAGE_EFFECTS):
+                set(str(parsed.get("効果", "")).split("/")) <= ALL_STAT_DAMAGE_EFFECTS):
             meta = meta | {"効果"}
     limit = parsed.get("カウンター")
     if "カウンター" in parsed:
@@ -266,7 +269,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             continue
         field = ALIASES.get(raw, raw)
         if action == "Q":
-            if field in STAT_DAMAGE_EFFECTS:
+            if field in ALL_STAT_DAMAGE_EFFECTS:
                 raise ValueError("能力ダメージは効果:に指定してください")
             if field not in PREPARATION_FIELDS:
                 raise ValueError(f"Q配分対象外の項目は個別設計: {raw}")

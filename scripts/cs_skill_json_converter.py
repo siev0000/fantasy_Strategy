@@ -48,10 +48,10 @@ from zipfile import ZipFile
 
 from cs_passive_design import (
     BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES,
-    STAT_DAMAGE_EFFECTS, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
+    STAT_DAMAGE_EFFECTS, TIMED_STAT_DAMAGE_EFFECTS, ALL_STAT_DAMAGE_EFFECTS, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
 )
 
-VERSION = "1.11"
+VERSION = "1.12"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -501,7 +501,7 @@ def project_cs_row(row, headers):
 
 
 # Explicit allocation mode uses the same validated table for staging and publishing.
-INVALID_STAT_KEYS = STAT_DAMAGE_EFFECTS | {
+INVALID_STAT_KEYS = ALL_STAT_DAMAGE_EFFECTS | {
     key.removesuffix("ダメージ") + "低下" for key in STAT_DAMAGE_EFFECTS
 }
 
@@ -654,7 +654,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         raise ValueError(f"unknown attack type: {mode!r}")
     fields = DESIGN_FIELDS
     # A curse supplies the power once, while the effect names its recipient stat.
-    has_stat_effect = bool(STAT_DAMAGE_EFFECTS.intersection(str(out.get("効果", "")).split("/")))
+    has_stat_effect = bool(ALL_STAT_DAMAGE_EFFECTS.intersection(str(out.get("効果", "")).split("/")))
     if has_stat_effect:
         fields = fields | {"死霊", "酸"}
     if out.get("効果") == "災厄の大顎":
@@ -786,6 +786,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
             continue
         if effect == "外向攻撃不可" and "結界" in effects:
             continue  # 結界の方向フラグであり、別個の攻撃威力項目ではない。
+        if effect in TIMED_STAT_DAMAGE_EFFECTS:
+            continue
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
             warn("curve and accuracy penalty overlap; no extra curve modifier")
@@ -1054,14 +1056,14 @@ def row_to_skill(
     # A timed enemy curse shares one grant budget across its numeric fields.
     tags = set(str(parsed.get("効果", "")).split("/"))
     if (action == "A" and "攻撃タイプ" not in parsed and "Tier" in parsed and
-            parsed.get("対象") == "敵単体" and "呪い" in parsed and tags & STAT_DAMAGE_EFFECTS):
+            parsed.get("対象") == "敵単体" and "呪い" in parsed and tags & ALL_STAT_DAMAGE_EFFECTS):
         from cs_passive_design import GRANT_BASE
         from decimal import Decimal, ROUND_HALF_UP
         tier = parsed["Tier"]
         allocation = {k: parsed[k] for k in ("呪い", "恐怖") if k in parsed}
         if (duplicate_fields or unparsed or _clean_text(row.get(9)) or type(tier) is not int or
                 not 1 <= tier <= 4 or not re.fullmatch(r"[1-9]\d*t", str(parsed.get("効果時間", ""))) or
-                tags - STAT_DAMAGE_EFFECTS - {"回復阻害"} or
+                tags - ALL_STAT_DAMAGE_EFFECTS - {"回復阻害"} or
                 set(parsed) - {"Tier", "対象", "効果", "射程", "判定", "効果時間"} - set(allocation) or
                 any(type(v) is not int or v <= 0 for v in allocation.values()) or sum(allocation.values()) != 100):
             raise ValueError("敵単体の呪いの配分・効果時間・効果を確認してください")
@@ -1299,6 +1301,22 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     effect_tokens = (set(re.split(r"[/／]", str(parsed.get("効果", "")))) | set(re.split(r"[/／]", _clean_text(row.get(9))))) - {""}
     if REVENANT_IMMORTALITY in effect_tokens and (trigger or parsed.get("効果") != REVENANT_IMMORTALITY):
         return partial_placeholder(row_no, row, "不滅（レヴナント）は発動列を空欄にし、効果として単独で指定してください")
+    timed_tags = effect_tokens & TIMED_STAT_DAMAGE_EFFECTS
+    if timed_tags:
+        held, info = partial_placeholder(row_no, row, "能力ダメージ_1T: 戦闘でのターン終了解除未対応")
+        info["held_timed_stat_damage"] = {"effects": sorted(timed_tags), "source": detail}
+        try:
+            record, checked = row_to_skill(row_no, row, effects, design_effects, power_table,
+                passive_design_preview=True, active_buff_design_preview=True,
+                known_passive_conditions=known_passive_conditions,
+                known_passive_terrains=known_passive_terrains)
+            for key in ("design_power", "preparation_design", "status_design", "passive_design"):
+                if key in checked:
+                    info["held_timed_stat_damage"][key] = checked[key]
+            info["warnings"].extend(checked["warnings"])
+        except ValueError as exc:
+            info["partial_hold"] += " / " + str(exc)
+        return held, info
     # Existing published vocabulary is only a compatibility baseline, not proof of implementation.
     if action == "P" and trigger and "狂乱" in effect_tokens:
         return partial_placeholder(row_no, row, "狂乱Pの発動列は空欄にしてください")
@@ -1310,7 +1328,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - STAT_DAMAGE_EFFECTS - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
+        unsupported |= {effect for effect in effect_tokens - known_effects - ALL_STAT_DAMAGE_EFFECTS - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
     # 結界の既存方向フラグはランタイムで処理済み。単独では許容しない。
     if "結界" in effect_tokens:
@@ -1318,7 +1336,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # A status attack loses its targeting, timing or condition if a linked
     # effect is dropped. Audit the power, but never emit an incomplete attack.
     if (unsupported and action == "A" and "攻撃タイプ" in parsed and
-            (STAT_DAMAGE_EFFECTS.intersection(effect_tokens)
+            (ALL_STAT_DAMAGE_EFFECTS.intersection(effect_tokens)
              or "災厄の大顎" in effect_tokens)):
         held, info = partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
         try:
@@ -1563,6 +1581,11 @@ def convert(
                                          active_buff_design_preview=active_buff_design_preview,
                                          known_passive_conditions=known_passive_conditions,
                                          known_passive_terrains=known_passive_terrains)
+                if rec is not None and any(
+                    TIMED_STAT_DAMAGE_EFFECTS.intersection(re.split(r"[/／]", str(rec.get(key, ""))))
+                    for key in ("効果", "追加効果")
+                ):
+                    raise ValueError(f"CS row {row_no}: 能力ダメージ_1Tの戦闘接続待ち")
                 if rec is not None and trigger_col is not None and _clean_text(row.get(trigger_col)):
                     if rec.get("効果") == REVENANT_IMMORTALITY:
                         raise ValueError(f"CS row {row_no}: 不滅（レヴナント）の発動列は空欄にしてください")

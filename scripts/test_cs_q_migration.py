@@ -110,3 +110,31 @@ class PreparationMigrationTests(unittest.TestCase):
         self.assertEqual(r["呪い"], 25)
         self.assertEqual(info["status_design"]["allocation"], {"呪い": 100})
         self.assertEqual(r["効果"], "Cr率耐性ダメージ/Cr威力耐性ダメージ")
+
+    def test_timed_stat_damage_effects(self):
+        from cs_passive_design import STAT_DAMAGE_EFFECTS
+        for tag in STAT_DAMAGE_EFFECTS:
+            with self.subTest(tag=tag):
+                detail = f"攻撃タイプ:独立 Tier:2 対象:敵単体 威力+100 効果:{tag}_1T"
+                row = {2: "試験", 5: "A", 8: detail}
+                rec, audit = row_to_skill(1, row, {}, {}, None)
+                self.assertEqual(rec["効果"], tag + "_1T")
+                self.assertEqual(audit["design_power"]["allocation"], {"威力": 100})
+                held, info = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
+                self.assertTrue(held["未完成"])
+                self.assertEqual(info["held_timed_stat_damage"]["effects"], [tag + "_1T"])
+                with self.assertRaisesRegex(ValueError, "効果:"):
+                    row_to_skill(1, {2: "試験", 5: "A", 8: f"Tier:2 {tag}_1T+100"}, {})
+
+    def test_timed_stat_damage_q_and_mixed(self):
+        row = {2: "試験", 5: "Q", 7: 30, 8: "Tier:2 攻撃手段:武器 呪い+100 効果:防御ダメージ_1T/精神ダメージ"}
+        rec, audit = row_to_skill(1, row, {}, {}, None)
+        self.assertEqual(rec["効果"], "防御ダメージ_1T/精神ダメージ")
+        self.assertEqual(audit["preparation_design"]["allocation"], {"呪い": 100})
+        held, info = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
+        self.assertTrue(held["未完成"])
+        self.assertIn("ターン終了", info["partial_hold"])
+        row[8] = row[8].replace("_1T", "_2T")
+        held, info = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
+        self.assertTrue(held["未完成"])
+        self.assertNotIn("held_timed_stat_damage", info)
