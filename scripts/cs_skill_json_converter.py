@@ -52,7 +52,7 @@ from cs_passive_design import (
     PREPARATION_LOSS_EFFECTS, preparation_attack_effect, validate_preparation_changes,
 )
 
-VERSION = "1.13"
+VERSION = "1.14"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"

@@ -46,6 +46,9 @@ class RankBuffTests(unittest.TestCase):
         out,info=partial_row_to_skill(1,row,{}, {}, None)
         self.assertTrue(out["未完成"])
         self.assertIn("held_active_buff_design",info)
+        self.assertEqual(info["held_active_buff_design"]["target_multiplier"], "0.4")
+        self.assertEqual(info["held_active_buff_design"]["values"], {"攻撃": 25})
+        self.assertFalse(info["held_active_buff_design"]["values_are_single_target_reference"])
         self.assertNotIn("攻撃",out)
         row[8]="Rank:2 攻撃手段:魔法 威力+100 効果時間:3t"
         out,info=partial_row_to_skill(1,row,{}, {}, None)
@@ -76,13 +79,42 @@ class RankBuffTests(unittest.TestCase):
         stem="Rank:5 攻撃手段:魔法 対象:味方 射程:30 範囲:単体 炸裂:10 効果時間:4t "
         with self.assertRaises(ValueError):
             calc(stem+"音耐性+70 精神耐性+30",allow_unresolved_buff_scope=True,preview_area_rate=".4")
-        out,a=calc(stem+"音耐性+60 精神耐性+40",allow_unresolved_buff_scope=True,preview_area_rate=".4")
+        out,a=calc(stem+"音耐性+60 精神耐性+40",allow_unresolved_buff_scope=True)
+        self.assertEqual(a["target_multiplier"], "0.4")
+        self.assertEqual(a["values"], {"音耐性": 18, "精神耐性": 12})
         self.assertIn("scope_review",a)
         self.assertFalse(a["values_are_single_target_reference"])
         for key,cap in a["caps"].items():
             self.assertLessEqual(out[key],Decimal(cap))
         with self.assertRaises(ValueError):
             calc(stem+"音耐性+60 精神耐性+40",preview_area_rate=".4")
+
+    def test_approved_area_rates_and_unsupported_radius(self):
+        samples = [
+            ("Rank:6 射程:40 炸裂:10 隠密+100 効果時間:4t", {"隠密":60}, "0.4"),
+            ("Rank:6 射程:40 炸裂:10 再生+100 効果時間:4t", {"再生":72}, "0.4"),
+            ("Rank:7 射程:40 炸裂:20 再生+50 魔法軽減+25 精神+25 効果時間:5t", {"再生":34,"魔法軽減":7,"精神":7}, "0.3"),
+            ("Rank:5 射程:30 炸裂:10 音耐性+60 精神耐性+40 効果時間:4t", {"音耐性":18,"精神耐性":12}, "0.4"),
+            ("Rank:7 射程:40 炸裂:20 精神+40 命中+30 再生+30 効果時間:4t", {"精神":14,"命中":10,"再生":26}, "0.3"),
+            ("Rank:6 射程:40 炸裂:10 精神耐性+50 魔法軽減+50 効果時間:4t", {"精神耐性":18,"魔法軽減":18}, "0.4"),
+            ("Rank:6 射程:40 炸裂:20 索敵+60 看破+40 効果時間:4t", {"索敵":30,"看破":20}, "0.3"),
+            ("Rank:3 射程:20 炸裂:10 魔法軽減+100 効果時間:4t", {"魔法軽減":20}, "0.4"),
+        ]
+        for detail, expected, rate in samples:
+            with self.subTest(detail=detail):
+                detail += " 攻撃手段:魔法 対象:味方 範囲:単体"
+                _, audit = calc(detail, allow_unresolved_buff_scope=True)
+                self.assertEqual(audit["target_multiplier"], rate)
+                self.assertEqual(audit["values"], expected)
+                self.assertFalse(audit["values_are_single_target_reference"])
+                self.assertIn("倍率確定済み", audit["scope_review"])
+        stem = "Rank:6 攻撃手段:魔法 対象:味方 射程:40 範囲:単体 隠密+100 効果時間:4t "
+        with self.assertRaisesRegex(ValueError, "倍率未確定"):
+            calc(stem+"炸裂:30", allow_unresolved_buff_scope=True)
+        with self.assertRaisesRegex(ValueError, "承認済み"):
+            calc(stem+"炸裂:10", allow_unresolved_buff_scope=True, preview_area_rate=".3")
+        _, legacy = calc(stem.replace("Rank:6", "Tier:4")+"炸裂:10", allow_unresolved_buff_scope=True)
+        self.assertTrue(legacy["values_are_single_target_reference"])
 
     def test_power_reference_and_fixed_defense(self):
         for detail,expected in [
