@@ -51,7 +51,7 @@ from cs_passive_design import (
     STAT_DAMAGE_EFFECTS, TIMED_STAT_DAMAGE_EFFECTS, ALL_STAT_DAMAGE_EFFECTS, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
 )
 
-VERSION = "1.13"
+VERSION = "1.14"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"

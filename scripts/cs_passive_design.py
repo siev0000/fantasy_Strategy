@@ -173,6 +173,9 @@ def is_preparation_allocation(action, parsed):
     )
 
 
+RANK_MAGIC_AREA_RATES = {10: Decimal("0.4"), 20: Decimal("0.3")}
+
+
 def magic_ally_buff_scope(parsed, action):
     """Explicit targeted magic buff, not a condition on the recipient's attack method."""
     if (action != "A" or parsed.get("攻撃手段") != "魔法" or "攻撃タイプ" in parsed
@@ -262,11 +265,23 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         if "効果" in parsed and not once:
             raise ValueError("味方強化魔法と特殊効果の併用は個別確認")
         if magic_scope == "area":
-            scope_review = " / ".join(filter(None, (scope_review, "範囲強化の対象数・範囲倍率は未確定")))
-            if preview_area_rate is not None:
-                target_rate = Decimal(str(preview_area_rate))
-                if not 0 < target_rate <= 1:
-                    raise ValueError("範囲強化の試算倍率は0超1以下")
+            if ranked_magic:
+                blast = parsed["炸裂"]
+                if blast not in RANK_MAGIC_AREA_RATES:
+                    raise ValueError(f"Rank範囲強化の倍率未確定（炸裂:{blast}）")
+                target_rate = RANK_MAGIC_AREA_RATES[blast]
+                if preview_area_rate is not None and Decimal(str(preview_area_rate)) != target_rate:
+                    raise ValueError("承認済みのRank範囲倍率は変更できません")
+                # Numerical design is confirmed. Publication remains gated on
+                # recipient selection and timed modifiers in actual combat.
+                scope_review = " / ".join(filter(None, (scope_review, "範囲強化の戦闘接続確認待ち（倍率確定済み）")))
+            else:
+                # Legacy Tier rows are not implicitly migrated to Rank.
+                scope_review = " / ".join(filter(None, (scope_review, "旧Tier範囲強化はRank移行・個別確認待ち")))
+                if preview_area_rate is not None:
+                    target_rate = Decimal(str(preview_area_rate))
+                    if not 0 < target_rate <= 1:
+                        raise ValueError("範囲強化の試算倍率は0超1以下")
         if parsed.get("条件系統") or parsed.get("条件"):
             scope_review = (scope_review + " / " if scope_review else "") + "味方時限強化の適用条件の戦闘接続未確認"
         if scope_review and not allow_unresolved_buff_scope:
@@ -471,7 +486,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         **({"ap": ap, "ap_multiplier": str(ap_rate)} if action == "Q" else {}),
         **({"target_multiplier": str(target_rate)} if squad or magic_scope else {}),
         **({"magic_buff_scope": magic_scope} if magic_scope else {}),
-        **({"scope_review": scope_review, "values_are_single_target_reference": preview_area_rate is None} if scope_review else {}),
+        **({"scope_review": scope_review, "values_are_single_target_reference": target_rate == 1} if scope_review else {}),
         "condition_multiplier": str(condition), "multi_effect_multiplier": str(bonus),
         "unrounded": unrounded, "values": {raw: out[raw] for raw in parts},
     }
