@@ -13,8 +13,8 @@ class PreparationMigrationTests(unittest.TestCase):
 
     def test_undead(self):
         for tier, method, effect, data, expected in [
-            (1, "肉体", "腐敗促進", "毒+50 防御ダメージ+50", {"毒": 12, "防御ダメージ": 12}),
-            (2, "素手", "凍える指先", "速度ダメージ+100", {"速度ダメージ": 30}),
+            (1, "肉体", "腐敗促進/防御ダメージ", "毒+50 呪い+50", {"毒": 12, "呪い": 12}),
+            (2, "素手", "凍える指先/速度ダメージ", "氷+100", {"氷": 30}),
             (3, "爪", "壊死の傷痕", "回復量低下+100", {"回復量低下": 75}),
         ]:
             record = self.convert(f"Tier:{tier} 攻撃手段:{method} 効果:{effect} {data}")
@@ -37,11 +37,11 @@ class PreparationMigrationTests(unittest.TestCase):
         self.assertEqual((r["攻撃回数"], r["全威力"], r["威力"]), ("2倍加", "-50%", 6))
 
     def test_held(self):
-        row = {2: "毒血付与", 5: "Q", 7: 30, 8: "Tier:2 効果:毒血付与 毒+50 防御ダメージ+50"}
+        row = {2: "毒血付与", 5: "Q", 7: 30, 8: "Tier:2 効果:毒血付与/防御ダメージ 毒+50 呪い+50"}
         record, info = partial_row_to_skill(1, row, {}, {}, {}, known_effects=set())
         self.assertTrue(record["未完成"])
         self.assertNotIn("毒", record)
-        self.assertEqual(info["held_preparation_design"]["values"], {"毒": 16, "防御ダメージ": 16})
+        self.assertEqual(info["held_preparation_design"]["values"], {"毒": 16, "呪い": 16})
 
     def test_invalid(self):
         for data in ["精神+25", "精神+100 射程+100", "威力+100 攻撃回数:2倍",
@@ -57,9 +57,12 @@ class PreparationMigrationTests(unittest.TestCase):
     def test_enemy_aura_and_self_penalty(self):
         for fields in ("命中-50 速度-50", "命中ダメージ+50 速度ダメージ+50"):
             row = {2: "腐臭", 5: "P", 8: f"Tier:3 対象:敵 範囲:周囲 {fields} 効果:腐臭"}
-            r, _ = row_to_skill(1, row, {})
-            self.assertEqual((r["命中ダメージ"], r["速度ダメージ"]), (12, 12))
-            self.assertNotIn("命中", r)
+            with self.assertRaises(ValueError):
+                row_to_skill(1, row, {})
+        row[8] = "Tier:3 対象:敵 範囲:周囲 威力+100 効果:腐臭/命中ダメージ/速度ダメージ"
+        r, _ = row_to_skill(1, row, {})
+        self.assertEqual(r["威力"], 12)
+        self.assertNotIn("命中ダメージ", r)
         r, _ = row_to_skill(1, {2: "試験", 5: "P", 8: "対象:自身 命中-15"}, {})
         self.assertEqual(r["命中"], -15)
 
@@ -70,15 +73,15 @@ class PreparationMigrationTests(unittest.TestCase):
         self.assertNotIn("防御ダメージ", r)
 
     def test_status_power_hold(self):
-        row = {2: "死蝕", 5: "A", 8: "攻撃タイプ:魔法 Rank:2 死霊+70 防御ダメージ+30 効果:死蝕"}
+        row = {2: "死蝕", 5: "A", 8: "攻撃タイプ:魔法 Rank:2 死霊+70 呪い+30 効果:死蝕/防御ダメージ"}
         r, audit = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
         self.assertTrue(r["未完成"])
-        self.assertEqual(audit["held_design_power"]["allocation"], {"死霊": 70, "防御ダメージ": 30})
+        self.assertEqual(audit["held_design_power"]["allocation"], {"死霊": 70, "呪い": 30})
 
     def test_mixed_loss(self):
-        row = {2: "生命枯渇", 5: "A", 8: "Tier:2 回復量低下+50 再生ダメージ+50 効果:生命枯渇"}
+        row = {2: "生命枯渇", 5: "A", 8: "Tier:2 対象:敵単体 呪い+100 効果時間:2t 効果:回復阻害/再生ダメージ"}
         r, _ = row_to_skill(1, row, {})
-        self.assertEqual((r["回復量低下"], r["再生ダメージ"]), (15, 30))
+        self.assertEqual((r["呪い"], r["効果"]), (15, "回復阻害/再生ダメージ"))
 
     def test_heal_is_not_stat_damage(self):
         row = {2: "試験", 5: "A", 8: "Tier:2 回復+100"}
@@ -90,4 +93,20 @@ class PreparationMigrationTests(unittest.TestCase):
         row = {2: "断罪の印", 5: "A", 8: "Tier:4 対象:敵単体 Cr率耐性ダメージ+50 Cr威力耐性ダメージ+50 効果時間:3t 効果:断罪の印"}
         r, info = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
         self.assertTrue(r["未完成"])
-        self.assertEqual(sum(info["held_status_allocation"].values()), 100)
+        self.assertIn("効果:", info["partial_hold"])
+
+    def test_direct_damage_rejected(self):
+        for action in "APQ":
+            for field in ("防御低下", "攻撃ダメージ", "速度ダメージ"):
+                row = {2: "試験", 5: action, 8: f"Tier:2 {field}+100"}
+                with self.assertRaisesRegex(ValueError, "効果:"):
+                    row_to_skill(1, row, {})
+                r, info = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
+                self.assertTrue(r["未完成"])
+
+    def test_stat_tags_do_not_split_power(self):
+        row = {2: "断罪の印", 5: "A", 8: "Tier:4 対象:敵単体 射程:30 呪い+100 効果時間:3t 効果:Cr率耐性ダメージ/Cr威力耐性ダメージ"}
+        r, info = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
+        self.assertEqual(r["呪い"], 25)
+        self.assertEqual(info["status_design"]["allocation"], {"呪い": 100})
+        self.assertEqual(r["効果"], "Cr率耐性ダメージ/Cr威力耐性ダメージ")

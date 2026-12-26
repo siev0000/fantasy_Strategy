@@ -30,24 +30,24 @@ GRANT_PARTS = frozenset("牙 爪 角 尾 翼 糸".split())
 GRANT_BASE = {"part": (20, 25, 30, 40), "body": (10, 15, 20, 25)}
 PASSIVE_DAMAGE_FIELDS = frozenset("威力 全威力 物理 魔法 射撃 切断 貫通 打撃 炎 氷 雷 光 闇 音".split())
 PREPARATION_GRANTS = (GRANT_FIELDS | PASSIVE_DAMAGE_FIELDS) - {"威力", "全威力"}
-# An enemy loss is a positive magnitude, never a negative self allocation.
-STAT_DAMAGE_BASES = {stat + "ダメージ": BASE[stat] for stat in (
-    "攻撃 防御 精神 魔力 速度 命中 再生 移動 装甲 物理軽減 魔法軽減 遠隔軽減 "
-    "Cr率耐性 Cr威力耐性 " + SKILL_FIELDS).split()}
+# Dictionary tags identify the target stat. They never consume allocation.
+STAT_DAMAGE_EFFECTS = frozenset(stat + "ダメージ" for stat in (
+    "AP HP 攻撃 防御 魔力 精神 速度 命中 技能 隠密 APP 回避 遠隔命中 移動 再生 索敵 "
+    "魔法軽減 Cr率耐性 Cr威力耐性 装甲").split())
 # Q-only spellings reuse the matching personal base. Keep the original key in JSON.
 PREPARATION_BASES = {
     "精神接続": BASE["魔術"],  # legacy skill, same scale as other skills
-    **STAT_DAMAGE_BASES, "回復量低下": (20, 30, 40, 50),
+    "回復量低下": (20, 30, 40, 50),
 }
 PREPARATION_FIELDS = (PREPARATION_GRANTS | set(SKILL_FIELDS.split()) | set(PREPARATION_BASES)
                       | set("威力 全威力 命中 Cr率 Cr威力 攻撃 防御 魔力 精神 速度 物理軽減 装甲 回復 耐性貫通".split()))
 # Only these named triggers have an approved numeric payload. Other effects stay held.
 PREPARATION_PAYLOADS = {
-    "魂魄侵食": ({"精神ダメージ", "魔法軽減ダメージ"}, {"条件系統": "死霊", "攻撃手段": "魔法"}),
-    "腐敗促進": ({"毒", "防御ダメージ"}, {"攻撃手段": "肉体"}),
-    "凍える指先": ({"速度ダメージ"}, {"攻撃手段": "素手"}),
+    "魂魄侵食/精神ダメージ/魔法軽減ダメージ": ({"呪い"}, {"条件系統": "死霊", "攻撃手段": "魔法"}),
+    "腐敗促進/防御ダメージ": ({"毒", "呪い"}, {"攻撃手段": "肉体"}),
+    "凍える指先/速度ダメージ": ({"氷"}, {"攻撃手段": "素手"}),
     "壊死の傷痕": ({"回復量低下"}, {"攻撃手段": "爪"}),
-    "毒血付与": ({"毒", "防御ダメージ"}, {}),
+    "毒血付与/防御ダメージ": ({"毒", "呪い"}, {}),
     "骨武装増幅": ({"威力"}, {}),
     "吸血": ({"出血"}, {"攻撃手段": "武器"}),
 }
@@ -202,7 +202,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
                     or parsed.get("攻撃手段") != "武器"):
                 raise ValueError("Q配分と併用する連撃補正を確認してください")
             meta = meta | {"攻撃回数"}
-        if parsed.get("効果") in PREPARATION_PAYLOADS:
+        if (parsed.get("効果") in PREPARATION_PAYLOADS or
+                set(str(parsed.get("効果", "")).split("/")) <= STAT_DAMAGE_EFFECTS):
             meta = meta | {"効果"}
     limit = parsed.get("カウンター")
     if "カウンター" in parsed:
@@ -265,8 +266,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             continue
         field = ALIASES.get(raw, raw)
         if action == "Q":
-            if field in STAT_DAMAGE_BASES and (type(value) is not int or value <= 0):
-                raise ValueError("能力ダメージは正の配分で指定してください")
+            if field in STAT_DAMAGE_EFFECTS:
+                raise ValueError("能力ダメージは効果:に指定してください")
             if field not in PREPARATION_FIELDS:
                 raise ValueError(f"Q配分対象外の項目は個別設計: {raw}")
             if isinstance(value, str) and re.fullmatch(r"[+-]?\d+(?:\.\d+)?%", value):
