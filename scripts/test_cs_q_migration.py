@@ -33,6 +33,8 @@ class PreparationMigrationTests(unittest.TestCase):
     def test_modifiers(self):
         r = self.convert("Tier:2 攻撃手段:眼 全威力+100 射程+10", 20)
         self.assertEqual((r["全威力"], r["射程補正"]), (11, 10))
+        r = self.convert("Tier:2 威力+100 攻撃回数:2倍", 30)
+        self.assertEqual((r["威力"], r["攻撃回数"], r["攻撃回数方式"]), (17, "2倍", "倍率"))
         r = self.convert("Tier:2 攻撃手段:武器 攻撃回数:2倍加 全威力-50% 威力+100 追加威力:早業 判定:攻撃", 40)
         self.assertEqual((r["攻撃回数"], r["全威力"], r["威力"]), ("2倍加", "-50%", 6))
 
@@ -44,7 +46,7 @@ class PreparationMigrationTests(unittest.TestCase):
         self.assertEqual(info["held_preparation_design"]["values"], {"毒": 16, "防御ダメージ": 16})
 
     def test_invalid(self):
-        for data in ["精神+25", "精神+100 射程+100", "威力+100 攻撃回数:2倍",
+        for data in ["精神+25", "精神+100 射程+100",
                      "精神+100 効果:不明", "速度ダメージ+100 効果:凍える指先 攻撃手段:武器"]:
             with self.subTest(data=data), self.assertRaises(ValueError):
                 self.convert("Tier:2 " + data)

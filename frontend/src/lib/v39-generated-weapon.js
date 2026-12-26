@@ -23,7 +23,7 @@ export function createV39GeneratedWeapon(row, caster, slot) {
   const damage = Object.fromEntries(V39_WEAPON_PHYSICAL_TYPES.map(key=>[
     key,Math.max(0,Number(((Number(row[key]) || 0)*multiplier).toFixed(6)))
   ]));
-  return {name:row.名前,slot,damage,activationAp:Math.max(0,Number(row.AP消費)||0),
+  return {name:row.名前,系統:row.系統,slot,damage,activationAp:Math.max(0,Number(row.AP消費)||0),
     criticalRate:Number(row.Cr率)||0,criticalPower:100+(Number(row.Cr威力)||0),
     attackAp:Math.max(1,Number(row.武器攻撃AP)||25)};
 }
@@ -40,7 +40,7 @@ export function getV39EffectiveEquipment(unit) {
   const {name,slot,damage,criticalPower,criticalRate,attackAp}=weapon;
   const power=Object.values(damage).reduce((sum,value)=>sum+value,0);
   return [...equipment.filter(item=>item && item.slot!==slot),{
-    generated:true,name,slot,attackAp,criticalRate,criticalPower,power,range:1,rarityMultiplier:1,
+    generated:true,系統:weapon.系統,name,slot,attackAp,criticalRate,criticalPower,power,range:1,rarityMultiplier:1,
     source:{装備名:name,武器分類:"剣",攻撃属性:"切断",威力:power,...damage}
   }].sort((a,b)=>(a.slot==="武器1"?0:a.slot==="武器2"?1:2)-(b.slot==="武器1"?0:b.slot==="武器2"?1:2));
 }

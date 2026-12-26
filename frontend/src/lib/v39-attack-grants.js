@@ -18,7 +18,7 @@ export function collectAttackGrants(action,rows,unit){
     for(const [key,raw] of Object.entries(row)){
       const flat=key==="威力"||key==="全威力";
       const damage=damageKeys.has(key);
-      if(!flat&&!damage&&!stateKeys.has(key))continue;
+      if(!flat&&!damage&&!stateKeys.has(key)&&!(row.行動==="Q"&&key==="呪い"))continue;
       const base=Number(raw);
       if(!Number.isFinite(base)||!base)continue; // %は本体との合算後に一度だけ適用
       if(!flat&&!damage&&base<0)continue;
@@ -43,7 +43,7 @@ export function collectAttackGrants(action,rows,unit){
 // 固定成分を本体威力の成長計算から分離。状態は既存の発動判定にも渡す。
 export function applyAttackGrants(action,grants){
   if(!grants?.length)return action;
-  const hits=Math.max(1,Math.floor(Number(action.攻撃回数)||1));
+  const hits=Math.max(1,Math.floor(Number(action.__preparationBaseHits??action.攻撃回数)||1));
   const rate=(resolveSkillAllPowerMultiplier(action)??perHit[Math.min(hits,perHit.length)-1])
     *(action.__passivePowerMultiplier??1)*(action.gachaChargePowerMultiplier??1);
   const result={...action};
@@ -72,7 +72,7 @@ export function applyAttackGrants(action,grants){
   if(extras.size){
     result.__attackGrants=[...extras.values()];
     for(const item of result.__attackGrants){
-      if(!item.damage)result[item.key]=(Number(action[item.key])||0)+item.power;
+      if(!item.damage&&item.key!=="呪い")result[item.key]=(Number(action[item.key])||0)+item.power;
     }
   }
   return result;

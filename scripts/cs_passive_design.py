@@ -40,7 +40,7 @@ PREPARATION_BASES = {
     **STAT_DAMAGE_BASES, "回復量低下": (20, 30, 40, 50),
 }
 PREPARATION_FIELDS = (PREPARATION_GRANTS | set(SKILL_FIELDS.split()) | set(PREPARATION_BASES)
-                      | set("威力 全威力 命中 Cr率 Cr威力 攻撃 防御 魔力 精神 速度 物理軽減 装甲 回復 耐性貫通".split()))
+                      | set("威力 全威力 命中 Cr率 Cr威力 攻撃 防御 魔力 精神 速度 物理軽減 装甲 回復 耐性貫通 射程補正".split()))
 # Only these named triggers have an approved numeric payload. Other effects stay held.
 PREPARATION_PAYLOADS = {
     "魂魄侵食": ({"精神ダメージ", "魔法軽減ダメージ"}, {"条件系統": "死霊", "攻撃手段": "魔法"}),
@@ -51,7 +51,35 @@ PREPARATION_PAYLOADS = {
     "骨武装増幅": ({"威力"}, {}),
     "吸血": ({"出血"}, {"攻撃手段": "武器"}),
 }
-PREPARATION_META = frozenset("条件範囲 条件属性 条件効果 判定 追加威力 CT 発動".split())
+PREPARATION_META = frozenset("条件範囲 条件属性 条件効果 判定 追加威力 CT 発動 範囲 炸裂 攻撃回数 効果時間".split())
+PREPARATION_LOSS_EFFECTS = frozenset("腐敗促進 凍える指先 壊死の傷痕 魂魄侵食 毒血付与".split())
+PREPARATION_ATTACK_EFFECTS = frozenset(
+    ("吸血 ドレイン 恐怖 睡眠 APダメージ 組み付き 突撃 貫通 転倒 打ち倒し 燃焼 回復阻害 吹き飛ばし "
+     "攻撃ダメージ 防御ダメージ 魔力ダメージ 精神ダメージ 速度ダメージ 命中ダメージ 移動ダメージ 再生ダメージ").split()
+)
+
+
+def preparation_attack_effect(token):
+    charge = re.fullmatch(r"突撃_[1-9]\d*_\d+(?:\.\d+)?_(\d+(?:\.\d+)?)", token)
+    return (token in PREPARATION_ATTACK_EFFECTS
+            or bool(re.fullmatch(r"ドレイン_\d+(?:\.\d+)?", token))
+            or bool(charge and Decimal(charge[1]) <= 100))
+
+
+def validate_preparation_changes(parsed):
+    if "効果時間" in parsed and not re.fullmatch(r"[1-9]\d*[tT]", str(parsed["効果時間"])):
+        raise ValueError("Qの命中時の効果時間は1t以上で指定してください")
+    if "攻撃回数" in parsed:
+        count = parsed["攻撃回数"]
+        multiple = re.fullmatch(r"(\d+(?:\.\d+)?)倍(?:加)?", str(count))
+        if not (type(count) is int and count > 0 or multiple and Decimal(multiple[1]) > 0):
+            raise ValueError("Qの攻撃回数は正の回数・加算・倍率を指定してください")
+    if "炸裂" in parsed and (type(parsed["炸裂"]) is not int or parsed["炸裂"] <= 0):
+        raise ValueError("Qの炸裂は正の整数で指定してください")
+    if "範囲" in parsed and parsed["範囲"] not in ("単体", "放射", "扇", "直線", "前方", "円", "周囲", "全体", "ライン"):
+        raise ValueError("Qの変更先の範囲を確認してください")
+
+
 PREPARATION_RATE_PER_AP = Decimal("2.5") / 40
 # 個人Pと攻撃準備Qで共有。ガード、回復、部隊支援と限定部位の付与は従来の表を使う。
 PASSIVE_POWER_BASES = {
@@ -152,9 +180,10 @@ def duration_multiplier(duration):
 
 
 def is_preparation_allocation(action, parsed):
-    # Tierなしの旧Q、割合や範囲変更だけのQは配分へ移行しない。
+    # 射程+100は配分。固定の射程+10や割合だけでは配分計算を開始しない。
     return action == "Q" and "Tier" in parsed and any(
-        not str(parsed[field]).endswith("%") for field in PREPARATION_FIELDS.intersection(parsed)
+        (parsed[field] == 100 if field == "射程補正" else not str(parsed[field]).endswith("%"))
+        for field in PREPARATION_FIELDS.intersection(parsed)
     )
 
 
@@ -177,15 +206,13 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         meta = META | PREPARATION_META
         if "射程補正" in parsed:
             distance = parsed["射程補正"]
-            if type(distance) is not int or distance != 10:
-                raise ValueError("Q配分と併用できる射程補正は+10")
-            meta = meta | {"射程補正"}
-        if "攻撃回数" in parsed:
-            if (parsed["攻撃回数"] not in ("2倍", "2倍加") or parsed.get("全威力") != "-50%"
-                    or parsed.get("攻撃手段") != "武器"):
-                raise ValueError("Q配分と併用する連撃補正を確認してください")
-            meta = meta | {"攻撃回数"}
-        if parsed.get("効果") in PREPARATION_PAYLOADS:
+            if type(distance) is not int or distance not in (10, 100):
+                raise ValueError("Qの射程補正は固定の+10または配分の+100")
+            if distance == 10:
+                meta = meta | {"射程補正"}
+        validate_preparation_changes(parsed)
+        if parsed.get("効果") in PREPARATION_PAYLOADS or all(
+                preparation_attack_effect(token) for token in re.split(r"[/／]", str(parsed.get("効果", "")))):
             meta = meta | {"効果"}
     limit = parsed.get("カウンター")
     if "カウンター" in parsed:
@@ -236,7 +263,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             continue
         field = ALIASES.get(raw, raw)
         if action == "Q":
-            if field in STAT_DAMAGE_BASES and (type(value) is not int or value <= 0):
+            if (field in STAT_DAMAGE_BASES or field == "回復量低下") and (type(value) is not int or value <= 0):
                 raise ValueError("能力ダメージは正の配分で指定してください")
             if field not in PREPARATION_FIELDS:
                 raise ValueError(f"Q配分対象外の項目は個別設計: {raw}")

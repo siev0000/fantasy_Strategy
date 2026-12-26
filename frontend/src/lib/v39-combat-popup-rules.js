@@ -6,12 +6,24 @@ const n=value=>Number.isFinite(Number(value))?Number(value):0;
 export function resolveV39CombatPopup(type,amount,label=''){
   const rule=config.types[type];if(!rule)return null;
   const value=Number(Math.abs(n(amount)).toFixed(config.style.decimals));
-  return {color:rule.color,text:rule.template.replaceAll('{amount}',String(value)).replaceAll('{label}',String(label)),...config.style};
+  const color=(type==='state'||type==='dot')?config.statusColors[label]??rule.color:rule.color;
+  return {color,text:rule.template.replaceAll('{amount}',String(value)).replaceAll('{label}',String(label)),...config.style};
 }
 export function attachV39HitStatusPopups(entries,logs){
   const byId=new Map(entries.filter(entry=>entry.targetId).map(entry=>[String(entry.targetId),entry]));
   for(const log of logs){
     const entry=byId.get(String(log.targetId));
+    if(entry&&log.kind==='status-resisted'){
+      const hit=entry.hitResults?.[log.hitIndex??0];
+      if(hit?.hit){
+        const statuses=hit.resistedStatuses??=[];
+        if(!statuses.includes(log.status)){
+          statuses.push(log.status);
+          (entry.statusPopups??=[]).push({popupType:'resisted',popupLabel:log.status,amount:0,hitIndex:log.hitIndex});
+        }
+      }
+      continue;
+    }
     if(!entry||!log.hitPopupType||!(log.amount>0))continue;
     (entry.statusPopups??=[]).push({
       popupType:log.hitPopupType,popupLabel:log.popupLabel??log.status,amount:log.amount,hitIndex:log.hitIndex

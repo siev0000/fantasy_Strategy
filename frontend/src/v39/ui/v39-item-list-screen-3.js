@@ -55,11 +55,12 @@ function actionButton({attribute, label, ariaLabel, pressed, disabled = false}) 
 export function renderV39ItemListScreen3({
   title, titleId, closeAction, headerAction, caption, recipes, recipeAttribute, preview = "", controls = "", slots = [],
   slotAttribute, candidates = [], candidateHeading, candidateScope, emptyText, detail = "",
-  status, actions = [], showCandidates = true, stage, relationship = false, multipleMaterials = false, listMode=""
+  status, progress = "", tabs = "", actions = [], showCandidates = true, stage, relationship = false, multipleMaterials = false, listMode=""
 }) {
   const headingId = escapeHtml(titleId);
   const backButton=action=>action.label==="戻る"?renderV39IconButton({icon:"戻る",label:"戻る",attributes:dataAttribute(action.attribute)}):actionButton(action);
-  const header=renderV39CompactHeader({title,titleId,trailing:`${caption?`<span class="fusion-header-caption">${escapeHtml(caption)}</span>`:""}${headerAction?actionButton(headerAction):""}${listMode?fusionListButtons():""}${backButton(closeAction)}`});
+  const compactHeader=renderV39CompactHeader({title,titleId,trailing:`${caption?`<span class="fusion-header-caption">${escapeHtml(caption)}</span>`:""}${headerAction?actionButton(headerAction):""}${listMode?fusionListButtons():""}${backButton(closeAction)}`});
+  const header=tabs?`<div>${compactHeader}${tabs}</div>`:compactHeader;
   if (recipes) {
     return `<section class="fusion-recipe-picker v39-item-list-screen-3" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
       ${header}${controls}
@@ -89,7 +90,7 @@ export function renderV39ItemListScreen3({
     return `<section class="v39-item-list-screen-3 fusion-stage fusion-stage-${stage}" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
       ${header}<div class="fusion-stage-body">${choosing||confirming?"":controls}
       ${renderV39TwoPanes(choosing?candidatePane:materials,choosing||diagram?detailPane:resultPane,{className:"fusion-stage-panes"})}</div>
-      <footer><div class="fusion-status" role="status">${escapeHtml(status)}</div><div class="fusion-footer-buttons">${actions.map(backButton).join("")}</div></footer>
+      <footer>${progress}<div class="fusion-status" role="status">${escapeHtml(status)}</div><div class="fusion-footer-buttons">${actions.map(backButton).join("")}</div></footer>
     </section>`;
   }
   return `<section class="v39-item-list-screen-3" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
@@ -100,7 +101,7 @@ export function renderV39ItemListScreen3({
         ${candidateGrid}
       </div>` : ""}<div class="squad-detail-pane">${detail}</div></div>
     </div>
-    <footer><div class="fusion-status" role="status">${escapeHtml(status)}</div>
+    <footer>${progress}<div class="fusion-status" role="status">${escapeHtml(status)}</div>
       <div class="fusion-footer-buttons">${actions.map(actionButton).join("")}</div></footer>
   </section>`;
 }

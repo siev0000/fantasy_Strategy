@@ -139,7 +139,6 @@ import {V39_SCREEN_HELP_COPY} from './v39-screen-help-copy.js';
         border-color:#e7c466!important;background:linear-gradient(180deg,#2b291c,#1b1a14)!important;
         box-shadow:0 0 0 1px rgba(231,196,102,.18)
       }
-      #footSquad .technique-card.action-technique.unavailable{opacity:.38;filter:saturate(.4);cursor:not-allowed!important}
       #footSquad .system-action-card.unavailable{opacity:.38;filter:saturate(.4);cursor:not-allowed!important}
       .footer-body{min-height:0!important;overflow:hidden!important}
       html:not(.v39-test-mode) [data-foot="test"]{display:none!important}

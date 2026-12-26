@@ -8,14 +8,28 @@
     "groupWindowMs": 450,
     "decimals": 1
   },
+  "statusColors": {
+    "毒": "#CC90FF",
+    "燃焼": "#FF9948",
+    "拘束": "#D7A16B",
+    "組み付き": "#D7A16B"
+  },
   "types": {
     "hpDamage": {
       "color": "#FFFFFF",
       "template": "{amount}"
     },
     "critical": {
-      "color": "#FFAA45",
+      "color": "#FFE16A",
       "template": "{amount}!"
+    },
+    "resisted": {
+      "color": "#BBC4CC",
+      "template": "{label}：耐性軽減"
+    },
+    "total": {
+      "color": "#FFFFFF",
+      "template": "合計 {amount}"
     },
     "abilityDamage": {
       "color": "#BB8CFF",
@@ -26,7 +40,7 @@
       "template": "{label} 呪−{amount}"
     },
     "state": {
-      "color": "#FFE16A",
+      "color": "#FF84CB",
       "template": "{label} +{amount}"
     },
     "apDamage": {
@@ -50,11 +64,11 @@
       "template": "+{amount}"
     },
     "abilityHeal": {
-      "color": "#7CE5F4",
+      "color": "#68E58A",
       "template": "{label} +{amount}"
     },
     "curseHeal": {
-      "color": "#F3E2A2",
+      "color": "#68E58A",
       "template": "{label} 呪回復{amount}"
     },
     "buff": {

@@ -39,6 +39,11 @@
 .v39-item-list-screen-3 .squad-detail-tabs{flex:none}
 .v39-item-list-screen-3 .squad-detail-tab-content{flex:1;height:auto!important}
 .v39-item-list-screen-3 .fusion-status{max-height:2.8em;overflow-y:auto;overscroll-behavior:contain;color:#b4c6c8;font-size:.9em;margin-bottom:3px}
+.fusion-exp-progress{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.fusion-exp-progress span{grid-column:1/-1;grid-row:1;padding-right:7em}
+.fusion-exp-progress b{grid-area:1/1/2/-1;justify-self:end;color:#86edab}
+.fusion-exp-progress progress{width:100%;height:8px;accent-color:#79c8ff}
+.fusion-exp-progress progress:last-child{accent-color:#63df93}
 .v39-item-list-screen-3 .fusion-footer-buttons{display:flex;gap:5px;justify-content:flex-end}
 .v39-item-list-screen-3 [data-fusion-choose]{border-color:#7abfc3!important}
 .v39-item-list-screen-3 [data-fusion-confirm],.v39-item-list-screen-3 [data-fusion-commit]{background:#65511d!important;border-color:#bda363!important}

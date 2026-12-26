@@ -34,6 +34,7 @@ export function bloodCost(unit,row){
 export function combatHpCost(unit,row){
   const cost=Math.max(0,n(row?.HP消費));
   if(row?.系統==='血')return cost-bloodCost(unit,row)*V39_BLOOD_HP;
+  if(row?.行動==="Q")return cost;
   if(row?.名前!=='限界無視'&&row?.系統!=='破滅')return row?.効果時間==='持続'?cost:0;
   const rows=getV39PassiveRows(unit);
   const discount=Math.abs(n(findPassive(rows,'破滅の上限')?.消費HP));
@@ -145,12 +146,18 @@ export function onHitCurse(actor,row,state){
   return n(passive(actor,'朽ちる力')?.['呪い/防御']);
 }
 
+export function payBloodCost(actor,row,turn){
+  const paid=bloodCost(actor,row);
+  return paid?{...actor,skillCounters:{...actor.skillCounters,血:{count:v39BloodCount(actor)-paid,lastCombatTurn:turn}}}:actor;
+}
+
 export function prepareUndeadAction(ctx,before,actor,row,primaryId,spentHp){
   const id=String(actor.id),unit=ctx.units.get(id);
   if(!unit)return;
   const counters={...unit.skillCounters};
-  const paid=bloodCost(actor,row);
-  if(paid)counters.血={count:v39BloodCount(actor)-paid,lastCombatTurn:ctx.turn};
+  const payment=payBloodCost(actor,row,ctx.turn);
+  const paid=payment!==actor;
+  if(paid)counters.血=payment.skillCounters.血;
   const effect=row.効果;
   if(pending.has(effect))counters[effect]={count:1,ready:row,lastCombatTurn:ctx.turn};
   for(const key of row.__nextEffects??[])delete counters[key];

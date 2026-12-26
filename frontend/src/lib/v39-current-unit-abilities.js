@@ -7,6 +7,7 @@ import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import {applyV39TransformationPassives,applyV39DamageStackBonuses} from './v39-passive-rules.js';
 import {resolveV39BodyType,resolveV39UnitBaseBodyType,resolveV39UnitBodyShape} from './v39-body-types.js';
 import {resolveV39Siz} from './v39-siz-status-rules.js';
+import {preparationLossModifiers} from './v39-ability-damage.js';
 const n=value=>Number(value)||0;
 // Shared by combat and ability displays; never writes the stored base values.
 export function resolveV39CurrentUnitAbilities(unit,options={}){
@@ -29,7 +30,13 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
     }});
   }
   if(temporaryEffects)undeadCombatEffects(unit,state,mapData,currentEffects,limit);
+  const losses=temporaryEffects&&(unit.preparationLosses||unit.abilityDamage)?preparationLossModifiers(unit):null;
+  if(losses)currentEffects.push({stackGroup:'linked',modifiers:losses});
   const active=applyV39ActiveCombatEffects(unit,currentEffects);
+  if(losses)for(const key of Object.keys(losses)){
+    const values=key in active.skillLevels?active.skillLevels:key in active.resistances?active.resistances:active.status;
+    if(values[key]<0&&key!=='APP')values[key]=0;
+  }
   active.releaseHit=!!limit?.releaseHit;
   active.activeTransformationSystem=transformation?.system||'';
   active.bodyType=resolveV39BodyType(transformation?.bodyType)??resolveV39UnitBaseBodyType(unit);

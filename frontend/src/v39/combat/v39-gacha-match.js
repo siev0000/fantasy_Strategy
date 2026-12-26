@@ -1,4 +1,5 @@
 import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
+import {clearAttackPreparations} from "../../lib/v39-attack-preparation.js";
 import {matchesGachaAltitude} from "../../lib/v39-attack-area.js";
 import {resolveV39ChargeSpec,resolveV39RetreatPercent,v39MinimumChargeDistance} from "../../lib/v39-charge-rules.js";
 import {attackMovementValue,planV39ChargePower,planV39Retreat} from "../../lib/v39-attack-movement.js";
@@ -13,7 +14,7 @@ import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abiliti
 import {reconcileV39RestraintLinks,isV39GrappleMovementBlocked,requiresV39Grapple,v39GrappleAttackTarget} from '../../lib/v39-restraint.js';
 import {isV39RevenantDown} from '../../lib/v39-revenant.js';
 import {applyV39GuardToDamage,applyV39PassiveCombatSkills,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,
-  resolveAttackApCost,resolveAttackPower,resolveAttackRows,resolveSkillGuard,resolveSkillHealing,resolveSkillTimedModifiers,
+  resolveAttackApCost,resolveAttackPower,resolveV39CombatCommands,resolveAttackRows,resolveSkillGuard,resolveSkillHealing,resolveSkillTimedModifiers,
   resolveV39StateInfliction} from '../../lib/v39-combat-engine.js';
 import {describeV39Cast,resolveV39CastSelection,isV39CastAttackLocked,isV39CastingMagic,settleV39CarryAp,v39OpeningAp} from '../../lib/v39-casting-rules.js';
 import {SKILL_STATE_KEYS} from '../../constants/unitCommon.js';
@@ -71,7 +72,7 @@ function makePlayer(id,units,selectedId,start){
   const pair=resolveV39MountedPair({units},selectedId);
   const anchor=pair?start(pair.mount):null;
   return {id,isPlayer:true,factionState:{selectedUnitId:selectedId,combatRuntime:{},squads:[],units:units.map(unit=>{
-    const {gachaChargeEvasion,...member}=resetV39BloodCounters(applyV39GachaEquipment(structuredClone(unit)));
+    const {gachaChargeEvasion,preparationLosses,apDamageDebt,...member}=resetV39BloodCounters(applyV39GachaEquipment(clearAttackPreparations(structuredClone(unit))));
     const active=member.id===selectedId||pair&&[pair.rider.id,pair.mount.id].includes(member.id);
     const x=active?(anchor??start(member)):-1;
     return {...member,x,y:0,position:[x,0],worldId:active?worldId:reserveWorldId};
@@ -130,6 +131,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     .filter(unit=>originalOpponents.has(unit.id)&&!alive(unit)&&!isV39RevenantDown(unit)).map(unit=>unit.id));
   const update=(patch,checkFlight=true)=>{
     const previous=state;
+    const battleEnded=patch.players?.some(player=>!player.factionState.units.some(alive));
     if(patch.players)patch.players=patch.players.map((player,side)=>{
       const selected=player.factionState.units.find(unit=>unit.id===player.factionState.selectedUnitId);
       const formerPair=resolveV39MountedPair(state.players[side].factionState,selected?.id??state.players[side].factionState.selectedUnitId);
@@ -138,10 +140,15 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       const nextFaction=reconcileV39MountedPairs(player.factionState);
       player={...player,factionState:!alive(selected)&&livePartner?{...nextFaction,selectedUnitId:livePartner.id}:nextFaction};
       const units=player.factionState.units;
-      if(!units.some(unit=>unit.splitBody?.recovery))return player;
+      const clear=unit=>(unit.attackPreparations||unit.preparationLosses||unit.apDamageDebt)&&(battleEnded||!alive(unit));
+      if(!units.some(unit=>unit.splitBody?.recovery||clear(unit)))return player;
       const previous=state.players[side].factionState.units;
-      return {...player,factionState:{...player.factionState,units:units.map(unit=>
-        unit.splitBody?.recovery?recoverV39SplitSize(unit,previous.find(old=>old.id===unit.id)):unit)}};
+      return {...player,factionState:{...player.factionState,units:units.map(unit=>{
+        const next=unit.splitBody?.recovery?recoverV39SplitSize(unit,previous.find(old=>old.id===unit.id)):unit;
+        if(!clear(next))return next;
+        const {preparationLosses,apDamageDebt,...clean}=clearAttackPreparations(next);
+        return clean;
+      })}};
     });
     state={...state,...patch};
     if(patch.players)reconcileV39RestraintLinks(previous,state,map);
@@ -219,7 +226,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
 
   // Only the post-recovery pass pays upkeep. Other state changes can end flight for free.
-  function settleFlight(pay=false){
+  function settleFlight(payingSide=null){
     // Settle lower units first when more than one flyer loses altitude together.
     const ids=Object.keys(map.gachaAltitudes).sort((a,b)=>map.gachaAltitudes[a]-map.gachaAltitudes[b]);
     for(const id of ids){
@@ -230,6 +237,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         continue;
       }
       const fromLevel=map.gachaAltitudes[id];
+      const pay=side===payingSide;
       const {value,level,upkeep}=flightStats(unit);
       const forced=!value||pay&&unitCurrentAp(unit)<upkeep;
       if(forced){
@@ -417,7 +425,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(isV39CastAttackLocked(snapshot,unit.id,turn()))return [];
     const adjusted=currentUnit??resolveV39CurrentUnitAbilities(unit,{state:snapshot,mapData:map});
     const summons=getV39SummonEntries(adjusted).map(entry=>entry.row).filter(isV39MountedSummonSkill);
-    return [...resolveAttackRows(adjusted).filter(row=>hasV39SkillWeapon(adjusted,row)),...summons];
+    const commands=isV39Frenzied(adjusted,turn())?resolveAttackRows(adjusted):resolveV39CombatCommands(adjusted);
+    return [...commands.filter(row=>hasV39SkillWeapon(adjusted,row)),...summons];
   }
 
   const fusionTargets=(side,row)=>combat.fusionTargets(state,map,active(side),row);
@@ -433,7 +442,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if((isV39CorpseTargetSkill(row)||row.効果==='呪詛炸裂')&&!combat.targetableTiles(map,unit,row,snapshot).size)return false;
     const pending=owner.combatRuntime.pendingActionsByUnitId?.[unit.id];
     const {releaseCast}=resolveV39CastSelection(pending,row.名前,turn());
-    if(testMagic?.has(row)&&!releaseCast&&(pending?.aimAfterCast||isV39CastAttackLocked(snapshot,unit.id,turn())))return false;
+    if(testMagic?.has(row.__preparationSource??row)&&!releaseCast&&(pending?.aimAfterCast||isV39CastAttackLocked(snapshot,unit.id,turn())))return false;
     return combat.canPreviewAttack(owner,unit,row,snapshot,{releaseCast});
   }
 
@@ -444,7 +453,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return cost>opening?{opening,remaining:cost-opening}:null;
   }
   function prepareSkill(side,row){
-    const skillRow=testMagic?.has(row)?row:actions(side).find(skill=>skill.名前===row?.名前);
+    const skillRow=testMagic?.has(row?.__preparationSource??row)?row:actions(side).find(skill=>skill.名前===row?.名前);
     if(!carryPlan(side,skillRow)||!canAim(side,skillRow))return false;
     select(side);
     return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow});
@@ -653,7 +662,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
 
   function range(side,row){
-    if(isV39MountedSummonSkill(row)){
+    if(row.行動==="Q"||isV39MountedSummonSkill(row)){
       const unit=active(side);
       return new Map(canAim(side,row)?[[`${unit.x},0`,{x:unit.x,y:0}]]:[]);
     }
@@ -697,7 +706,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
   function attack(side,row,tile,shares,targetUnitId,z,segmentStart){
     // Test actions are selected explicitly. Never add the catalogue to AI or learned actions.
-    const skillRow=testMagic?.has(row)?(canAim(side,row)?row:null):actions(side).find(skill=>skill.名前===row.名前);
+    const skillRow=testMagic?.has(row.__preparationSource??row)?(canAim(side,row)?row:null):actions(side).find(skill=>skill.名前===row.名前);
     if(carryPlan(side,skillRow))return prepareSkill(side,skillRow);
     if(skillRow&&isV39MountedSummonSkill(skillRow)){
       if(tile!==active(side).x)return false;
@@ -927,6 +936,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return defenders.get(target.id);
     }
     for(const row of actions(side,position,attacker)){
+      if(row.行動==="Q")continue;
       if(frenzy&&(isV39MountedSummonSkill(row)||isV39ExplicitSelfTarget(row)||resolveV39RetreatPercent(row)))continue;
       if(freeActions.has(row.名前)||isV39SlimeSplit(row)||isV39SlimeFusion(row)||!canAim(side,row,position))continue;
       if(isV39MountedSummonSkill(row)){
@@ -1079,15 +1089,30 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     writeFaction(side,settleV39CombatFactionTurn(faction(side),currentTurn,state.gameSettings));
   }
 
-  function nextTurn(){
+  // 初期配置と旧形式の中断データは両陣営とも回復済み。
+  const startedTurns=new Map(savedMatch?.startedTurns??[[0,turn()],[1,turn()]]);
+  function nextTurn(first=null){
     if([0,1].some(side=>!faction(side).units.some(alive)))return;
     const before=turn(),next=before+1;
     endFactionTurn(0);
     endFactionTurn(1);
     if([0,1].some(side=>!faction(side).units.some(alive)))return;
+    combat.resolveSustainedTornadoTurn(before);
+    advanceV39Fog(map,next);
+    map.defenseStructures=pruneV39DefenseStructures(map.defenseStructures,next);
+    map.damageZones=map.damageZones.filter(zone=>zone.expiresAtTurn>next);
+    update({timeline:{...state.timeline,turnNumber:next}});
+    // 手動検証は両側を同じ手番で操作する。
+    for(const side of first==null?[0,1]:[first])startFactionTurn(side);
+  }
+  function startFactionTurn(side){
+    const next=turn(),before=next-1,ownerId=playerKeys[side];
+    if(startedTurns.get(side)===next||[0,1].some(i=>!faction(i).units.some(alive)))return;
+    startedTurns.set(side,next);
     const isReserve=unit=>unit.worldId!==worldId;
-    update({players:settleV39SustainedEffectsForTurn(state,before,{isReserve})});
+    update({players:settleV39SustainedEffectsForTurn(state,before,{isReserve,ownerId})});
     update({players:state.players.map(player=>{
+      if(player.id!==ownerId)return player;
       const factionState=player.factionState;
       const removed=factionState.units.filter(unit=>unit.summon?.riding&&(!alive(unit)||unit.summon.expiresAtTurn<=next));
       if(!removed.length)return player;
@@ -1095,36 +1120,33 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       return {...player,factionState:{...factionState,units:factionState.units.filter(unit=>!ids.has(unit.id)),
         squads:factionState.squads.map(squad=>({...squad,unitIds:squad.unitIds.filter(id=>!ids.has(id))}))}};
     })});
-    combat.resolveSustainedTornadoTurn(before);
-    advanceV39Fog(map,next);
-    map.defenseStructures=pruneV39DefenseStructures(map.defenseStructures,next);
-    map.damageZones=map.damageZones.filter(zone=>zone.expiresAtTurn>next);
-    update({players:advanceV39FactionPersonalDefenses(state.players,next)});
-    combat.resolvePendingActions(next);
+    const [protectedPlayer]=advanceV39FactionPersonalDefenses([state.players[side]],next);
+    writeFaction(side,protectedPlayer.factionState);
+    combat.resolvePendingActions(next,ownerId);
     if([0,1].some(side=>!faction(side).units.some(alive)))return;
-    update({players:state.players.map(player=>({...player,factionState:settleV39CarryAp({...player.factionState,units:player.factionState.units.map(unit=>{
+    update({players:state.players.map(player=>player.id!==ownerId?player:({...player,factionState:settleV39CarryAp({...player.factionState,units:player.factionState.units.map(unit=>{
       const restored=restoreV39CombatUnitForTurn(unit,player.factionState,player.id,state,before,next,{reserve:isReserve(unit),naturalHpRecovery:false});
       if(restored.gachaChargeEvasion?.expiresAtTurn<=next){
         const {gachaChargeEvasion,...ready}=restored;
         return ready;
       }
       return restored;
-    })},next)})),timeline:{...state.timeline,turnNumber:next}});
-    settleFlight(true);
-    for(const side of [0,1])applyZoneHits({side,phase:"ターン開始"});
+    })},next)}))});
+    settleFlight(side);
+    applyZoneHits({side,phase:"ターン開始"});
     if([0,1].some(side=>!faction(side).units.some(alive)))return;
-    const triggered=combat.resolveTurnSkillTriggers(next);
+    const triggered=combat.resolveTurnSkillTriggers(next,ownerId);
     for(const log of triggered?.logs??[])report(formatV39SkillTriggerLog(log));
-    combat.pruneCombatRuntime(next);
+    combat.pruneCombatRuntime(next,ownerId);
   }
 
   function snapshot(){
     const mapData=Object.fromEntries(Object.entries(map).filter(([,value])=>typeof value!=='function'));
-    return structuredClone({state,map:mapData,firstSide,lastOpponentTurn,frenzyHandled:[...frenzyHandled],settledTurns:[...settledTurns],
+    return structuredClone({state,map:mapData,firstSide,lastOpponentTurn,frenzyHandled:[...frenzyHandled],settledTurns:[...settledTurns],startedTurns:[...startedTurns],
       rewardedDefeats:[...rewardedDefeats]});
   }
   return {get state(){return state;},get opponentAiLevel(){return opponentLevelFromTier(active(1));},
-    carryPlan,prepareSkill,cancelPreparation,
+    carryPlan,prepareSkill,cancelPreparation,startFactionTurn,
     usesArea,previewArea,movementOptions,flightAction,changeFlight,flightUpkeep:unit=>map.gachaAltitudes[unit.id]?flightStats(unit).upkeep:0,
     grapple,grappleActions:side=>v39GrappleActions(state,active(side),map),
     frenzied,needsFrenzyTurn,frenzyTurn:(side,afterAction)=>opponentTurn(afterAction,side,true),

@@ -41,6 +41,7 @@ function fighterEffectGeometry(fighter,view){
   const inset=(view.footInset??view.tileHeight*.07)/view.tileHeight;
   const bottom=HEX_TILE_CONFIG.height/2+(.5+inset-(fighter.hover??0))*HEX_TILE_CONFIG.width;
   return {
+    occupancy:{x:tile,width,z:fighter.level,height:fighter.bodyHeight},
     mouthToward:target=>({x:center+Math.sign(target.x-center)*dx,y:bottom-y*spriteHeight}),
     torso:{x:center,y:bottom-spriteHeight/2},
     spriteWidth,

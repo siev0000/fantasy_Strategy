@@ -1,4 +1,6 @@
 import {searchForSpies} from "../../lib/v39-spy-operations.js";
+import {clearAttackPreparations} from '../../lib/v39-attack-preparation.js';
+import {advancePreparationLosses} from '../../lib/v39-ability-damage.js';
 import {recoverAbilityDamage,reduceV39BlockedHealing} from '../../lib/v39-ability-damage.js';
 import {applyV39ControlTurnAp,resolveV39MaxAp,readV39NumericStatus} from '../../lib/v39-control-status.js';
 import {resolveV39TimeDistortionPercent} from '../../lib/v39-time-distortion.js';
@@ -93,11 +95,12 @@ function resolveV39TurnAp(unit, applyParalysis, state, recoveryTurn) {
   const maxAp = Math.floor(naturalMaxAp*percent/100);
   const restrainedAp = applyV39RestraintApPenalty(unit,maxAp);
   const availableAp = Math.max(0,restrainedAp-(applyParalysis?readV39NumericStatus(unit,'麻痺'):0));
-  return {baseMaxAp,starvationCap,percent,maxAp,availableAp};
+  const debt=Math.max(0,number(unit.apDamageDebt));
+  return {baseMaxAp,starvationCap,percent,maxAp,availableAp:Math.max(0,availableAp-debt),remainingDebt:Math.max(0,debt-availableAp)};
 }
 
-export function settleV39SustainedEffectsForTurn(state, recoveryTurn, {isReserve}={}) {
-  return state.players.map(player=>advanceV39SustainedEffects(player,unit=>{
+export function settleV39SustainedEffectsForTurn(state, recoveryTurn, {isReserve,ownerId}={}) {
+  return state.players.map(player=>ownerId!=null&&player.id!==ownerId?player:advanceV39SustainedEffects(player,unit=>{
     if(isReserve?.(unit))return null;
     const worldId=unit.worldId||'surface';
     const spatial=worldId===(state.activeWorldId||'surface')?state:state.explorationWorlds?.[worldId]?.spatial;
@@ -108,11 +111,12 @@ export function settleV39SustainedEffectsForTurn(state, recoveryTurn, {isReserve
 export function restoreUnitForTurn(unit, applyParalysis=false, state=null, recoveryTurn=0, apTurn=recoveryTurn) {
   unit = finishV39RecoveryWait(unit);
   if (!unit || isDead(unit)) return { ...unit };
-  const {sustainApPaid=0,timeDistortionAp,gachaChargeEvasion,...restoredUnit}=unit;
-  const {baseMaxAp,starvationCap,percent,maxAp,availableAp}=resolveV39TurnAp(unit,applyParalysis,state,recoveryTurn);
+  const {sustainApPaid=0,timeDistortionAp,gachaChargeEvasion,apDamageDebt,...restoredUnit}=unit;
+  const {baseMaxAp,starvationCap,percent,maxAp,availableAp,remainingDebt}=resolveV39TurnAp(unit,applyParalysis,state,recoveryTurn);
   const ap=Math.max(0,availableAp-sustainApPaid);
   return {
     ...restoredUnit,
+    ...(remainingDebt?{apDamageDebt:remainingDebt}:{}),
     maxAp:percent===100?baseMaxAp:maxAp,
     ...(percent===100?{}:{timeDistortionAp:{baseMaxAp,starvationCap,percent,turn:apTurn}}),
     waitTurnNumber:0,
@@ -131,7 +135,7 @@ export function clearExpiredGuard(unit, turnNumber) {
 export function settleV39CombatFactionTurn(faction, turn, gameSettings) {
   const settled=settleV39CastingActions(faction,turn);
   const holdTurns=normalizeV39SkillCounterHoldTurns(gameSettings?.skillCounterHoldTurns);
-  const units=settled.units.map(unit=>advanceV39SkillCounters(unit,turn,holdTurns));
+  const units=settled.units.map(unit=>advanceV39SkillCounters(advancePreparationLosses(clearAttackPreparations(unit)),turn,holdTurns));
   return units.some((unit,index)=>unit!==settled.units[index])?{...settled,units}:settled;
 }
 
@@ -568,9 +572,9 @@ export async function advanceTurn(options = {}) {
         const holdTurns=normalizeV39SkillCounterHoldTurns(defenseState.gameSettings?.skillCounterHoldTurns);
         window.setV39GameState({
           players:advanceV39FactionPersonalDefenses(defenseState.players,nextTurn),
-          enemies:defenseState.enemies.map(unit => advanceV39PersonalDefenses(advanceV39SkillCounters(unit,activeTurn,holdTurns), nextTurn)),
+          enemies:defenseState.enemies.map(unit => advanceV39PersonalDefenses(advanceV39SkillCounters(advancePreparationLosses(unit),activeTurn,holdTurns), nextTurn)),
           neutralVillages:(defenseState.neutralVillages || []).map(village => ({ ...village,
-            defenseUnits:(village.defenseUnits || []).map(unit => advanceV39PersonalDefenses(advanceV39SkillCounters(unit,activeTurn,holdTurns), nextTurn)) }))
+            defenseUnits:(village.defenseUnits || []).map(unit => advanceV39PersonalDefenses(advanceV39SkillCounters(advancePreparationLosses(unit),activeTurn,holdTurns), nextTurn)) }))
         },{returnState:false});
         window.resolveV39PendingCombatActions?.(nextTurn);
         window.runV39DeathLifecycle?.(nextTurn);

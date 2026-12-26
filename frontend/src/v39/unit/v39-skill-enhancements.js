@@ -1,5 +1,6 @@
 import {escapeHtml} from "../../lib/escape-html.js";
 import {grantValue} from "../../lib/v39-attack-grants.js";
+import {preparationEffects} from "../../lib/v39-attack-preparation.js";
 import {skillModifiers} from "./v39-skill-summary.js";
 
 // 戦闘で条件を満たしたPだけを使う。常時の基礎能力補正は各技の強化に含めない。
@@ -31,13 +32,19 @@ function enhancementList(context,unit){
     for(const {label,value} of modifiers)effects.push(label+" "+value);
     entries.push([row.名前,effects.join("　")]);
   }
+  for(const q of context.preparations??[]){
+    const effects=preparationEffects(q,skill).map(({label,value})=>label+" "+value);
+    entries.push(["Q　"+q.名前,effects.join("　")]);
+  }
   return entries;
 }
 
 export function skillIconMarkup(icon,accent,name,context,unit){
   const entries=context?enhancementList(context,unit):[];
   const control=context?` role="button" tabindex="0" aria-haspopup="dialog" aria-label="${escapeHtml(name)}の強化一覧（${entries.length}件）" data-skill-enhancements="${escapeHtml(JSON.stringify(entries))}"`:"";
-  const badge=entries.length?'<span class="skill-badge passive-boost" aria-hidden="true">＋</span>':"";
+  const count=context?.preparations?.length??0;
+  const badge=(entries.length>count?'<span class="skill-badge passive-boost" aria-hidden="true">＋</span>':"")
+    +(count?`<span class="skill-badge preparation-boost" aria-hidden="true">+${count}</span>`:"");
   return `<span class="technique-icon ${accent}" data-attack-category="${escapeHtml(icon.category)}" title="${escapeHtml(icon.title)}${context?"・強化一覧":""}"${control}>${icon.markup}${badge}</span>`;
 }
 

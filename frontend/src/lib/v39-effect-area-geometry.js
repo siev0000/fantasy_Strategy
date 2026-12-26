@@ -16,9 +16,16 @@ function breathInkHeight(sheet,fan){
   return 64;
 }
 
-export function fitV39BreathSheet(sheet,mouth,origin,end,centers){
+// 噴き出しは約11px、先端は約109px。透明な部分を口元と着弾点の外へ出す。
+function breathEndpoints(mouth,tip){
+  const px=(tip.x-mouth.x)/98,py=(tip.y-mouth.y)/98;
+  return {from:{x:mouth.x-11*px,y:mouth.y-11*py},to:{x:tip.x+19*px,y:tip.y+19*py}};
+}
+
+export function fitV39BreathSheet(sheet,mouth,origin,end,centers,{gacha=false,singleTarget}={}){
+  if(gacha&&singleTarget)return breathEndpoints(mouth,singleTarget);
   const fan=sheet.endsWith("／大きい拡散");
-  if(!fan&&!sheet.endsWith("／大きい直線"))return null;
+  if(!fan&&!sheet.endsWith("／大きい直線")&&!gacha)return null;
   const dx=end.x-origin.x,dy=end.y-origin.y,length=Math.hypot(dx,dy);
   if(!length)return null;
   const ux=dx/length,uy=dy/length;
@@ -36,13 +43,11 @@ export function fitV39BreathSheet(sheet,mouth,origin,end,centers){
     }
   }
   if(!reach)return null;
+  if(gacha)reach+=cell*.5*(Math.abs(ux)+Math.abs(uy));
   const offset=(left+right)/2;
   const tipX=origin.x+ux*reach-uy*offset,tipY=origin.y+uy*reach+ux*offset;
-  // 噴き出しは約11px、先端は約109px。画像の端をそのまま口元に置くと隙間ができる。
-  const px=(tipX-mouth.x)/98,py=(tipY-mouth.y)/98;
   return {
-    from:{x:mouth.x-11*px,y:mouth.y-11*py},
-    to:{x:tipX+19*px,y:tipY+19*py},
+    ...breathEndpoints(mouth,{x:tipX,y:tipY}),
     diameter:(right-left+cell)*128/breathInkHeight(sheet,fan)
   };
 }

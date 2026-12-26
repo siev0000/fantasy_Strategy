@@ -1,7 +1,7 @@
-import {hasV39Curse,matchesV39CurseTarget,resolveV39CombatPayment} from '../../lib/v39-undead-effects.js';
+import {hasV39Curse,matchesV39CurseTarget,payBloodCost,resolveV39CombatPayment} from '../../lib/v39-undead-effects.js';
 import {resolveScaleStatValue} from '../../lib/skill-power.js';
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
-import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
+import {readV39SkillSelection,skillBlockLabel} from "../unit/v39-skill-selection.js";
 import {selectV39BaseGarrisons,isV39GarrisonAtHome} from '../../lib/v39-npc-garrison.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {isBodyEnhancement} from '../../lib/v39-body-enhancements.js';
@@ -89,7 +89,7 @@ import {
   resolveActionSkillRows,
   hasV39SkillWeapon,
   resolveV39CounterPassives,
-  resolveAttackRows,
+  resolveAttackRows,resolveV39CombatCommands,prepareV39AttackRow,
   resolveCounterAttackRow,
   resolveV39InstantDeath,
   resolveSkillHealing,
@@ -477,7 +477,7 @@ function applyDamageZones(snapshot,map,{previous,side,placed,log,phase="通過"}
   for(const zone of zones){
     if(zone.expiresAtTurn<=currentTurn)continue;
     const attacker=units.get(zone.sourceId)??{id:zone.sourceId,name:zone.sourceName,status:zone.sourceStatus};
-    const skillRow={...zone.skillRow,効果:"必中",__singleHit:true};
+    const skillRow={...zone.skillRow,効果:"必中",__singleHit:true,__automaticAttack:true};
     const entries=[];
     for(const [index,player] of snapshot.players.entries()){
       if(side!=null&&index!==side)continue;
@@ -520,6 +520,7 @@ function applyDirectDamage(unit, damage, skillRow, { directTarget = false } = {}
     hp,
     currentHp:hp,
     state:hp <= 0 ? "死亡" : text(unit?.state, "生存"),
+    ...(hp<=0&&unit.attackPreparations?{attackPreparations:[]}:{}),
     ...down,
     ...(newlyDead?{regenerationRemainder:0}:{}),
     ...guardStatePatch(unit, damage),
@@ -1270,7 +1271,7 @@ function cancelAttack(reason = "attack-cancelled") {
 }
 
 function selectedAttackRow(unit) {
-  const rows = resolveAttackRows(unit);
+  const rows = resolveV39CombatCommands(unit);
   return rows.find((row) => text(row?.名前) === selectedSkillName) || rows[0] || null;
 }
 
@@ -1297,6 +1298,11 @@ function isAttackBlockedByCast(state,unit,row) {
 
 function attackTimingBlock(unit,row,timing,cast) {
   const cost=resolveAttackApCost(row,unit);
+  if(row?.行動==="Q"){
+    if(unit.attackPreparations?.some(q=>q.名前===row.名前))return "このターンは発動済みです";
+    if(timing.pending)return "詠唱・構え中です";
+    if(currentAp(unit)<cost)return "APが不足しています";
+  }
   if (cast.blocked&&timing.pending?.apRemaining>0) return `構え中です。残りAP ${timing.pending.apRemaining}`;
   if (!cast.releaseCast && currentAp(unit)<v39OpeningAp(unit,cost)) return cost>v39OpeningAp(unit,cost)?"構えるにはAP満タンが必要です":"APが不足しています";
   if (cast.blocked) return "詠唱中です。完了後に攻撃位置を指定できます";
@@ -1307,7 +1313,7 @@ function attackTimingBlock(unit,row,timing,cast) {
 function unavailableAttackReason(skillName) {
   const faction = activeFaction();
   const unit = selectedUnit(faction);
-  const row = resolveAttackRows(unit).find(item => text(item?.名前) === text(skillName));
+  const row = resolveV39CombatCommands(unit).find(item => text(item?.名前) === text(skillName));
   if (!unit || !row) return "攻撃するキャラクターと技を選択してください";
   const state=window.getV39GameState({includeWorlds:false});
   const turn=currentV39TurnNumber(state);
@@ -1364,7 +1370,7 @@ function renderActionPanel() {
     list.prepend(button);
   }
 
-  const rows = resolveAttackRows(unit);
+  const rows = resolveV39CombatCommands(unit);
   const rowByName = new Map(rows.map(row => [text(row?.名前), row]).filter(([name]) => !!name));
   const actionButtons = [...list.querySelectorAll("[data-v39-attack-name]")];
   const visibleActionNames = actionButtons
@@ -1379,7 +1385,9 @@ function renderActionPanel() {
     const name = text(button?.dataset?.v39AttackName);
     const row = rowByName.get(name) || null;
     const timing = unitRuntimeState(faction, unit, row, turnNumber);
+    const cast = resolveV39CastSelection(timing.pending,name,turnNumber);
     const disabled = !row
+      || !hasV39SkillWeapon(unit,row) || !!getV39SkillCounterBlock(unit,row)
       || (requiresV39Grapple(row)&&!canV39UseGrappleAttack(unit,row,panelState,activeRuntime()?.data))
       || (isV39SlimeSplit(row)&&!splitCountLimit(unit,row))
       || !!resolveV39CombatPayment(unit,row,panelState).block
@@ -1388,9 +1396,12 @@ function renderActionPanel() {
       || isV39UnitWaiting(unit, turnNumber)
       || text(unit?.state) === "死亡"
       || number(unit?.hp, unit?.currentHp) <= 0
-      || !!attackTimingBlock(unit,row,timing,resolveV39CastSelection(timing.pending,name,turnNumber));
+      || !!attackTimingBlock(unit,row,timing,cast);
     const selected = !!row && attackSession?.skillName === name && attackSession?.unitId === text(unit?.id);
-    button.disabled = !row;
+    // 使用できない技も説明の開閉は受け付ける。
+    const reason=button.querySelector(".technique-block-reason");
+    if(reason)reason.textContent=disabled?skillBlockLabel(row,timing.cooldownRemainingTurns,unit,
+      row?resolveAttackApCost(row,unit):0,cast.releaseCast):"";
     button.classList.toggle("active", selected);
     button.classList.toggle("unavailable", disabled);
     button.setAttribute("aria-pressed", String(selected));
@@ -1404,6 +1415,27 @@ function renderActionPanel() {
 function canTargetOwnTile(skillRow, unit, data) {
   return isV39SelfTargetSkill(skillRow) || isV39SupportSkill(skillRow, terrainAdjusted(unit)) || (data.defenseStructures || [])
     .some(wall => wall.kind === "壁" && wall.hp > 0 && v39DefenseCovers(wall,unit));
+}
+
+function activatePreparation(state,player,unit,name){
+  const faction=player.factionState,turn=currentV39TurnNumber(state);
+  const row=resolveV39CombatCommands(unit).find(skill=>skill.行動==="Q"&&skill.名前===name);
+  if(!row||!canPreviewAttack(faction,unit,row,state))return false;
+  const ap=currentAp(unit)-row.AP消費;
+  const {hpCost}=resolveV39CombatPayment(unit,row,state);
+  const hp=number(unit.hp,unit.currentHp)-hpCost;
+  const next={...payBloodCost(unit,row,turn),hp,currentHp:hp,ap,currentAp:ap,actionPoint:ap,lastActionTurn:turn,
+    attackPreparations:[...(unit.attackPreparations??[]),row.preparation]};
+  const runtime=faction.combatRuntime??{};
+  const cooldownsByUnitId={...runtime.cooldownsByUnitId,[unit.id]:{
+    ...runtime.cooldownsByUnitId?.[unit.id],[name]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(row))}};
+  const players=state.players.map(owner=>owner.id!==player.id?owner:{...owner,factionState:{
+    ...faction,combatRuntime:{...runtime,cooldownsByUnitId},units:faction.units.map(member=>member.id===unit.id?next:member)
+  }});
+  window.setV39GameState({players},{reason:"combat-preparation"});
+  showToast(`${unit.name}：${name} / 攻撃準備 AP-${row.AP消費}`);
+  if(attackSession)cancelAttack("preparation-complete");
+  return true;
 }
 
 function updateGeneratedWeapon(state, player, unit, weapon, ap = currentAp(unit), row = null) {
@@ -1978,7 +2010,7 @@ function queueCombatCast(session,attacker,player,state,target=null){
     playerId:player.id,
     unitId:text(attacker.id),
     skillName:text(session.skillRow?.名前),
-    skillRow:session.skillRow,
+    skillRow:session.skillRow.__preparationSource??session.skillRow,
     ...(requiresV39Grapple(session.skillRow)?{grappleTargetId:v39GrappleTarget(attacker,state,activeRuntime()?.data)?.id}:{}),
     target:target?{ x:integer(target.x), y:integer(target.y) }:null,
     aimAfterCast:apRemaining>0||isV39CastingMagic(session.skillRow),
@@ -2006,7 +2038,7 @@ function queueCombatCast(session,attacker,player,state,target=null){
   const action=apRemaining?`構え開始 / 残りAP ${apRemaining}`:`詠唱開始 ${delayTurns}ターン`;
   window.dispatchEvent(new CustomEvent("v39:cast-started", { detail:pending }));
   window.dispatchEvent(new CustomEvent("v39:combat-log", {
-    detail:{ summary:`${text(attacker.name)}：${pending.skillName} ${action} / AP-${apCost}${maintenanceNotice}`, attackerId:text(attacker.id), skillName:pending.skillName, apCost, target:pending.target, entries:[],castStarted:true }
+    detail:{ summary:`${text(attacker.name)}：${pending.skillName} ${action} / AP-${apCost}${maintenanceNotice}`, attackerId:text(attacker.id), skillName:pending.skillName, apCost, target:pending.target, entries:[],castStarted:true,castLabel:action }
   }));
   showToast(`${pending.skillName}：${action}。完了後に攻撃位置を指定`);
   cancelAttack("cast-started");
@@ -2216,7 +2248,7 @@ function strikeSustainedTornado(state,map,ownerId,unitId,effect) {
   const strike=unit=>{
     if(number(unit.hp,unit.currentHp)<=0||!isV39UnitInWorld(unit,effect.area.worldId)
       ||!getV39AttackFootprint(unit,map,state).some(tile=>keys.has(coordKey(tile.x,tile.y))))return unit;
-    const damage=resolveAppliedAttackDamage({attacker:caster,target:unit,skillRow:effect.skillRow});
+    const damage=resolveAppliedAttackDamage({attacker:caster,target:unit,skillRow:{...effect.skillRow,__automaticAttack:true}});
     entries.push({targetId:unit.id,targetName:unit.name,x:unit.x,y:unit.y,beforeHp:number(unit.hp,unit.currentHp),afterHp:Math.max(0,number(unit.hp,unit.currentHp)-damage.total),maxHp:unit.maxHp,...damage});
     if(damage.hitResults?.some(hit=>hit.hit))hits.push(unit.id);
     return applyDirectDamage(unit,damage,effect.skillRow);
@@ -2283,6 +2315,13 @@ function performAttack(target, session = attackSession, options = {}) {
     if (options.clearPending && !session?.releaseCast) clearPendingAction(text(session?.playerId), text(session?.unitId), "cast-cancelled");
     return false;
   }
+  if(session.skillRow.行動==="Q"){
+    return !options.isCounter&&target?.x===attacker.x&&target?.y===attacker.y
+      &&activatePreparation(state,player,attacker,session.skillName);
+  }
+  if(attacker.attackPreparations?.length&&isV39Frenzied(attacker,currentV39TurnNumber(state))){
+    session={...session,skillRow:{...(session.skillRow.__preparationSource??session.skillRow),__automaticAttack:true}};
+  }
   if(session.releaseCast){
     const pending=player.factionState?.combatRuntime?.pendingActionsByUnitId?.[attacker.id];
     if(!isV39PaidCastRelease(pending,attacker.id,session.skillName,currentV39TurnNumber(state)))return false;
@@ -2290,6 +2329,9 @@ function performAttack(target, session = attackSession, options = {}) {
     const {gachaChargePowerMultiplier,chargeEvasionPercent}=session.skillRow;
     session={...session,skillRow:gachaChargePowerMultiplier==null?pending.skillRow
       :{...pending.skillRow,gachaChargePowerMultiplier,chargeEvasionPercent}};
+  }
+  if(!options.isCounter&&attacker.attackPreparations?.length){
+    session={...session,skillRow:prepareV39AttackRow(attacker,session.skillRow)};
   }
   if(!hasV39SkillWeapon(attacker,session.skillRow) || getV39ActionBlock(attacker,currentV39TurnNumber(state),'skill',session.skillRow))return false;
   if(isAttackBlockedByCast(state,attacker,session.skillRow))return false;
@@ -2501,7 +2543,7 @@ function performAttack(target, session = attackSession, options = {}) {
   const deathPatch = (unit, hp) => {
     if (hp > 0 || text(unit?.state) === "死亡") return {};
     return {
-      state:"死亡",regenerationRemainder:0,
+      state:"死亡",regenerationRemainder:0,attackPreparations:[],
       diedAtTurn:deathTurn,
       deadExpireTurn:resolveV39DeadlineTurn(deathTurn, resolveV39CorpseLifetimeTurns(unit)),
       deathPosition:{ x:integer(unit?.x), y:integer(unit?.y) },
@@ -2653,6 +2695,11 @@ function performAttack(target, session = attackSession, options = {}) {
       target,
       entries:combatLog,
       obstruction,
+      actionResult:{
+        placed:!!damagePlacement||isV39PlacedDefense(defenseKind),
+        groundDamage:areaScale.groundDamageTotal||0,supportCount,
+        support:!supportSkill?'':healing>0?'回復'+healing:grantedGuard>0?'🛡 +'+grantedGuard:'効果付与'
+      },
       experience:{ pool:expResult.expPool, awards:expResult.awards, levelUps:expResult.levelUps }
     }
   }));
@@ -3049,11 +3096,12 @@ function handleCounter(event) {
   });
 }
 
-function pruneCombatRuntime(turnNumber = currentV39TurnNumber()) {
+function pruneCombatRuntime(turnNumber = currentV39TurnNumber(),ownerId) {
   const state = window.getV39GameState?.({ includeWorlds:false });
   if (!state) return;
   let changed = false;
   const players = state.players.map((player) => {
+    if(ownerId!=null&&player.id!==ownerId)return player;
     const runtime = player.factionState.combatRuntime || {};
     const cooldownsByUnitId = {};
     for (const [unitId, cooldowns] of Object.entries(runtime.cooldownsByUnitId || {})) {
@@ -3081,19 +3129,20 @@ function pruneCombatRuntime(turnNumber = currentV39TurnNumber()) {
   if (changed) window.setV39GameState({ players }, { reason:"combat-timing-expired" });
 }
 
-function resolveTurnSkillTriggers(turnNumber) {
+function resolveTurnSkillTriggers(turnNumber,ownerId) {
   const state=window.getV39GameState?.({includeWorlds:false});
   if(!state)return null;
-  const result=advanceV39SkillTriggerTurn(state,turnNumber,{map:activeRuntime()?.data});
+  const result=advanceV39SkillTriggerTurn(state,turnNumber,{map:activeRuntime()?.data,ownerId});
   if(result.changed)window.setV39GameState({players:result.state.players,enemies:result.state.enemies,
     neutralVillages:result.state.neutralVillages},{reason:'skill-trigger-turn'});
   return result;
 }
 
-function resolvePendingActions(turnNumber = currentV39TurnNumber()) {
+function resolvePendingActions(turnNumber = currentV39TurnNumber(),ownerId) {
   if (!activeRuntime()) return;
   const state = window.getV39GameState?.({ includeWorlds:false });
   for (const player of state?.players || []) {
+    if(ownerId!=null&&player.id!==ownerId)continue;
     for (const pending of Object.values(player?.factionState?.combatRuntime?.pendingActionsByUnitId || {})) {
       if (number(pending?.resolvesAtTurn) > turnNumber) continue;
       if(pending.aimAfterCast||isV39CastingMagic(pending.skillRow))continue;
@@ -3235,7 +3284,6 @@ function installStyles() {
     }
     #modeBanner [data-v39-defense-facing]:hover{background:#246579}
     #modeBanner [data-v39-defense-facing]:focus-visible{outline:2px solid #ffe09a;outline-offset:2px}
-    :is(#detailTechniqueList,.v39-gacha-battle-view) .action-technique.unavailable{opacity:.38;filter:saturate(.4);cursor:not-allowed}
     :is(#detailTechniqueList,.v39-gacha-battle-view) .action-technique.active{border-color:#e7c466}
     .v39-cast-status{padding:6px;border:1px solid #7ecfdd;border-radius:7px;background:#16303a;color:#c8f5fc}.v39-cast-status>div{display:flex;gap:5px;margin-top:4px}.v39-cast-status button{padding:5px 7px;border:1px solid #7ecfdd;border-radius:5px;background:#1b353e;color:#f0fcff;font:inherit}
   `;
@@ -3438,6 +3486,7 @@ function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
   if(requiresV39Grapple(row)&&!canV39UseGrappleAttack(unit,row,state,activeRuntime()?.data))return false;
   const turn=currentV39TurnNumber(state);
   const timing=unitRuntimeState(faction,unit,row,turn);
+  if(row.行動==="Q"&&(isV39Frenzied(unit,turn)||attackTimingBlock(unit,row,timing,{})))return false;
   return number(unit.hp,unit.currentHp)>0 && (!timing.pending||releaseCast) && timing.cooldownRemainingTurns<=0
     && !isV39UnitWaiting(unit,turn) && !getV39ActionBlock(unit,turn,'skill',row) && hasV39SkillWeapon(unit,row)
     && !getV39SkillCounterBlock(unit,row) && (releaseCast||currentAp(unit)>=v39OpeningAp(unit,resolveAttackApCost(row,unit)))

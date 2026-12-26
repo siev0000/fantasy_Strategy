@@ -91,26 +91,75 @@ export function showOutcomePopup(scene, center, message, waitUntil) {
     () => label.destroy(), waitUntil);
 }
 
-const popupLanes=new Map();
-function popupOffset(targetId){
-  const now=Date.now(),previous=popupLanes.get(targetId),style=V39_COMBAT_POPUPS.style;
-  const lane=previous&&now-previous.time<style.groupWindowMs?previous.lane+1:0;
-  popupLanes.set(targetId,{time:now,lane});
-  if(popupLanes.size>256)for(const [id,row]of popupLanes)if(now-row.time>style.groupWindowMs)popupLanes.delete(id);
-  return lane*style.lineSpacing;
+// 通常戦・召喚戦とも、同じ対象の表示だけを順送りにする。
+const popupIntervalMs=250;
+const popupRiseMs=200, popupHoldMs=600, popupFadeMs=300;
+const popupQueues=new WeakMap();
+function playPopupRow(scene,targetId,row,items,waitUntil){
+  let queues=popupQueues.get(scene);
+  if(!queues){
+    queues=new Map();
+    popupQueues.set(scene,queues);
+    scene.events?.once('shutdown',()=>popupQueues.delete(scene));
+  }
+  const queue=queues.get(targetId)??{next:0,pending:0,visible:new Set()};
+  queues.set(targetId,queue);
+  const now=Date.now();
+  const start=Math.max(now,queue.next);
+  queue.next=start+popupIntervalMs;
+  queue.pending++;
+  const step=V39_COMBAT_POPUPS.style.lineSpacing+6;
+  const motion={elapsed:0,baseY:row.y};
+  const duration=popupRiseMs+popupHoldMs+popupFadeMs;
+  playFeedbackTween(scene,{
+    targets:motion,elapsed:duration,delay:start-now,duration,
+    onStart:()=>{
+      if(!row.scene)return;
+      // 後続の行が現れた時だけ、同じ対象の先行行を一段送る。
+      for(const previous of queue.visible)previous.baseY-=step;
+      queue.visible.add(motion);
+      row.setAlpha(1);
+      for(const item of items)item.onStart?.();
+    },
+    onUpdate:()=>{
+      if(!row.scene)return;
+      const rise=Math.min(1,motion.elapsed/popupRiseMs);
+      const fade=Math.max(0,(motion.elapsed-popupRiseMs-popupHoldMs)/popupFadeMs);
+      row.y=motion.baseY-12*rise*(2-rise)-16*fade;
+      row.setAlpha(1-fade);
+    }
+  },()=>{
+    queue.visible.delete(motion);
+    if(--queue.pending===0)queues.delete(targetId);
+    row.destroy();
+  },waitUntil);
 }
-function showTypedPopup(scene,entry,center,waitUntil){
-  const display=resolveV39CombatPopup(entry.popupType,entry.amount,entry.popupLabel);
-  if(!display||number(entry.amount)<=0)return;
-  const offset=popupOffset(entry.targetId);
-  const delay=Math.max(0,number(entry.hitIndex))*260;
-  const label=scene.add.text(center.x,center.y-24-offset,display.text,{
-    fontFamily:'Noto Sans JP, Meiryo, sans-serif',fontSize:display.secondaryFontSize+'px',fontStyle:'bold',color:display.color,
-    stroke:display.stroke,strokeThickness:display.strokeThickness
-  }).setOrigin(.5).setDepth(POPUP_DEPTH).setName('v39-effect-popup').setData('targetId',entry.targetId).setData('type',entry.popupType);
-  if(delay)label.setAlpha(0);
-  playFeedbackTween(scene, {targets:label,y:center.y-46-offset,alpha:{from:1,to:0},delay,duration:1500,
-    onStart:()=>label.setAlpha(1)}, () => label.destroy(), waitUntil);
+
+function showPopupRow(scene,center,targetId,items,waitUntil){
+  const row=scene.add.container(center.x,center.y-24).setDepth(POPUP_DEPTH).setAlpha(0);
+  const gap=5;
+  let width=0;
+  for(const {display,primary,popupType,amount} of items){
+    const fontSize=popupType==='total'?display.fontSize+3:primary?display.fontSize:display.secondaryFontSize;
+    const label=scene.add.text(width,0,display.text,{
+      fontFamily:'Noto Sans JP, Meiryo, sans-serif',fontSize:fontSize+'px',
+      fontStyle:'bold',color:display.color,stroke:display.stroke,strokeThickness:display.strokeThickness
+    }).setOrigin(0,.5).setName(primary?'v39-damage-popup':'v39-effect-popup').setData('targetId',targetId);
+    if(primary)label.setData('damage',amount);
+    else label.setData('type',popupType);
+    row.add(label);
+    width+=label.width+gap;
+  }
+  width-=gap;
+  for(const label of row.list)label.x-=width/2;
+  // 画面端でも1Hitの内訳を分断しない。拡大中はカメラの表示幅に収める。
+  const camera=scene.cameras.main;
+  const viewWidth=camera.width/camera.zoomX;
+  const left=camera.scrollX+(camera.width-viewWidth)*camera.originX;
+  const scale=Math.min(1,viewWidth*.96/Math.max(1,width));
+  const inset=width*scale/2+viewWidth*.02;
+  row.setScale(scale).setX(Math.max(left+inset,Math.min(center.x,left+viewWidth-inset)));
+  playPopupRow(scene,targetId,row,items,waitUntil);
 }
 
 function showNamedUnitReaction(entry, {dodged = false, guarded = false, damage = 0} = {}) {
@@ -122,48 +171,29 @@ function showNamedUnitReaction(entry, {dodged = false, guarded = false, damage =
   if (pose) window.setTimeout(() => pose.finish(), dodged || guarded ? 1000 : 260);
 }
 
-function showDamagePopups(scene, entry, center, waitUntil, react=showNamedUnitReaction) {
-  const hits = (Array.isArray(entry?.hits) ? entry.hits : []).map((value) => Math.max(0, Math.floor(number(value))));
-  const allMiss = number(entry?.missCount) > 0 && number(entry.missCount) >= Math.max(1,hits.length);
-  if (!hits.length) {
-    if (allMiss) {
-      react(entry,{dodged:true});
-      showOutcomePopup(scene,center,"Miss",waitUntil);
-    }
-    return;
-  }
-  if(!allMiss&&entry?.detail?.power===0&&hits.every(hit=>hit===0)&&!entry.hitResults?.some(hit=>hit.hit===false))return;
-  const offset=popupOffset(entry.targetId);
-  let cumulative = 0,critical=false;
-  (allMiss ? hits.slice(0,1) : hits).forEach((hit, index) => {
-    const result = entry.hitResults?.[index];
-    const dodged = allMiss || result?.hit === false;
-    const guarded = number(result?.guardAbsorbed) > 0;
-    const outcome = dodged ? "回避" : resolveV39HitOutcome(result,entry.detail);
-    cumulative += hit;
-    critical ||= result?.critical===true;
-    const display=resolveV39CombatPopup(critical?'critical':'hpDamage',cumulative);
-    const labelText = grantPopup(result)+(hit > 0 ? display.text : outcome || display.text);
-    const label = scene.add.text(center.x, center.y - 24-offset, labelText, {
-      fontFamily:"Noto Sans JP, Meiryo, sans-serif",
-      fontSize:display.fontSize+"px",
-      fontStyle:"bold",
-      color:display.color,
-      stroke:display.stroke,
-      strokeThickness:display.strokeThickness
-    }).setOrigin(0.5).setDepth(POPUP_DEPTH).setAlpha(0)
-      .setName('v39-damage-popup').setData('targetId',entry.targetId).setData('damage',cumulative);
-    playFeedbackTween(scene, {
-      targets:label,
-      alpha:{ from:0, to:1 },
-      y:center.y - 42-offset,
-      delay:index * 260,
-      duration:220,
-      hold:1250,
-      yoyo:true,
-      onStart:() => react(entry,{dodged,guarded,damage:hit})
-    }, () => label.destroy(), waitUntil);
+function collectDamagePopups(entry,items,react){
+  const hits=(entry.hits??[]).map(value=>Math.max(0,Math.floor(number(value))));
+  const allMiss=number(entry.missCount)>0&&number(entry.missCount)>=Math.max(1,hits.length);
+  const stateOnly=entry.detail?.power===0&&hits.every(hit=>hit===0);
+  let total=0;
+  hits.forEach((hit,index)=>{
+    const result=entry.hitResults?.[index];
+    const dodged=allMiss||result?.hit===false;
+    if(stateOnly&&!dodged)return;
+    const guarded=number(result?.guardAbsorbed)>0;
+    // 状態耐性は付与の順番で別に表示し、直撃の結果とは区別する。
+    const direct=result?.resistedStatuses?.length?{...result,resistedStatuses:null}:result;
+    const outcome=dodged?'回避':resolveV39HitOutcome(direct,entry.detail);
+    total+=hit;
+    const display=resolveV39CombatPopup(result?.critical?'critical':'hpDamage',hit);
+    if(outcome==='耐性軽減')display.color=V39_COMBAT_POPUPS.types.resisted.color;
+    display.text=grantPopup(result)+(hit>0?display.text:outcome||display.text);
+    items.push({display,primary:true,amount:hit,hitIndex:index,
+      onStart:()=>react(entry,{dodged,guarded,damage:hit})});
   });
+  if(hits.length>1&&total>0){
+    items.push({display:resolveV39CombatPopup('total',total),popupType:'total',hitIndex:hits.length});
+  }
 }
 
 export function showDelayedHpBar(scene, entry, center, waitUntil) {
@@ -205,10 +235,31 @@ function showEntryDamage(entry,waitUntil){
   showV39CombatEntryPopups(scene,entry,center,waitUntil);
 }
 
-export function showV39CombatEntryPopups(scene,entry,center,waitUntil,react){
-  if(entry.popupType)showTypedPopup(scene,entry,center,waitUntil);
-  else showDamagePopups(scene,entry,center,waitUntil,react);
-  for(const popup of entry.statusPopups||[])showTypedPopup(scene,{...popup,targetId:entry.targetId},center,waitUntil);
+export function showV39CombatEntryPopups(scene,entry,center,waitUntil,react=showNamedUnitReaction){
+  const items=[];
+  if(!entry.popupType){
+    if(!entry.hits?.length&&number(entry.missCount)>0){
+      items.push({display:{...resolveV39CombatPopup('hpDamage',0),text:'回避'},
+        primary:true,amount:0,hitIndex:0,onStart:()=>react(entry,{dodged:true})});
+    }
+    collectDamagePopups(entry,items,react);
+  }
+  const addEffect=popup=>{
+    const {popupType,amount,popupLabel,hitIndex}=popup;
+    if(popupType!=='resisted'&&!(number(amount)>0))return;
+    const display=resolveV39CombatPopup(popupType,amount,popupLabel);
+    if(display)items.push({display,popupType,hitIndex:number(hitIndex)});
+  };
+  if(entry.popupType)addEffect(entry);
+  for(const popup of entry.statusPopups??[])addEffect(popup);
+  // 同じHitの直撃と状態変化を1行にまとめ、行単位で送る。
+  const rows=new Map();
+  for(const item of items){
+    if(!rows.has(item.hitIndex))rows.set(item.hitIndex,[]);
+    rows.get(item.hitIndex).push(item);
+  }
+  const targetId=entry.targetId??(entry.x+','+entry.y);
+  for(const index of [...rows.keys()].sort((a,b)=>a-b))showPopupRow(scene,center,targetId,rows.get(index),waitUntil);
 }
 
 function showEntryHp(entry,waitUntil){

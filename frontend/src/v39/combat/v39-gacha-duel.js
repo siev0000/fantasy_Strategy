@@ -35,7 +35,8 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
     if(!living(match.active(side))&&type!=="swap")return null;
     if(type==="end"){
       match.endFactionTurn(actor);
-      if(actor!==first)match.nextTurn();
+      if(actor!==first)match.nextTurn(first);
+      else match.startFactionTurn(1-actor);
       actor=1-actor;
     }else if(type==="swap"){
       if(!match.swap(side,id))return null;

@@ -285,6 +285,15 @@ export function redistributeV39SavedFusionLevels(unit){
     prerequisiteClassLevels:Object.fromEntries(Object.entries(next).filter(([name])=>name!==race&&name!==unit.className))};
 }
 
+export function experienceFusionProgress(unit){
+  const levels=collectV39FusionClassLevels(unit);
+  const room=levels?experienceFusionCapacity(levels,speciesClass(unit),unit.fusionGrowth?.priorSpecies):0;
+  const category=resolveV39UnitRaceCategory(unit);
+  const exp=unit.fusionGrowth?.baseExp??resolveV39UnitExpDisplay(unit).exp;
+  const need=room>0&&unit.level<resolveV39FusionTotalLevelCap(unit)?resolveV39UnitExpNeed(unit.level,category):0;
+  return {level:unit.level,exp,need,total:resolveV39UnitTotalExpForLevel(unit.level,category)+exp};
+}
+
 function experienceFusionCapacity(levels,race,priorSpecies){
   if(!levels[race]||priorSpecies?.includes(race))return 0;
   const cap=V39_CLASS_PROGRESSION_BALANCE.classLevelLimit;

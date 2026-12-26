@@ -1,14 +1,17 @@
 import { escapeHtml } from "../../lib/escape-html.js";
+import {preparationCommand,preparationEffects,hasPendingPreparationAllocation} from "../../lib/v39-attack-preparation.js";
 import {renderV39ScreenIcon} from "../ui/v39-screen-icons.js";
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
-import {getV39UnitCast,describeV39Cast} from '../../lib/v39-casting-rules.js';
+import {getV39UnitCast,describeV39Cast,resolveV39CastSelection} from '../../lib/v39-casting-rules.js';
 import {getIconSrcByName,hasIconName} from "../../lib/icon-library.js";
 import sheet from "../../../../assets/images/アイコン/シート/スキルアイコン.json";
 import sheetSrc from "../../../../assets/images/アイコン/シート/スキルアイコン.webp";
 import {resolveV39IconSpriteStyle} from "../../lib/v39-icon-assignment.js";
 import {equippedWeaponForMethod,applyV39PassiveCombatSkills} from "../../lib/v39-combat-engine.js";
 import {skillIconMarkup} from "./v39-skill-enhancements.js";
-import {resolveV39SkillCooldownTurns} from "../../lib/v39-turn-timing.js";
+import {remainingV39Turns,resolveV39SkillCooldownTurns} from "../../lib/v39-turn-timing.js";
+import {resolveV39AttackCooldownDeadline} from "../../lib/v39-body-weapon-rules.js";
+import {skillBlockLabel} from "./v39-skill-selection.js";
 import {skillModifiers,renderSkillModifiers} from "./v39-skill-summary.js";
 import {skillSortAttributes,sortedSkillMarkup} from "./v39-skill-sort.js";
 import { hasV39SkillWeapon, resolveAttackApCost, resolveAttackPower, resolveAttackRawRange, resolveAttackRows, resolveSkillGuard, resolveSkillHealing, resolveV39EquipmentActionRows, resolveV39SkillStatePower } from "../../lib/v39-combat-engine.js";
@@ -144,6 +147,9 @@ export function renderV39UnitSkills(unit, {
           const source = normalizeV39WeaponGenerationSkill(techniqueSource(row)) || {};
           const name = text(source?.名前 ?? row?.name, "名称未設定");
           const action = text(source?.行動 ?? row?.action).toUpperCase();
+          const preparation=action==="Q"?preparationCommand(source):null;
+          const pendingAllocation=hasPendingPreparationAllocation(source);
+          const prepared=preparation&&unit.attackPreparations?.some(q=>q.名前===name);
           const apValue = action === "A" ? resolveAttackApCost(source, adjustedUnit) : num(row?.apCost ?? source?.AP消費, null);
           const context=action==="A"?applyV39PassiveCombatSkills(adjustedUnit,source,{includePassiveRows:true}):null;
           const powerValue = action === "A"
@@ -161,13 +167,18 @@ export function renderV39UnitSkills(unit, {
           const healingValue = action === "A"
             ? resolveSkillHealing(source, adjustedUnit)
             : Math.max(0, num(source?.回復 ?? row?.healing, 0) || 0);
-          const effects=skillModifiers(source,adjustedUnit);
+          const effects=preparation?preparationEffects(source):skillModifiers(source,adjustedUnit);
+          if(context?.preparations?.some(q=>q.攻撃回数))effects.push({label:"攻撃回数",value:context.skillRow.攻撃回数});
+          if(context?.preparations?.some(q=>q.範囲||q.炸裂)){
+            const skill=context.skillRow;
+            effects.push({label:skill.__impactSplash?"着弾周囲":skill.範囲||"単体",value:skill.炸裂?"炸裂"+skill.炸裂:""});
+          }
           const icon=techniqueIconMarkup(source,adjustedUnit,effects,powerValue,guardValue,healingValue);
-          const ct=action==="A"?resolveV39SkillCooldownTurns(source):null;
+          const ct=action==="A"||preparation?resolveV39SkillCooldownTurns(source):null;
           const values={original,name,power:powerValue,ap:apValue,range:rangeValue,ct};
           const mixed=action==="A"&&!source.装備攻撃&&resolveSkillBasePower(source)>0&&resolveSkillBaseGuard(source)>0;
           const iconAccent = techniqueAccentClass(powerValue, guardValue, healingValue, mixed);
-          const combatValueText = action==="P"&&effects.length?"":formatV39SkillCombatValues({
+          const combatValueText = (action==="P"||preparation)&&effects.length?"":formatV39SkillCombatValues({
             power:powerValue,guard:guardValue,state:stateValue,healing:healingValue
           });
           const durationLabel = techniqueDurationLabel(row, source);
@@ -177,26 +188,45 @@ export function renderV39UnitSkills(unit, {
           const counters = action === "A" ? inspectV39SkillCounterRequirements(unit,source) : [];
           const counterLabel = counters.map(({name,count,amount})=>`${name} ${count}/${amount}`).join(" / ");
           const counterBlock = action === "A" ? getV39SkillCounterBlock(unit,source) : "";
+          const preparationHint=action!=="Q"?"":pendingAllocation?"配分値が未変換のため発動できません":!preparation?"この準備効果は未対応です":prepared?"このターンは発動中":
+            "このターン中の対象攻撃すべてを強化"+(interactive?"。上画面で自分を選択して発動":"");
+          const applied=context?.preparations?.map(q=>q.名前).join("・");
+          const effectiveEffects=context?.preparations?.some(q=>q.効果)?"　効果 "+context.skillRow.効果:"";
           const detailHtml = `<span class="technique-detail-head"><b>説明</b>${durationLabel ? `<small>${escapeHtml(durationLabel)}</small>` : ""}</span>
+            ${preparationHint||applied?`<span class="technique-detail-description">${escapeHtml(preparationHint||"適用中Q　"+applied+effectiveEffects)}</span>`:""}
             <span class="technique-detail-description">${description ? escapeHtml(description).replaceAll("\n","<br>") : "説明なし"}${unsupported.length ? `<br>未対応: ${escapeHtml(unsupported.join(" / "))}` : ""}</span>`;
-          const isAttack=interactive&&action==="A"&&(source.条件!=="搭乗"||unit.boardingPilot);
+          const isAttack=interactive&&(!!preparation||action==="A"&&(source.条件!=="搭乗"||unit.boardingPilot));
           const selectedAttack=isAttack&&name===selectedAttackName;
-          const unavailable=isAttack&&availableAttackNames&&!availableAttackNames.has(name);
+          const unavailable=interactive&&(action==="A"||action==="Q")&&(!isAttack||prepared||!!counterBlock||!hasV39SkillWeapon(adjustedUnit,preparation??source)
+            ||(availableAttackNames!=null&&!availableAttackNames.has(name)));
+          const blockLabel=prepared?"発動中":pendingAllocation?"未変換":action==="Q"&&!preparation?"未対応":unavailable?skillBlockLabel(preparation??source,
+            remainingV39Turns(resolveV39AttackCooldownDeadline(cooldowns,preparation??source),turn),unit,apValue,
+            resolveV39CastSelection(cast,name,turn).releaseCast):"";
           const attackAttr = isAttack ? ` data-v39-attack-name="${escapeHtml(name)}" aria-pressed="${selectedAttack}"` : "";
-          const html=`<button type="button" data-skill-group="${action==="P"?"passive":"active"}" ${skillSortAttributes(values)} class="technique-card technique-select-card${action === "A" ? " action-technique" : ""}${expanded ? " is-expanded" : ""}${selectedAttack?" active":""}${unavailable?" unavailable":""}" ${interactive ? "data-v39-technique-name" : "data-v39-character-skill"}="${escapeHtml(name)}" aria-expanded="${expanded}"${interactive && action === "A" && !hasV39SkillWeapon(adjustedUnit,source) ? " disabled" : ""}${attackAttr}${interactive && (counterBlock||unavailable) ? ' aria-disabled="true"' : ''}>
+          const apLabel=cast?.aimAfterCast&&cast.skillName===name
+            ? (cast.apRemaining>0?`残りAP ${cast.apRemaining}`:"AP 支払済")
+            : `AP ${apValue ?? "-"}`;
+          const showRange=action!=="P"&&action!=="Q"&&(!effects.length||Number(rangeValue));
+          const html=`<button type="button" data-skill-group="${action==="P"?"passive":"active"}" ${skillSortAttributes(values)} class="technique-card technique-select-card${action==="A"||action==="Q" ? " action-technique" : ""}${expanded ? " is-expanded" : ""}${selectedAttack?" active":""}${unavailable?" unavailable":""}" ${interactive ? "data-v39-technique-name" : "data-v39-character-skill"}="${escapeHtml(name)}" aria-expanded="${expanded}"${attackAttr}${unavailable ? ' aria-disabled="true"' : ''}>
             <span class="technique-summary">
               ${skillIconMarkup(icon,iconAccent,name,context,adjustedUnit)}
-              <b class="technique-name">${escapeHtml(name)}</b>
-              <small class="technique-ap">${cast?.aimAfterCast&&cast.skillName===name?(cast.apRemaining>0?`残りAP ${cast.apRemaining}`:'AP 支払済'):`AP ${apValue ?? "-"}`}${counterLabel?`<br><span class="${counterBlock?'technique-counter-shortage':''}">${escapeHtml(counterLabel)}</span>`:''}</small>
-              ${combatValueText ? `<span class="technique-power">${escapeHtml(combatValueText)}</span>` : ""}
-              ${effects.length&&!Number(rangeValue)?"":`<span class="technique-range">射 ${escapeHtml(rangeValue ?? "-")}</span>`}
+              <b class="technique-name">${action==="Q"?"Q　":""}${escapeHtml(name)}</b>
+              ${interactive&&(action==="A"||action==="Q")?`<small class="technique-block-reason">${blockLabel}</small>`:""}
+              ${action==="P"?"":`<small class="technique-ap">${escapeHtml(apLabel)}</small>`}
+              <span class="technique-stats">
+                ${combatValueText ? `<span class="technique-power">${escapeHtml(combatValueText)}</span>` : ""}
+                ${showRange?`<span class="technique-range">射${escapeHtml(rangeValue ?? "-")}</span>`:""}
+                ${renderSkillModifiers(effects,source,ct)}
+                ${counterLabel?`<span class="${counterBlock?'technique-counter-shortage':''}">${escapeHtml(counterLabel)}</span>`:""}
+              </span>
             </span>
-            ${renderSkillModifiers(effects,source,ct)}
             <span class="technique-detail">${detailHtml}</span>
           </button>`;
           return {values,html};
         };
     const owner=state?.players?.find(player=>player.factionState?.units?.some(member=>member.id===unit.id));
+    const cooldowns=owner?.factionState?.combatRuntime?.cooldownsByUnitId?.[unit.id];
+    const turn=state?.timeline?.turnNumber??1;
     const cast=providedState===undefined?getV39UnitCast(null,unit.id):owner?.factionState?.combatRuntime?.pendingActionsByUnitId?.[unit.id];
     if(actionChoices)return sortedSkillMarkup(activeRows.map(renderTechnique));
     const summons=getV39SummonEntries(unit);

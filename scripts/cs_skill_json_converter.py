@@ -49,6 +49,7 @@ from zipfile import ZipFile
 from cs_passive_design import (
     BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES,
     STAT_DAMAGE_BASES, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
+    PREPARATION_LOSS_EFFECTS, preparation_attack_effect, validate_preparation_changes,
 )
 
 VERSION = "1.9"
@@ -945,6 +946,10 @@ def row_to_skill(
 
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    if action == "Q" and parsed.keys() & ({"攻撃回数", "範囲", "炸裂", "効果", "効果時間", "回復量低下", "耐性貫通"} | STAT_DAMAGE_BASES.keys()):
+        if duplicate_fields or unparsed:
+            raise ValueError("Qの条件・変更項目の重複または未解析記法を確認してください")
+        validate_preparation_changes(parsed)
     # 組み付きを開始する効果とは別の、攻撃先を限定する条件。配分・威力倍率には加えない。
     grapple_followup = parsed.get("条件") == "組み付き中"
     if "組み付き中" in str(parsed.get("条件", "")) or any(
@@ -1037,9 +1042,11 @@ def row_to_skill(
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
     preparation = is_preparation_allocation(action, parsed)
-    if preparation and special in {"腐敗促進", "凍える指先", "壊死の傷痕"}:
+    if action == "Q" and parsed.get("効果") in PREPARATION_LOSS_EFFECTS:
         # Same effect names also occur in A data. Never run both allocation paths.
         special = None
+        if not preparation:
+            raise ValueError("Q固有の能力ダメージ・回復量低下にはTierと配分が必要です")
     if preparation and (special or "攻撃タイプ" in parsed):
         raise ValueError("Qの数値配分と固有効果・直接攻撃の併用は個別確認")
     if special:
@@ -1130,12 +1137,15 @@ def row_to_skill(
                 "direct_field_conflict": {"field": key, "direct": record[key], "data": value}
             })
 
-    # Preserve signed A count notation for the runtime without changing the
+    # Preserve signed A/Q count notation for the runtime without changing the
     # numeric fields used by passive/buff allocation and legacy save data.
-    if action == "A" and "攻撃回数" in record:
+    if action in ("A", "Q") and "攻撃回数" in record:
         notation = attack_count_notation(detail)
         if notation:
             record["攻撃回数方式"] = notation
+    if action == "Q" and "炸裂" in record:
+        addition = any(re.fullmatch(r"炸裂:?\+\d+", token) for token in _split_tokens(detail))
+        record["炸裂方式"] = "加算" if addition else "固定"
 
     # CS I列は機械処理用の「効果:～」と衝突させず別名で保持する。
     added_effect = _clean_text(row.get(9))
@@ -1274,7 +1284,9 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
         unsupported |= {effect for effect in effect_tokens - known_effects - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
-                        if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)}
+                        if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
+                        and not (action == "Q" and (preparation_attack_effect(effect)
+                                 or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}
     # A status attack loses its targeting, timing or condition if a linked
     # effect is dropped. Audit the power, but never emit an incomplete attack.
     if (unsupported and action == "A" and "攻撃タイプ" in parsed and

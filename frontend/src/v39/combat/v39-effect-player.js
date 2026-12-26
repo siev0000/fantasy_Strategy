@@ -342,8 +342,9 @@ export async function playV39MapEffect(request = {}, context) {
     }
     beamOrigin=resolveV39BreathOrigin(origin,endpoint,HEX_TILE_CONFIG.width,frontTile);
   }
-  const breathFit=breathAttack&&directed&&request.attackArea&&playbackSettings.breathStream&&beamOrigin&&tileOrigin
-    ?fitV39BreathSheet(v39BreathSheetKey(requestedEffectName),beamOrigin,tileOrigin,endpoint,visualTiles.map(effectCenter))
+  const breathFit=breathAttack&&directed&&playbackSettings.breathStream&&beamOrigin&&tileOrigin&&(request.attackArea||fighter)
+    ?fitV39BreathSheet(v39BreathSheetKey(requestedEffectName),beamOrigin,tileOrigin,endpoint,visualTiles.map(effectCenter),
+      {gacha:!!fighter,singleTarget:!request.attackArea&&targetBody?.torso})
     :null;
   const beamFrom=breathFit?.from??beamOrigin,beamTo=breathFit?.to??endpoint;
   const mirror=!!fighter&&!support&&beamTo.x<beamFrom.x;
@@ -400,6 +401,13 @@ export async function playV39MapEffect(request = {}, context) {
         Number(request.skillRow.射撃)>0||(!closeSheet&&!bite&&Math.hypot(vector.x,vector.y)>HEX_TILE_CONFIG.width*1.2)})
     : "";
   const attackMotion=attackUnitMotion(attackAction,request.skillRow,attackCount);
+  if(attackMotion?.actor==="attacker"&&fighter?.occupancy&&context?.targetGeometry?.occupancy&&
+      (bite||contact||stream||["charge","body","melee"].includes(attackAction))){
+    const a=fighter.occupancy,b=context.targetGeometry.occupancy;
+    // 両者の占有区間の隙間だけ前進する。上下が重なる場合は横方向のみ。
+    const gap=(start,size,other,length)=>Math.max(0,other-start-size)-Math.max(0,start-other-length);
+    attackMotion.contactLimit={x:gap(a.x,a.width,b.x,b.width),y:-gap(a.z,a.height,b.z,b.height)};
+  }
   const canStep=!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches&&!!context?.playUnitMotion&&!request.hideAttackerMotion&&!request.motionTravel&&
     attackMotion?.actor==="attacker"&&attackMotion.preset!=="none";
   const pose=(closeSheet||bite&&sheet?.placement==="bite")&&targetBody
@@ -691,7 +699,7 @@ export async function playV39MapEffect(request = {}, context) {
       y:transform.y,
       sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional)?mirrorSource(source):source),
       scalePercent,
-      powerScale:surface||fitGrid||breathFit?1:powerScale,
+      powerScale:surface||fitGrid||breathFit?.diameter?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
       fitDiameterPx:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
       stretchLengthPx:surface?.width??pose?.width??(fitGrid?area.span:beam?.stretchLengthPx),

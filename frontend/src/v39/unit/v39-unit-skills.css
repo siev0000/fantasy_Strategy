@@ -25,11 +25,20 @@
       .technique-sort button{color:#a9e7e7;white-space:normal}
       .technique-sort :focus-visible{outline:2px solid #82dedc;outline-offset:-2px}
       .technique-icon .technique-icon-image{width:26px;height:26px;display:block;background-repeat:no-repeat}
-      .technique-card .technique-effects{
-        display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;
-        padding:2px 5px 5px 35px;text-align:left;color:#bbccce;
-        font-size:13px;line-height:1.35;white-space:normal;overflow-wrap:anywhere
+      .technique-card[data-skill-group] .technique-summary{
+        grid-template-areas:"icon name ap" "icon stats stats"!important
       }
+      .technique-card[data-skill-group="passive"] .technique-summary{
+        grid-template-areas:"icon name name" "icon stats stats"!important
+      }
+      .technique-card .technique-stats{
+        grid-area:stats;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 6px;
+        text-align:left;color:#bbccce;font-size:var(--font-size-8);line-height:1.25;
+        white-space:normal;overflow-wrap:anywhere
+      }
+      .technique-stats .technique-effects{display:contents}
+      .technique-stats .technique-effects > span{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+      .technique-stats .technique-power{min-width:0;white-space:normal!important}
       .technique-card .skill-up{color:#90e7b7}
       .technique-card .skill-down{color:#ff9e98}
       .technique-card .technique-icon .skill-badge{
@@ -39,6 +48,10 @@
       .technique-card .technique-icon .passive-boost{
         top:0;bottom:auto;color:#ffdc72;background:#102129;pointer-events:none
       }
+      .technique-card .technique-icon .preparation-boost{
+        top:0;bottom:auto;color:#102129;background:#92f2f4;pointer-events:none
+      }
+      .technique-card .technique-icon:has(.preparation-boost) .passive-boost{left:0;right:auto}
       .technique-card [data-skill-enhancements]{cursor:pointer}
       .technique-card [data-skill-enhancements]:focus-visible{outline:2px solid #ffdc72}
       .v39-skill-enhancements{
@@ -116,6 +129,17 @@
       .squad-detail-pane .technique-icon.technique-icon-neutral{
         border-color:#40545a!important;background:#1b2a30!important
       }
+      /* 使用不可でも理由と展開した説明は通常の明るさで表示。 */
+      .action-technique .technique-block-reason{display:none}
+      .technique-card.action-technique.unavailable .technique-summary{
+        grid-template-areas:"icon name ap" "icon stats reason"!important;
+        background:#080f14
+      }
+      .action-technique.unavailable .technique-summary > :not(.technique-block-reason){opacity:.48;filter:saturate(.4)}
+      .action-technique.unavailable .technique-block-reason:not(:empty){
+        display:block;grid-area:reason;justify-self:end;white-space:nowrap;
+        color:#f2ce88;font-size:var(--font-size-8);font-weight:700;line-height:1.2
+      }
       .squad-detail-pane .technique-name{
         grid-area:name!important;min-width:0!important;margin:0!important;font-size:var(--font-body)!important;line-height:1.2!important;
         white-space:normal!important;overflow-wrap:anywhere!important
@@ -123,10 +147,10 @@
       .squad-detail-pane .technique-ap{
         grid-area:ap!important;margin:0!important;color:#d8c17f!important;font-size:var(--font-size-8)!important;line-height:1!important;white-space:nowrap!important
       }
-      .squad-detail-pane .technique-power{
+      .squad-detail-pane .technique-summary > .technique-power{
         grid-area:power!important;margin:0!important;color:#aebfc2!important;font-size:var(--font-size-8)!important;line-height:1.1!important;white-space:nowrap!important
       }
-      .squad-detail-pane .technique-range{
+      .squad-detail-pane .technique-summary > .technique-range{
         grid-area:range!important;margin:0!important;color:#aebfc2!important;font-size:var(--font-size-8)!important;line-height:1.1!important;white-space:nowrap!important
       }
       .squad-detail-pane .technique-detail{

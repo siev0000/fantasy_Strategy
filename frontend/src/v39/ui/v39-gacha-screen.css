@@ -221,7 +221,6 @@
 .v39-magic-list :is(input,select,form) { min-width:0; width:100%; box-sizing:border-box; }
 .v39-magic-list > .squad-detail-pane { display:block; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .v39-magic-list .technique-list { display:grid; grid-template-columns:minmax(0,1fr); }
-.v39-magic-list .technique-card.unavailable .technique-summary { opacity:.55; }
 .v39-magic-list button.v39-skill-target-confirm {
   min-height:40px; margin-bottom:6px; background:#9ce9f3; color:#092531; font-weight:700;
 }
@@ -477,7 +476,7 @@
 }
 .v39-gacha-battle-header-controls button { min-width:34px; min-height:30px; }
 .v39-gacha-battle-history:not([hidden]) {
-  position:absolute; inset:0; z-index:2; display:flex; flex-direction:column;
+  position:absolute; inset:0; z-index:20; display:flex; flex-direction:column;
   min-width:0; min-height:0; padding:10px; background:#0b171cd6; color:#f3f7f8;
 }
 .v39-gacha-battle-history > header {
@@ -491,6 +490,11 @@
   list-style:none;
 }
 .v39-gacha-battle-history li { padding:8px; border-bottom:1px solid #435158; overflow-wrap:anywhere; }
+.v39-gacha-battle-history summary { cursor:pointer; min-height:44px; line-height:1.5; }
+.v39-gacha-battle-history summary::marker { color:#92e9fa; }
+.v39-gacha-battle-history summary span { color:#b4cdd4; }
+.v39-gacha-battle-history summary strong { display:block; padding-inline-start:1em; }
+.v39-gacha-battle-history details > div { margin:4px 0 0 1em; padding:4px 8px; border-left:2px solid #497781; background:#10232b; line-height:1.5; }
 .v39-battle-history-acquired-skills { color:#ffc071; font-weight:700; }
 .v39-gacha-battle-footer {
   display:grid; grid-template-rows:minmax(0,1fr) auto; gap:6px; min-height:0;
