@@ -37,6 +37,8 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
   const period=config.period??"昼";
   const url=parts=>gachaBackgroundUrl(parts,baseUrl);
   const terrainLayer=(layer,format=terrainFormat)=>url(["terrain",period,`${terrain}_${layer}.${format}`]);
+  const groundPanels=period==="昼"&&config.names?.includes(name)
+    ?Array.from("ACBDBADC",id=>terrainLayer((terrain==="平地"?"草原":"地面")+id,"webp")):null;
   const sceneryLayer=selection=>{
     if(!selection)return null;
     const parts=selection.split("/");
@@ -45,7 +47,8 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
   };
   return {
     background:terrainLayer("背景"),
-    ground:terrainLayer("地面"),
+    ground:groundPanels?.[0]??terrainLayer("地面"),
+    groundPanels,
     object1:terrainObject1Format?terrainLayer("設置物1",terrainObject1Format):sceneryLayer(object1),
     object2:sceneryLayer(object2),
     weather:weather?url(["weather",`${weather}.webp`]):null

@@ -575,11 +575,23 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const weather=weatherSelect.value==="auto"?selection?.weather:weatherSelect.value==="none"?null:weatherSelect.value;
     const visualConfig={...field,period:periodSelect.value,visuals:{...field.visuals,[name]:{...selection,weather}}};
     const artwork=resolveV39GachaFieldArtwork(visualConfig,name,import.meta.env.BASE_URL);
+    stage.classList.toggle("v39-gacha-day-sky",visualConfig.period==="昼"&&field.names.includes(name));
     for(const element of stage.querySelectorAll("[data-layer]:not(.v39-test-step > *)")){
       const layer=element.dataset.layer;
       const url=artwork[layer]??(layer==="weather"&&weatherSelect.value!=="auto"?null:legacyLayerImage(name,layer));
       element.classList.toggle("v39-gacha-artwork-layer",Boolean(artwork[layer]));
-      element.style.backgroundImage=url?`url("${url}")`:"";
+      const groundPanels=layer==="ground"&&artwork.groundPanels;
+      element.classList.toggle("v39-gacha-ground-panels",Boolean(groundPanels));
+      if(groundPanels){
+        // Start partway through a panel so even a 12-tile field shows a join.
+        element.style.backgroundImage=groundPanels.map((_,i)=>
+          `url("${groundPanels[(i+(round||1))%groundPanels.length]}")`).join(",");
+        element.style.backgroundPositionX=groundPanels.map((_,i)=>
+          `calc(var(--v39-ground-panel-width) * ${i-.6})`).join(",");
+      }else{
+        element.style.backgroundImage=url?`url("${url}")`:"";
+        element.style.backgroundPositionX="";
+      }
       if(motionPreference.matches||!element.animate)continue;
       const spec=resolveV39GachaLayerAnimation(visualConfig,name,layer,fieldAnimations,import.meta.env.BASE_URL);
       if(!spec)continue;
@@ -690,6 +702,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     stage.style.setProperty("--v39-gacha-ground-height",`${groundHeight}px`);
     stage.style.setProperty("--v39-gacha-foot-inset",`${footInset}px`);
     world.style.setProperty("--v39-ground-extension",String(Math.max(0,-verticalOffset)+(terrain?.maximum??0)*tileHeight));
+    world.style.setProperty("--v39-ground-panel-width",Math.round(tileHeight*1024/80)+"px");
+    world.style.setProperty("--v39-ground-panel-scale",String(Math.max(1,(height-surfaceY)/(front+back))));
     stage.style.setProperty("--v39-gacha-ground-guide-y",`${surfaceY}px`);
     const worldWidth=tileWidth*tiles.length;
     world.style.setProperty("--v39-gacha-ground-left",`${Math.min(0,-offset)}px`);

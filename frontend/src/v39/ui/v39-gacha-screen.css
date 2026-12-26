@@ -299,6 +299,9 @@
   --v39-gacha-tile-width:0px; --v39-gacha-tile-height:0px;
   --v39-gacha-ground-height:var(--v39-gacha-tile-height);
 }
+.v39-gacha-battle-stage.v39-gacha-day-sky {
+  background:linear-gradient(#3987d2, #8acafa 36%, #d9efff 64%);
+}
 .v39-gacha-battle-stage [data-layer] {
   position:absolute; inset:0; background-position:center; background-size:cover;
   background-repeat:no-repeat; pointer-events:none;
@@ -411,6 +414,20 @@
   background-size:auto var(--ground-art-height);
   transform-origin:top; transform:scaleY(var(--v39-ground-extension,0));
 }
+/* Anchor the 120px ground at y=8/128, aligned with the old y=304 edge.
+   Fill the log margin with the ground texture instead of stretching the last pixel. */
+.v39-gacha-battle-world [data-layer="ground"].v39-gacha-ground-panels {
+  --ground-art-height:calc(var(--v39-gacha-tile-height) * 1.6);
+  background-size:var(--v39-ground-panel-width) 100%;
+  background-repeat:no-repeat;
+  transform-origin:50% 6.25%;
+  transform:translateY(calc(var(--v39-gacha-tile-height) * .5)) scaleY(var(--v39-ground-panel-scale,1));
+}
+.v39-gacha-battle-world .v39-test-step [data-layer="ground"].v39-gacha-ground-panels::after {
+  background-position-x:inherit; background-repeat:no-repeat;
+  background-size:var(--v39-ground-panel-width) var(--ground-art-height);
+}
+.v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::after { display:none; }
 .v39-gacha-battle-stage .v39-gacha-battle-unit {
   position:absolute; bottom:calc(var(--v39-gacha-ground-height) - var(--v39-gacha-foot-inset) + var(--v39-gacha-hover,0px)); width:0; min-height:0; min-width:0; padding:0; border:0;
   transform:translateX(-50%); background:transparent; box-shadow:none;
