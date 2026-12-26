@@ -25,37 +25,39 @@ for fields, values in (
 
 # Fixed attribute/status grants: condition-inclusive design bases, P only.
 # The non-established tiers remain provisional for migration previews.
-GRANT_FIELDS = frozenset("切断 貫通 打撃 炎 氷 雷 毒 光 闇 音 力場 精神攻撃 盲目 怯み 出血 拘束 幻覚 燃焼 呪い".split())
+GRANT_FIELDS = frozenset("切断 貫通 打撃 炎 氷 雷 毒 光 闇 音 力場 精神攻撃 盲目 怯み 出血 拘束 幻覚 呪い".split())
 GRANT_PARTS = frozenset("牙 爪 角 尾 翼 糸".split())
 GRANT_BASE = {"part": (20, 25, 30, 40), "body": (10, 15, 20, 25)}
 PASSIVE_DAMAGE_FIELDS = frozenset("威力 全威力 物理 魔法 射撃 切断 貫通 打撃 炎 氷 雷 光 闇 音".split())
 PREPARATION_GRANTS = (GRANT_FIELDS | PASSIVE_DAMAGE_FIELDS) - {"威力", "全威力"}
-# An enemy loss is a positive magnitude, never a negative self allocation.
-STAT_DAMAGE_BASES = {stat + "ダメージ": BASE[stat] for stat in (
-    "攻撃 防御 精神 魔力 速度 命中 再生 移動 装甲 物理軽減 魔法軽減 遠隔軽減 "
-    "Cr率耐性 Cr威力耐性 " + SKILL_FIELDS).split()}
+# Dictionary tags identify the target stat. They never consume allocation.
+STAT_DAMAGE_EFFECTS = frozenset(stat + "ダメージ" for stat in (
+    "AP HP 攻撃 防御 魔力 精神 速度 命中 技能 隠密 APP 回避 遠隔命中 移動 再生 索敵 "
+    "魔法軽減 Cr率耐性 Cr威力耐性 装甲").split())
+# A suffix is a duration marker on an existing effect, never a separate power field.
+TIMED_STAT_DAMAGE_EFFECTS = frozenset(key + "_1T" for key in STAT_DAMAGE_EFFECTS)
+ALL_STAT_DAMAGE_EFFECTS = STAT_DAMAGE_EFFECTS | TIMED_STAT_DAMAGE_EFFECTS
 # Q-only spellings reuse the matching personal base. Keep the original key in JSON.
 PREPARATION_BASES = {
     "精神接続": BASE["魔術"],  # legacy skill, same scale as other skills
-    **STAT_DAMAGE_BASES, "回復量低下": (20, 30, 40, 50),
+    "回復量低下": (20, 30, 40, 50),
 }
 PREPARATION_FIELDS = (PREPARATION_GRANTS | set(SKILL_FIELDS.split()) | set(PREPARATION_BASES)
                       | set("威力 全威力 命中 Cr率 Cr威力 攻撃 防御 魔力 精神 速度 物理軽減 装甲 回復 耐性貫通 射程補正".split()))
 # Only these named triggers have an approved numeric payload. Other effects stay held.
 PREPARATION_PAYLOADS = {
-    "魂魄侵食": ({"精神ダメージ", "魔法軽減ダメージ"}, {"条件系統": "死霊", "攻撃手段": "魔法"}),
-    "腐敗促進": ({"毒", "防御ダメージ"}, {"攻撃手段": "肉体"}),
-    "凍える指先": ({"速度ダメージ"}, {"攻撃手段": "素手"}),
+    "魂魄侵食/精神ダメージ/魔法軽減ダメージ": ({"呪い"}, {"条件系統": "死霊", "攻撃手段": "魔法"}),
+    "腐敗促進/防御ダメージ": ({"毒", "呪い"}, {"攻撃手段": "肉体"}),
+    "凍える指先/速度ダメージ": ({"氷"}, {"攻撃手段": "素手"}),
     "壊死の傷痕": ({"回復量低下"}, {"攻撃手段": "爪"}),
-    "毒血付与": ({"毒", "防御ダメージ"}, {}),
+    "毒血付与/防御ダメージ": ({"毒", "呪い"}, {}),
     "骨武装増幅": ({"威力"}, {}),
     "吸血": ({"出血"}, {"攻撃手段": "武器"}),
 }
 PREPARATION_META = frozenset("条件範囲 条件属性 条件効果 判定 追加威力 CT 発動 範囲 炸裂 攻撃回数 効果時間".split())
 PREPARATION_LOSS_EFFECTS = frozenset("腐敗促進 凍える指先 壊死の傷痕 魂魄侵食 毒血付与".split())
-PREPARATION_ATTACK_EFFECTS = frozenset(
-    ("吸血 ドレイン 恐怖 睡眠 APダメージ 組み付き 突撃 貫通 転倒 打ち倒し 燃焼 回復阻害 吹き飛ばし "
-     "攻撃ダメージ 防御ダメージ 魔力ダメージ 精神ダメージ 速度ダメージ 命中ダメージ 移動ダメージ 再生ダメージ").split()
+PREPARATION_ATTACK_EFFECTS = ALL_STAT_DAMAGE_EFFECTS | frozenset(
+    "吸血 ドレイン 恐怖 睡眠 組み付き 突撃 貫通 転倒 打ち倒し 燃焼 回復阻害 吹き飛ばし".split()
 )
 
 
@@ -156,6 +158,18 @@ def is_skill_or_body_reference(value):
     return all(ALIASES.get(ref, ref) in SKILL_OR_BODY_REFERENCES for ref in refs)
 
 
+def rank_buff_base(values, rank):
+    """Rank 1/2/4/6 = Tier 1/2/3/4 × 120%; interpolate, extrapolate R7.
+    The inputs are unrounded, before duration scaling; no intermediate rounding.
+    """
+    a, b, c, d = map(Decimal, values)
+    return (a, b, (b+c)/2, c, (c+d)/2, d, d+(d-c)/2)[rank-1] * Decimal("1.2")
+
+
+def buff_base(values, parsed):
+    return rank_buff_base(values, parsed["Rank"]) if "Rank" in parsed else Decimal(values[parsed["Tier"]-1])
+
+
 def passive_power_base(parsed, category):
     judge = parsed.get("判定") not in (None, "")
     extra = parsed.get("追加威力") not in (None, "")
@@ -163,7 +177,7 @@ def passive_power_base(parsed, category):
     mode = "判定" if judge else "追加威力" if extra else "固定"
     if not judge and category == "肉体" and skill_or_body:
         mode = "技能・肉体武器"
-    base = Decimal(PASSIVE_POWER_BASES[category][mode][parsed["Tier"] - 1])
+    base = buff_base(PASSIVE_POWER_BASES[category][mode], parsed)
     # 判定基準への補正は配分・複合倍率・特化上限の計算前には丸めない。
     if judge and extra:
         return base * (Decimal("0.8") if skill_or_body else Decimal("0.7"))
@@ -187,7 +201,24 @@ def is_preparation_allocation(action, parsed):
     )
 
 
-def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1, hp_cost=0, ap=None):
+def magic_ally_buff_scope(parsed, action):
+    """Explicit targeted magic buff, not a condition on the recipient's attack method."""
+    if (action != "A" or parsed.get("攻撃手段") != "魔法" or "攻撃タイプ" in parsed
+            or parsed.get("対象") not in ("味方単体", "味方")):
+        return None
+    distance = parsed.get("射程")
+    if type(distance) is not int or distance <= 0:
+        raise ValueError("味方強化魔法は正の整数の射程を指定してください")
+    shape, blast = parsed.get("範囲"), parsed.get("炸裂")
+    if parsed["対象"] == "味方単体" and shape in (None, "", "単体") and blast in (None, 0):
+        return "single"
+    if parsed["対象"] == "味方" and shape == "単体" and type(blast) is int and blast > 0:
+        return "area"
+    raise ValueError("味方強化魔法の指定地点範囲は範囲:単体 炸裂:正の整数、単体は炸裂なし")
+
+
+def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), action="P", drawback=1, hp_cost=0, ap=None,
+                             allow_unresolved_buff_scope=False, preview_area_rate=None):
     """Share the allocation budget, caps and rounding. Q scales the P base by preparation AP."""
     if action not in ("A", "P", "Q"):
         raise ValueError("数値強化配分はA/P/Qのみ")
@@ -196,6 +227,20 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action != "A" and drawback != 1):
         raise ValueError("未分類のデメリット倍率")
     meta = META | {"効果時間", "CT"} if action == "A" else META
+    ranked_magic = action == "A" and "Rank" in parsed
+    if ranked_magic:
+        if "Tier" in parsed or type(parsed["Rank"]) is not int or not 1 <= parsed["Rank"] <= 7:
+            raise ValueError("強化魔法AはTierなし・Rank1〜7")
+        if parsed.get("攻撃手段") != "魔法" or "攻撃タイプ" in parsed:
+            raise ValueError("Rank数値強化Aは攻撃手段:魔法・攻撃タイプなし")
+        meta = meta | {"Rank"}
+    elif "Rank" in parsed:
+        raise ValueError("Rank数値強化は魔法Aのみ")
+    magic_cast = action == "A" and parsed.get("攻撃手段") == "魔法"
+    once = action == "A" and parsed.get("効果") == "戦闘中1回"
+    if once:
+        meta = meta | {"効果"}
+    ct_rate = Decimal(2) if once else Decimal(1)
     ap_rate = Decimal(1)
     if action == "Q":
         if type(ap) is float and ap.is_integer():
@@ -221,25 +266,59 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         if not parsed.get("発動") or parsed.get("効果") or parsed.get("攻撃手段") or parsed.get("条件系統"):
             raise ValueError("カウンターには発動と自身の数値強化が必要")
         meta = meta | {"発動", "カウンター"}
-    if "CT" in parsed and (action not in ("A", "Q") or not re.fullmatch(r"[1-9]\d*[tT]", str(parsed["CT"]))):
-        raise ValueError("QのCTは1t以上" if action == "Q" else "数値強化AのCTは1t以上")
+    if "CT" in parsed:
+        ct = re.fullmatch(r"(\d+)[tT]?", str(parsed["CT"]))
+        if not ct or action not in ("A", "Q") or (action == "Q" and (int(ct[1]) < 1 or not str(parsed["CT"]).lower().endswith("t"))):
+            raise ValueError("QのCTは1t以上" if action == "Q" else "数値強化AのCTは0t以上")
+        if action == "A" and not once:
+            ct_rate = Decimal(1) + Decimal("0.15") * max(0, min(int(ct[1]), 5)-1)
     if type(hp_cost) is not int or hp_cost < 0 or (action != "A" and hp_cost):
         raise ValueError("数値強化AのHP消費は非負整数")
     tier = parsed.get("Tier")
-    if type(tier) is not int or not 1 <= tier <= 4:
+    if not ranked_magic and (type(tier) is not int or not 1 <= tier <= 4):
         raise ValueError(f"{action} Tier must be an integer 1..4: {tier!r}")
     squad = parsed.get("効果") == "部隊支援"
     squad_weapon = squad and parsed.get("攻撃手段") == "武器"
     target_rate = Decimal(1)
+    magic_scope = magic_ally_buff_scope(parsed, action) if not squad else None
+    scope_review = "戦闘中1回の実行制限接続待ち" if once else None
+    if magic_scope:
+        meta = meta | {"射程", "範囲", "炸裂"}
+        if "効果" in parsed and not once:
+            raise ValueError("味方強化魔法と特殊効果の併用は個別確認")
+        if magic_scope == "area":
+            scope_review = " / ".join(filter(None, (scope_review, "範囲強化の対象数・範囲倍率は未確定")))
+            if preview_area_rate is not None:
+                target_rate = Decimal(str(preview_area_rate))
+                if not 0 < target_rate <= 1:
+                    raise ValueError("範囲強化の試算倍率は0超1以下")
+        if parsed.get("条件系統") or parsed.get("条件"):
+            scope_review = (scope_review + " / " if scope_review else "") + "味方時限強化の適用条件の戦闘接続未確認"
+        if scope_review and not allow_unresolved_buff_scope:
+            raise ValueError(scope_review)
+    if preview_area_rate is not None and (magic_scope != "area" or not allow_unresolved_buff_scope):
+        raise ValueError("範囲強化の試算倍率は保留プレビュー専用")
+    if magic_cast and not magic_scope and parsed.get("対象") in (None, "", "自身"):
+        if parsed.get("射程") not in (None, 0) or parsed.get("範囲") not in (None, "", "単体") or parsed.get("炸裂") not in (None, 0):
+            raise ValueError("自己強化魔法の射程・範囲は個別確認")
+        meta = meta | {"射程", "範囲", "炸裂"}
+    active_power = action == "A" and not squad and bool((PASSIVE_DAMAGE_FIELDS | GRANT_FIELDS).intersection(parsed))
+    if active_power:
+        meta = meta | {"判定", "追加威力"}
+        # The numerical design is available, but A-specific recipient/reference
+        # semantics must be verified in combat before publishing.
+        scope_review = " / ".join(filter(None, (scope_review, "時限威力・属性付与の戦闘接続確認待ち")))
+        if not allow_unresolved_buff_scope:
+            raise ValueError(scope_review)
     if squad:
-        if action == "Q":
+        if action == "Q" or ranked_magic:
             raise ValueError("部隊支援はQ配分対象外")
         rates = {"自身": Decimal(1), "他部隊員": Decimal("0.5"), "部隊全員": Decimal("0.4")}
         if parsed.get("対象") not in rates:
             raise ValueError("部隊支援の対象は自身・他部隊員・部隊全員")
         target_rate = rates[parsed["対象"]]
         meta = meta | {"効果", "判定", "追加威力"}
-    elif parsed.get("対象") not in (None, "", "自身"):
+    elif not magic_scope and parsed.get("対象") not in (None, "", "自身"):
         raise ValueError(f"{action}配分: 自身以外の対象は個別設計")
     elif action == "P" and not limit and PASSIVE_DAMAGE_FIELDS.intersection(parsed):
         # 参照指定は基準値の選択に使い、配分合計・強化項目数には含めない。
@@ -247,7 +326,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     parts = {}
     canonical = set()
     grant_scope = None
-    grant_fields = PREPARATION_GRANTS if action == "Q" else GRANT_FIELDS
+    grant_fields = PREPARATION_GRANTS if action == "Q" or active_power else GRANT_FIELDS
     # Fixed physical-component power is distinct from body-part attribute grants.
     # Preserve the earlier sword-only scope and extend only matching physical systems.
     method = parsed.get("攻撃手段")
@@ -263,15 +342,17 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             continue
         field = ALIASES.get(raw, raw)
         if action == "Q":
-            if (field in STAT_DAMAGE_BASES or field == "回復量低下") and (type(value) is not int or value <= 0):
-                raise ValueError("能力ダメージは正の配分で指定してください")
+            if field in ALL_STAT_DAMAGE_EFFECTS:
+                raise ValueError("能力ダメージは効果:に指定してください")
+            if field == "回復量低下" and (type(value) is not int or value <= 0):
+                raise ValueError("回復量低下は正の配分で指定してください")
             if field not in PREPARATION_FIELDS:
                 raise ValueError(f"Q配分対象外の項目は個別設計: {raw}")
             if isinstance(value, str) and re.fullmatch(r"[+-]?\d+(?:\.\d+)?%", value):
                 continue  # 固定割合は配分に含めず、原文を維持。
-        if action in ("P", "Q") and not squad and field == "全威力":
+        if (action in ("P", "Q") or active_power) and not squad and field == "全威力":
             field = "威力"
-        if (action == "Q" or squad_weapon) and field in grant_fields:
+        if (action == "Q" or squad_weapon or active_power) and field in grant_fields:
             grant_scope = "body"
         elif squad_weapon and field == "威力":
             pass
@@ -284,7 +365,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             grant_scope = "body" if method == "肉体" else "part"
         elif action == "Q" and field in PREPARATION_BASES:
             pass
-        elif field not in BASE or (action == "A" and field in CONDITION_INCLUDED):
+        elif field not in BASE or (action == "A" and field in CONDITION_INCLUDED and not (active_power and field == "威力")):
             raise ValueError(f"P配分未対応の項目: {raw}（固定値Pとして個別設計）")
         if field in canonical:
             raise ValueError(f"{action}配分項目の重複: {field}")
@@ -310,7 +391,9 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         # A gain gate does not change the magnitude of a stack.
         condition = Decimal(1)
     else:
-        condition = condition_multiplier(parsed, known_conditions, known_terrains=known_terrains, action=action)
+        # 魔法は発動手段。雷系統等の明示条件のみ既存のA条件補正を適用。
+        condition_input = {k: v for k, v in parsed.items() if k != "攻撃手段"} if magic_cast else parsed
+        condition = condition_multiplier(condition_input, known_conditions, known_terrains=known_terrains, action=action)
     if limit:
         if grant_scope or fixed_power_field in parts or canonical & CONDITION_INCLUDED:
             raise ValueError("条件込み威力・属性付与はカウンター配分対象外")
@@ -325,40 +408,60 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         raise ValueError(f"{label}配分: 強化1〜5項目、各配分の絶対値20以上")
     if penalty_total > MAX_PENALTY_ALLOCATION:
         raise ValueError(f"{label}ペナルティ配分の合計は最大50")
+    if magic_cast and penalties:
+        raise ValueError("味方強化魔法の負配分は個別確認")
     if penalties and drawback != 1:
         raise ValueError("負の配分とデメリット倍率の併用は個別確認（二重計上防止）")
     bonus = 1 + BONUS_PER_EXTRA * max(0, count - 1)
-    if count > 1 and any(Decimal(value) * bonus * target_rate > Decimal(positive_budget) * Decimal("0.75") for value in positive.values()):
+    if count > 1 and any(Decimal(value) * bonus * (Decimal(1) if magic_scope else target_rate) > Decimal(positive_budget) * Decimal("0.75") for value in positive.values()):
         raise ValueError(f"{label}複数配分: 特化型の75%を超える配分")
+    hp_bonus = {}
+    if hp_cost:
+        if penalties or drawback != 1:
+            raise ValueError("HP加算と他のデメリットの併用は個別確認")
+        budget = Decimal(hp_cost) / 2
+        # Whole-point largest remainder; retain a final half point when HP is odd.
+        shares = {key: budget * allocation / positive_budget for key, allocation in positive.items()}
+        hp_bonus = {key: int(value) for key, value in shares.items()}
+        remaining = budget - sum(hp_bonus.values())
+        order = sorted(shares, key=lambda key: shares[key]-hp_bonus[key], reverse=True)
+        for key in order:
+            if remaining <= 0:
+                break
+            extra = min(Decimal(1), remaining)
+            hp_bonus[key] = Decimal(hp_bonus[key]) + extra
+            remaining -= extra
     out = dict(parsed)
     unrounded = {}
     caps = {}
     for raw, allocation in parts.items():
         field = ALIASES.get(raw, raw)
         is_fixed_power = field == fixed_power_field
-        calculation_field = "威力" if is_fixed_power or (action in ("P", "Q") and field == "全威力") else field
-        if action != "Q" and calculation_field in CONDITION_INCLUDED and condition == 1:
+        calculation_field = "威力" if is_fixed_power or ((action in ("P", "Q") or active_power) and field == "全威力") else field
+        if action == "P" and calculation_field in CONDITION_INCLUDED and condition == 1:
             raise ValueError(f"Pの{raw}には適用条件が必要")
         is_grant = field in grant_fields and not is_fixed_power
         multiplier = 1 if calculation_field in CONDITION_INCLUDED or is_grant else condition
-        if action in ("P", "Q") and not squad and calculation_field == "威力":
+        if (action in ("P", "Q") or active_power) and not squad and calculation_field == "威力":
             base = passive_power_base(parsed, "威力")
-        elif action in ("P", "Q") and not squad and is_grant and grant_scope == "body" and field in PASSIVE_DAMAGE_FIELDS:
+        elif (action in ("P", "Q") or active_power) and not squad and is_grant and grant_scope == "body" and field in PASSIVE_DAMAGE_FIELDS:
             base = passive_power_base(parsed, "肉体")
         elif action == "Q" and calculation_field in PREPARATION_BASES:
             base = Decimal(PREPARATION_BASES[calculation_field][tier - 1])
         else:
             table = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
-            base = Decimal(table[tier - 1])
-        single = base * ap_rate * multiplier * duration * drawback
+            base = buff_base(table, parsed)
+        single = base * ap_rate * multiplier * duration * drawback * ct_rate
         value = single * Decimal(allocation) / 100 * (bonus if allocation > 0 else 1)
-        value *= target_rate
+        value = (value + Decimal(hp_bonus.get(raw, 0))) * target_rate
         unrounded[raw] = str(value)
         # Preserve exact unmodified single-stat specialization (e.g. Tier1 150 -> 15).
-        unmodified = multiplier == duration == drawback == target_rate == 1
+        unmodified = multiplier == duration == drawback == target_rate == ct_rate == 1 and not hp_cost and not ranked_magic
         rounded = int(value) if allocation > 0 and count == 1 and unmodified and value == value.to_integral_value() else round_passive(value, calculation_field)
         if count > 1 and allocation > 0:
-            specialized = single * Decimal(positive_budget) / 100
+            specialized = single * Decimal(positive_budget) / 100 + Decimal(hp_cost) / 2
+            if magic_scope:
+                specialized *= target_rate
             specialized_rounded = int(specialized) if unmodified and specialized == specialized.to_integral_value() else round_passive(specialized, calculation_field)
             cap = min(specialized, Decimal(specialized_rounded)) * Decimal("0.75")
             unit = 1 if calculation_field in UNIT_ONE or value <= 10 else 2 if value <= 20 else 5
@@ -367,19 +470,6 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         if allocation < 0 and rounded >= 0:
             raise ValueError(f"{label}ペナルティが丸めで消失: {raw}")
         out[raw] = rounded
-    hp_bonus = {}
-    if hp_cost:
-        if penalties or drawback != 1:
-            raise ValueError("HP加算と他のデメリットの併用は個別確認")
-        # Distribute the one HP budget, not the full cost to every field.
-        # Largest remainder preserves integer total; ties follow source order.
-        shares = {key: divmod(hp_cost * allocation, positive_budget) for key, allocation in positive.items()}
-        hp_bonus = {key: share[0] for key, share in shares.items()}
-        remainder = hp_cost - sum(hp_bonus.values())
-        for key in sorted(shares, key=lambda key: -shares[key][1])[:remainder]:
-            hp_bonus[key] += 1
-        for key, extra in hp_bonus.items():
-            out[key] += extra
     counter_audit = {}
     if limit:
         # Calculate each cumulative stage directly. Never add rounded increments.
@@ -398,13 +488,17 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             counter_audit["counter"]["damage_percent"] = int(damage_gate[1])
     return out, {
         **counter_audit,
-        "hp_cost": hp_cost, "hp_bonus": hp_bonus,
+        "hp_cost": hp_cost, "hp_bonus": {k: float(v) if v % 1 else int(v) for k, v in hp_bonus.items()},
+        "ct_multiplier": str(ct_rate),
+        **({"rank": parsed["Rank"], "magic_multiplier": "1.2"} if ranked_magic else {}),
         "tier": tier, "action": action, "allocation": parts, "counted_fields": count,
         "duration_multiplier": str(duration), "drawback_multiplier": str(drawback), "caps": caps,
         "positive_budget": positive_budget, "penalty_allocation": penalties, "penalty_total": penalty_total,
         "grant_scope": grant_scope,
         **({"ap": ap, "ap_multiplier": str(ap_rate)} if action == "Q" else {}),
-        **({"target_multiplier": str(target_rate)} if squad else {}),
+        **({"target_multiplier": str(target_rate)} if squad or magic_scope else {}),
+        **({"magic_buff_scope": magic_scope} if magic_scope else {}),
+        **({"scope_review": scope_review, "values_are_single_target_reference": preview_area_rate is None} if scope_review else {}),
         "condition_multiplier": str(condition), "multi_effect_multiplier": str(bonus),
         "unrounded": unrounded, "values": {raw: out[raw] for raw in parts},
     }

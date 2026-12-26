@@ -77,18 +77,18 @@ class PassiveDesignTests(unittest.TestCase):
 
     def test_active_cooldown_and_hp_bonus(self):
         cases = (
-            ("影纏い", "Tier:1 光耐性+40 命中+20 隠密+40 効果時間:3t CT:5t", 0, {"光耐性": 16, "命中": 8, "隠密": 35}, "5t"),
-            ("血流感知", "Tier:1 命中+50 索敵+50 効果時間:2t CT:4t", 0, {"命中": 25, "索敵": 50}, "4t"),
-            ("血活性", "Tier:1 攻撃+50 速度+50 効果時間:6t", 10, {"攻撃": 17, "速度": 17}, None),
-            ("紅の刻印", "Tier:1 攻撃+25 防御+25 速度+25 命中+25 効果時間:3t", 20, {"攻撃": 17, "防御": 17, "速度": 17, "命中": 17}, None),
-            ("単一強化", "Tier:1 攻撃+100 効果時間:4t", 20, {"攻撃": 45}, None),
+            ("影纏い", "Tier:1 光耐性+40 命中+20 隠密+40 効果時間:3t CT:5t", 0, {"光耐性": 25, "命中": 14, "隠密": 55}, "5t"),
+            ("血流感知", "Tier:1 命中+50 索敵+50 効果時間:2t CT:4t", 0, {"命中": 35, "索敵": 70}, "4t"),
+            ("血活性", "Tier:1 攻撃+50 速度+50 効果時間:6t", 10, {"攻撃": 16, "速度": 14}, None),
+            ("紅の刻印", "Tier:1 攻撃+25 防御+25 速度+25 命中+25 効果時間:3t", 20, {"攻撃": 16, "防御": 16, "速度": 14, "命中": 14}, None),
+            ("単一強化", "Tier:1 攻撃+100 効果時間:4t", 20, {"攻撃": 35}, None),
         )
         for name, detail, hp, expected, ct in cases:
             with self.subTest(name=name):
                 record, info = row_to_skill(4, {2: name, 5: "A", 6: hp, 7: 40, 8: detail}, {}, active_buff_design_preview=True)
                 audit = info["active_buff_design"]
                 self.assertEqual(audit["values"], expected)
-                self.assertEqual(sum(audit["hp_bonus"].values()), hp)
+                self.assertEqual(sum(audit["hp_bonus"].values()), hp / 2)
                 self.assertEqual(record.get("CT"), ct)
                 for key, value in expected.items():
                     self.assertEqual(record[key], value)
@@ -97,8 +97,8 @@ class PassiveDesignTests(unittest.TestCase):
                     self.assertEqual(parse_data_field(record["詳細"])[0]["CT"], ct)
         parsed, _, _ = parse_data_field("Tier:1 攻撃+50 速度+50 効果時間:4t")
         _, audit = calculate_passive_design(parsed, action="A", hp_cost=3)
-        self.assertEqual(audit["hp_bonus"], {"攻撃": 2, "速度": 1})
-        for detail, action in (("Tier:1 攻撃+100 CT:5t", "P"), ("Tier:1 攻撃+100 効果時間:4t CT:0t", "A")):
+        self.assertEqual(audit["hp_bonus"], {"攻撃": 1, "速度": 0.5})
+        for detail, action in (("Tier:1 攻撃+100 CT:5t", "P"), ("Tier:1 攻撃+100 効果時間:4t CT:-1t", "A")):
             with self.assertRaises(ValueError):
                 calculate_passive_design(parse_data_field(detail)[0], action=action)
 
