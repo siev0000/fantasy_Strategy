@@ -40,7 +40,7 @@
     "山岳": {"terrain":"山岳","field":"山","min":2,"max":8},
     "雪山": {"terrain":"雪原","field":"雪山","min":3,"max":8},
     "火山": {"terrain":"火山","field":"火山","min":3,"max":8},
-    "洞窟": {"terrain":"洞窟","field":"山","min":1,"max":8},
+    "洞窟": {"terrain":"洞窟","field":"洞窟","min":1,"max":8},
     "海域": {"terrain":"海","field":"海辺","min":0,"max":8}
   },
   "depths": [

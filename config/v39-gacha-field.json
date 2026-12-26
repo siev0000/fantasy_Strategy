@@ -1,6 +1,6 @@
 {
   "name": "平地",
-  "names": ["平地", "森", "荒野", "山", "雪山", "火山", "海辺"],
+  "names": ["平地", "森", "荒野", "山", "雪山", "火山", "洞窟", "海辺"],
   "shrineNames": [
     "黄昏の樹", "黄昏の樹・内部", "黄昏の樹・上部",
     "太陽の山", "太陽の山・内部", "太陽の山・頂上",
@@ -10,6 +10,7 @@
   "visuals": {
     "森": { "object1": "props/trees/木" },
     "山": { "terrain": "山岳", "object1": "props/rocks/岩" },
+    "洞窟": { "combatField": "山" },
     "雪山": { "terrain": "雪原", "weather": "雪" },
     "海辺": { "terrain": "海" },
     "黄昏の樹": { "label": "黄昏の樹・外部", "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 295 },

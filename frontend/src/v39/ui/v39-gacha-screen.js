@@ -1253,8 +1253,10 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           const encounter=expedition?.encounter;
           if(!encounter)throw new Error("保存した探索の敵編成が見つかりません。");
           const shrine=V39_GACHA_EXPLORATION.shrines.find(row=>row.id===encounter.shrineId);
-          const initialField=shrine?.name??encounter.field;
-          const activeCheckpoint=shrine&&encounter.field!==initialField&&checkpoint?.field===encounter.field
+          // 洞窟専用背景の導入前は、探索先が洞窟でも戦場は山として保存されていた。
+          const cave=encounter.region==="洞窟"&&encounter.field==="山";
+          const initialField=shrine?.name??(cave?"洞窟":encounter.field);
+          const activeCheckpoint=(shrine||cave)&&encounter.field!==initialField&&checkpoint?.field===encounter.field
             ?{...checkpoint,field:initialField}:checkpoint;
           let settled, victoryDialog;
           function settleBattle(latest){

@@ -302,6 +302,9 @@
 .v39-gacha-battle-stage.v39-gacha-day-sky {
   background:linear-gradient(#3987d2, #8acafa 36%, #d9efff 64%);
 }
+.v39-gacha-battle-stage.v39-gacha-cave {
+  background:radial-gradient(ellipse at 48% 36%, #254665, #101a35 54%, #0b1123);
+}
 .v39-gacha-battle-stage [data-layer] {
   position:absolute; inset:0; background-position:center; background-size:cover;
   background-repeat:no-repeat; pointer-events:none;
