@@ -466,7 +466,11 @@
 }
 .v39-expedition-search-layout .v39-expedition-shrines { grid-template-columns:1fr; }
 .v39-expedition-search-layout .v39-expedition-shrines button { position:relative;isolation:isolate;grid-template-columns:76px minmax(0,1fr);padding:10px;color:white;text-shadow:0 1px 4px #000; }
-.v39-expedition-shrines button>img { position:absolute;inset:0;opacity:.35;height:100%;z-index:-1; }
+.v39-expedition-shrines button>img { position:absolute;inset:0;height:100%;z-index:-2; }
+.v39-expedition-shrines button::before {
+  content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit;
+  background:linear-gradient(90deg,rgba(0,0,0,.72) min(235px,70%),transparent min(390px,100%));
+}
 .v39-expedition-shrines button>.v39-unit-tile { grid-column:1;grid-row:1/5;background:transparent;border:0; }
 .v39-expedition-shrines button>.v39-unit-tile .v39-unit-tile-name { display:none; }
 .v39-expedition-shrines button>:is(strong,small,span){grid-column:2}

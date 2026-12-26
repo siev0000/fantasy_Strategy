@@ -305,6 +305,17 @@
 .v39-gacha-battle-stage.v39-gacha-cave {
   background:radial-gradient(ellipse at 48% 36%, #254665, #101a35 54%, #0b1123);
 }
+/* 神域の遠景だけを補正し、地面・設置物・ユニットの色は保つ。 */
+.v39-gacha-battle-stage[data-shrine^="黄昏の樹"] [data-layer="background"] {
+  filter:contrast(1.16) saturate(1.08) sepia(.08);
+}
+.v39-gacha-battle-stage[data-shrine^="太陽の山"] [data-layer="background"] {
+  filter:contrast(1.1) saturate(1.06);
+}
+.v39-gacha-battle-stage[data-shrine^="星の火口"] [data-layer="background"],
+.v39-gacha-battle-stage[data-shrine^="宇宙の海"] [data-layer="background"] {
+  filter:contrast(1.04) sepia(.08);
+}
 .v39-gacha-battle-stage [data-layer] {
   position:absolute; inset:0; background-position:center; background-size:cover;
   background-repeat:no-repeat; pointer-events:none;

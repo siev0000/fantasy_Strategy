@@ -577,6 +577,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const artwork=resolveV39GachaFieldArtwork(visualConfig,name,import.meta.env.BASE_URL);
     stage.classList.toggle("v39-gacha-day-sky",visualConfig.period==="昼"&&field.names.includes(name));
     stage.classList.toggle("v39-gacha-cave",name==="洞窟");
+    if(field.shrineNames.includes(name))stage.dataset.shrine=name;
+    else delete stage.dataset.shrine;
     for(const element of stage.querySelectorAll("[data-layer]:not(.v39-test-step > *)")){
       const layer=element.dataset.layer;
       const url=artwork[layer]??(layer==="weather"&&weatherSelect.value!=="auto"?null:legacyLayerImage(name,layer));
