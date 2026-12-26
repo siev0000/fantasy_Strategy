@@ -47,11 +47,11 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from cs_passive_design import (
-    BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES,
+    BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES, PREPARATION_GRANTS,
     STAT_DAMAGE_EFFECTS, TIMED_STAT_DAMAGE_EFFECTS, ALL_STAT_DAMAGE_EFFECTS, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
 )
 
-VERSION = "1.12"
+VERSION = "1.13"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -928,6 +928,16 @@ def is_fixed_defense(action, parsed):
     return action == "A" and "攻撃タイプ" not in parsed and parsed.get("効果") in ("壁", "柵")
 
 
+def is_rank_buff_allocation(action, parsed):
+    # Do not reclassify magic attacks, immediate healing, barriers or
+    # status-only magic as numeric buffs just because they have Rank.
+    fields = (set(BUFF_BASE) | PREPARATION_GRANTS | {"全威力", "燃焼", "善耐性", "悪耐性", "回避"}) - {"ガード", "回復"}
+    return (action == "A" and "Rank" in parsed and "攻撃タイプ" not in parsed
+            and "効果時間" in parsed and not is_fixed_defense(action, parsed)
+            and not is_damage_placement(action, parsed)
+            and any(BUFF_ALIASES.get(k, k) in fields for k in parsed))
+
+
 def row_to_skill(
     row_no: int,
     row: Dict[int, Any],
@@ -1043,7 +1053,7 @@ def row_to_skill(
             raise ValueError("部隊支援の属性威力・威力には攻撃手段:武器が必要")
     # 壁・柵の固定耐久は能力強化の配分値には変換しない。
     # 狂乱の能力補正は対象の能力から戦闘時に計算する。攻撃配分は通常処理を使う。
-    numeric_buff = not fixed_defense and not damage_placement and not frenzy and "Tier" in parsed and (
+    numeric_buff = not fixed_defense and not damage_placement and not frenzy and ("Tier" in parsed or is_rank_buff_allocation(action, parsed)) and (
         (passive_design_preview and action == "P") or
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
@@ -1098,12 +1108,6 @@ def row_to_skill(
                 action=action, hp_cost=hp_cost, ap=_json_scalar(row.get(7)) if preparation else None,
                 allow_unresolved_buff_scope=allow_unresolved_buff_scope,
             )
-            if name == "限界無視" and parsed.get("CT") == "3t" and set(audit["allocation"]) == {"攻撃"}:
-                from decimal import Decimal
-                from cs_passive_design import round_passive
-                value = Decimal(audit["unrounded"]["攻撃"]) * Decimal("1.3") + Decimal(hp_cost) / 2
-                calculated["攻撃"] = audit["values"]["攻撃"] = round_passive(value, "攻撃")
-                audit["hp_bonus"] = {"攻撃": hp_cost / 2}
             audit["source"] = detail
             tokens = []
             seen = set()
@@ -1240,7 +1244,7 @@ def looks_like_allocation(action, parsed, detail):
     """
     if action == "Q":
         return is_preparation_allocation(action, parsed)
-    if is_immediate_heal_allocation(action, parsed):
+    if is_immediate_heal_allocation(action, parsed) or is_rank_buff_allocation(action, parsed):
         return True
     if action not in ("A", "P") or "Tier" not in parsed:
         return False
@@ -1363,7 +1367,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         if action != "A" or "攻撃タイプ" not in parsed or trigger:
             return partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
     allocation_like = looks_like_allocation(action, parsed, detail)
-    tiered_buff = "Tier" in parsed and (action == "P" or (action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed))
+    tiered_buff = is_rank_buff_allocation(action, parsed) or ("Tier" in parsed and (action == "P" or (action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)))
     if "攻撃タイプ" in parsed and action != "A":
         return partial_placeholder(row_no, row, "攻撃タイプは行動Aのみ")
     if "カウンター" in parsed:
@@ -1574,7 +1578,7 @@ def convert(
                     raise ValueError(f"CS row {row_no}: allocation requires --design-preview or --publish-design")
                 is_buff = (passive_design_preview and projected_action == "P") or (active_buff_design_preview and projected_action == "A" and "攻撃タイプ" not in projected_data and "効果時間" in projected_data)
                 if is_buff and trigger_col is not None and _clean_text(row.get(trigger_col)):
-                    if "Tier" in parse_data_field(_clean_text(projected.get(8)))[0]:
+                    if "Tier" in projected_data or is_rank_buff_allocation(projected_action, projected_data):
                         raise ValueError(f"CS row {row_no}: 発動付きPは個別固定値として設計")
                 rec, info = row_to_skill(row_no, projected, effects, design_effects, power_table,
                                          passive_design_preview=passive_design_preview,
