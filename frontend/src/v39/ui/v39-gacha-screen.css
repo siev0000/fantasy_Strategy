@@ -421,6 +421,18 @@
 .v39-gacha-battle-world [data-layer="ground"] {
   left:var(--v39-gacha-ground-left,0px); right:var(--v39-gacha-ground-right,0px);
 }
+/* 勝利土地の設置物は地面と同じ座標の透過画像。左右の余白も揃える。 */
+.v39-gacha-battle-stage[data-shrine] .v39-gacha-battle-world :is([data-layer="ground"],[data-layer="object1"]) {
+  left:var(--v39-gacha-ground-left); right:var(--v39-gacha-ground-right);
+  background-position:center bottom;
+  transform-origin:50% calc(100% - var(--v39-shrine-ground-depth));
+  transform:scale(var(--v39-shrine-ground-scale));
+}
+/* 星の火口は原画の中央に最大11pxの隙間があるため、岩山を12px分だけ床の裏に重ねる。 */
+.v39-gacha-battle-stage[data-shrine="星の火口"] .v39-gacha-battle-world [data-layer="object1"] {
+  z-index:-1; background-position-y:calc(100% + var(--ground-art-height) * 12 / 384);
+}
+.v39-gacha-battle-stage[data-shrine] [data-layer="ground"]::after { display:none; }
 /* Extend only the bottom pixel when zooming out exposes space below the ground. */
 .v39-gacha-battle-world [data-layer="ground"]::after {
   content:""; position:absolute; inset:100% 0 auto; height:1px;
