@@ -82,7 +82,7 @@ export function resolveSkillBaseState(row) {
   const effects=normalizeText(row.効果).split(/[\s/／,:：|]+/);
   const keys=new Set([...SKILL_STATE_KEYS,...V39_NUMERIC_STATUSES].filter(key=>!['疲労','麻痺'].includes(key)));
   if(!effects.includes('麻痺')||effects.includes('毒'))keys.add('毒');
-  if(!effects.includes('麻痺')&&!effects.includes('疲労'))keys.add('呪い');
+  if(!effects.includes('麻痺')&&!effects.includes('疲労')&&!effects.includes('石化'))keys.add('呪い');
   const numeric=[...keys].reduce((sum,key)=>sum+Math.max(0,toSafeNumber(row[key],0)),0);
   const sourced=['疲労','麻痺'].reduce((sum,key)=>sum+resolveV39NumericStatusPower(row,effects,key),0);
   const control=Object.keys(V39_CONTROL_STATUS_FIELDS).reduce((sum,key)=>sum+resolveV39ControlStatusPower(row,effects,key),0);

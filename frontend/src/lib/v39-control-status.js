@@ -5,6 +5,7 @@ import {isV39RevenantDown} from './v39-revenant.js';
 import {resolveV39RetreatPercent} from './v39-charge-rules.js';
 
 export const V39_CONTROL_STATUS_FIELDS = {
+  石化:['呪い'],
   睡眠:['精神攻撃','精神'],
   恐怖:['精神攻撃'],
   沈黙:['魔法'],
@@ -109,6 +110,8 @@ export function addV39ControlStatus(unit, kind, amount, turn, sourceId) {
     ? Math.max(turn, previous?.expiresAtTurn || 0) + turns
     : previous?.expiresAtTurn || 0;
   const remainder = accumulated % pointsPerTurn;
+  // 石化は端数を次回へ持ち越し、APは減らさない。
+  if(kind==='石化')return {...unit,controlStatuses:{...unit.controlStatuses,石化:{value:remainder,expiresAtTurn}}};
   const status = {...previous,value:turns?0:remainder,expiresAtTurn};
   if(kind==='恐怖'&&turns)status.sourceId=sourceId;
   if(kind==='感電'&&turns&&!active)status.startedAtTurn=turn;
@@ -169,6 +172,7 @@ export function isV39Frenzied(unit,turn){
 
 export function getV39ActionBlock(unit, turn, action, row) {
   if (isV39RevenantDown(unit)) return '不滅再生中';
+  if (action !== 'passive' && hasV39ControlStatus(unit,'石化',turn)) return '石化';
   if (unit?.knockedDown && action !== 'passive') return '転倒';
   if (unit?.staggeredTurn === turn && unit?.staggeredTurn != null && Number(unit.ap ?? unit.currentAp) <= 0) return '怯み';
   if (hasV39ControlStatus(unit,'睡眠',turn)) return '睡眠';
@@ -185,7 +189,7 @@ export const V39_STAND_UP_AP_COST = 20;
 export function standUpV39Unit(unit, turn) {
   const ap = Number(unit?.ap ?? unit?.currentAp) || 0;
   if (!unit?.knockedDown || Number(unit.hp ?? unit.currentHp) <= 0 || ap < V39_STAND_UP_AP_COST) return unit;
-  if (hasV39ControlStatus(unit,'睡眠',turn)) return unit;
+  if (hasV39ControlStatus(unit,'睡眠',turn)||hasV39ControlStatus(unit,'石化',turn)) return unit;
   const remaining = ap - V39_STAND_UP_AP_COST;
   return {...unit,knockedDown:false,ap:remaining,currentAp:remaining,actionPoint:remaining};
 }

@@ -1228,7 +1228,7 @@ PARTIAL_HELD_DEFINITIONS = {
 REVENANT_IMMORTALITY = "不滅（レヴナント）"
 
 # Known unsupported effects, as documented in スキル効果対応状況.md.
-PARTIAL_HELD_EFFECTS = frozenset(("前移動", "すり抜け", "憑依", "アンデッド化", "幻影", "魅了", "支配", "石化", "分身", "分身_影体", "影体_分身_", "眷族_ゾンビ", "眷族_グール"))
+PARTIAL_HELD_EFFECTS = frozenset(("前移動", "すり抜け", "憑依", "アンデッド化", "幻影", "魅了", "支配", "分身", "分身_影体", "影体_分身_", "眷族_ゾンビ", "眷族_グール"))
 
 
 def partial_placeholder(row_no, row, reason):
@@ -1340,9 +1340,13 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         ) or not re.fullmatch(r"被ダメージ_([1-9]\d?|100)", parsed["条件"]):
             return partial_placeholder(row_no, row, "被ダメージ条件は被弾・被ダメージのPに1〜100の整数で指定してください")
     # New unknown tokens require review; 結界 is explicitly implemented in the effect-status document.
+    if "石化" in effect_tokens:
+        curse = _power_number(parsed.get("呪い")) or 0
+        if action != "A" or curse <= 0 or "石化" not in re.split(r"[/／]", str(parsed.get("効果", ""))):
+            return partial_placeholder(row_no, row, "石化には行動A・呪いの正の配分・効果:石化が必要")
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - ALL_STAT_DAMAGE_EFFECTS - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", REVENANT_IMMORTALITY}
+        unsupported |= {effect for effect in effect_tokens - known_effects - ALL_STAT_DAMAGE_EFFECTS - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", "石化", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
                         and not (action == "Q" and (preparation_attack_effect(effect)
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}

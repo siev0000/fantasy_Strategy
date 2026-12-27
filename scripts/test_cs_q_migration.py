@@ -74,6 +74,18 @@ class PreparationMigrationTests(unittest.TestCase):
         self.assertEqual((r["呪い"], r["効果"]), (20, "朽ちる力/防御ダメージ"))
         self.assertNotIn("防御ダメージ", r)
 
+    def test_petrifying_gaze(self):
+        detail = "攻撃タイプ:独立 Tier:3 攻撃手段:眼 呪い+100 効果:石化 射程:15 判定:Lv 追加威力:魔力"
+        row = {2: "石化の魔眼", 5: "A", 7: 30, 8: detail}
+        record, audit = partial_row_to_skill(1, row, {}, {"石化": "-"}, None, known_effects=set())
+        self.assertEqual(audit["design_power"]["allocation"], {"呪い": 100})
+        self.assertEqual((record["呪い"], record["効果"], record["射程"]), (48, "石化", 15))
+        self.assertNotIn("未完成", record)
+        for invalid in ("石化+100", "精神攻撃+100"):
+            row[8] = detail.replace("呪い+100", invalid)
+            held, _ = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
+            self.assertTrue(held["未完成"])
+
     def test_status_power_hold(self):
         row = {2: "死蝕", 5: "A", 8: "攻撃タイプ:魔法 Rank:2 死霊+70 呪い+30 効果:死蝕/防御ダメージ"}
         r, audit = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
