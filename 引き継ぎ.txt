@@ -516,3 +516,8 @@ GitHub ui/mobile-responsive-port-20260912。bab1d09268fa69787740342de3c61752786e
 
 【2026-12-25 JST：OpenAI APIによる開発・自動検証のCodex引き渡し】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912。記録前HEAD b377df9c6d131ce79cb3a265572fde44dd446ba3、タスク記録コミット eae10ee91cc3a7f45bd410768b7c620de6fe819f。ユーザー承認済み、APIキー設定はユーザー担当（GitHub Actions Secret OPENAI_API_KEY、実際の登録・残高・接続可否は未確認）。ゲームランタイムではなく開発専用、既存ゲーム計算を再利用し、データ監査・フリーバトル自動対戦の分析を優先。APIは分析提案のみ、原本/生成JSON/コードの自動修正・ゲーム内敵AIの直接制御は対象外。詳細な実装順序、初期モデル/予算/頻度案、セキュリティ・失敗対処・手動/定期運用・受入条件は docs/tasks/CHATGPT_TASKS.md の「OpenAI APIを利用した開発・自動検証の導入（2026-12-25）」を参照。次回はAGENTS.md・docs/README.md・当該案件・関連統合タスク・最新版HEAD/ローカル状態を確認し、既存監査コマンド/非UI戦闘テスト/Actions経路の調査から実装を進め、統合タスクの該当本文へ接続する。今回タスクと引き継ぎの文書のみ更新。コード、workflow、シート、JSON、API設定は未変更、接続/ビルド/テスト/定期実行は未実施。Codexローカル未確認。適用 strategy-project-workflow / code-workflow / handoff-management。
+
+
+【2026-12-27 15:30 JST：CS残存設計・旧記法の一括整理】
+対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、作業開始HEAD 27b230b46756e294a3b16d5358fc773a41948ba8。ユーザー承認：修正可能なものは一括修正、設計／習得位置から見直すものだけユーザー確認。@game_data CS31行54セル入力値更新・読戻し一致、対象外B:O/数式/入力規則維持。9件正常出力・22件は記法整理済み実行未対応保護。軽量は移動+100→実効20、石化の魔眼は変換器で主効果欠落を防止し非実行。異形の外皮は通常時限強化へ。preview/publish同一、本体3294、ゴーレム33（変更なし）、保留457、警告81、効果除外34・同名重複0、既存A→未完成4件（石化の魔眼・対善防護・悪の入魂・堕落の振るい）。回帰試験29成功。今回のコミットに変換器・回帰テスト・正常変換と安全な未完成プレースホルダを含む自動生成JSON・実装タスク・引き継ぎをまとめる。ゲーム内実行・Codexローカル作業・CI未確認。
+次回は docs/ALL_TASKS_UNIFIED_CS.md の「CS設計・配分／旧記法一括修正（2026-12-27）」を参照。原本再登録や未対応マーカーの無断除去をしない。設計・配分28、旧記法133（実行未対応103、その他30）。共通・固有実装はCodex、再設計候補（旧Q15、悪魔部位7、停止の魔眼・分身/自在な空間/真祖の片鱗など、天駆ける・不可解な存在）はユーザーへ。死霊属性の共通扱いは別判断。適用 strategy-data-management / strategy-json-output / strategy-skill-design / code-workflow / testing-debugging / handoff-management。

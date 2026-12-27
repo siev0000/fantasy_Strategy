@@ -1353,7 +1353,9 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # effect is dropped. Audit the power, but never emit an incomplete attack.
     if (unsupported and action == "A" and "攻撃タイプ" in parsed and
             (ALL_STAT_DAMAGE_EFFECTS.intersection(effect_tokens)
-             or "災厄の大顎" in effect_tokens)):
+             or "災厄の大顎" in effect_tokens
+             # 石化の魔眼の石化は攻撃の主目的。未対応なら呪い攻撃として公開しない。
+             or (name == "石化の魔眼" and "石化" in unsupported))):
         held, info = partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
         try:
             _, checked = row_to_skill(row_no, row, effects, design_effects, power_table)
