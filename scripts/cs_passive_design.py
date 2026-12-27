@@ -44,6 +44,21 @@ PREPARATION_BASES = {
 }
 PREPARATION_FIELDS = (PREPARATION_GRANTS | set(SKILL_FIELDS.split()) | set(PREPARATION_BASES)
                       | set("威力 全威力 命中 Cr率 Cr威力 攻撃 防御 魔力 精神 速度 物理軽減 装甲 回復 耐性貫通 射程補正".split()))
+DEFENSE_FIELDS = frozenset(k for k in BASE if k.endswith(("耐性", "軽減"))) | {"防御", "装甲"}
+
+
+def validate_defense_preparation(parsed):
+    if parsed.get("準備") != "防御" or parsed.get("対象") != "自身":
+        raise ValueError("防御Qは準備:防御・対象:自身を指定してください")
+    shares = set(parsed) - {"Tier", "対象", "準備", "効果", "CT"}
+    if not shares or not shares <= DEFENSE_FIELDS or any(type(parsed[k]) is not int for k in shares):
+        raise ValueError("防御Qには防御・装甲・軽減・耐性の整数配分が必要です")
+    if "効果" in parsed:
+        reflection = re.fullmatch(r"反射_([^_/／]+)_([1-9][0-9]?|100)", str(parsed["効果"]))
+        if not reflection or reflection[1] not in GRANT_FIELDS or reflection[1] + "耐性" not in BASE:
+            raise ValueError("防御Qの反射は反射_属性_率（1～100）で指定してください")
+
+
 # Only these named triggers have an approved numeric payload. Other effects stay held.
 PREPARATION_PAYLOADS = {
     "魂魄侵食/精神ダメージ/魔法軽減ダメージ": ({"呪い"}, {"条件系統": "死霊", "攻撃手段": "魔法"}),
@@ -194,6 +209,8 @@ def duration_multiplier(duration):
 
 
 def is_preparation_allocation(action, parsed):
+    if action == "Q" and "準備" in parsed:
+        return True  # 不完全な指定も検証し、固定値Qへフォールバックしない。
     # 射程+100は配分。固定の射程+10や割合だけでは配分計算を開始しない。
     return action == "Q" and "Tier" in parsed and any(
         (parsed[field] == 100 if field == "射程補正" else not str(parsed[field]).endswith("%"))
@@ -252,6 +269,9 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             raise ValueError("Q配分には消費AP列に正の整数が必要")
         ap_rate = PREPARATION_RATE_PER_AP * ap
         meta = META | PREPARATION_META
+        if "準備" in parsed:
+            validate_defense_preparation(parsed)
+            meta = meta | {"準備", "効果"}
         if "射程補正" in parsed:
             distance = parsed["射程補正"]
             if type(distance) is not int or distance not in (10, 100):
@@ -361,7 +381,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
                 raise ValueError("能力ダメージは効果:に指定してください")
             if field == "回復量低下" and (type(value) is not int or value <= 0):
                 raise ValueError("回復量低下は正の配分で指定してください")
-            if field not in PREPARATION_FIELDS:
+            if field not in (DEFENSE_FIELDS if parsed.get("準備") == "防御" else PREPARATION_FIELDS):
                 raise ValueError(f"Q配分対象外の項目は個別設計: {raw}")
             if isinstance(value, str) and re.fullmatch(r"[+-]?\d+(?:\.\d+)?%", value):
                 continue  # 固定割合は配分に含めず、原文を維持。

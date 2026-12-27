@@ -52,7 +52,7 @@ from cs_passive_design import (
     PREPARATION_LOSS_EFFECTS, preparation_attack_effect, validate_preparation_changes,
 )
 
-VERSION = "1.14"
+VERSION = "1.15"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -186,7 +186,7 @@ def _set_value(out: Dict[str, Any], key: str, value: Any, duplicates: List[dict]
         out[key] = value
         return
     # 同じキーが複数回ある場合は、勝手に合算・上書きしない。
-    if out[key] != value:
+    if key == "準備" or out[key] != value:
         duplicates.append({"field": key, "kept": out[key], "ignored": value, "token": token})
 
 
@@ -967,7 +967,9 @@ def row_to_skill(
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
     check_stat_effects(parsed)
-    if action == "Q" and parsed.keys() & {"攻撃回数", "範囲", "炸裂", "効果", "効果時間", "回復量低下", "耐性貫通"}:
+    if "準備" in parsed and (action != "Q" or _clean_text(row.get(9))):
+        raise ValueError("準備はQ専用。防御Qの反射はデータ欄の効果に指定してください")
+    if action == "Q" and parsed.keys() & {"準備", "攻撃回数", "範囲", "炸裂", "効果", "効果時間", "回復量低下", "耐性貫通"}:
         if duplicate_fields or unparsed:
             raise ValueError("Qの条件・変更項目の重複または未解析記法を確認してください")
         validate_preparation_changes(parsed)
@@ -1110,11 +1112,27 @@ def row_to_skill(
                 hp_cost = int(hp_cost)
             if type(hp_cost) is float and hp_cost.is_integer():
                 hp_cost = int(hp_cost)
+            # 部位変身の身体武器値は固定加算。毒・貫通などの100配分と分ける。
+            part = parsed.get("攻撃手段")
+            partial_body = (action == "A" and row.get(4) == "変身" and parsed.get("対象") == "自身"
+                            and part in ("尾", "翼") and part in parsed)
+            budget_data = parsed
+            if partial_body:
+                if type(parsed[part]) is not int or parsed[part] <= 0:
+                    raise ValueError("変身の身体武器値は正の整数で指定してください")
+                budget_data = dict(parsed)
+                del budget_data[part]
+                if part == "尾" and parsed.get("効果") == "速度ダメージ" and "毒" in parsed:
+                    del budget_data["効果"]
             calculated, audit = calculate_passive_design(
-                parsed, known_passive_conditions, known_terrains=known_passive_terrains,
+                budget_data, known_passive_conditions, known_terrains=known_passive_terrains,
                 action=action, hp_cost=hp_cost, ap=_json_scalar(row.get(7)) if preparation else None,
                 allow_unresolved_buff_scope=allow_unresolved_buff_scope,
             )
+            if partial_body:
+                calculated = {**parsed, **calculated}
+                audit["fixed_body"] = {part: parsed[part]}
+                audit["scope_review"] = "部位変身の身体武器・攻撃付与の戦闘接続待ち"
             audit["source"] = detail
             tokens = []
             seen = set()
@@ -1312,6 +1330,20 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # Unparsed prose inside parentheses is explanatory; unknown executable tokens are not.
     if duplicates or any(not (t.startswith("(") and t.endswith(")")) for t in unparsed):
         return partial_placeholder(row_no, row, "重複または未解析記法")
+    # Do not let the generic effect-removal path turn a defensive action into attack Q.
+    if "準備" in parsed:
+        if action != "Q" or trigger:
+            return partial_placeholder(row_no, row, "防御準備は発動列が空のQのみ")
+        try:
+            record, checked = row_to_skill(row_no, row, effects, design_effects, power_table)
+        except ValueError as exc:
+            return partial_placeholder(row_no, row, str(exc))
+        held, info = partial_placeholder(row_no, row, "防御Qの被弾時適用・次手番開始時解除の実装待ち")
+        info["held_preparation_design"] = {
+            **checked["preparation_design"], "source": detail, "準備": record["準備"],
+            "効果": record.get("効果"), "期限": "次の自身のターン開始まで",
+        }
+        return held, info
     effect_tokens = (set(re.split(r"[/／]", str(parsed.get("効果", "")))) | set(re.split(r"[/／]", _clean_text(row.get(9))))) - {""}
     if REVENANT_IMMORTALITY in effect_tokens and (trigger or parsed.get("効果") != REVENANT_IMMORTALITY):
         return partial_placeholder(row_no, row, "不滅（レヴナント）は発動列を空欄にし、効果として単独で指定してください")
@@ -1357,7 +1389,10 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     # effect is dropped. Audit the power, but never emit an incomplete attack.
     if (unsupported and action == "A" and "攻撃タイプ" in parsed and
             (ALL_STAT_DAMAGE_EFFECTS.intersection(effect_tokens)
-             or "災厄の大顎" in effect_tokens)):
+             or "災厄の大顎" in effect_tokens
+             # 石化の魔眼の石化は攻撃の主目的。未対応なら呪い攻撃として公開しない。
+             or ("石化" in unsupported and (name == "石化の魔眼" or
+                 (row.get(4) == "変身" and parsed.get("攻撃手段") == "眼"))))):
         held, info = partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
         try:
             _, checked = row_to_skill(row_no, row, effects, design_effects, power_table)
@@ -1590,6 +1625,8 @@ def convert(
                 projected_action = normalize_action(projected.get(5))
                 detail = normalize_power_detail(_clean_text(projected.get(8)), _clean_text(projected.get(2)))
                 projected_data = parse_data_field(detail)[0]
+                if "準備" in projected_data:
+                    raise ValueError(f"CS row {row_no}: 防御Qは戦闘接続待ち。部分変換で配分を確認してください")
                 if not design_enabled and looks_like_allocation(projected_action, projected_data, detail):
                     raise ValueError(f"CS row {row_no}: allocation requires --design-preview or --publish-design")
                 is_buff = (passive_design_preview and projected_action == "P") or (active_buff_design_preview and projected_action == "A" and "攻撃タイプ" not in projected_data and "効果時間" in projected_data)
