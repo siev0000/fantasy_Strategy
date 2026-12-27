@@ -1,0 +1,89 @@
+.v39-sky-settings summary { cursor:pointer; }
+.v39-gacha-battle-settings .v39-sky-settings label:not([hidden]) {
+  grid-template-columns:1fr 48%; align-items:center; padding:4px 0;
+}
+.v39-sky-settings input { min-width:0; margin:0; }
+.v39-sky-settings input[type=checkbox] { justify-self:end; }
+.v39-gacha-battle-settings .v39-sky-settings [hidden] { display:none; }
+
+/* All parts share the same centered 2048 × 768 crop. Only the clouds drift. */
+.v39-gacha-battle-stage[data-shrine] [data-layer="background"].v39-layered-sky {
+  filter:none; overflow:hidden;
+}
+.v39-gacha-battle-stage [data-layer="weather"] canvas {
+  display:block; width:100%; height:100%;
+}
+.v39-sky-frame {
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  height:max(100%,37.5cqw); aspect-ratio:8/3;
+}
+.v39-sky-frame[data-sky=summit] {
+  background:linear-gradient(#af3e21,#ee782b 24%,#ffba45 43%,#ffe58c 60%,#a8594d);
+}
+.v39-sky-frame[data-sky=summit][data-period="夕方"] {
+  background:linear-gradient(#8c2e3e,#dd5431 24%,#ff993c 43%,#ffd379 60%,#a8594d);
+}
+.v39-sky-frame[data-sky=summit][data-period="夜"] {
+  background:linear-gradient(#2b204e,#6c375a 24%,#c46038 43%,#ffb159 60%,#a8594d);
+}
+.v39-sky-frame > div,.v39-sky-frame .sky-sun > div {
+  position:absolute; inset:0; background-size:100% 100%; background-repeat:no-repeat;
+}
+.v39-sky-frame .sky-sun {
+  inset:auto; left:50%; top:calc(100% - var(--sky-altitude,71%)); transform:translate(-50%,-50%);
+  width:17.6%; aspect-ratio:1; isolation:isolate;
+}
+.v39-sky-frame .sky-sun .sky-halo { inset:-61%; opacity:var(--sky-halo,88%); }
+.v39-sky-frame .sky-halo::before,.v39-sky-frame .sky-halo::after {
+  content:""; position:absolute; inset:0; border-radius:50%;
+}
+.v39-sky-frame .sky-halo::before {
+  background:radial-gradient(circle,#fffeeb 16%,#fff58b 21%,#ffdc53da 25%,#ffaf2b4a 42%,#ffb62900 63%);
+}
+.v39-sky-frame .sky-halo::after {
+  background:repeating-conic-gradient(from 65deg,transparent 0deg 9deg,#fff5a657 12deg,transparent 14deg 26deg,#fff09747 28deg,transparent 30deg);
+  mask-image:radial-gradient(circle,#000 18%,transparent 49%);
+}
+.v39-sky-frame .sky-disk,.v39-sky-frame .sky-glow { background-image:var(--sky-sun); }
+.v39-sky-frame .sky-glow { opacity:var(--sky-light,48%); filter:brightness(1.32) saturate(.94); }
+.v39-sky-frame .sky-glow::after {
+  content:""; position:absolute; inset:0; background:inherit; mix-blend-mode:screen; opacity:.12;
+}
+.v39-sky-frame .sky-clouds,.v39-sky-frame .sky-sea {
+  left:-7%; right:-7%; opacity:var(--sky-cloud,100%);
+}
+.v39-sky-frame .sky-sea { top:-5%; }
+.v39-sky-frame[data-sky=crater] .sky-peaks {
+  background-size:100% 72%;
+}
+.v39-sky-frame[data-sky=crater] .sky-peaks::after {
+  content:""; position:absolute; inset:67% 0 0; background:linear-gradient(transparent,#1d1835 15%);
+}
+.v39-sky-frame .sky-meteor {
+  inset:auto; left:56%; top:11%; width:6%; height:2px; opacity:0;
+  background:linear-gradient(90deg,#fff,#c9acff77,transparent); transform-origin:left;
+  filter:drop-shadow(0 0 3px #c9aeff);
+}
+.v39-sky-frame .sky-meteor::before {
+  content:""; position:absolute; inset:-1px auto auto 0; width:4px; height:4px; background:white; border-radius:50%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .v39-sky-frame:not(.steady) .sky-halo::before { animation:v39-sun-breathe 5.8s ease-in-out infinite alternate; }
+  .v39-sky-frame:not(.steady) .sky-halo::after { animation:v39-sun-rays 180s linear infinite; }
+  .v39-sky-frame:not(.steady) .sky-glow::after { animation:v39-sun-glint 3.6s ease-in-out infinite alternate; }
+  .v39-sky-frame .sky-clouds { animation:v39-cloud-drift 42s ease-in-out infinite alternate; }
+  .v39-sky-frame .sky-sea { animation:v39-cloud-drift 67s ease-in-out infinite alternate-reverse; }
+  .v39-sky-frame .sky-meteor { animation:v39-meteor 9s linear infinite; }
+}
+@keyframes v39-sun-breathe {
+  from { transform:scale(.95); opacity:.84; }
+  to { transform:scale(1.07); opacity:1; }
+}
+@keyframes v39-sun-rays { to { transform:rotate(1turn); } }
+@keyframes v39-sun-glint { from { opacity:.02; } to { opacity:.34; } }
+@keyframes v39-cloud-drift { from { transform:translateX(-5%); } to { transform:translateX(5%); } }
+@keyframes v39-meteor {
+  0%,72% { transform:rotate(-27deg) scaleX(.05); opacity:0; }
+  74%,79% { opacity:1; }
+  82%,100% { transform:rotate(-27deg) translateX(-205%); opacity:0; }
+}

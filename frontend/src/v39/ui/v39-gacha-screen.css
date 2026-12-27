@@ -424,8 +424,6 @@
 /* 横長の原画から、樹の幹や鉱脈、浮島が見える位置を切り出す。 */
 .v39-gacha-battle-stage[data-shrine="黄昏の樹・内部"] { --shrine-focus:80%; }
 .v39-gacha-battle-stage[data-shrine="黄昏の樹・上部"] { --shrine-focus:9%; }
-.v39-gacha-battle-stage[data-shrine="太陽の山・内部"] { --shrine-focus:10%; }
-.v39-gacha-battle-stage[data-shrine="太陽の山・頂上"] { --shrine-focus:92%; }
 .v39-gacha-battle-stage[data-shrine="星の火口・内部"] { --shrine-focus:5%; }
 .v39-gacha-battle-stage[data-shrine="宇宙の海・内部"] { --shrine-focus:91%; }
 .v39-gacha-battle-stage[data-shrine] [data-layer="background"].v39-gacha-artwork-layer {

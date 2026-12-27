@@ -33,7 +33,7 @@ export function resolveV39GachaGroundHeight(config,name,tileHeight,surfaceY=reso
 }
 
 export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
-  const {terrain=name,terrainFormat="webp",terrainObject1Format,sharedBackground,object1,object2,weather}=config.visuals?.[name]??{};
+  const {terrain=name,terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,object1,object2,weather}=config.visuals?.[name]??{};
   const period=config.period??"昼";
   const url=parts=>gachaBackgroundUrl(parts,baseUrl);
   const terrainLayer=(layer,format=terrainFormat)=>url(["terrain",period,`${terrain}_${layer}.${format}`]);
@@ -46,6 +46,8 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
     return url(["scenery",...parts,`${filename}_設置物1.webp`]);
   };
   return {
+    skyLayers:skyLayers?Object.fromEntries(Object.entries(skyLayers).map(([key,suffix])=>
+      [key,url(["terrain","神域",name+"_"+suffix+".webp"])])):null,
     background:sharedBackground?url(["terrain","神域",sharedBackground]):terrainLayer("背景"),
     ground:config.shrineNames?.includes(name)
       ?url(["terrain","神域",name+"_地面.webp"])

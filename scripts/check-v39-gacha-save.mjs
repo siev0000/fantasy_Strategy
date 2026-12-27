@@ -903,13 +903,16 @@ try {
   for(const period of ['昼','夕方','夜']){
    const layers=resolveV39GachaFieldArtwork({...fieldConfig,period},name,assetBase);
    assert(layers.background&&layers.ground,name);
-   if(name==='宇宙の海'){
-    assert.equal(decodeURIComponent(layers.background),assetBase+'assets/images/background/terrain/神域/宇宙の海_背景.webp');
+   if(['宇宙の海','太陽の山・内部','星の火口'].includes(name)){
+    const suffix=name==='星の火口'?'星空':'背景';
+    assert.equal(decodeURIComponent(layers.background),assetBase+'assets/images/background/terrain/神域/'+name+'_'+suffix+'.webp');
    }else{
     assert(layers.background.endsWith('.png'),name);
    }
    assert.equal(decodeURIComponent(layers.ground),assetBase+'assets/images/background/terrain/神域/'+name+'_地面.webp');
-   for(const url of [layers.background,layers.ground,layers.object1].filter(Boolean)){
+   const skyKeys=name==='太陽の山・頂上'?['clouds','peaks','sea','sun']:name==='星の火口'?['clouds','peaks']:[];
+   assert.deepEqual(Object.keys(layers.skyLayers??{}).sort(),skyKeys,name);
+   for(const url of [layers.background,layers.ground,layers.object1,...Object.values(layers.skyLayers??{})].filter(Boolean)){
     assert(url.startsWith(assetBase),url);
     assert(statSync(new URL('../'+decodeURIComponent(url.slice(assetBase.length)),import.meta.url)).size>0,url);
    }

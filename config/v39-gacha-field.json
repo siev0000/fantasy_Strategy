@@ -17,9 +17,9 @@
     "黄昏の樹・内部": { "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 190 },
     "黄昏の樹・上部": { "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 190 },
     "太陽の山": { "label": "太陽の山・外部", "combatField": "山", "terrainFormat": "png", "terrainObject1Format": "png", "groundSurfaceY": 190 },
-    "太陽の山・内部": { "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 190 },
-    "太陽の山・頂上": { "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 190 },
-    "星の火口": { "label": "星の火口・外部", "combatField": "火山", "terrainFormat": "png", "terrainObject1Format": "png", "groundSurfaceY": 190 },
+    "太陽の山・内部": { "sharedBackground": "太陽の山・内部_背景.webp", "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "太陽の山・頂上": { "skyLayers": { "sun": "太陽", "clouds": "薄雲", "peaks": "遠山", "sea": "雲海" }, "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "星の火口": { "sharedBackground": "星の火口_星空.webp", "skyLayers": { "clouds": "薄雲", "peaks": "遠山" }, "label": "星の火口・外部", "combatField": "火山", "terrainFormat": "png", "terrainObject1Format": "png", "groundSurfaceY": 190 },
     "星の火口・内部": { "combatField": "火山", "terrainFormat": "png", "groundSurfaceY": 190 },
     "宇宙の海": { "label": "宇宙の海・外部", "sharedBackground": "宇宙の海_背景.webp", "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 190 },
     "宇宙の海・内部": { "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 190 }
