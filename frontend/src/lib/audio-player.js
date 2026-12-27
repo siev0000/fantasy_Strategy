@@ -5,8 +5,23 @@ function buildAudioPath(folder, filename) {
   return `${import.meta.env?.BASE_URL || "/"}assets/audio/${folder}/${filename.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+// Scene keys remain independent even when two regions share the same initial track.
+const gachaBgmFields = [
+  ["gachaHome","通常画面","HOME01"],
+  ["gachaPlain","平地","EXP01"], ["gachaForest","森","EXP02"],
+  ["gachaWaste","荒野","EXP03"], ["gachaMountain","山岳","EXP03"],
+  ["gachaSnow","雪山","EXP04"], ["gachaCave","洞窟","EXP04"],
+  ["gachaVolcano","火山","EXP05"], ["gachaSea","海域","EXP06"],
+  ["gachaShrine","神域","SHR01"]
+];
+function gachaBgmScene(region) {
+  const name = region === "山" ? "山岳" : region === "海辺" ? "海域" : region;
+  return gachaBgmFields.find(([,label])=>label===name)?.[0] ?? "gachaHome";
+}
+
 const defaultSounds = {
   bgm: {
+    ...Object.fromEntries(gachaBgmFields.map(([key,,id])=>[key,"決定BGM/"+id+".m4a"])),
     title: "著作権フリーBGM 【たそがれて】ゲーム音楽   オープニングBGM.mp3",
     field: "古の世界地図.mp3",
     battle: "戦闘用/桜の剣士.mp3",
@@ -204,10 +219,10 @@ class GameAudioController {
     const key = Symbol(scene);
     const previous = this.activeBgmScene;
     if (Object.hasOwn(this.sounds.bgm,scene)) this.bgmSceneOverrides.set(key,scene);
-    if (previous !== this.activeBgmScene) this.refreshBgm();
+    if (this.sounds.bgm[previous] !== this.sounds.bgm[this.activeBgmScene]) this.refreshBgm();
     return () => {
       const current = this.activeBgmScene;
-      if (this.bgmSceneOverrides.delete(key) && current !== this.activeBgmScene) this.refreshBgm();
+      if (this.bgmSceneOverrides.delete(key) && this.sounds.bgm[current] !== this.sounds.bgm[this.activeBgmScene]) this.refreshBgm();
     };
   }
 
@@ -452,6 +467,8 @@ function bindGameAudioInteractions() {
 }
 
 export {
+  gachaBgmFields,
+  gachaBgmScene,
   audioAssetMap,
   audioCatalog,
   bindGameAudioInteractions,

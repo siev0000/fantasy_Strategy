@@ -21,10 +21,23 @@ export function resolveV39GachaGroundSurfaceY(config,name) {
 // Screen coordinates. The battle log (if present) sits below bottom.
 export const GACHA_GROUND_FRONT=1;
 const GACHA_GROUND_BACK=.5;
-export function gachaGroundLayout(bottom,tileHeight){
-  const surfaceY=bottom-(GACHA_GROUND_FRONT+GACHA_GROUND_BACK)*tileHeight;
-  const footY=bottom-GACHA_GROUND_FRONT*tileHeight;
+export function gachaGroundLayout(bottom,tileHeight,stageHeight=0){
+  // メッセージ欄を含めた地面を戦場の35%以内にし、足元の前後比は維持する。
+  const depth=GACHA_GROUND_FRONT+GACHA_GROUND_BACK;
+  // 低い画面でも地面のタップ領域を残す。
+  // 戦場の高さが決まれば足元は固定。高さを持たない素材単体の計算は従来のマス基準。
+  const unit=stageHeight>0?Math.max(Math.min(24,bottom),bottom-stageHeight*.65)/depth:tileHeight;
+  const surfaceY=bottom-depth*unit;
+  const footY=bottom-GACHA_GROUND_FRONT*unit;
   return {surfaceY,footY,back:footY-surfaceY,front:bottom-footY};
+}
+
+// 画角の基準は横5マス・縦3マス。手動操作、攻撃演出とも現在のマス寸法から算出する。
+export function gachaSceneryLayout(width,height,tileHeight){
+  const base=Math.min(width/5,height/3);
+  const change=tileHeight/base-1;
+  const middleScale=1+change*.5;
+  return {middleScale,middleTile:base*middleScale,farScale:1+change*.2};
 }
 
 export function resolveV39GachaGroundHeight(config,name,tileHeight,surfaceY=resolveV39GachaGroundSurfaceY(config,name)) {

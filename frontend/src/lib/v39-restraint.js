@@ -65,18 +65,38 @@ export function releaseV39Grapple(unit){
   const value=Math.max(0,n(hold.value)-n(hold.grappleValue));
   return {...unit,restraint:value?{value,lastResistanceTurn:hold.lastResistanceTurn}:null};
 }
+// 同じラウンド内でも手番が替われば、未成立時の命中・速度補正だけを失効させる。
+function restraintPhase(state,turn){
+  const timeline=state?.timeline;
+  return [turn,timeline?.phase,timeline?.activeTurnPlayerId,timeline?.gachaTurnSerial].join(':');
+}
 export function getV39RestraintPenalty(unit,state,map){
-  let penalty=inspectV39Restraint(unit).penalty;
+  const info=inspectV39Restraint(unit),hold=unit?.restraint;
+  let penalty=info.penalty;
+  if(!info.stage&&hold?.pendingPhase&&hold.pendingPhase===restraintPhase(state,state?.timeline?.turnNumber??hold.lastResistanceTurn)){
+    penalty=info.ratio/2;
+  }
   for(const target of units(state))if(target.restraint?.grapplerId===unit?.id&&linked(target,unit,state,map))penalty=Math.max(penalty,inspectV39Restraint(target).penalty*config.grapplerPenaltyMultiplier);
   return penalty;
 }
-export function addV39Restraint(unit,amount,turn,grapplerId=null,grappleMethod){
+export function addV39Restraint(unit,amount,turn,grapplerId=null,grappleMethod,state){
   const info=inspectV39Restraint(unit),added=Math.min(info.cap-info.value,n(amount));
   if(!added)return unit;
   const old=unit.restraint||{};
-  return {...unit,restraint:{...old,value:info.value+added,lastResistanceTurn:turn,
-    ...(grapplerId?{grapplerId,grappleMethod,grappleValue:n(old.grappleValue)+added,
-      lastUpkeepTurn:old.grapplerId===grapplerId?old.lastUpkeepTurn:turn}:{})}};
+  const restraint={...old,value:info.value+added,lastResistanceTurn:turn};
+  const next={...unit,restraint};
+  const established=inspectV39Restraint(next).stage>0;
+  if(established)delete restraint.pendingPhase;
+  if(grapplerId){
+    restraint.grappleValue=n(old.grappleValue)+added;
+    if(!established){
+      restraint.pendingPhase=restraintPhase(state,turn);
+    }else{
+      Object.assign(restraint,{grapplerId,grappleMethod,
+        lastUpkeepTurn:old.grapplerId===grapplerId?old.lastUpkeepTurn:turn});
+    }
+  }
+  return next;
 }
 export function resolveV39RestraintRecovery(status){
   return Math.max(config.minimumRecovery,Math.max(n(status?.攻撃),n(status?.防御))/config.recoveryDivisor);
@@ -85,7 +105,8 @@ export function tickV39Restraint(unit,turn,status=unit?.status){
   if(!unit?.restraint||n(unit.restraint.lastResistanceTurn)>=turn)return unit;
   const info=inspectV39Restraint(unit),recovery=resolveV39RestraintRecovery(status);
   const value=Math.max(0,info.value-recovery);
-  return {...unit,restraint:value?{...unit.restraint,value,grappleValue:n(unit.restraint.grappleValue)*(value/(info.value||1)),lastResistanceTurn:turn}:null};
+  const {pendingPhase,...hold}=unit.restraint;
+  return {...unit,restraint:value?{...hold,value,grappleValue:n(hold.grappleValue)*(value/(info.value||1)),lastResistanceTurn:turn}:null};
 }
 // Keep non-grapple bindings when a hold breaks; never mutate shared state units.
 export function reconcileV39RestraintLinks(before,after,map){

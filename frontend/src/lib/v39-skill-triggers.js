@@ -548,10 +548,10 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       const resistance={...receiver,status:{...receiver.status,防御:Math.max(Number(receiver.status?.攻撃)||0,Number(receiver.status?.防御)||0)}};
       const power=resolveV39StateInfliction(source,resistance,row,'拘束',{judgement:'最大_攻撃_防御',onResisted});
       const prior=inspectV39Restraint(target).value;
-      target=addV39Restraint(target,power,ctx.turn,grapple?attacker.id:null,row.攻撃手段);storeTarget(target);
+      target=addV39Restraint(target,power,ctx.turn,grapple?attacker.id:null,row.攻撃手段,after);storeTarget(target);
       const info=inspectV39Restraint(target),amount=info.value-prior;
       if(amount>0){
-        ctx.logs.push({kind:'periodic-state',status:grapple?'組み付き':'拘束',targetId:id,amount,hitPopupType:'state',hitIndex:entry.hitIndex});
+        ctx.logs.push({kind:'periodic-state',status:grapple&&info.stage?'組み付き':'拘束',targetId:id,amount,hitPopupType:'state',hitIndex:entry.hitIndex});
         if(info.stage){event('拘束',attacker.id,id,amount);event('被拘束',id,attacker.id,amount);}
       }
     }

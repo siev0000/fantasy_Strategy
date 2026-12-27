@@ -1,4 +1,4 @@
-import {audioCatalog,getGameAudioController} from "../../lib/audio-player.js";
+import {audioCatalog,getGameAudioController,gachaBgmFields} from "../../lib/audio-player.js";
 import "./v39-audio-settings.css";
 
 const volumeFields = [
@@ -9,6 +9,7 @@ const volumeFields = [
 const soundFields = [
   ["BGM","bgm",[["title","タイトル"],["field","フィールド"],
     ["battle","通常戦闘"],["boss","ボス戦"],["shrine","神域"]]],
+  ["召喚バトル BGM","bgm",gachaBgmFields],
   ["SE","se",[["open","開く"],["confirm","決定"],["cancel","戻る・閉じる"],["actionCancel","操作のキャンセル"],["equipmentChange","装備変更"],
     ["change","切り替え"],["namedWeapon","ネームド武器生成"],["damage","ダメージ"],
     ["gachaReveal","召喚・通常"],["gachaRare","召喚・大当たり"],
@@ -195,7 +196,8 @@ function bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound) {
 
     const legend = assignments.firstElementChild;
     assignments.replaceChildren(legend);
-    const entries = soundFields.find(([,group])=>group === kind)[2];
+    const entries = soundFields.flatMap(([legend,group,fields])=>group !== kind ? [] :
+      fields.map(([key,label])=>[key,legend===kind.toUpperCase()?label:legend+"・"+label]));
     for (const [key,fieldLabel] of entries) {
       const label = document.createElement("label");
       const checkbox = document.createElement("input");

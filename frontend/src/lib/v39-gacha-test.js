@@ -7,9 +7,12 @@ import {classData,getGameDataRows} from "./game-data-registry.js";
 import {describeV39TestSkillData,getV39TestSkillRows} from "./v39-test-skill-rules.js";
 import {getV39MagicSkillRows} from "./v39-magic-skill-list.js";
 import {normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
-import {isV39DamagePlacement} from "./v39-gacha-damage-zones.js";
+import {isV39DamagePlacement,touchesV39DamageZone} from "./v39-gacha-damage-zones.js";
+import {applyV39TerrainModifiers} from "./v39-terrain-modifiers.js";
+import {escapeHtml} from "./escape-html.js";
 import {techniqueFromRow} from "../v39/unit/v39-character-derived-rules.js";
 import {buildV39MonsterCatalog} from "../v39/ui/v39-monster-catalog.js";
+import {resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {isV39ProfessionClassRow} from "./v39-class-rules.js";
 import {resolveV39FusionRequirementNames} from "./v39-fusion-material-types.js";
 import {getV39FusionMainClassFailure,matchV39FusionMaterialRequirement,matchesV39FusionRecipeSlot} from "./v39-monster-fusion.js";
@@ -48,6 +51,41 @@ export function getV39GachaTestMagic(){
     .map(row=>({...normalizeV39WeaponGenerationSkill(row)})));
 }
 
+// 図鑑の最大Lv表示と同じ出現行を選び、素材専用の定義には適用しない。
+let testCatalog;
+function catalogDefinitions(){
+  if(testCatalog)return testCatalog;
+  const classes=new Set(classData.filter(row=>Number(row.HP)>0).map(row=>row.名前));
+  const definitions=new Map();
+  for(const entry of buildV39MonsterCatalog()){
+    const {name,forms,maxFormIndex}=entry;
+    const {composition}=forms[maxFormIndex];
+    if(composition&&classes.has(composition.race)&&classes.has(composition.className)){
+      const level=composition.maxLevel;
+      const growth=resolveV39EnemyClassGrowth(composition,level);
+      const levelsByClass=Object.fromEntries(composition.entries.filter(item=>item.max>0).map(item=>[item.name,item.max]));
+      definitions.set(name,{name,race:composition.race,className:growth.className??composition.className,level,
+        prerequisiteClassLevels:growth.prerequisiteClassLevels,
+        fusionGrowth:{gachaCatalogName:name,baseLevel:level,levelsByClass}});
+      continue;
+    }
+    // Lv表記が未完成の既存個体は、従来の検証用設定で残す。
+    const variant=classes.has(name)?{race:name,className:name}:
+      entry.artworkUnits.find(unit=>classes.has(unit.race)&&classes.has(unit.className));
+    if(variant)definitions.set(name,{name,race:variant.race,className:variant.className,level:10});
+  }
+  testCatalog=definitions;
+  return definitions;
+}
+
+function testDefinition(role){
+  if(role.level!=null)return role;
+  const name=role.catalogName??role.race;
+  const definition=catalogDefinitions().get(name);
+  if(!definition)throw new Error(`召喚バトル検証の出現敵が見つかりません：${name}`);
+  return {...role,...structuredClone(definition),name:role.name??name};
+}
+
 function buildTestUnits(definitions,roster){
   const ids=new Set(roster.map(unit=>unit.id));
   let serial=0;
@@ -68,8 +106,14 @@ function buildTestUnits(definitions,roster){
 }
 
 const {defender,attacker,target}=config.defenseTest;
+const {races,passives,placements}=config.terrainTest;
+const terrainTeam=withPassives=>races.map(race=>({
+  race,
+  skills:withPassives?[...placements,...passives]:placements
+}));
 export const V39_GACHA_BATTLE_TESTS={
   defense:{label:"壁・柵・結界の検証",allies:[defender,attacker,target],opponents:[attacker,defender,target]},
+  terrain:{label:"地形検証",allies:terrainTeam(true),opponents:terrainTeam(false)},
   flight:{label:"大型・飛行の検証",...config.flightTest},
   large:{label:"大型同士の検証",...config.largeTest,fixedMulti:true}
 };
@@ -77,7 +121,8 @@ export const V39_GACHA_BATTLE_TESTS={
 export function getV39GachaTestTeams(kind,multiBattle){
   const preset=V39_GACHA_BATTLE_TESTS[kind];
   const count=preset.fixedMulti||multiBattle?3:1;
-  return {allies:preset.allies.slice(0,count),opponents:preset.opponents.slice(0,count)};
+  const team=roles=>roles.slice(0,count).map(testDefinition);
+  return {allies:team(preset.allies),opponents:team(preset.opponents)};
 }
 
 export const buildV39GachaDefenseTest=multiBattle=>buildV39GachaBattleTest("defense",multiBattle);
@@ -104,7 +149,7 @@ export function buildV39GachaBattleTest(kind,multiBattle){
     const extras=skills.map(name=>{
       const row=rows.get(name);
       if(!row)throw new Error(`検証スキルが見つかりません：${name}`);
-      return techniqueFromRow(name,row.対象?row:{...row,対象:row.効果==="結界"?"地点":"相手"});
+      return techniqueFromRow(name,row.行動==="P"||row.対象?row:{...row,対象:row.効果==="結界"?"地点":"相手"});
     });
     const techniques=[...extras,...unit.techniques.filter(skill=>!skills.includes(skill.name))];
     return {...unit,techniques,derivedCharacter:{...unit.derivedCharacter,techniques}};
@@ -112,17 +157,38 @@ export function buildV39GachaBattleTest(kind,multiBattle){
   return {allies:fighters.slice(0,allies.length),opponents:fighters.slice(allies.length)};
 }
 
+// 検証画面も実戦と同じ地形補正と設置範囲を参照する。
+export function renderV39TerrainTest(match,unit){
+  const {map,state}=match;
+  const adjusted=applyV39TerrainModifiers(unit,map,state);
+  const signed=values=>Object.entries(values).filter(([,n])=>n)
+    .map(([key,n])=>key+(n>0?"+":"")+n).join("　")||"なし";
+  const held=unit.techniques.filter(skill=>passives.includes(skill.name));
+  const active=held.filter(skill=>adjusted.passiveContextSkillNames.includes(skill.name));
+  const total=Object.assign({},...Object.values(adjusted.terrainAdjustmentDeltas));
+  const lines=[
+    ["判定地形",map.isGachaAirborne(unit)?"飛行中（地形無効）":adjusted.terrainModifierSource],
+    ["地形補正",signed(adjusted.terrainModifiers)],
+    ["発動中",held.length?active.map(skill=>skill.name).join("・")||"該当なし":"地形パッシブなし"],
+    ["補正合計",signed(total)]
+  ];
+  const deployed=[...match.deployed(0),...match.deployed(1)];
+  const zones=map.damageZones.filter(zone=>zone.expiresAtTurn>match.turn());
+  if(!zones.length)lines.push(["設置","なし"]);
+  for(const zone of zones){
+    const inside=deployed.filter(member=>member.hp>0&&touchesV39DamageZone(zone,member,map,state));
+    lines.push([zone.name,`残り${zone.expiresAtTurn-match.turn()}T・${zone.columns.length}マス　範囲内 ${inside.map(member=>member.name).join("・")||"なし"}`]);
+  }
+  if(zones.length)lines.push(["倍率","設置・通過 ×1、手番終了・開始 各×1.5"]);
+  return '<div class="v39-terrain-report">'+lines.map(([label,value])=>
+    `<div><b>${escapeHtml(label)}</b> ${escapeHtml(value)}</div>`).join("")+'</div>';
+}
+
 export function createV39GachaTestProgress(){
-  const starting=buildTestUnits(config.startingUnits,[]);
-  const seededNames=new Set(starting.map(unit=>unit.name));
-  const classes=new Set(classData.filter(row=>Number(row.HP)>0).map(row=>row.名前));
-  const definitions=buildV39MonsterCatalog().flatMap(entry=>{
-    if(entry.kind!=="monster"||entry.variant||seededNames.has(entry.name))return [];
-    if(classes.has(entry.name))return [{race:entry.name,level:10}];
-    const variant=entry.artworkUnits.find(unit=>classes.has(unit.race)&&classes.has(unit.className));
-    return variant?[{name:entry.name,race:variant.race,className:variant.className,level:10}]:[];
-  });
-  const units=[...starting,...buildTestUnits(definitions,starting)];
+  const starters=config.startingUnits.map(testDefinition);
+  const seededNames=new Set(starters.map(unit=>unit.name??unit.race));
+  const others=[...catalogDefinitions().values()].filter(unit=>!seededNames.has(unit.name));
+  const units=buildTestUnits([...starters,...structuredClone(others)],[]);
   const selectedId=units[0].id;
   const inventory=config.equipment.map(({name,rarity,count})=>({item:createV39EquipmentEntry(name,rarity),count}));
   const exploration=normalizeV39GachaExploration({starterConfirmed:true,tickets:V39_GACHA_TEST_TICKETS,inventory},units,selectedId);

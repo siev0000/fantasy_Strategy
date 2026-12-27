@@ -2,7 +2,8 @@ import {bannerExamples} from "../../lib/v39-gacha-presentation.js";
 import {normalizeV39EquipmentInventory,getV39EquipmentEnhancementDisplay} from "../../lib/v39-equipment-rules.js";
 import {renderV39EquipmentIcon,renderV39EquipmentRarityBadge} from "./v39-equipment-display.js";
 import { escapeHtml } from "../../lib/escape-html.js";
-import {getGameAudioController} from "../../lib/audio-player.js";
+import {openV39AudioSettings} from "./v39-audio-settings.js";
+import {getGameAudioController,gachaBgmScene} from "../../lib/audio-player.js";
 import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
   carryV39GachaRoster,collectV39GachaMixedFusionSpecies,getV39GachaClearRewardChoices,
   claimV39GachaRoundDefeatTickets,rollV39GachaStreakReward,V39_GACHA_BATTLE_DIFFICULTIES,V39_GACHA_DRAW_COUNT} from "../../lib/v39-gacha-rules.js";
@@ -11,7 +12,7 @@ import {resolveEnemyArtwork,resolveUnitArtwork} from "../../lib/map-entity-artwo
 import {createV39GachaEntry} from "../../lib/v39-gacha-entry.js";
 import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39GachaLegacySave,openV39GachaAutosave} from "../../lib/v39-gacha-save.js";
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
-  scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
+  scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,v39ExplorationLocation,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
 import baseBackground from "../../../../assets/images/background/scenery/settlement/village/村_背景.webp";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
@@ -377,7 +378,7 @@ function showBankedResult(host,expedition,roster,previous,lostExp,battleEnd=[]){
   const defeat=lostExp!==undefined;
   const label=defeat?"敗北 · 部隊が全滅しました":"帰還完了";
   dialog.setAttribute("aria-label",label);
-  dialog.innerHTML=`<h2>${escapeHtml(expedition.region)} · 深度${expedition.depth}　${label}</h2>
+  dialog.innerHTML=`<h2>${escapeHtml(v39ExplorationLocation(expedition))}　${label}</h2>
     ${renderV39TwoPanes(`<section><h3>生存 ${members.filter(u=>u.hp>0).length} / ${members.length}体</h3>${members.map(u=>{
       const before=previous.find(v=>v.id===u.id);
       const state=u.hp<=0?"戦闘不能":before?.hp<=0?"自動復活":defeat?"生存":"回復";
@@ -390,6 +391,7 @@ function showBankedResult(host,expedition,roster,previous,lostExp,battleEnd=[]){
   dialog.onclose=()=>dialog.remove();
   host.append(dialog);
   dialog.showModal();
+  return dialog;
 }
 
 function chooseClearReward(host,claim) {
@@ -476,8 +478,8 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
       <label class="v39-gacha-menu-toggle">先発<select data-v39-gacha-test-fighter></select></label>
       <p>選んだ先発と編成中の仲間で、AIと1戦します。</p>
     </div>
-    <div data-test-options="defense flight large">
-      <div data-test-options="defense flight">${renderBattleMode()}</div>
+    <div data-test-options="defense terrain flight large">
+      <div data-test-options="defense terrain flight">${renderBattleMode()}</div>
       <p data-test-options="large" hidden>戦闘方式　複数戦（3対3固定）</p>
       <label class="v39-gacha-menu-toggle">敵の操作
         <select data-opponent><option value="manual">手動</option><option value="ai">AI</option></select>
@@ -488,7 +490,8 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
       <optgroup label="神域">${fieldConfig.shrineNames.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(fieldConfig.visuals[name].label??name)}</option>`).join("")}</optgroup>
     </select></label>
     ${testTerrain.controls}
-    <div data-test-options="defense flight large" data-test-teams aria-live="polite"></div>
+    <div data-test-options="defense terrain flight large" data-test-teams aria-live="polite"></div>
+    <p data-test-options="terrain" hidden>両軍ともホークが先発です。「基本」→「移動」で上昇・着地し、地形補正の変化を確認できます。味方だけ平地・森・山岳の適用Ⅰを所持します。⚙で地形を変更できます。両軍とも炎の壁・毒の領域・定常波・常闇の檻を使用できます。設置時と通過時は1倍、滞在中は手番終了・開始時に各1.5倍です。</p>
     <div data-test-options="defense">
       <p>防御役で壁・柵・結界を設置します。「骨壁」は柵です。手動では戦場の敵を選んで単体・貫通・炸裂を撃ち比べられます。編成や報酬には反映されません。</p>
     </div>
@@ -510,7 +513,7 @@ function selectBattleTest(kind){
   settings.scrollTop=0;
   if(kind==="normal")return;
   const {allies,opponents}=testTeams(kind,settings.querySelector("[data-v39-gacha-mode]").value==="multi");
-  const names=team=>team.map(role=>escapeHtml(role.name||role.race)).join(" / ");
+  const names=team=>team.map(role=>escapeHtml(role.name||role.race)+" Lv"+role.level).join(" / ");
   settings.querySelector("[data-test-teams]").innerHTML=`<p><b>味方</b> ${names(allies)}</p><p><b>敵</b> ${names(opponents)}</p>`;
 }
 
@@ -544,6 +547,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     <dialog class="v39-gacha-reward-choice v39-gacha-menu" aria-labelledby="v39-gacha-settings-title" data-v39-gacha-settings>
       <h2 id="v39-gacha-settings-title">設定</h2>
       ${renderBattleMode()}
+      <button type="button" data-gacha-audio>音量設定</button>
       <div data-v39-gacha-page="base" hidden>
         <label class="v39-gacha-menu-toggle"><input type="checkbox" data-v39-gacha-revival>帰還時自動復活</label>
         <small data-v39-gacha-revival-lock hidden>探索や戦闘が進行中は変更できません。</small>
@@ -744,9 +748,22 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     screen.append(dialog);
     dialog.showModal();
   }
+  // Keep the region active while the dialog hands off to battle and results.
+  let musicScene,releaseMusic;
+  function setMusicRegion(region){
+    const scene=gachaBgmScene(region);
+    if(scene===musicScene||!screen?.isConnected)return;
+    const previous=releaseMusic;
+    releaseMusic=getGameAudioController().overrideBgmScene(scene);
+    musicScene=scene;
+    previous?.();
+  }
+  const homeMusic=()=>setMusicRegion("");
   function closeScreen(){
     entry.cancel();
     autosave?.close();
+    releaseMusic?.();
+    musicScene=null;
     screen.remove();
     screen=null;
     if(app)app.inert=previousInert;
@@ -936,7 +953,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     status.textContent=`拠点へ帰還しました。${tickets?` チケット${tickets}枚を獲得。`:""}`;
     save();
     render();
-    showBankedResult(screen,returning,units,previous);
+    showBankedResult(screen,returning,units,previous).addEventListener("close",homeMusic,{once:true});
   }
   function prepareExplorationBattle(){
     const encounter=exploration.expedition?.encounter;
@@ -950,12 +967,16 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
   function openBaseDialog(initialTab){
     if(entry.pending||reveal||battle||pendingReward)return;
     try {
+      let transferred=false;
       openV39GachaExplorationDialog(screen,{initialTab,testMode,progress:exploration,units,
+        onMusicRegion:setMusicRegion,
+        onClosed(){if(!transferred)homeMusic();},
         save:()=>{save();setRevealControls(false);},
-        start(){if(prepareExplorationBattle())battleButton.click();},
-        returnToBase:returnFromExploration
+        start(){if(prepareExplorationBattle()){transferred=true;battleButton.click();}},
+        returnToBase(){transferred=true;returnFromExploration();}
       });
     } catch(error) {
+      homeMusic();
       console.error("[v39 gacha] base dialog failed",error);
       status.textContent="画面を開けませんでした。";
     }
@@ -1012,6 +1033,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     updateGachaSettings();
     settings.showModal();
   });
+  settings.querySelector("[data-gacha-audio]").addEventListener("click",openV39AudioSettings);
   battleMode.addEventListener("change",()=>{
     if(battleMode.disabled)return;
     exploration.multiBattle=battleMode.value==="multi";
@@ -1183,7 +1205,8 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           preview.remove();
           setup.hidden=false;
           startTest.focus({preventScroll:true});
-        },{...preset,terrain,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
+        },{...preset,terrain,terrainReport:preset.kind==="terrain"?tests.renderV39TerrainTest:null,
+          testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
         setup.hidden=true;
         screen.append(preview);
         preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
@@ -1213,7 +1236,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
         const dialog=document.createElement("dialog");
         dialog.className="v39-gacha-reward-choice";
         dialog.setAttribute("aria-labelledby","v39-expedition-next-enemies");
-        dialog.innerHTML=`<h2 id="v39-expedition-next-enemies">次の敵 · ${escapeHtml(encounter.label)}</h2>
+        dialog.innerHTML=`<h2 id="v39-expedition-next-enemies">${encounter.shrineId?escapeHtml(v39ExplorationLocation(encounter)):"次の敵"} · ${escapeHtml(encounter.label)}</h2>
           ${encounter.enemies.map((enemy,index)=>renderV39UnitCard(enemy,{portrait:true,snapshot:true,
             interactive:false,showVitals:false,position:index===0?"先発":"控え"})).join("")}
           <button type="button" data-edit-party>編成変更</button>
@@ -1255,8 +1278,10 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           const shrine=V39_GACHA_EXPLORATION.shrines.find(row=>row.id===encounter.shrineId);
           // 洞窟専用背景の導入前は、探索先が洞窟でも戦場は山として保存されていた。
           const cave=encounter.region==="洞窟"&&encounter.field==="山";
-          const initialField=shrine?.name??(cave?"洞窟":encounter.field);
-          const activeCheckpoint=(shrine||cave)&&encounter.field!==initialField&&checkpoint?.field===encounter.field
+          const initialField=cave?"洞窟":encounter.field;
+          setMusicRegion(shrine?"神域":encounter.region);
+          const activeCheckpoint=checkpoint&&checkpoint.field!==initialField&&
+            ((shrine&&checkpoint.field===shrine.name)||(cave&&checkpoint.field===encounter.field))
             ?{...checkpoint,field:initialField}:checkpoint;
           let settled, victoryDialog;
           function settleBattle(latest){
@@ -1286,7 +1311,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
             victoryDialog=dialog;
             dialog.className="v39-gacha-reward-choice";
             dialog.setAttribute("aria-labelledby","v39-expedition-victory-title");
-            dialog.innerHTML=`<h2 id="v39-expedition-victory-title">${escapeHtml(expedition.region)} · 深度${expedition.depth}　勝利</h2>
+            dialog.innerHTML=`<h2 id="v39-expedition-victory-title">${escapeHtml(v39ExplorationLocation(expedition))}　勝利</h2>
               ${lootSummary({tickets:total.tickets-(prior?.tickets??0),
                 defeatTickets:(total.defeatTickets??0)-(prior?.defeatTickets??0),items:total.items.slice(prior?.items?.length??0),
                 recipes:total.recipes.filter(name=>!prior?.recipes?.includes(name))},"今回獲得 · 帰還時に入庫")}
@@ -1319,8 +1344,9 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
                 battle={...battle,checkpoint:latest};
                 save();
               };
-              if(testMode){suspend();closeBattle();return;}
-              requestExport(closeBattle,suspend);
+              const exit=()=>{closeBattle();homeMusic();};
+              if(testMode){suspend();exit();return;}
+              requestExport(exit,suspend);
               return false;
             }
             const result=settleBattle(latest);
@@ -1330,7 +1356,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
             }
             status.textContent=`全滅しました。戦闘不能は維持されます。${result.lostExp?` 出撃部隊のEXPを合計${Math.round(result.lostExp)}減らしました。`:""}`;
             closeBattle();
-            showBankedResult(screen,expedition,units,result.previous,result.lostExp,result.battleEnd);
+            showBankedResult(screen,expedition,units,result.previous,result.lostExp,result.battleEnd).addEventListener("close",homeMusic,{once:true});
           },{enemyAi:true,exploration:true,multiBattle,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,bossBattle:encounter.final===true,
             allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint,onVictory:showVictory});
           setup.hidden=true;
@@ -1393,6 +1419,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
       }
       openRound();
     },error=>{
+      homeMusic();
       console.error('[v39 gacha] battle setup failed',error);
       status.textContent='バトル画面を開けませんでした。';
       setRevealControls(!!reveal);
@@ -1492,6 +1519,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
   }
   if(app)app.inert=true;
   document.body.appendChild(screen);
+  homeMusic();
   if(testMode)showInitialPage();
   else void loadAutosave();
   if(testMode&&openTicketPreview)ticketTrigger.click();

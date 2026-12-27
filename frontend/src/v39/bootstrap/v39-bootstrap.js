@@ -131,3 +131,36 @@ installV39TitleEffectSettings(prepareMode);
 const preview = installV39ModalGallery();
 if (preview) void prepareMode("world");
 else window.openV39PlayModeSelection();
+
+// Port 3000 serves the watch build, without the Vite dev client.
+if (import.meta.env.MODE === "watch" && location.port === "3000" && window.parent === window && !preview) {
+  let loadedTag;
+  let checking = false;
+  function titleIsActive() {
+    const title = document.querySelector("#v39-play-mode-select.open:not([inert])");
+    return !document.hidden && title && !document.body.classList.contains("v39-fixed-map-editing")
+      && !document.querySelector("dialog[open], #v39-effect-settings-host:not([hidden]), #v39-bootstrap-loading, [data-v39-start-load]:disabled")
+      && title.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2));
+  }
+
+  async function checkTitleBuild() {
+    if (checking || !titleIsActive()) return;
+    checking = true;
+    try {
+      const response = await fetch("/index.html", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) });
+      const tag = response.headers.get("etag");
+      if (!response.ok || !tag) return;
+      loadedTag ??= tag;
+      // A game or editor may have opened while the request was pending.
+      if (tag !== loadedTag && titleIsActive()) location.reload();
+    } catch {
+      // Retry on the next check if the local server is restarting.
+    } finally {
+      checking = false;
+    }
+  }
+
+  void checkTitleBuild();
+  window.addEventListener("v39:play-mode-opened", checkTitleBuild);
+  window.setInterval(checkTitleBuild, 3000);
+}

@@ -94,7 +94,7 @@
 #footSquad #v39-basic-action-options:not([hidden]){display:grid;align-content:start;grid-auto-rows:max-content;gap:4px}
 :is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option{display:flex;align-items:center;gap:6px;width:100%;min-width:0;min-height:34px;padding:4px 6px;border:1px solid var(--v39-action-border,#394f59);border-radius:5px;background:var(--v39-action-bg,#14252d);color:var(--v39-action-text,#e4f4f7);font:inherit;font-size:var(--font-compact);text-align:left;cursor:pointer}
 :is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option>small{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v39-action-meta,#e1c884);font-size:inherit}
+:is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option>small{max-width:var(--v39-action-meta-width,45%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v39-action-meta,#e1c884);font-size:inherit}
 :is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option-icon{display:grid;place-items:center;flex:none;width:28px;height:28px}
 :is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option-icon>.v39-expedition-tool-icon{margin:0}
 :is(#footSquad,.v39-gacha-basic-actions) .v39-basic-action-option>span:last-child{flex:none;color:var(--v39-action-arrow,#9bbcce)}

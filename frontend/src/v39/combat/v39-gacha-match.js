@@ -13,7 +13,7 @@ import {getV39UnitFootprint,getV39UnitFootprintDistance,isV39FootprintOnMap} fro
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
 import {reconcileV39RestraintLinks,isV39GrappleMovementBlocked,requiresV39Grapple,v39GrappleAttackTarget} from '../../lib/v39-restraint.js';
 import {isV39RevenantDown} from '../../lib/v39-revenant.js';
-import {applyV39GuardToDamage,applyV39PassiveCombatSkills,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,isV39WeaponAttackMethod,
+import {applyV39GuardToDamage,applyV39PassiveCombatSkills,computeAttackDamage,hasV39SkillWeapon,isV39SupportSkill,
   resolveAttackApCost,resolveAttackPower,resolveV39CombatCommands,resolveAttackRows,resolveSkillGuard,resolveSkillHealing,resolveSkillTimedModifiers,
   resolveV39StateInfliction} from '../../lib/v39-combat-engine.js';
 import {describeV39Cast,resolveV39CastSelection,isV39CastAttackLocked,isV39CastingMagic,settleV39CarryAp,v39OpeningAp} from '../../lib/v39-casting-rules.js';
@@ -25,7 +25,7 @@ import {resolveV39GrappleAction,v39GrappleActions} from '../../lib/v39-grapple-a
 import {advanceV39FactionPersonalDefenses,createV39DefenseStructure,isV39EdgeDefense,v39DefenseNeighbors} from '../../lib/v39-defense-rules.js';
 import {pruneV39DefenseStructures} from '../../lib/v39-wall-edges.js';
 import {advanceV39Fog} from '../../lib/v39-fog-rules.js';
-import {canUnitEnterV39Tile,resolveV39UnitMovementValue,resolveV39UnitFlightValue,resolveV39UnitWeatherMovement} from '../../lib/v39-terrain-traversal.js';
+import {canUnitEnterV39Tile,resolveV39UnitMovementStepCost,resolveV39UnitMovementValue,resolveV39UnitFlightValue,resolveV39UnitWeatherMovement} from '../../lib/v39-terrain-traversal.js';
 import {formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
 import {getV39SquadTargets,isV39SquadAction,scaleV39SquadSupport} from '../../lib/v39-squad-passive-context.js';
 import {resolveSkillBasePower} from '../../lib/skill-power.js';
@@ -49,7 +49,6 @@ const terrainByField={山:'山岳',雪山:'雪原',海辺:'平地'};
 const swapAp=40;
 const opponentActionLimit=12;
 const opponentBuffStats=['攻撃','魔力','防御','精神','命中','速度','移動','物理軽減','魔法軽減'];
-const bodyAttackMethods=new Set(['肉体','素手','角','牙','爪','尾','翼','針']);
 const alive=unit=>Number(unit?.hp??unit?.currentHp)>0&&unit.state!=='死亡';
 const setAp=(unit,ap)=>({...unit,ap,currentAp:ap,actionPoint:ap});
 const bodyShape=unit=>resolveV39UnitBodyShape(unit)??unit.bodyShape;
@@ -329,6 +328,17 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const footprint=(unit,anchor=unit)=>getV39UnitFootprint(unit,map,state,anchor);
   const fighterImageSize=(unit,snapshot=state)=>resolveV39GachaFighterImageSize({SIZ:map.resolveUnitSiz(unit,snapshot)});
 
+  // 残りAPや他ユニットによる停止制限とは別に、着地後の1歩の消費を表示する。
+  function groundStepCosts(side){
+    const unit=active(side);
+    const mover=resolveV39MountedPair(faction(side),unit.id)?.mount??unit;
+    const ground={...map,gachaAltitudes:{...map.gachaAltitudes,[mover.id]:0}};
+    const cells=getV39UnitFootprint(mover,ground,state);
+    const step=dx=>Math.max(...cells.map(({x,y})=>x+dx<0||x+dx>=map.w?Infinity:
+      resolveV39UnitMovementStepCost(ground,x,y,x+dx,y,mover,state)));
+    return {left:step(-1),right:step(1),mounted:mover.id!==unit.id};
+  }
+
   function movement(side,snapshot=state,ascent=null){
     const unit=active(side,snapshot);
     const mover=resolveV39MountedPair(faction(side,snapshot),unit?.id)?.mount??unit;
@@ -469,25 +479,25 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   function chargeActions(side,snapshot=state){
     const unit=active(side,snapshot);
     return actions(side,snapshot).filter(row=>!resolveV39RetreatPercent(row)&&!isV39MountedSummonSkill(row)&&!isV39SlimeFusion(row)&&!isV39CorpseTargetSkill(row)&&!isV39ExplicitSelfTarget(row)&&!isV39CastingMagic(row)&&!isV39SupportSkill(row,unit)
-      &&(resolveV39ChargeSpec(row)||row.装備攻撃===true||row.身体武器===true||isV39WeaponAttackMethod(row.攻撃手段)||bodyAttackMethods.has(row.攻撃手段)));
+      &&resolveV39ChargeSpec(row));
   }
 
   function chargePlans(side,rows,snapshot=state,targetUnitId){
     const unit=active(side,snapshot);
-    rows=rows.filter(row=>!requiresV39Grapple(row)&&!v39GrappleAttackTarget(unit,row,snapshot,map));
+    rows=rows.filter(row=>resolveV39ChargeSpec(row)&&!requiresV39Grapple(row)&&!v39GrappleAttackTarget(unit,row,snapshot,map));
     const targets=targetUnitId?[faction(1-side,snapshot).units.find(member=>member.id===targetUnitId)]
       .filter(member=>alive(member)&&member.worldId===worldId):targetsFor(side,snapshot);
     const plans=new Map();
     if(!rows.length||!alive(unit)||!targets.length)return plans;
-    const minimums=new Map(rows.map(row=>[row,v39MinimumChargeDistance(row,{basicCharge:true})]));
+    const minimums=new Map(rows.map(row=>[row,v39MinimumChargeDistance(row)]));
     const targetCount=new Set(targets.flatMap(enemy=>rows.flatMap(row=>combat.attackTargetFootprint(map,unit,enemy,row,snapshot).map(tile=>tile.x)))).size;
-    function inspect(position,step,candidates){
+    function inspect(position,step){
       const attacker=active(side,position);
       const travelled=step?Math.abs(step.x-unit.x):0;
       // 後ろへ離れたり、飛行で相手を通り越したりして助走を稼がない。
       const ahead=step?targets.filter(enemy=>(step.x-unit.x)*(enemy.x-step.x)>0):targets;
       if(!ahead.length)return;
-      for(const row of candidates){
+      for(const row of rows){
         if(travelled<minimums.get(row)||!canAim(side,row,position))continue;
         const range=combat.targetableTiles(map,attacker,row,position);
         let charge;
@@ -504,7 +514,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         }
       }
     }
-    inspect(snapshot,null,rows);
+    inspect(snapshot,null);
     if(plans.size===targetCount)return plans;
     const mover=resolveV39MountedPair(faction(side,snapshot),unit.id)?.mount??unit;
     if(!attackMovementValue(mover,snapshot,map))return plans;
@@ -512,16 +522,9 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(!route)return plans;
     const stops=[...route.plan.stops].filter(key=>key!==unit.x+','+unit.y)
       .sort((a,b)=>route.plan.costs.get(a)-route.plan.costs.get(b));
-    // Both modes use the mover's pre-attack AP for reach. Only a skill with
-    // 効果:突撃 includes travel in the attack cost. Opening placement can mix both.
-    const skillCharges=[],basicCharges=[];
-    for(const row of rows){
-      if(resolveV39ChargeSpec(row))skillCharges.push(row);
-      else basicCharges.push(row);
-    }
-    function inspectStop(key,candidates,cost){
-      if(!candidates.length)return;
-      const step=prepareMove(side,route,key,snapshot,cost);
+    // 攻撃前のAPで移動範囲を決め、突撃スキルの移動分は追加消費しない。
+    function inspectStop(key){
+      const step=prepareMove(side,route,key,snapshot,0);
       // The gacha field is a single row; each consecutive anchor must advance
       // exactly one tile in the direction of the selected destination.
       if(step){
@@ -531,12 +534,11 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
         const direction=Math.sign(step.x-unit.x);
         const path=step.path[0]===unit.x?step.path:[unit.x,...step.path];
         if(path.at(-1)===step.x&&path.every((x,index)=>!index||x-path[index-1]===direction))
-          inspect(withFaction(snapshot,side,step.next),step,candidates);
+          inspect(withFaction(snapshot,side,step.next),step);
       }
     }
     for(const key of stops){
-      inspectStop(key,skillCharges,0);
-      inspectStop(key,basicCharges,route.plan.costs.get(key));
+      inspectStop(key);
       if(plans.size===targetCount)break;
     }
     return plans;
@@ -727,12 +729,14 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
 
   const swapCost=side=>alive(active(side))?swapAp:0;
 
-  function freeAnchor(side,incoming,origin,exclude=[],nearbyOnly=false){
+  function freeAnchor(side,incoming,origin,exclude=[],nearbyOnly=false,restoredAltitude=null){
     const body=resolveV39MountedPair(faction(side),incoming.id)?.mount??incoming;
     const height=map.gachaBodyHeight(body);
+    const overlaps=unit=>restoredAltitude===null?map.gachaAltitude(unit)<height
+      :gachaVerticalGap(restoredAltitude,height,map.gachaAltitude(unit),map.gachaBodyHeight(unit))===0;
     const blocked=new Set([0,1].flatMap(index=>faction(index).units
       .filter(unit=>unit.worldId===worldId&&alive(unit)&&!exclude.includes(unit.id)
-        &&(index!==side||!unit.mountId&&map.gachaAltitude(unit)<height))
+        &&(index!==side||!unit.mountId&&overlaps(unit)))
       .flatMap(unit=>footprint(unit).map(tile=>tile.x))));
     if(map.w-blocked.size<footprint(body).length)return null;
     const positions=Array.from({length:map.w},(_,x)=>x)
@@ -740,11 +744,29 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       .sort((a,b)=>Math.abs(a-origin)-Math.abs(b-origin)||(side?b-a:a-b));
     for(const x of positions){
       const tiles=getV39UnitFootprint(body,map,state,{x,y:0});
-      if(!isV39FootprintOnMap(tiles,map)||tiles.some(tile=>blocked.has(tile.x)||!canUnitEnterV39Tile(map,tile.x,tile.y,body)))continue;
+      // Keep a valid checkpoint position even if terrain has changed since arrival.
+      if(!isV39FootprintOnMap(tiles,map)||tiles.some(tile=>blocked.has(tile.x)))continue;
+      if(x===origin&&restoredAltitude!==null)return x;
+      if(tiles.some(tile=>!canUnitEnterV39Tile(map,tile.x,tile.y,body)))continue;
       if(map.defenseStructures.some(w=>w.hp>0&&w.edge&&tiles.some(t=>t.x===w.edge.from.x)&&tiles.some(t=>t.x===w.edge.to.x)))continue;
       return x;
     }
     return null;
+  }
+
+  // A wider footprint can cross an edge or another body in pre-migration saves.
+  if(savedMatch?.state&&!savedMatch.bodyShapeVersion){
+    for(const side of [0,1])for(const member of deployed(side)){
+      if(!alive(member))continue;
+      const owner=faction(side);
+      const pair=resolveV39MountedPair(owner,member.id);
+      const body=pair?.mount??member;
+      const ids=pair?[pair.rider.id,body.id]:[body.id];
+      const x=freeAnchor(side,body,body.x,ids,false,map.gachaAltitude(body));
+      if(x===null||x===body.x)continue;
+      writeFaction(side,{...owner,units:owner.units.map(unit=>ids.includes(unit.id)
+        ?{...unit,x,position:[x,unit.y]}:unit)});
+    }
   }
 
   function refillAfterReposition(){
@@ -1087,6 +1109,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     settledTurns.set(side,currentTurn);
     applyZoneHits({side,phase:"ターン終了"});
     writeFaction(side,settleV39CombatFactionTurn(faction(side),currentTurn,state.gameSettings));
+    update({timeline:{...state.timeline,gachaTurnSerial:(state.timeline.gachaTurnSerial??0)+1}});
   }
 
   // 初期配置と旧形式の中断データは両陣営とも回復済み。
@@ -1142,12 +1165,12 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
 
   function snapshot(){
     const mapData=Object.fromEntries(Object.entries(map).filter(([,value])=>typeof value!=='function'));
-    return structuredClone({state,map:mapData,firstSide,lastOpponentTurn,frenzyHandled:[...frenzyHandled],settledTurns:[...settledTurns],startedTurns:[...startedTurns],
+    return structuredClone({state,map:mapData,bodyShapeVersion:1,firstSide,lastOpponentTurn,frenzyHandled:[...frenzyHandled],settledTurns:[...settledTurns],startedTurns:[...startedTurns],
       rewardedDefeats:[...rewardedDefeats]});
   }
   return {get state(){return state;},get opponentAiLevel(){return opponentLevelFromTier(active(1));},
     carryPlan,prepareSkill,cancelPreparation,startFactionTurn,
-    usesArea,previewArea,movementOptions,flightAction,changeFlight,flightUpkeep:unit=>map.gachaAltitudes[unit.id]?flightStats(unit).upkeep:0,
+    usesArea,previewArea,movementOptions,groundStepCosts,flightAction,changeFlight,flightUpkeep:unit=>map.gachaAltitudes[unit.id]?flightStats(unit).upkeep:0,
     grapple,grappleActions:side=>v39GrappleActions(state,active(side),map),
     frenzied,needsFrenzyTurn,frenzyTurn:(side,afterAction)=>opponentTurn(afterAction,side,true),
     map,active,deployed,selectUnit,faction,turn,setField,setNormalCounterattacks,prepareStart,footprint,fighterImageSize,movement,move,actions,canAim,range,attack,fusionTargets,cancelSustain,chargeActions,chargeTargets,charge,swapCost,swapPosition,swap,dismount,opponentTurn,endFactionTurn,nextTurn,snapshot};

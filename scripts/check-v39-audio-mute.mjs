@@ -15,7 +15,7 @@ const runTest = async function(source,audioFiles,officialSeDefaults){
   }
   const check=(ok,label)=>{if(!ok)throw Error(label);};
   const code=source.replace(/^import .*;\r?$/gm,"").replace(/import\.meta\.env\?\.BASE_URL/g,'"/"').replace(/export\s*\{[\s\S]*?\};\s*$/,"");
-  const make=new Function("audioFiles","officialSeDefaults","Audio","globalThis","fetch",code+"\nreturn new GameAudioController();");
+  const make=new Function("audioFiles","officialSeDefaults","Audio","globalThis","fetch",code+"\nreturn Object.assign(new GameAudioController(),{gachaBgmScene});");
   const added="追加/サブフォルダ/テスト曲.MP3";
   const makeController=()=>make(audioFiles,officialSeDefaults,FakeAudio,{window:{localStorage:storage}},
     async()=>({ok:true,json:async()=>({bgm:[...audioFiles.bgm,added]})}));
@@ -38,6 +38,37 @@ const runTest = async function(source,audioFiles,officialSeDefaults){
   const restored=makeController();
   await restored.refreshBgmCatalog();
   check(restored.getSoundSelection("bgm","boss")===added,"runtime BGM selection restored");
+  const scene=ctrl.gachaBgmScene;
+  for(const [region,id] of Object.entries({"":"HOME01",平地:"EXP01",森:"EXP02",荒野:"EXP03",山岳:"EXP03",山:"EXP03",
+    雪山:"EXP04",洞窟:"EXP04",火山:"EXP05",海域:"EXP06",海辺:"EXP06",神域:"SHR01"})){
+    const path="決定BGM/"+id+".m4a";
+    check(audioFiles.bgm.includes(path)&&ctrl.getSoundSelection("bgm",scene(region))===path,"gacha "+region);
+  }
+  const home=ctrl.overrideBgmScene(scene(""));
+  const forest=ctrl.overrideBgmScene(scene("森"));
+  const playing=ctrl.bgmAudio;
+  playing.currentTime=27;
+  const fight=ctrl.overrideBgmScene(scene("森"));
+  fight();
+  check(ctrl.bgmAudio===playing&&playing.currentTime===27&&!playing.paused&&playing.loop,"explore, fight and results keep position");
+  const boss=ctrl.overrideBgmScene("boss");
+  check(playing.released&&ctrl.activeBgmScene==="boss","boss takes priority");
+  boss();
+  forest();
+  check(ctrl.activeBgmScene==="gachaHome","return to base");
+  const waste=ctrl.overrideBgmScene(scene("荒野")), shared=ctrl.bgmAudio;
+  const mountain=ctrl.overrideBgmScene(scene("山"));
+  waste();
+  check(ctrl.bgmAudio===shared,"shared track continues");
+  ctrl.setSoundSelection("bgm",scene("山"),added);
+  const reloaded=makeController();
+  await reloaded.refreshBgmCatalog();
+  check(shared.released&&reloaded.getSoundSelection("bgm",scene("山岳"))===added,"custom mountain persists");
+  check(ctrl.getSoundSelection("bgm",scene("荒野"))!==added,"separate region settings");
+  ctrl.setMuted(true);
+  mountain();
+  home();
+  check(!ctrl.bgmAudio&&ctrl.activeBgmScene==="field","muted exit restores underlying scene");
   return "Audio regression checks passed (mock media elements)";
 };
 console.log(await runTest(readFileSync(new URL("../frontend/src/lib/audio-player.js",import.meta.url),"utf8"),JSON.parse(readFileSync(new URL("../config/v39-audio-catalog.json",import.meta.url),"utf8")),JSON.parse(readFileSync(new URL("../config/v39-se-defaults.json",import.meta.url),"utf8"))));

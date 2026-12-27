@@ -20,8 +20,9 @@ function readAction(node,renderIcon){
   return {node,section,label,meta,icon,key:keyOf(node)};
 }
 
-export function renderV39BasicActionOption({key,label,meta,icon},{disabled=false,pressed=null}={}) {
-  return `<button type="button" class="v39-basic-action-option" data-basic-action-option="${escape(key)}"${disabled?' disabled':''}${pressed===null?'':' aria-pressed="'+pressed+'"'}>${icon?`<span class="v39-basic-action-option-icon" aria-hidden="true">${icon}</span>`:''}<b>${escape(label)}</b>${meta?`<small>${escape(meta)}</small>`:''}<span aria-hidden="true">›</span></button>`;
+export function renderV39BasicActionOption({key,label,meta,icon},{disabled=false,pressed=null,details=[]}={}) {
+  const detail=details.length?`<span class="v39-basic-action-details">${details.map(value=>`<span>${escape(value)}</span>`).join("")}</span>`:"";
+  return `<button type="button" class="v39-basic-action-option" data-basic-action-option="${escape(key)}"${disabled?' disabled':''}${pressed===null?'':' aria-pressed="'+pressed+'"'}>${icon?`<span class="v39-basic-action-option-icon" aria-hidden="true">${icon}</span>`:''}<b>${escape(label)}</b>${meta?`<small>${escape(meta)}</small>`:''}${detail}<span aria-hidden="true">›</span></button>`;
 }
 
 export function createV39BasicActionNavigation({panel,list,options,heading,renderIcon=()=>'',onBack=()=>{},onChange=()=>{}}){

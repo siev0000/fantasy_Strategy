@@ -215,7 +215,7 @@ function openDetail(matches, position, onReturn) {
     catalog={
       basic:`<dl class="catalog-facts">
         <dt>体分類</dt><dd>${escapeHtml(body.race?resolveV39UnitBaseBodyType(body):"―")}</dd>
-        <dt>体型</dt><dd>${escapeHtml(form.row.体型||resolveV39UnitBodyShape(body)||"―")}</dd>
+        <dt>体型</dt><dd>${escapeHtml(resolveV39UnitBodyShape(body)||"―")}</dd>
       </dl>${entry.forms.map(f=>describeForm(f,entry.forms.length>1)).join("")}`,
       classes:new Map([...form.main,...form.sub].map(item=>[item.name,{
         type:form.main.includes(item)?"種族":"サブクラス",

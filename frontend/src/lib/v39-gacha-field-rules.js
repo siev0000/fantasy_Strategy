@@ -1,4 +1,5 @@
 import {resolveV39Siz} from './v39-siz-status-rules.js';
+import {normalizeV39BodyShape} from './v39-body-shapes.js';
 
 export const V39_GACHA_FIELD_TILES=12;
 export const V39_GACHA_LAYERS=5;
@@ -20,13 +21,12 @@ export function gachaFieldTiles(multiBattle,savedWidth,occupied=0){
 // [minimum SIZ, width, height]. Start a new band only when the footprint changes.
 const unclassifiedSizes=[[0,1,1],[300,2,1],[700,3,1],[1050,2,2]];
 const bodySizes=new Map([
-  ['標準',[[0,1,1],[300,2,1],[700,2,2],[1500,3,2]]],
-  ['直立',[[0,1,1],[150,1,2],[300,2,2],[1500,3,2]]],
-  ['四足',[[0,1,1],[150,2,1],[700,3,2],[1500,4,2]]],
-  ['蛇',  [[0,1,1],[150,2,1],[300,3,1],[700,4,1]]],
-  ['巨大',[[0,1,1],[150,2,1],[300,2,2],[1500,3,2],[2000,3,3],[3000,4,3]]]
+  ['縦長型',[[0,1,1],[150,1,2],[300,2,2],[500,2,3],[1000,3,3],[1500,3,4],[3000,4,4]]],
+  ['均整型',[[0,1,1],[150,2,1],[300,2,2],[500,3,2],[1000,3,3],[2000,4,4]]],
+  ['横長型',[[0,1,1],[150,2,1],[300,2,2],[500,3,2],[1000,4,2],[1500,4,3],[3000,4,4]]],
+  ['長大型',[[0,1,1],[150,2,1],[300,4,1],[1000,4,2],[1500,4,3],[3000,4,4]]]
 ]);
-const sizesForShape=shape=>bodySizes.get(String(shape??"").trim().replace(/型$/u,""))??unclassifiedSizes;
+const sizesForShape=shape=>bodySizes.get(shape)??bodySizes.get(normalizeV39BodyShape(shape))??unclassifiedSizes;
 
 function bandIndex(sizes,siz){
   let index=0;
@@ -34,8 +34,8 @@ function bandIndex(sizes,siz){
   return index;
 }
 
-export function gachaFootprint(siz) {
-  const [,width,height]=unclassifiedSizes[bandIndex(unclassifiedSizes,siz)];
+export function gachaFootprint(siz,shape) {
+  const {width,height}=gachaBodySize(siz,shape);
   return width*height;
 }
 
@@ -94,21 +94,21 @@ export function fitGachaFighterImage(siz,shape,aspect=1){
   const end=(next?next[0]:start+(start-previous[0]))-1;
   const progress=Math.min(1,(size-start)/(end-start));
   const grow=(prior,limit)=>{
-    const minimum=Math.max(prior,limit*.75);
+    const minimum=Math.max(prior,limit*.85);
     return minimum+(limit-minimum)*progress;
   };
   // Multi-cell bodies fill their main axis. Only compress the other axis
   // when preserving the aspect ratio would exceed its visual allowance.
   const [,width,height]=band;
-  if(previous&&sizes===bodySizes.get("直立")){
+  if(previous&&sizes===bodySizes.get("縦長型")){
     const imageHeight=grow(previous[2],height);
     return {imageWidth:Math.min(width<height?width+.5:width,imageHeight*aspect),imageHeight};
   }
-  const snake=sizes===bodySizes.get("蛇");
-  if(previous&&(sizes===bodySizes.get("四足")||snake)){
+  const elongated=sizes===bodySizes.get("長大型");
+  if(previous&&(sizes===bodySizes.get("横長型")||elongated)){
     const imageWidth=grow(previous[1],width);
-    // 蛇型は占有幅2・3・4マスに対し、表示高だけを1.5・2・2.5マスまで許容する。
-    const maxImageHeight=snake?(width+1)/2:height+.5;
+    // Preserve the visual allowance for coiled bodies without capping taller bands at 2.5.
+    const maxImageHeight=elongated?Math.max(height,(width+1)/2):height+.5;
     return {imageWidth,imageHeight:Math.min(maxImageHeight,imageWidth/aspect)};
   }
   let maximum=fittedHeight(band,aspect);

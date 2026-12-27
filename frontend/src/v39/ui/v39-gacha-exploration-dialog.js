@@ -5,13 +5,14 @@ import {abilityGauges,teamComparison,selectComparison} from "./v39-gacha-compari
 import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
 import {escapeHtml as esc} from "../../lib/escape-html.js";
 import {scoutV39GachaEncounter,getV39GachaExplorationRecipes,getV39GachaParty,getV39GachaRegionRewardPreview,getV39GachaAutoPartyIds,updateV39GachaParty,
-  V39_GACHA_EXPLORATION as config} from "../../lib/v39-gacha-exploration.js";
+  getV39GachaShrineStages,v39ExplorationLocation,V39_GACHA_EXPLORATION as config} from "../../lib/v39-gacha-exploration.js";
 import {getV39EquipmentSlotCandidates,getV39EquipmentEnhancementDisplay} from "../../lib/v39-equipment-rules.js";
 import {getV39EquipmentDisplayStats,renderV39EquipmentTile,renderV39EquipmentDisplayRow,compareV39Equipment} from "./v39-equipment-display.js";
 import {V39_EQUIPMENT_CATEGORIES,V39_EQUIPMENT_SORT_OPTIONS,filterV39EquipmentList,getV39EquipmentListTypes,sortV39EquipmentList} from "./v39-equipment-list-options.js";
 import "./v39-gacha-exploration-dialog.css";
 import {resolveV39UnitExpDisplay} from "../../lib/v39-unit-experience.js";
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
+import {bindV39RosterFilters,filterV39Roster,renderV39RosterFilters} from "../unit/v39-roster-filters.js";
 import {renderV39IconButton,renderV39ScreenIcon,renderV39TicketWallet} from "./v39-screen-icons.js";
 import {renderV39CompactHeader,renderV39TwoPanes,renderV39ChangeComparison} from "./v39-screen-layout.js";
 import {renderV39ScreenHelp} from "./v39-screen-help.js";
@@ -23,7 +24,7 @@ const regionArt=import.meta.glob("../../../../assets/images/background/terrain/�
 const regionPortraits=new Map(Object.entries(regionArt).map(([path,src])=>[path.split("/").at(-1).replace("_背景.webp",""),src]));
 const pageTitles={search:"探索先",party:"編成",loot:"所持品"};
 
-export function openV39GachaExplorationDialog(screen,{initialTab="search",initialAccessoryUnitId="",editEncounterOnly=false,lastResult,onClosed,progress,units,save,start,returnToBase,testMode=false}) {
+export function openV39GachaExplorationDialog(screen,{initialTab="search",initialAccessoryUnitId="",editEncounterOnly=false,lastResult,onClosed,onMusicRegion,progress,units,save,start,returnToBase,testMode=false}) {
   if(screen.querySelector(".v39-gacha-expedition"))return;
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-expedition";
@@ -35,8 +36,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
   const status=dialog.querySelector("output");
   const title=dialog.querySelector("h2"), tabs=dialog.querySelector("nav"), actions=dialog.querySelector("footer");
   const searchTabButton=tabs.querySelector('[data-page="search"]');
-  let page=initialTab, searchTab="region", unassignedOnly=false;
-  let region="", depth=null;
+  let page=initialTab, searchTab="region";
+  let selectedShrine=null,region="", depth=null;
   let editIndex=null, candidateId=null, editingEncounter=editEncounterOnly?progress.expedition?.encounter:null;
   let lootTab="inventory", accessory=null;
   let accessoryType="",accessorySort="type";
@@ -56,7 +57,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
   const comparison=[];
   let viewedId="",detailTab="status",skillName="",stockSelection="";
   function renderEncounter(encounter){
-    return teamComparison([party(),encounter.enemies],comparison,`${encounter.region} · 深度${encounter.depth} · ${encounter.label}`,{
+    return teamComparison([party(),encounter.enemies],comparison,`${v39ExplorationLocation(encounter)} · ${encounter.label}`,{
       encounter:true,
       allyAction:encounter&&!progress.expedition.finished?'<button type="button" data-action="encounter-party">編成変更</button>':""
     });
@@ -95,7 +96,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     if(expedition){
       const loot=expedition.loot;
       const members=expedition.partyIds.map(id=>units.find(u=>u.id===id)).filter(Boolean);
-      return split(`<section class="v39-expedition-pane"><p class="v39-expedition-meta">${esc(expedition.region)} · 深度${expedition.depth} 攻略</p>
+      return split(`<section class="v39-expedition-pane"><p class="v39-expedition-meta">${esc(v39ExplorationLocation(expedition))} 攻略</p>
         <h3>${expedition.finished?"攻略完了 · 帰還してください":lastResult?"勝利":"探索中"} · 生存 ${members.filter(u=>!dead(u)).length} / ${members.length}</h3>
         <small>${lastResult?"戦闘終了時のHP / AP":"現在のHP / AP"}</small>
         ${members.map(u=>{
@@ -117,22 +118,45 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     const category=`<div class="v39-expedition-pills" role="group" aria-label="探索先の種類">
       <button type="button" class="v39-choice" data-search-tab="region" aria-pressed="${searchTab==="region"}">地域</button>
       <button type="button" class="v39-choice" data-search-tab="shrine" aria-pressed="${searchTab==="shrine"}">神域</button></div>`;
+    const depthPane=(name,image,options)=>`<section class="v39-expedition-pane v39-expedition-choices v39-expedition-depth-pane" aria-label="深度の選択">
+      ${image?`<img class="v39-expedition-depth-art" src="${esc(image)}" alt="">`:""}
+      <div class="v39-expedition-depth-controls">
+        <div class="v39-gacha-section-title"><h3>${esc(name)}の深度</h3>${renderV39ScreenHelp("深度",V39_SCREEN_HELP_COPY.gachaDepth)}</div>
+        <div class="v39-expedition-depth" role="group" aria-label="深度">
+          ${options.map(({depth:value,name:stage,open=true,completed})=>
+            `<button type="button" class="v39-choice" data-depth="${value}" aria-label="深度${value}${esc(stage??"")}${completed?" 攻略済み":""}" aria-pressed="${value===depth}"${disabled(!open)}>${value}${stage?" "+esc(stage):""}${completed?" ✓":""}</button>`).join("")}
+        </div><button type="button" data-action="choose-region">${selectedShrine?"神域":"地域"}を選び直す</button></div></section>`;
     if(searchTab==="shrine"){
+      if(selectedShrine){
+        const stages=getV39GachaShrineStages(selectedShrine,progress,{testMode});
+        const stage=stages.find(row=>row.depth===depth);
+        const image=resolveV39GachaFieldArtwork(fieldConfig,stage?.field??selectedShrine.name,import.meta.env.BASE_URL).background;
+        return searchLayout(depthPane(selectedShrine.name,image,stages),
+          `<section class="v39-expedition-pane v39-expedition-summary" aria-label="探索概要">
+            <div class="v39-expedition-summary-title">${heading(esc(selectedShrine.name),stage?"深度"+depth+" · "+esc(stage.name):"深度を選択")}
+              <small>${stages.filter(row=>row.completed).length} / ${stages.length} 攻略済み</small></div>
+            ${stage?`<dl class="v39-expedition-forecast">
+              <div><dt>配下</dt><dd>Lv${stage.level} ×${stage.count}</dd></div>
+              <div><dt>ボス</dt><dd>${stage.boss?esc(selectedShrine.guardian)+" Lv40":"なし"}</dd></div>
+              <div><dt>勝利で</dt><dd>${stage.boss?"神域攻略":esc(stages[depth].name)+"へ"}</dd></div></dl>`:""}
+            ${partyInfo}</section>`);
+      }
       const shrines=config.shrines.map(shrine=>{
         const max=config.regions[shrine.region].max;
-        const open=testMode||progress.clearedDepths[shrine.region]>=max;
-        const done=progress.shrines.includes(shrine.id);
+        const stages=getV39GachaShrineStages(shrine,progress,{testMode});
+        const open=stages[0].open;
+        const cleared=stages.filter(row=>row.completed).length;
         const image=resolveV39GachaFieldArtwork(fieldConfig,shrine.name,import.meta.env.BASE_URL).background;
         return `<button type="button" data-shrine="${esc(shrine.id)}"${disabled(!open||!members.length)}>${image?`<img src="${esc(image)}" alt="" loading="lazy">`:""}<strong>${esc(shrine.name)}</strong>
           ${renderV39UnitCard({name:shrine.guardian,race:shrine.guardian,className:shrine.guardian},{layout:"tile",showLevel:false,showVitals:false,portrait:true,interactive:false,snapshot:true,dead:false})}
           <span>${esc(shrine.guardian)} Lv40</span>
-          <small>${open?`配下 Lv${config.shrineMinionLevel} ×${config.shrineMinionCount}`:`${esc(shrine.region)} 深度${max}の攻略で解放`}</small>
-          <small>${done?"攻略済み":open?"解放済み":"未解放"}${open&&members.length?" · 遭遇確認へ":""}</small></button>`;
+          <small>${open?`深度 ${cleared} / ${stages.length} 攻略済み`:`${esc(shrine.region)} 深度${max}の攻略で解放`}</small>
+          <small>${open?"深度選択へ":"未解放"}</small></button>`;
       }).join("");
       const clearedShrines=config.shrines.filter(shrine=>progress.shrines.includes(shrine.id)).length;
       return searchLayout(`<section class="v39-expedition-pane v39-expedition-choices" aria-label="探索先の選択">${category}
           <div class="v39-expedition-shrines">${shrines}</div>
-          ${testMode||(!progress.cleared&&progress.shrines.length>=config.shrines.length)
+          ${testMode||(!progress.cleared&&clearedShrines>=config.shrines.length)
             ?`<button type="button" data-action="final"${disabled(!config.finalBoss||!members.length)}>最終決戦 Lv50 · 遭遇確認へ</button>
               ${config.finalBoss?"":"<p>最終決戦の敵編成は未設定です。</p>"}`:progress.cleared?"<p>ゲームクリア</p>":`<p>四神をすべて攻略すると最終決戦が解放されます（${clearedShrines}/${config.shrines.length}）。</p>`}</section>`,
         `<section class="v39-expedition-pane v39-expedition-summary" aria-label="探索概要">${heading("神域攻略",clearedShrines+" / "+config.shrines.length)}
@@ -151,14 +175,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       ${partyInfo}</section>`;
     const regionImage=regionPortraits.get(terrain?.terrain);
     const choices=terrain
-      ?`<section class="v39-expedition-pane v39-expedition-choices v39-expedition-depth-pane" aria-label="深度の選択">
-        ${regionImage?`<img class="v39-expedition-depth-art" src="${esc(regionImage)}" alt="">`:""}
-        <div class="v39-expedition-depth-controls">
-        <div class="v39-gacha-section-title"><h3>${esc(region)}の深度</h3>${renderV39ScreenHelp("深度",V39_SCREEN_HELP_COPY.gachaDepth)}</div>
-        <div class="v39-expedition-depth" role="group" aria-label="深度">
-          ${Array.from({length:terrain.max-terrain.min+1},(_,index)=>terrain.min+index).map(value=>
-            `<button type="button" class="v39-choice" data-depth="${value}" aria-label="深度${value}" aria-pressed="${value===depth}">${value}</button>`).join("")}
-        </div><button type="button" data-action="choose-region">地域を選び直す</button></div></section>`
+      ?depthPane(region,regionImage,Array.from({length:terrain.max-terrain.min+1},(_,index)=>({depth:terrain.min+index})))
       :`<section class="v39-expedition-pane v39-expedition-choices" aria-label="探索先の選択">${category}
         <div class="v39-expedition-region-grid" role="group" aria-label="地域">${Object.entries(config.regions).map(([name,row])=>{
           const cleared=progress.clearedDepths[name], image=regionPortraits.get(row.terrain);
@@ -173,7 +190,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     const byId=new Map(units.map(unit=>[unit.id,unit]));
     const leader=party()[0];
     const role=unit=>dead(unit)?"戦闘不能":unit.id===leader?.id?"先発":ids.includes(unit.id)?"控え":"未編成";
-    if(editIndex!==null&&!locked)return renderPartyChange(ids,byId,role);
+    if(editIndex!==null&&!locked)return renderPartyComparison(ids,byId,role);
     const viewed=byId.get(ids.find(id=>id===viewedId))??leader??byId.get(ids[0]);
     viewedId=viewed?.id;
     return split(`<section class="v39-expedition-pane v39-expedition-party-overview">${heading("出撃編成",ids.filter(id=>id!==null).length+" / "+config.partyLimit+"体")}
@@ -191,24 +208,50 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
   function validCandidate(ids,unit){
     return canEditPartySlot(editIndex,ids.length,config.partyLimit,partyLocked())&&unit&&!dead(unit)&&ids[editIndex]!==unit.id;
   }
-  function renderPartyChange(ids,byId,role){
+  function renderPartyComparison(ids,byId,role){
     const before=byId.get(ids[editIndex]), after=byId.get(candidateId);
-    const visible=unassignedOnly?units.filter(unit=>!ids.includes(unit.id)):units;
     const placeholder=text=>`<div class="v39-change-placeholder">${esc(text)}</div>`;
     const comparisonCard=unit=>renderV39UnitCard(unit,{
       layout:"tile",snapshot:true,interactive:false,showVitals:false,showLevel:false,
       meta:`Lv${resolveV39UnitExpDisplay(unit).level}`,status:role(unit)
     });
-    return `<div class="v39-change-layout v39-expedition-change-layout v39-party-change">
-      <section class="v39-expedition-pane v39-change-candidates"><div class="v39-party-candidate-toolbar">${heading("所持ユニット",visible.length+"体")}
-        <div class="v39-expedition-pills" role="group" aria-label="所持ユニットの絞り込み">
-          <button type="button" class="v39-choice" data-filter="all" aria-pressed="${!unassignedOnly}">すべて</button>
-          <button type="button" class="v39-choice" data-filter="unassigned" aria-pressed="${unassignedOnly}">${renderV39ScreenIcon("未編成")} 未編成</button></div></div>
-        <div class="v39-unit-icon-grid" role="group" aria-label="変更候補">${visible.map(unit=>renderV39UnitCard(unit,{
+    return renderV39ChangeComparison({before:before?comparisonCard(before):placeholder("空き枠"),after:after?comparisonCard(after):placeholder("候補を選択"),gauges:abilityGauges(before,after,"change")});
+  }
+
+  function showPartyChange(comparison){
+    const current=body.querySelector(".v39-party-change .v39-change-comparison");
+    if(current){
+      // 絞り込みの入力状態・スクロール位置・候補カードを維持する。
+      current.outerHTML=comparison;
+      return;
+    }
+    const ids=progress.parties[progress.activeParty];
+    body.innerHTML=`<div class="v39-change-layout v39-expedition-change-layout v39-party-change">
+      <section class="v39-expedition-pane v39-change-candidates">
+        <div class="v39-party-candidate-toolbar">${heading("所持ユニット",units.length+" / "+units.length+"体")}
+          ${renderV39RosterFilters(units,{showCount:false})}</div>
+        <div class="v39-unit-icon-grid" role="group" aria-label="変更候補">${units.map(unit=>renderV39UnitCard(unit,{
           layout:"icon",snapshot:true,attribute:"data-change-candidate",selected:unit.id===candidateId,inParty:ids.includes(unit.id)
-        })).join("")||'<div class="v39-unit-icon-empty">該当するユニットがいません。</div>'}</div></section>
-      ${renderV39ChangeComparison({before:before?comparisonCard(before):placeholder("空き枠"),after:after?comparisonCard(after):placeholder("候補を選択"),gauges:abilityGauges(before,after,"change")})}
-    </div>`;
+        })).join("")}</div>
+      </section>${comparison}</div>`;
+    const pane=body.querySelector(".v39-change-candidates");
+    const grid=pane.querySelector(".v39-unit-icon-grid");
+    const cards=new Map([...grid.children].map(card=>[card.dataset.changeCandidate,card]));
+    const filters={search:""};
+    bindV39RosterFilters(pane.querySelector(".v39-roster-filters"),filters,()=>{
+      const visible=filterV39Roster(units,filters,ids,dead);
+      pane.querySelector(".v39-expedition-count").textContent=`${visible.length} / ${units.length}体`;
+      grid.replaceChildren(...visible.map(unit=>cards.get(String(unit.id))));
+      if(!visible.length)grid.innerHTML='<div class="v39-unit-icon-empty">条件に合うユニットがいません。</div>';
+      pane.scrollTop=0;
+      if(candidateId!==null&&!visible.some(unit=>unit.id===candidateId)){
+        const old=cards.get(candidateId);
+        old?.classList.remove("selected");
+        old?.setAttribute("aria-pressed","false");
+        candidateId=null;
+        render();
+      }
+    });
   }
   function finishPartyChange(){
     const slot=editIndex;
@@ -397,6 +440,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
   function render({reset=false}={}){
     const expedition=progress.expedition, encounter=expedition?.encounter;
     const search=page==="search", members=party();
+    onMusicRegion?.(expedition?.shrineId?"神域":expedition?.region??(search?(searchTab==="shrine"?"神域":region):""));
     const active=document.activeElement;
     const focusKey=body.contains(active)?(Object.entries(active.dataset).find(([key])=>key.startsWith("accessory"))??Object.entries(active.dataset).find(([key])=>key!=="pane")):null;
     const focusPane=active?.dataset?.pane;
@@ -408,7 +452,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     dialog.dataset.accessory=String(!!accessory);
     title.textContent=accessory?"装備変更":editing?"ユニット変更":search&&expedition?(encounter?"遭遇確認":"探索結果"):pageTitles[page];
     const back=dialog.querySelector('[data-action="close"]');
-    back.title=accessory?"元の画面へ戻る":isEncounterEdit()&&!editing?(editEncounterOnly?"次の敵へ戻る":"遭遇確認へ戻る"):search&&!expedition&&searchTab==="region"&&region?"地域選択へ戻る":search&&encounter?"拠点へ（探索を保持）":editing?"編成へ戻る":"拠点へ";
+    back.title=accessory?"元の画面へ戻る":isEncounterEdit()&&!editing?(editEncounterOnly?"次の敵へ戻る":"遭遇確認へ戻る"):search&&!expedition&&(selectedShrine||region)?(selectedShrine?"神域選択へ戻る":"地域選択へ戻る"):search&&encounter?"拠点へ（探索を保持）":editing?"編成へ戻る":"拠点へ";
     back.setAttribute("aria-label",back.title);
     tabs.hidden=!!accessory||editing||isEncounterEdit()||page==="loot"||(!!expedition&&page!=="party");
     const searchLabel=expedition?"探索を確認":"探索先";
@@ -417,7 +461,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     searchTabButton.querySelector(".v39-icon-label").textContent=searchLabel;
     tabs.querySelectorAll("[data-page]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.page===page)));
     const accessoryView=accessory?accessorySelection():null;
-    body.innerHTML=accessory?renderAccessoryChange(accessoryView):page==="party"?renderParty():page==="loot"?renderLoot():renderSearch();
+    if(editing&&!accessory)showPartyChange(renderParty());
+    else body.innerHTML=accessory?renderAccessoryChange(accessoryView):page==="party"?renderParty():page==="loot"?renderLoot():renderSearch();
     const panes=body.querySelectorAll(".v39-expedition-pane,.v39-change-comparison");
     panes.forEach((pane,index)=>{
       pane.tabIndex=0;
@@ -425,11 +470,11 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     });
     if(reset)body.scrollTop=0;
     else {
-      if(focusKey){
+      if(focusKey&&!body.contains(active)){
         const [key,value]=focusKey;
         const candidates=[...body.querySelectorAll("button,input,select")].filter(node=>!node.disabled&&node.dataset[key]===value);
         const target=candidates.find(node=>node.dataset.pane===focusPane)??candidates[0];
-        (target??body.querySelector('[data-filter][aria-pressed="true"]')??title).focus({preventScroll:true});
+        (target??body.querySelector('[data-roster-filter="search"]')??title).focus({preventScroll:true});
       }
     }
     const footerCopy=(main,detail)=>`<div class="v39-expedition-footer-copy"><strong>${main}</strong><small>${detail}</small></div>`;
@@ -448,24 +493,25 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       footer=footerCopy(`編成${progress.activeParty+1}`,"Lv順・同Lvは★順で組み直します")+
         primary("party-auto","自動編成（Lv順）",!units.some(unit=>!dead(unit)&&unit.hp>0));
     }else if(search&&encounter){
-      footer=footerCopy(`${esc(encounter.region)} · 深度${encounter.depth}`,`敵${encounter.enemies.length}体 · 味方${members.length}体`)+
+      footer=footerCopy(esc(v39ExplorationLocation(encounter)),`敵${encounter.enemies.length}体 · 味方${members.length}体`)+
         primary("battle","戦闘開始",!members.length);
     }else if(search&&expedition){
       footer=(expedition.finished?"":primary("continue","探索を続ける"))+'<button type="button" data-action="return">拠点へ帰還</button>';
-    }else if(search&&searchTab==="region"&&depth!==null){
-      footer=footerCopy(`${esc(region)} · 深度${depth}`,members.length?"":"編成でユニットを追加してください")+
+    }else if(search&&depth!==null){
+      footer=footerCopy(`${esc(selectedShrine?.name??region)} · 深度${depth}`,members.length?"":"編成でユニットを追加してください")+
         primary("scout","探索する",!members.length);
     }
-    if(search&&!expedition&&searchTab==="shrine")footer=members.length?"":"出撃できるユニットを編成してください。";
+    if(search&&!expedition&&searchTab==="shrine"&&!selectedShrine)footer=members.length?"":"出撃できるユニットを編成してください。";
     if(search&&encounter)footer=`<button data-action="close">拠点へ（探索を保持）</button>`+footer;
     actions.innerHTML=footer;
     actions.hidden=!footer;
   }
   function chooseRegion(){
-    const previous=region;
-    region="";depth=null;
+    const previous=selectedShrine?.id??region;
+    const key=selectedShrine?"shrine":"region";
+    selectedShrine=null;region="";depth=null;
     render({reset:true});
-    const choice=[...body.querySelectorAll("[data-region]")].find(button=>button.dataset.region===previous);
+    const choice=[...body.querySelectorAll(`[data-${key}]`)].find(button=>button.dataset[key]===previous);
     (choice??title).focus();
   }
   function scout(request){
@@ -516,11 +562,16 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     if(button.dataset.editSlot!==undefined){
       const slot=Number(button.dataset.editSlot);
       if(page!=="party"||!canEditPartySlot(slot,progress.parties[progress.activeParty].length,config.partyLimit,partyLocked()))return;
-      editIndex=slot;candidateId=null;unassignedOnly=false;
+      editIndex=slot;candidateId=null;
       render({reset:true});title.focus({preventScroll:true});return;
     }
     if(button.dataset.changeCandidate!==undefined){
       if(editIndex===null||partyLocked())return;
+      const old=body.querySelector("[data-change-candidate].selected");
+      old?.classList.remove("selected");
+      old?.setAttribute("aria-pressed","false");
+      button.classList.add("selected");
+      button.setAttribute("aria-pressed","true");
       candidateId=button.dataset.changeCandidate;
       render();return;
     }
@@ -553,30 +604,28 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       progress.activeParty=Number(button.dataset.party);viewedId="";skillName="";
       save();render();return;
     }
-    if(button.dataset.filter){
-      unassignedOnly=button.dataset.filter==="unassigned";
-      if(unassignedOnly&&progress.parties[progress.activeParty].includes(candidateId))candidateId=null;
-      render();return;
-    }
     if(button.dataset.searchTab){
       searchTab=button.dataset.searchTab;
       render({reset:true});
       body.querySelector('[data-search-tab][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
     }
-    if(button.dataset.region){
-      region=button.dataset.region;
+    if(button.dataset.region||shrine){
+      selectedShrine=shrine?config.shrines.find(row=>row.id===shrine):null;
+      region=button.dataset.region??"";
       depth=null;
       render({reset:true});
       body.querySelector("[data-depth]")?.focus({preventScroll:true});
       return;
     }
-    if(!progress.expedition&&page==="search"&&searchTab==="region"&&region&&(action==="choose-region"||action==="close")){
+    if(!progress.expedition&&page==="search"&&(selectedShrine||region)&&(action==="choose-region"||action==="close")){
       chooseRegion();return;
     }
     if(button.dataset.depth!==undefined){
       const value=Number(button.dataset.depth), terrain=config.regions[region];
-      if(!terrain||!Number.isInteger(value)||value<terrain.min||value>terrain.max)return;
+      if(selectedShrine){
+        if(!getV39GachaShrineStages(selectedShrine,progress,{testMode}).some(row=>row.depth===value&&row.open))return;
+      }else if(!terrain||!Number.isInteger(value)||value<terrain.min||value>terrain.max)return;
       depth=value;render();
       body.querySelector('[data-depth][aria-pressed="true"]')?.focus({preventScroll:true});
       return;
@@ -587,9 +636,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
         stockSelection=button.dataset.lootItem;render();return;
       }
     }
-    if(shrine){scout({shrineId:shrine});return;}
     if(action==="close")dialog.close();
-    if(action==="scout"&&region&&depth!==null)scout({region,depth});
+    if(action==="scout"&&depth!==null)scout(selectedShrine?{shrineId:selectedShrine.id,shrineDepth:depth}:{region,depth});
     if(action==="final")scout({final:true});
     if(action==="continue")scout({region:progress.expedition.region,depth:progress.expedition.depth});
     if(action==="return"){dialog.close();returnToBase();}
@@ -599,7 +647,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     if(accessory){event.preventDefault();finishAccessory();}
     else if(editIndex!==null){event.preventDefault();finishPartyChange();}
     else if(isEncounterEdit()){event.preventDefault();returnToEncounter();}
-    else if(!progress.expedition&&page==="search"&&searchTab==="region"&&region){event.preventDefault();chooseRegion();}
+    else if(!progress.expedition&&page==="search"&&(selectedShrine||region)){event.preventDefault();chooseRegion();}
   });
   dialog.addEventListener("close",()=>{dialog.remove();onClosed?.(units);},{once:true});
   screen.append(dialog);

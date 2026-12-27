@@ -51,10 +51,50 @@ function restorePartySlots(slots,owned){
   }).slice(0,config.partyLimit));
 }
 
+// 神域の深度は1始まり。報酬が参照する地域の深度とは別に管理する。
+function clearedShrineDepth(shrine,progress){
+  if(Array.isArray(progress?.shrines)&&progress.shrines.includes(shrine.id))return shrine.stages.length;
+  const saved=progress?.shrineDepths?.[shrine.id];
+  return Number.isInteger(saved)&&saved>0&&saved<shrine.stages.length?saved:0;
+}
+
+export function getV39GachaShrineStages(shrine,progress,{testMode=false}={}){
+  const cleared=clearedShrineDepth(shrine,progress);
+  const unlocked=cleared>0||progress.clearedDepths?.[shrine.region]>=config.regions[shrine.region].max;
+  return shrine.stages.map((name,index)=>{
+    const boss=index===shrine.stages.length-1;
+    return {name,depth:index+1,field:index===0?shrine.name:shrine.name+"・"+name,
+      open:testMode||(unlocked&&index<=cleared),completed:index<cleared,boss,
+      level:index===0?30:config.shrineMinionLevel,count:boss?config.shrineMinionCount:index===0?2:3};
+  });
+}
+
+export function v39ExplorationLocation({region,depth,shrineId,shrineDepth}){
+  const shrine=shrineId&&config.shrines.find(row=>row.id===shrineId);
+  if(!shrine)return region+" · 深度"+depth;
+  const stage=shrineDepth??shrine.stages.length;
+  return shrine.name+"・"+shrine.stages[stage-1]+" · 深度"+stage;
+}
+
 export function normalizeV39GachaExploration(value,units,selectedId) {
   const party=units.filter(living).slice(0,config.partyLimit).map(unit=>unit.id);
   if(party.includes(selectedId))party.unshift(party.splice(party.indexOf(selectedId),1)[0]);
   const ids=new Set(units.map(unit=>unit.id));
+  const shrines=Array.isArray(value?.shrines)?[...new Set(value.shrines)]:[];
+  const shrineDepths={};
+  let expedition=value?.expedition??null;
+  for(const shrine of config.shrines){
+    const cleared=clearedShrineDepth(shrine,value);
+    if(cleared)shrineDepths[shrine.id]=cleared;
+    // 旧版の神域遭遇は全て四神戦。敵と戦闘途中の状態は再生成しない。
+    const encounter=expedition?.encounter;
+    if(encounter?.shrineId===shrine.id){
+      const stages=getV39GachaShrineStages(shrine,value);
+      const stage=stages.find(row=>row.depth===encounter.shrineDepth)??stages.at(-1);
+      expedition={...expedition,shrineId:shrine.id,shrineDepth:stage.depth,
+        encounter:{...encounter,shrineDepth:stage.depth,field:stage.field}};
+    }
+  }
   return {
     activeParty:Number.isInteger(value?.activeParty)&&value.activeParty>=0&&value.activeParty<partyCount?value.activeParty:0,
     parties:Array.from({length:partyCount},(_,i)=>Array.isArray(value?.parties?.[i])
@@ -68,7 +108,7 @@ export function normalizeV39GachaExploration(value,units,selectedId) {
       ? value.pendingFusionSkillLogs.filter(row=>typeof row?.message==="string"&&typeof row?.skills==="string").slice(0,100)
       : [],
     clearedDepths:value?.clearedDepths&&typeof value.clearedDepths==="object"?value.clearedDepths:{},
-    shrines:Array.isArray(value?.shrines)?[...new Set(value.shrines)]:[],
+    shrines,shrineDepths,
     automaticRevival:value?.automaticRevival!==false,
     multiBattle:value?.multiBattle===true,
     streakUseSummonCatalog:value?.streakUseSummonCatalog===true,
@@ -76,7 +116,7 @@ export function normalizeV39GachaExploration(value,units,selectedId) {
       ||(value!=null&&value.starterConfirmed==null&&units.length>0),
     started:value?.started===true,
     cleared:value?.cleared===true,
-    expedition:value?.expedition??null
+    expedition
   };
 }
 
@@ -171,12 +211,12 @@ function createEncounterEnemy(row,index,level,random) {
     metadata:{sourceDefinitionId:row.definitionId}});
 }
 
-function shrineMinions(terrain,random) {
-  const level=config.shrineMinionLevel;
-  const rows=getV39EnemySpawnDefinitions(terrain).filter(row=>!row.composition.entries||row.minLevel<=level);
+function shrineMinions(terrain,{level,count},random) {
+  const rows=getV39EnemySpawnDefinitions(terrain).filter(row=>
+    (!row.composition.entries||row.minLevel<=level)&&!config.shrines.some(shrine=>shrine.guardian===row.name));
   const remaining=[...rows];
   const units=[];
-  while(units.length<config.shrineMinionCount){
+  while(units.length<count){
     if(!remaining.length){
       if(!units.length)return [];
       remaining.push(...rows);
@@ -194,19 +234,29 @@ function shrineMinions(terrain,random) {
   return units;
 }
 
-export function createV39GachaEncounter({region,depth,shrineId,final=false},progress,random=Math.random,{testMode=false}={}) {
-  if(shrineId||final){
-    const shrine=final?config.finalBoss:config.shrines.find(row=>row.id===shrineId);
-    const unlocked=final?config.shrines.every(row=>progress.shrines.includes(row.id))
-      :shrine&&progress.clearedDepths[shrine.region]===config.regions[shrine.region].max;
-    if(!shrine||(!testMode&&!unlocked))return null;
-    const unit=guardianUnit(shrine,final?50:40);
-    if(!unit)return null;
+export function createV39GachaEncounter({region,depth,shrineId,shrineDepth=1,final=false},progress,random=Math.random,{testMode=false}={}) {
+  if(final){
+    const boss=config.finalBoss;
+    if(!boss||(!testMode&&!config.shrines.every(row=>progress.shrines.includes(row.id))))return null;
+    const unit=guardianUnit(boss,50);
+    const terrain=config.regions[boss.region];
+    return unit?{region:boss.region,field:terrain.field,depth:terrain.max,final,label:boss.name,threat:2,enemies:[unit]}:null;
+  }
+  if(shrineId){
+    const shrine=config.shrines.find(row=>row.id===shrineId);
+    if(!shrine)return null;
+    const stage=getV39GachaShrineStages(shrine,progress,{testMode}).find(row=>row.depth===shrineDepth);
+    if(!stage?.open)return null;
     const terrain=config.regions[shrine.region];
-    const minions=final?[]:shrineMinions(terrain.terrain,random);
-    if(!final&&minions.length!==config.shrineMinionCount)return null;
-    return {region:shrine.region,field:final?terrain.field:shrine.name,depth:terrain.max,shrineId,final,
-      label:shrine.name,threat:2,enemies:[...minions,unit]};
+    const enemies=shrineMinions(terrain.terrain,stage,random);
+    if(enemies.length!==stage.count)return null;
+    if(stage.boss){
+      const unit=guardianUnit(shrine,40);
+      if(!unit)return null;
+      enemies.push(unit);
+    }
+    return {region:shrine.region,field:stage.field,depth:terrain.max,shrineId,shrineDepth,final,
+      label:stage.boss?shrine.guardian+"戦":"配下戦",threat:stage.boss?2:shrineDepth-1,enemies};
   }
   const terrain=config.regions[region];
   if(!terrain||!Number.isInteger(depth)||depth<terrain.min||depth>terrain.max)return null;
@@ -237,10 +287,12 @@ export function scoutV39GachaEncounter(request,progress,units,random=Math.random
   const expedition=progress.expedition;
   const party=getV39GachaParty(progress,units);
   if(!party.length||expedition?.encounter||expedition?.finished)return null;
-  const encounter=createV39GachaEncounter(request,progress,random,{testMode});
+  const next=expedition?.shrineId?{shrineId:expedition.shrineId,shrineDepth:expedition.shrineDepth+1}:request;
+  const encounter=createV39GachaEncounter(next,progress,random,{testMode});
   if(!encounter)return null;
   progress.started=true;
   progress.expedition={...expedition,region:encounter.region,depth:encounter.depth,
+    shrineId:encounter.shrineId,shrineDepth:encounter.shrineDepth,
     partyIds:expedition?.partyIds??party.map(unit=>unit.id),encounter};
   return encounter;
 }
@@ -360,11 +412,17 @@ export function settleV39GachaExplorationBattle(progress,units,battleUnits,rando
   }
   const known=[...progress.recipes,...(expedition.loot?.recipes??[])];
   expedition.loot=mergeV39GachaExplorationLoot(expedition.loot,rollV39GachaExplorationLoot(encounter,known,random,next));
-  if(encounter.shrineId)progress.shrines=[...new Set([...progress.shrines,encounter.shrineId])];
-  else if(encounter.final)progress.cleared=true;
+  const shrine=config.shrines.find(row=>row.id===encounter.shrineId);
+  const stageDepth=encounter.shrineDepth??shrine?.stages.length;
+  const bossDefeated=!!shrine&&stageDepth===shrine.stages.length;
+  if(shrine){
+    progress.shrineDepths??={};
+    progress.shrineDepths[shrine.id]=Math.max(clearedShrineDepth(shrine,progress),stageDepth);
+    if(bossDefeated)progress.shrines=[...new Set([...progress.shrines,shrine.id])];
+  }else if(encounter.final)progress.cleared=true;
   else progress.clearedDepths[encounter.region]=Math.max(progress.clearedDepths[encounter.region]??0,encounter.depth);
   expedition.encounter=null;
-  expedition.finished=!!(encounter.shrineId||encounter.final);
+  expedition.finished=bossDefeated||!!encounter.final;
   return {won,units:next};
 }
 

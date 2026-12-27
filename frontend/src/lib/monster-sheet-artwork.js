@@ -42,6 +42,16 @@ function integer(value) {
   return Number.isInteger(number) ? number : null;
 }
 
+// 精霊シートは1行が同系統の通常・アーク・グレーター・エルダー。
+// 出現敵の旧「画像サイズ連動」が残っていても、個体Lvや変更後の名前は使わない。
+function elementalSlot(fileName,slotNumber,identity) {
+  if (!/^(?:精霊_ユニット一覧|エレメンタル_ユニット集)\d+\./.test(pathFileName(fileName))) return null;
+  const species=text(identity).split('_')[0];
+  if (!species.endsWith('エレメンタル')) return null;
+  const column=species.startsWith('エルダー')?3:species.startsWith('グレーター')?2:species.startsWith('アーク')?1:0;
+  return slotNumber-(slotNumber-1)%4+column;
+}
+
 function levelSizeOffset(levelValue) {
   const level = Math.max(1, integer(levelValue) ?? 1);
   if (level >= MONSTER_ARTWORK_LEVEL_SIZE_THRESHOLDS.extraLarge) return 3;
@@ -84,7 +94,7 @@ const monsterSheetReferenceByRace = new Map();
 const canonicalRaceReferences = new Set();
 const monsterSheetReferenceByDefinitionId = new Map();
 const fallbackFlipRules = getGameDataRows("画像反転");
-const monsterFlipRules = monsterArtworkRows.filter(row => typeof row.反転表示 === "boolean");
+const monsterFlipRules = [];
 
 export function withV39ArtworkFlip(artwork) {
   return withArtworkFlip(artwork, fallbackFlipRules);
@@ -94,10 +104,13 @@ for (const row of monsterArtworkRows) {
   const name = text(row?.種族名);
   const definitionId = text(row?.ID);
   const fileName = text(row?.画像ファイル);
-  const slotNumber = integer(row?.画像番号);
-  const sizeByLevel = row?.画像サイズ連動 === true;
-
-  if (!fileName || slotNumber === null) continue;
+  const baseSlot = integer(row?.画像番号);
+  if (!fileName || baseSlot === null || baseSlot < 1) continue;
+  const fixedSlot = elementalSlot(fileName,baseSlot,name);
+  const slotNumber = fixedSlot ?? baseSlot;
+  const sizeByLevel = fixedSlot === null && row?.画像サイズ連動 === true;
+  if(typeof row.反転表示==="boolean")monsterFlipRules.push(fixedSlot===null?row:
+    {...row,画像番号:slotNumber,画像サイズ連動:false});
   const columns=monsterSheetColumns(fileName,row.画像形式);
   if (slotNumber < 1 || slotNumber > columns*MONSTER_SHEET_ROWS) continue;
 
@@ -177,14 +190,15 @@ function resolveDirectMonsterReference(enemy,fromSpawn) {
     ?? enemy?.slotNumber
   );
 
-  if (directSlotNumber !== null) {
-    const sizeByLevel = enemy?.画像サイズ連動 === true || enemy?.sizeArtworkByLevel === true;
-    if (directFileName) {
-      const reference={fileName:directFileName,slotNumber:directSlotNumber,sizeByLevel};
-      if(hasV39MonsterSheetFrame(reference))return reference;
-    }
-    if (!fromSpawn && legacySheetNumber !== null) {
-      const reference={fileName:legacySheetFileName(legacySheetNumber),slotNumber:directSlotNumber,sizeByLevel};
+  if (directSlotNumber !== null && directSlotNumber > 0) {
+    const identity=enemy?.strongFusionResultName||enemy?.fusionGrowth?.recipeName||enemy?.fusionGrowth?.gachaCatalogName
+      ||enemy?.summon?.catalogName||enemy?.種族名||enemy?.speciesName||enemy?.race||enemy?.種族||enemy?.name;
+    const legacy=!fromSpawn&&legacySheetNumber!==null?legacySheetFileName(legacySheetNumber):null;
+    for(const fileName of [directFileName,legacy]){
+      if(!fileName)continue;
+      const fixedSlot=elementalSlot(fileName,directSlotNumber,identity);
+      const sizeByLevel=fixedSlot===null&&(enemy?.画像サイズ連動===true||enemy?.sizeArtworkByLevel===true);
+      const reference={fileName,slotNumber:fixedSlot??directSlotNumber,sizeByLevel};
       if(hasV39MonsterSheetFrame(reference))return reference;
     }
   }
@@ -386,7 +400,7 @@ function resolveReferenceFromEnemy(enemy) {
     return { fileName:'ゴーレム_ユニット集.webp', slotNumber:golemSlot };
   }
   if (baseRace === 'サンダーエレメンタル') {
-    return { fileName: 'エレメンタル_ユニット集1.webp', slotNumber: 9, sizeByLevel: true };
+    return { fileName: 'エレメンタル_ユニット集1.webp', slotNumber: 9 };
   }
   return null;
 }

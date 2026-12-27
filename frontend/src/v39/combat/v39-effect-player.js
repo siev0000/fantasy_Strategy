@@ -111,9 +111,11 @@ export function getV39EffectImageSource(name) {
 }
 
 export function getV39MagicSheetClip(file) {
-  const sheet=magicSheetsByFile.get(file);
-  const src=magicSheetImages[`../../../../assets/effect/${file}`];
-  return sheet&&src?{...sheet,src}:null;
+  const path=`../../../../assets/effect/${file}`;
+  const src=magicSheetImages[path];
+  if(!src)return null;
+  const sheet=readSheetPlayback(sheetSettings[path.slice(0,-5)+".playback.json"],file)??magicSheetsByFile.get(file);
+  return {...sheet,src};
 }
 
 export function resolveV39AttackPreview(row,attackCount=resolveV39AttackEffectCount([],row.攻撃回数)) {

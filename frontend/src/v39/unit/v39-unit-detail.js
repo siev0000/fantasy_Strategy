@@ -190,7 +190,7 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   }
   const hold=inspectV39Restraint(unit),holdPenalty=getV39RestraintPenalty(unit,state);
   if(hold.value)debuffs.push(['拘束',hold.value+' / '+hold.cap+'（段階'+hold.stage+'） / 自然抵抗 '+resolveV39RestraintRecovery(resolveV39UnitAbilityDisplay(unit,{state}).current.status)+'/T']);
-  if(holdPenalty)debuffs.push(['命中・回避','-'+Math.round(holdPenalty*100)+'%'+(unit.restraint?.grapplerId?' / 組み付かれ中':'' )]);
+  if(holdPenalty)debuffs.push(['命中・速度','-'+Math.round(holdPenalty*1000)/10+'%'+(unit.restraint?.grapplerId?' / 組み付かれ中':'' )]);
   if(bleed)debuffs.push(['出血',`蓄積 ${Math.round(bleed.value)} / 次回 約${Math.round(bleed.damage)}ダメージ / 残り${bleed.remainingTurns}T`]);
   if(Number(unit?.guard)>0&&active(unit.guardExpiresAtTurn))buffs.push(['ガード',String(unit.guard),null,null,null,
     durationLabel({expiresAtTurn:unit.guardExpiresAtTurn,durationTurns:1})]);

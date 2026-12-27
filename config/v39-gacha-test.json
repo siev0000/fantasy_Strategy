@@ -1,40 +1,45 @@
 {
+  "terrainTest": {
+    "races":["ホーク","ウルフ","ケツァルコアトルス"],
+    "passives":["平地の適用Ⅰ","森の適用Ⅰ","山岳の適用Ⅰ"],
+    "placements":["炎の壁","毒の領域","定常波","常闇の檻"]
+  },
   "largeTest": {
     "allies": [
-      {"race":"ケツァルコアトルス","level":10},
-      {"race":"スピノサウルス","level":10},
-      {"race":"トリケラトプス","level":10}
+      {"race":"ケツァルコアトルス"},
+      {"race":"スピノサウルス"},
+      {"race":"トリケラトプス"}
     ],
     "opponents": [
-      {"race":"ブラキオサウルス","level":10},
-      {"race":"インペリアルマンモス","level":10},
-      {"race":"アンキロサウルス","level":10}
+      {"race":"ブラキオサウルス"},
+      {"race":"インペリアルマンモス"},
+      {"race":"アンキロサウルス"}
     ]
   },
   "flightTest": {
     "allies": [
-      {"race":"ケツァルコアトルス","level":10},
-      {"race":"ホーク","level":10},
-      {"race":"ウルフ","level":10}
+      {"race":"ケツァルコアトルス"},
+      {"race":"ホーク"},
+      {"race":"ウルフ"}
     ],
     "opponents": [
-      {"race":"ブラキオサウルス","level":10,"skills":["骨壁","TEST_辺の壁","TEST_結界1"]},
-      {"race":"プテラノドン","level":10},
-      {"race":"ウルフ","level":10,"skills":["骨壁","TEST_辺の壁","TEST_結界1"]}
+      {"race":"ブラキオサウルス","skills":["骨壁","TEST_辺の壁","TEST_結界1"]},
+      {"race":"プテラノドン"},
+      {"race":"ウルフ","skills":["骨壁","TEST_辺の壁","TEST_結界1"]}
     ]
   },
   "defenseTest": {
-    "defender": {"name":"防御役","race":"ウルフ","level":10,"skills":["炎の壁","石壁","溶岩の壁","TEST_壁","TEST_辺の壁","骨壁","TEST_結界1","TEST_結界7","検証・双方向遮断結界","TEST_遮断","検証・通常攻撃"]},
-    "attacker": {"name":"攻撃役","race":"マンティス","level":10,"skills":["検証・通常攻撃","TEST_貫通","TEST_炸裂","TEST_防御確認攻撃"]},
-    "target": {"name":"後衛","race":"スライム","level":10,"skills":["検証・通常攻撃"]}
+    "defender": {"name":"防御役","race":"ウルフ","skills":["炎の壁","石壁","溶岩の壁","TEST_壁","TEST_辺の壁","骨壁","TEST_結界1","TEST_結界7","検証・双方向遮断結界","TEST_遮断","検証・通常攻撃"]},
+    "attacker": {"name":"攻撃役","race":"マンティス","catalogName":"カマキリ","skills":["検証・通常攻撃","TEST_貫通","TEST_炸裂","TEST_防御確認攻撃"]},
+    "target": {"name":"後衛","race":"スライム","skills":["検証・通常攻撃"]}
   },
   "startingUnits": [
-    {"race":"ウルフ","level":10},
+    {"race":"ウルフ"},
     {"race":"ゴブリン","className":"ファイター","level":10},
-    {"race":"マンティス","level":10},
-    {"race":"スライム","level":10},
-    {"race":"モーフスライム","level":10},
-    {"race":"タイタンウーズ","level":10}
+    {"race":"マンティス","catalogName":"カマキリ"},
+    {"race":"スライム"},
+    {"race":"モーフスライム"},
+    {"race":"タイタンウーズ"}
   ],
   "presets": [
     {"id":"slime","label":"ラヴァスライム素材","units":[{"race":"スライム","level":10},{"race":"フレイムエレメンタル","level":10}]},

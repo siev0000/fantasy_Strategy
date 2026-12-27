@@ -177,15 +177,17 @@ export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, 
   if (absDiff + wallHeight > 1 && flightValue <= 0) return Number.POSITIVE_INFINITY;
   const heightPenaltyPoints = Math.max(0, climbDiff + wallHeight - flightValue / V39_FLIGHT_BALANCE.skillPerIgnoredHeight)
     * V39_FLIGHT_BALANCE.climbPenaltyPointsPerHeight;
-  const road=resolveV39CityRoadAtTile(state,`${toXValue},${toYValue}`,unit?.worldId||state?.activeWorldId||'surface');
-  const terrain = resolveV39TerrainMoveCost(unit, road?`道路${road}`:resolveV39TileTerrainName(mapData, toXValue, toYValue), heightPenaltyPoints);
+  const airborne=mapData?.isGachaAirborne?.(unit);
+  if(airborne&&!flightValue)return Infinity;
+  // 召喚バトルの飛行中は地表の移動コストだけを除外し、壁などの補正は残す。
+  const road=!airborne&&resolveV39CityRoadAtTile(state,`${toXValue},${toYValue}`,unit?.worldId||state?.activeWorldId||'surface');
+  const terrainName=airborne?"":road?`道路${road}`:resolveV39TileTerrainName(mapData,toXValue,toYValue);
+  const terrain=resolveV39TerrainMoveCost(unit,terrainName,heightPenaltyPoints);
   const cargoSpeed=Number.isFinite(Number(unit?.cargoSpeedMultiplier))?Math.max(0,Math.min(1,Number(unit.cargoSpeedMultiplier))):1;
   const wallMultiplier=1+resolveV39FriendlyWallMovePercent(mapData,{x:fromXValue,y:fromYValue},{x:toXValue,y:toYValue},
     {ownerId,isFriendlyOwner:other=>!!state&&hasV39ActiveTreaty(state,ownerId,other,'alliance')})/100;
   const spatialPercent=resolveV39SpatialDistortionPercent(unit,state,{x:fromXValue,y:fromYValue})??100;
   if(cargoSpeed<=0)return Number.POSITIVE_INFINITY;
-  const airborne=mapData?.isGachaAirborne?.(unit);
-  if(airborne&&!flightValue)return Infinity;
   const speed=airborne?flightValue:resolveV39UnitMovementValue(unit);
   const cost=Math.ceil(terrain.multiplier * v39HazardMovementMultiplier(mapData,unit,toXValue,toYValue) * resolveV39BaseMoveApCost(speed,mapData)/cargoSpeed*wallMultiplier*spatialPercent/100);
   return Math.max(0,Math.ceil(cost*fearApproachMultiplier(unit,state,{x:fromXValue,y:fromYValue},{x:toXValue,y:toYValue})));
@@ -217,13 +219,13 @@ export function resolveV39TerrainMoveCost(unit, terrainName, additionalPenaltyPo
   const terrainPercent = 100 + Math.max(0, rawCost - 1) * 50;
   const extraPenaltyPoints = Math.max(0, number(additionalPenaltyPoints));
   const basePercent = terrainPercent + extraPenaltyPoints;
-  const quickness = Math.max(
+  const acrobatics = Math.max(
     0,
-    number(unit?.早業),
-    number(unit?.status?.早業),
-    number(unit?.skillLevels?.早業)
+    number(unit?.軽業),
+    number(unit?.status?.軽業),
+    number(unit?.skillLevels?.軽業)
   );
-  const reductionPoints = quickness * 0.5;
+  const reductionPoints = acrobatics * 0.5;
   const finalPercent = Math.max(100, basePercent - reductionPoints);
   return {
     terrainName:name,
@@ -231,7 +233,7 @@ export function resolveV39TerrainMoveCost(unit, terrainName, additionalPenaltyPo
     terrainPercent,
     extraPenaltyPoints,
     basePercent,
-    quickness,
+    acrobatics,
     reductionPoints,
     finalPercent,
     multiplier:finalPercent / 100

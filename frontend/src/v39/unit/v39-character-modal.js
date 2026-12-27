@@ -1,4 +1,5 @@
 import {renderV39GachaUnitDetail} from "./v39-gacha-unit-detail.js";
+import {bindV39RosterFilters,filterV39Roster,renderV39RosterFilters} from "./v39-roster-filters.js";
 import "../ui/v39-gacha-comparison.css";
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
 import {getV39OfferingPopulationSources,inspectV39SpecialVillageReincarnation,resolveV39SpecialVillage} from '../../lib/v39-special-villages.js';
@@ -251,40 +252,22 @@ function squadDetail(squad, current) {
 // The roster is read-only. Its selection and detail tab belong to this modal.
 function renderRoster(body) {
   const {units,filters,party}=rosterView;
-  const visible=units.filter(u=>u.name.toLowerCase().includes(filters.search.trim().toLowerCase())&&
-    (!filters.race||u.race===filters.race)&&(!filters.className||u.className===filters.className)&&
-    (!filters.star||String(u.gachaRarity??"合体")===filters.star)&&
-    (!filters.life||isDead(u)===(filters.life==="dead"))&&(!filters.state||party.includes(u.id)===(filters.state==="party")));
-  const metric=u=>Number(u[filters.sort]??u.status?.[filters.sort]??0);
-  if(filters.sort)visible.sort((a,b)=>metric(b)-metric(a));
-  const select=(key,label,values)=>`<select aria-label="${label}" data-roster-filter="${key}"><option value="">${label}</option>${values.map(([id,name])=>`<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join("")}</select>`;
-  const options=key=>[...new Set(units.map(u=>u[key]).filter(Boolean))].map(v=>[v,v]);
+  const visible=filterV39Roster(units,filters,party,isDead);
   const selected=visible.find(unit=>unit.id===rosterView.selectedId)||visible[0];
   if(rosterView.selectedId!==selected?.id)rosterView.skillName="";
   rosterView.selectedId=selected?.id??"";
   if(!rosterView.initialized||!body.querySelector(".v39-roster-layout")){
     renderedMarkup.delete(body);
     updateMarkup(body,renderV39TwoPanes(
-      `<section class="v39-roster-browser"><form class="v39-roster-filters">
-         <input type="search" placeholder="名前検索" aria-label="名前検索" data-roster-filter="search">
-         ${select("sort","並べ替え",[["level","Lv順"],["gachaRarity","★順"],["maxHp","最大HP"],["maxAp","最大AP"],...["攻撃","防御","魔力","精神","命中","速度","SIZ","移動"].map(k=>[k,k+"順"])])}
-         <details><summary>絞り込み</summary><small>編成状態は選択中の編成のみ</small>${select("race","種族",options("race"))}${select("className","クラス",options("className"))}
-         ${select("star","レア度",[...new Set(units.map(u=>String(u.gachaRarity??"合体")))].map(v=>[v,v==="合体"?v:"★"+v]))}
-         ${select("life","生存状態",[["alive","生存"],["dead","戦闘不能"]])}${select("state","編成状態",[["party","編成中"],["bench","未編成"]])}
-         <button type="reset">解除</button></details><output></output></form>
+      `<section class="v39-roster-browser">${renderV39RosterFilters(units)}
          <div class="v39-unit-icon-grid" role="group" data-v39-list-pane aria-label="所持ユニット一覧"></div></section>`,
       '<div class="v39-roster-detail-host v39-party-detail squad-detail-pane" data-v39-detail-pane aria-label="ユニット詳細"></div>',
       {className:"v39-roster-layout"}));
     const form=body.querySelector(".v39-roster-filters");
-    form.onsubmit=e=>e.preventDefault();
-    form.oninput=e=>{
-      const key=e.target.dataset.rosterFilter;
-      if(!key)return;
-      filters[key]=e.target.value;
+    bindV39RosterFilters(form,filters,()=>{
       renderRoster(body);
       body.querySelector("[data-v39-list-pane]").scrollTop=0;
-    };
-    form.onreset=()=>{for(const k in filters)filters[k]="";renderRoster(body);};
+    });
     body.querySelector("[data-v39-detail-pane]").onclick=e=>{
       if(!e.target.closest("[data-roster-equip]"))return;
       const view=rosterView;

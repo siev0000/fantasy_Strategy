@@ -80,7 +80,7 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
   if (!matchesSystem) return {matches:false};
   if (!condition) return {matches:true};
   if (isTerrainCondition(condition)) {
-    const currentTerrain=terrainName ?? resolveV39TerrainNameAt(mapData ?? globalThis.window?.__v39FieldRuntime?.mapData,unit?.x,unit?.y);
+    const currentTerrain=terrainName ?? resolveV39TerrainNameAt(mapData ?? globalThis.window?.__v39FieldRuntime?.mapData,unit?.x,unit?.y,unit);
     return {matches:matchesTerrainCondition(condition,currentTerrain)};
   }
   if (condition==="ガード時") return {matches:isCounter};

@@ -807,18 +807,21 @@ function baseAttackPower(adjusted,options){
     if(fixed)return Math.max(0,resolveSkillBasePower(powerRow));
     return Math.max(0,options.unrounded||additive||passiveFlat||allPowerMultiplier!==null?scaled.powerBase*scaled.multiplier:scaled.power);
   };
-  const baseRow=base.body?{...base.row,判定:effectiveSkill.判定,追加威力:effectiveSkill.追加威力}
-    :base.row&&effectiveSkill.念動武装?{...base.row,判定:effectiveSkill.判定}:base.row;
+  // 肉体武器と念動武装は判定だけを引き継ぎ、技の追加威力は武器本体に渡さない。
+  const baseRow=base.row&&(base.body||effectiveSkill.念動武装)
+    ?{...base.row,判定:effectiveSkill.判定}:base.row;
   if(additive&&!pureGuardSkill&&!poisonOnly){
     const basePower=baseRow?scaledPower(baseRow):0;
     const intrinsic=effectiveSkill.__intrinsicAttackPower;
     const intrinsicRow=intrinsic?{...effectiveSkill,...intrinsic}:effectiveSkill;
     if(intrinsic&&Number(adjusted.skillRow.毒)>0&&!options.damageType&&!onlyDamageType)intrinsicRow.毒=0;
     const hits=Math.max(1,Math.floor(number(effectiveSkill.__preparationBaseHits??effectiveSkill.攻撃回数,1)));
-    // 技固有分だけHit数で割り、下のcontextPowerで引く分も属性別に反映する。
-    const skillPower=scaledPower(intrinsicRow,1/hits-1);
-    // Normal P/body enhancements are per-hit bonuses, not authored technique power.
-    const contextPower=scaledPower(effectiveSkill)-skillPower;
+    // 技固有分だけ追加威力を掛けてHit数で割る。属性別の内訳にも同じ差分を反映する。
+    const separateBonus=intrinsic&&effectiveSkill.追加威力&&!effectiveSkill.__fixedFirearmPower;
+    const skillPower=scaledPower(intrinsicRow,separateBonus?1/hits:1/hits-1);
+    const contextPower=separateBonus
+      ?scaledPower({...effectiveSkill,追加威力:null})-scaledPower({...intrinsicRow,追加威力:null},-1)
+      :scaledPower(effectiveSkill)-skillPower;
     let power=resolveV39AdditiveHitPower(basePower+contextPower+passiveFlat,skillPower,hits);
     if(!onlyDamageType)power+=number(effectiveSkill.__timedWeaponFlatPower);
     power*=allPowerMultiplier??1;
@@ -986,9 +989,9 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const originalAction=skillRow;
   if(!damageType&&Number(skillRow?.毒)>0)skillRow={...skillRow,毒:0};
   const attackerDiseaseScale=diseaseCombatScale(attacker,state),targetDiseaseScale=diseaseCombatScale(target,state);
-  const adjusted = applyV39PassiveCombatSkills(attacker, skillRow, { isCounter,originalAction:skillRow===originalAction?undefined:originalAction });
+  const adjusted = applyV39PassiveCombatSkills(attacker, skillRow, { isCounter,mapData:fieldMap,originalAction:skillRow===originalAction?undefined:originalAction });
   adjusted.attacker=applyV39RestraintPenalties(adjusted.attacker,state,fieldMap);
-  target=resolveV39PassiveContext(target,passiveActionContext(target,skillRow),{isCounter:false}).unit;
+  target=resolveV39PassiveContext(target,passiveActionContext(target,skillRow),{isCounter:false,mapData:fieldMap}).unit;
   target=applyV39RestraintPenalties(target,state,fieldMap);
   const sourceType=[...DAMAGE_SUM_KEYS,'精神'].includes(damageType)?damageType:strongestDamageType(adjusted.skillRow,adjusted.attacker);
   const attackType=sourceType==="射撃"?"貫通":sourceType;

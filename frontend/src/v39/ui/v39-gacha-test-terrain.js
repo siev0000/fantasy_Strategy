@@ -74,7 +74,7 @@ export function create(setup){
         calc(${left} + ${a}) calc(${top}), calc(${left} + ${a}) -100vh,
         calc(${right} - ${b}) -100vh, calc(${right} - ${b}) calc(${top}),
         ${right} calc(${top} + ${b}), ${right} 200%)`;
-      const layer=ground.cloneNode(false);
+      const layer=ground.cloneNode(true);
       layer.style.bottom=`calc(var(--v39-gacha-tile-height) * ${rise})`;
       strip.append(layer);
       ground.after(strip);

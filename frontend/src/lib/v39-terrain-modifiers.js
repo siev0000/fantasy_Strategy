@@ -14,8 +14,9 @@ export const TERRAIN_STATUS_FIELDS = Object.freeze([
 
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 
-export function getV39TerrainModifiers(mapData, x, y) {
-  const terrainName = resolveV39TerrainNameAt(mapData, x, y);
+export function getV39TerrainModifiers(mapData, x, y, unit) {
+  const terrainName = resolveV39TerrainNameAt(mapData, x, y, unit);
+  if (!terrainName) return { terrainName, modifiers:{}, source:null };
   const row = findGameDataRow("地形", "地形", terrainName);
   const modifiers = {};
   for (const key of TERRAIN_STATUS_FIELDS) {
@@ -29,7 +30,7 @@ export function applyV39TerrainModifiers(unit, mapData = globalThis.window?.__v3
   if (!unit || typeof unit !== "object") return unit;
   const squadState=state?.gachaTeamSupport?state:mapData?.getGachaSquadState?.();
   unit=applyV39SquadSupport(unit,squadState);
-  const terrain = getV39TerrainModifiers(mapData, unit.x, unit.y);
+  const terrain = getV39TerrainModifiers(mapData, unit.x, unit.y, unit);
   // 再評価や移動時は前回の現在地補正だけ戻し、恒久能力は変更しない。
   let base={...unit,passiveContextSkillNames:[]};
   for (const bucket of ["status","skillLevels","resistances"]) {
