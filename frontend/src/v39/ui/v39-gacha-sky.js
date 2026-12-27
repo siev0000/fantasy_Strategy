@@ -3,15 +3,17 @@ import "./v39-gacha-sky.css";
 export const skyControls=`<details class="v39-sky-settings" hidden>
   <summary>空と光の調整</summary>
   <div data-sun-controls>
-    <label>太陽<input data-sky-part="sun" type="checkbox" checked></label>
+    <label><span data-body-name>太陽</span><input data-sky-part="sun" type="checkbox" checked></label>
     <label>本体の発光<input data-sky-level="light" type="range" value="48"></label>
     <label>光輪の強さ<input data-sky-level="halo" type="range" value="88"></label>
-    <label>太陽の高さ<input data-sky-level="altitude" type="range" min="20" max="90" value="71"></label>
+    <label>天体の高さ<input data-sky-level="altitude" type="range" min="20" max="90" value="71"></label>
     <label>明滅<input data-sky-pulse type="checkbox" checked></label>
-    <label>雲海<input data-sky-part="sea" type="checkbox" checked></label>
+    <label data-sea-controls>雲海<input data-sky-part="sea" type="checkbox" checked></label>
   </div>
   <label data-star-controls>流星<input data-sky-part="meteor" type="checkbox" checked></label>
-  <label>薄雲<input data-sky-part="clouds" type="checkbox" checked></label>
+  <label data-night-controls>星空<input data-sky-part="stars" type="checkbox" checked></label>
+  <label data-far-controls>遠くの雲<input data-sky-part="far" type="checkbox" checked></label>
+  <label><span data-cloud-name>薄雲</span><input data-sky-part="clouds" type="checkbox" checked></label>
   <label>雲の濃さ<input data-sky-level="cloud" type="range" value="100"></label>
   <label>流れる速さ<input data-sky-speed type="range" value="40"></label>
   <label>天候の濃さ<input data-sky-weather type="range" value="78"></label>
@@ -72,6 +74,53 @@ function precipitation(layer,snow,reducedMotion){
   };
 }
 
+// 星の並びは固定し、戦闘の乱数を消費しない。
+function starField(layer){
+  // 夜も溶岩の赤や海の青が反転しないように、遠景はRGB別に減光する。
+  layer.parentElement.insertAdjacentHTML("afterbegin",`<svg width="0" height="0" style="position:absolute"><defs>
+    <filter id="v39-moonlight" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".42 .03 .02 0 .02  .04 .42 .04 0 .05  .04 .13 .53 0 .10  0 0 0 1 0"/>
+    </filter>
+  </defs></svg>`);
+  const canvas=document.createElement("canvas");
+  canvas.width=1024;
+  canvas.height=640;
+  const ctx=canvas.getContext("2d");
+  if(!ctx)return;
+  let seed=417;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<990;i++){
+    const x=random()*canvas.width,y=random()*canvas.height,r=random()**5;
+    ctx.fillStyle=i%5?"#dfedff":"#ffe6ba";
+    ctx.globalAlpha=.4+r*.6;
+    ctx.beginPath();
+    ctx.arc(x,y,.55+r*1.35,0,Math.PI*2);
+    ctx.fill();
+    if(r>.9){
+      ctx.globalAlpha=.56;
+      ctx.fillRect(x-.5,y-4,1,8);
+      ctx.fillRect(x-4,y-.5,8,1);
+    }
+  }
+  layer.append(canvas);
+}
+
+const bodyLayers='<div class="sky-halo"></div><div class="sky-disk"></div><div class="sky-glow"></div>';
+
+function outdoorSky(part,clouds,period,weather){
+  if(period==="夜")starField(part("stars"));
+  const body=part(period==="夜"?"moon":"sun");
+  body.innerHTML=bodyLayers;
+  part("far",clouds);
+  part("clouds",clouds);
+  if(["雨","雪","曇り","雷雨","雷雲","吹雪","大嵐","暴風雨","巨大積乱雲"].includes(weather)){
+    part("overcast");
+  }
+  if(weather==="雷雨"||weather==="雷雲"){
+    part("lightning").innerHTML='<svg viewBox="0 0 120 200" fill="none" stroke="#e5edff" stroke-width="1.4"><path d="M28 0l11 27-4 10 19 23-7 19 13-4 17 30-9 10 13 13-6 15 24 51"/><path stroke-width=".7" d="M53 60l22 7 7 10 25 7M72 119l-20 6-3 12-25 14"/></svg>';
+  }
+}
+
 export function createV39GachaSky(stage,settings,reducedMotion){
   const backdrop=stage.querySelector('[data-layer="background"]');
   const weather=stage.querySelector('[data-layer="weather"]');
@@ -80,7 +129,8 @@ export function createV39GachaSky(stage,settings,reducedMotion){
   function adjust(){
     if(!frame||!controls)return;
     for(const input of controls.querySelectorAll("[data-sky-part]")){
-      const part=frame.querySelector(".sky-"+input.dataset.skyPart);
+      const name=input.dataset.skyPart;
+      const part=frame.querySelector(name==="sun"?".sky-sun,.sky-moon":".sky-"+name);
       if(part)part.hidden=!input.checked;
     }
     for(const input of controls.querySelectorAll("[data-sky-level]")){
@@ -88,10 +138,11 @@ export function createV39GachaSky(stage,settings,reducedMotion){
     }
     frame.classList.toggle("steady",!controls.querySelector("[data-sky-pulse]").checked);
     const rate=controls.querySelector("[data-sky-speed]").value/40;
-    for(const cloud of frame.querySelectorAll(".sky-clouds,.sky-sea")){
+    for(const cloud of frame.querySelectorAll(".sky-clouds,.sky-sea,.sky-far")){
       for(const animation of cloud.getAnimations())animation.playbackRate=rate;
     }
     weather.style.opacity=controls.querySelector("[data-sky-weather]").value/100;
+    frame.style.setProperty("--sky-weather",weather.style.opacity);
   }
   controls?.addEventListener("input",adjust);
   function show(layers,period,precip){
@@ -99,14 +150,17 @@ export function createV39GachaSky(stage,settings,reducedMotion){
     stopPrecipitation=null;
     frame?.remove();
     frame=null;
-    backdrop.classList.toggle("v39-layered-sky",Boolean(layers));
+    const outdoor=Boolean(layers?.outdoor);
+    if(outdoor)stage.dataset.outdoor=period;
+    else delete stage.dataset.outdoor;
+    backdrop.classList.toggle("v39-layered-sky",Boolean(layers)&&!outdoor);
     weather.style.opacity=layers?"0.78":"";
     if(controls)controls.hidden=!layers;
     if(!layers)return;
     frame=document.createElement("div");
     frame.className="v39-sky-frame";
     frame.dataset.period=period;
-    frame.dataset.sky=layers.sun?"summit":"crater";
+    frame.dataset.sky=outdoor?"outdoor":layers.sun?"summit":"crater";
     function part(name,image){
       const el=document.createElement("div");
       el.className="sky-"+name;
@@ -114,23 +168,36 @@ export function createV39GachaSky(stage,settings,reducedMotion){
       frame.append(el);
       return el;
     }
-    if(layers.sun){
-      const sun=part("sun");
-      sun.style.setProperty("--sky-sun",'url("'+layers.sun+'")');
-      sun.innerHTML='<div class="sky-halo"></div><div class="sky-disk"></div><div class="sky-glow"></div>';
+    if(outdoor){
+      outdoorSky(part,layers.clouds,period,precip);
+      // 遠景のズームや色補正は空にかけない。
+      backdrop.before(frame);
     }else{
-      part("meteor");
+      if(layers.sun){
+        const sun=part("sun");
+        sun.style.setProperty("--sky-sun",'url("'+layers.sun+'")');
+        sun.innerHTML=bodyLayers;
+      }else{
+        part("meteor");
+      }
+      part("clouds",layers.clouds);
+      part("peaks",layers.peaks);
+      if(layers.sea)part("sea",layers.sea);
+      backdrop.append(frame);
     }
-    part("clouds",layers.clouds);
-    part("peaks",layers.peaks);
-    if(layers.sea)part("sea",layers.sea);
-    backdrop.append(frame);
     if(controls){
-      controls.querySelector("[data-sun-controls]").hidden=!layers.sun;
-      controls.querySelector("[data-star-controls]").hidden=Boolean(layers.sun);
+      const night=outdoor&&period==="夜";
+      controls.querySelector("[data-sun-controls]").hidden=!outdoor&&!layers.sun;
+      controls.querySelector("[data-body-name]").textContent=night?"月":"太陽";
+      controls.querySelector("[data-sea-controls]").hidden=!layers.sea;
+      controls.querySelector("[data-night-controls]").hidden=!night;
+      controls.querySelector("[data-star-controls]").hidden=outdoor||Boolean(layers.sun);
+      controls.querySelector("[data-far-controls]").hidden=!outdoor;
+      controls.querySelector("[data-cloud-name]").textContent=outdoor?"手前の雲":"薄雲";
       adjust();
     }
-    if(precip==="雨"||precip==="雪")stopPrecipitation=precipitation(weather,precip==="雪",reducedMotion);
+    if(outdoor&&(precip==="曇り"||precip==="雷雲"))return true;
+    if(precip==="雨"||precip==="雪"||(outdoor&&precip==="雷雨"))stopPrecipitation=precipitation(weather,precip==="雪",reducedMotion);
     return Boolean(stopPrecipitation);
   }
   return {show,dispose:()=>stopPrecipitation?.()};

@@ -885,11 +885,28 @@ try {
   ...baseView,groundHeight:internalGround,verticalOffset:baseView.verticalOffset+internalGround-baseView.tileHeight
  }));
  const assetBase='/fantasy_Strategy/';
+ assert.deepEqual(fieldConfig.openSkyFields,fieldConfig.names.filter(name=>name!=='洞窟'));
+ for(const name of fieldConfig.openSkyFields){
+  const day=resolveV39GachaFieldArtwork({...fieldConfig,period:'昼'},name,assetBase);
+  assert(day.skyLayers.outdoor,name);
+  assert.equal(new Set(day.groundPanels).size,4,name);
+  for(const url of new Set([day.skyLayers.clouds,day.background,...day.groundPanels])){
+   const path=decodeURIComponent(url.slice(assetBase.length));
+   assert(statSync(new URL('../'+path,import.meta.url)).size>0,path);
+  }
+  for(const period of ['夕方','夜']){
+   const art=resolveV39GachaFieldArtwork({...fieldConfig,period},name,assetBase);
+   assert.equal(art.background,day.background,name);
+   assert.deepEqual(art.groundPanels,day.groundPanels,name);
+   assert.deepEqual(art.skyLayers,day.skyLayers,name);
+  }
+ }
  const caveEncounter=exploration.createV39GachaEncounter({region:'洞窟',depth:1},{clearedDepths:{}},()=>.5);
  assert.equal(caveEncounter?.field,'洞窟');
  assert(fieldConfig.names.includes(caveEncounter.field));
  assert.equal(fieldConfig.visuals[caveEncounter.field].combatField,'山');
  const caveArt=resolveV39GachaFieldArtwork(fieldConfig,caveEncounter.field,assetBase);
+ assert.equal(caveArt.skyLayers,null);
  assert.equal(new Set(caveArt.groundPanels).size,4);
  for(const url of new Set([caveArt.background,...caveArt.groundPanels])){
   const path=decodeURIComponent(url.slice(assetBase.length));

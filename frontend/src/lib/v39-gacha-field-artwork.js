@@ -47,7 +47,9 @@ export function resolveV39GachaGroundHeight(config,name,tileHeight,surfaceY=reso
 
 export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
   const {terrain=name,terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,object1,object2,weather}=config.visuals?.[name]??{};
-  const period=config.period??"昼";
+  // 屋外は全時間帯で空を透過した昼の遠景と地面パネルを使う。
+  const outdoor=config.openSkyFields?.includes(name);
+  const period=outdoor?"昼":config.period??"昼";
   const url=parts=>gachaBackgroundUrl(parts,baseUrl);
   const terrainLayer=(layer,format=terrainFormat)=>url(["terrain",period,`${terrain}_${layer}.${format}`]);
   const groundPanels=period==="昼"&&config.names?.includes(name)
@@ -59,7 +61,8 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
     return url(["scenery",...parts,`${filename}_設置物1.webp`]);
   };
   return {
-    skyLayers:skyLayers?Object.fromEntries(Object.entries(skyLayers).map(([key,suffix])=>
+    skyLayers:outdoor?{outdoor:true,clouds:url(["scenery","altitude","sky","浮雲.webp"])}
+      :skyLayers?Object.fromEntries(Object.entries(skyLayers).map(([key,suffix])=>
       [key,url(["terrain","神域",name+"_"+suffix+".webp"])])):null,
     background:sharedBackground?url(["terrain","神域",sharedBackground]):terrainLayer("背景"),
     ground:config.shrineNames?.includes(name)

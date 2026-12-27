@@ -582,21 +582,22 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const weather=weatherSelect.value==="auto"?selection?.weather:weatherSelect.value==="none"?null:weatherSelect.value;
     const visualConfig={...field,period:periodSelect.value,visuals:{...field.visuals,[name]:{...selection,weather}}};
     const artwork=resolveV39GachaFieldArtwork(visualConfig,name,import.meta.env.BASE_URL);
-    stage.classList.toggle("v39-gacha-day-sky",visualConfig.period==="昼"&&field.names.includes(name));
+    const outdoor=artwork.skyLayers?.outdoor;
+    stage.classList.toggle("v39-gacha-day-sky",outdoor||(visualConfig.period==="昼"&&field.names.includes(name)));
     stage.classList.toggle("v39-gacha-cave",name==="洞窟");
     if(field.shrineNames.includes(name))stage.dataset.shrine=name;
     else delete stage.dataset.shrine;
-    const separateRain=sky.show(artwork.skyLayers,visualConfig.period,weather);
+    const separateWeather=sky.show(artwork.skyLayers,visualConfig.period,weather);
     for(const element of stage.querySelectorAll("[data-layer]:not(.v39-test-step > *)")){
       const layer=element.dataset.layer;
       // The summit sky has its own sun. The legacy image and precipitation sheets include baked-in scenery.
-      if((layer==="background"&&artwork.skyLayers?.sun)||(layer==="weather"&&separateRain)){
+      if((layer==="background"&&artwork.skyLayers?.sun)||(layer==="weather"&&separateWeather)){
         element.style.backgroundImage="";
         element.classList.remove("v39-gacha-artwork-layer");
         continue;
       }
       const url=artwork[layer]??(layer==="weather"&&weatherSelect.value!=="auto"?null:legacyLayerImage(name,layer));
-      element.classList.toggle("v39-gacha-artwork-layer",Boolean(artwork[layer])&&!(layer==="background"&&artwork.skyLayers));
+      element.classList.toggle("v39-gacha-artwork-layer",Boolean(artwork[layer])&&!(layer==="background"&&artwork.skyLayers&&!outdoor));
       const groundPanels=layer==="ground"&&artwork.groundPanels;
       element.classList.toggle("v39-gacha-ground-panels",Boolean(groundPanels));
       if(layer==="ground")element.replaceChildren();

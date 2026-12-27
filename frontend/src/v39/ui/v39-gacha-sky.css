@@ -87,3 +87,100 @@
   74%,79% { opacity:1; }
   82%,100% { transform:rotate(-27deg) translateX(-205%); opacity:0; }
 }
+
+/* 屋外では空を遠景の背後に固定。地形と地面だけを時間帯に合わせて調色する。 */
+.v39-gacha-battle-stage[data-outdoor="夕方"] { --outdoor-tone:sepia(.56) saturate(1.55) hue-rotate(-23deg) brightness(.82); }
+.v39-gacha-battle-stage[data-outdoor="夜"] { --outdoor-tone:grayscale(.47) sepia(.54) hue-rotate(174deg) saturate(1.6) brightness(.54); }
+.v39-gacha-battle-stage[data-outdoor] :is([data-layer="background"],[data-layer="ground"],[data-layer^="object"]) {
+  filter:var(--outdoor-tone,none);
+}
+.v39-gacha-battle-stage[data-outdoor="夜"] [data-layer="background"] {
+  filter:url(#v39-moonlight);
+}
+.v39-sky-frame[data-sky=outdoor] {
+  inset:0; transform:none; aspect-ratio:auto; overflow:hidden; pointer-events:none;
+  height:var(--v39-gacha-ground-guide-y,100%);
+  background:linear-gradient(#2060b2,#509ddc 23%,#9fdafb 46%,#fff6d7 70%);
+  --disk-color:#fffceb; --glare:#fff095; --rim:#fffcdd; --body-y:0%;
+  --cloud-tone:none; --far-opacity:.7;
+}
+.v39-sky-frame[data-sky=outdoor][data-period="夕方"] {
+  background:linear-gradient(#473e8b,#b96182 21%,#fd885c 37%,#ffc470 51%,#fff6b0 63%);
+  --disk-color:#fff6bb; --glare:#ffac38; --rim:#ffffac; --body-y:11%;
+  --cloud-tone:brightness(.82) sepia(.82) saturate(2.7) hue-rotate(-37deg);
+}
+.v39-sky-frame[data-sky=outdoor][data-period="夜"] {
+  background:linear-gradient(#090e31,#192858 26%,#39518b 47%,#6b89b7 65%);
+  --disk-color:#f3fbff; --glare:#8cc8ff; --rim:#ade2ff;
+  --cloud-tone:brightness(.42) sepia(.6) hue-rotate(177deg) saturate(1.65); --far-opacity:.48;
+}
+.v39-sky-frame[data-sky=outdoor] :is(.sky-sun,.sky-moon) {
+  position:absolute; inset:auto; left:68%; top:calc(100% - var(--sky-altitude,71%) + var(--body-y));
+  width:clamp(23px,8.4cqw,68px); aspect-ratio:1; transform:translate(-50%,-50%); isolation:isolate;
+}
+.v39-sky-frame[data-sky=outdoor] .sky-moon { left:32%; }
+.v39-sky-frame[data-sky=outdoor] :is(.sky-moon,.sky-sun) > div {
+  position:absolute; inset:0; border-radius:50%;
+}
+.v39-sky-frame[data-sky=outdoor] :is(.sky-moon,.sky-sun) .sky-halo {
+  inset:-235%; opacity:var(--sky-halo,88%);
+}
+.v39-sky-frame[data-sky=outdoor] .sky-halo::before {
+  background:radial-gradient(circle,var(--rim) 9%,color-mix(in srgb,var(--glare) 65%,transparent) 16%,transparent 67%);
+}
+.v39-sky-frame[data-sky=outdoor] .sky-halo::after { opacity:.45; }
+.v39-sky-frame .sky-moon .sky-halo::after { content:none; }
+.v39-sky-frame[data-sky=outdoor] .sky-disk {
+  background:linear-gradient(var(--disk-color),var(--glare)); box-shadow:0 0 4px var(--rim);
+}
+.v39-sky-frame[data-sky=outdoor] .sky-moon .sky-disk {
+  background:radial-gradient(circle at 70% 36%,#7892bd66 9%,transparent 11%),
+    radial-gradient(circle at 28% 57%,#7092b955 12%,transparent 14%),
+    radial-gradient(circle at 43% 71%,#7092b955 7%,transparent 9%),
+    radial-gradient(circle at 37% 41%,#ffffff,#bbddfb 59%,#8aaaed 76%);
+}
+.v39-sky-frame[data-sky=outdoor] .sky-glow {
+  background:radial-gradient(white 16%,transparent 94%); box-shadow:0 0 14px 3px var(--rim);
+}
+.v39-sky-frame[data-sky=outdoor] .sky-glow::after { border-radius:50%; }
+.v39-sky-frame .sky-stars canvas { width:100%; height:67%; object-fit:cover; }
+.v39-sky-frame[data-sky=outdoor] :is(.sky-clouds,.sky-far) {
+  inset:0 -28% auto; height:min(24%,27cqw); filter:var(--cloud-tone); opacity:var(--sky-cloud,100%);
+}
+.v39-sky-frame[data-sky=outdoor] .sky-far {
+  inset:33% -14% auto; height:min(21%,22cqw); scale:-1 1; opacity:calc(var(--far-opacity) * var(--sky-cloud,100%));
+}
+.v39-sky-frame .sky-overcast {
+  background:linear-gradient(#10223ccc,#36445da6 36%,transparent 75%); opacity:var(--sky-weather,.78);
+}
+.v39-sky-frame .sky-lightning {
+  background:radial-gradient(ellipse at 39% 12%,#ecfaff9c,transparent 45%); opacity:0;
+}
+.v39-sky-frame .sky-lightning svg {
+  position:absolute; left:30%; height:56%; filter:drop-shadow(0 0 4px #95d5ff);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .v39-sky-frame[data-sky=outdoor] .sky-clouds { animation:v39-near-cloud 58s ease-in-out infinite alternate; }
+  .v39-sky-frame .sky-far { animation:v39-cloud-drift 96s ease-in-out infinite alternate-reverse; }
+  .v39-sky-frame .sky-lightning { animation:v39-lightning 8s linear infinite; }
+}
+@keyframes v39-near-cloud { from { transform:translateX(-11%); } to { transform:translateX(11%); } }
+@keyframes v39-lightning {
+  0%,17%,22%,100% { opacity:0; }
+  18% { opacity:var(--sky-weather,.78); }
+}
+
+/* 画面下の余白には地面の下部を使い、つなぎ目だけを折り返してなじませる。 */
+.v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::before,
+.v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::after {
+  content:""; position:absolute; inset:calc(100% - 1px) 0 auto;
+  height:calc(var(--v39-ground-extension,0) * 1px);
+  background-image:inherit; background-position-x:inherit; background-position-y:bottom;
+  background-repeat:no-repeat; background-size:var(--ground-panel-paint-width) max(var(--ground-art-height),150%);
+}
+.v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::before {
+  filter:brightness(.83);
+}
+.v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::after {
+  transform-origin:center; transform:scaleY(-1); mask-image:linear-gradient(to top,#000,transparent 19%);
+}
