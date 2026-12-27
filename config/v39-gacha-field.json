@@ -21,7 +21,7 @@
     "太陽の山・頂上": { "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 190 },
     "星の火口": { "label": "星の火口・外部", "combatField": "火山", "terrainFormat": "png", "terrainObject1Format": "png", "groundSurfaceY": 190 },
     "星の火口・内部": { "combatField": "火山", "terrainFormat": "png", "groundSurfaceY": 190 },
-    "宇宙の海": { "label": "宇宙の海・外部", "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "宇宙の海": { "label": "宇宙の海・外部", "sharedBackground": "宇宙の海_背景.webp", "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 190 },
     "宇宙の海・内部": { "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 190 }
   }
 }

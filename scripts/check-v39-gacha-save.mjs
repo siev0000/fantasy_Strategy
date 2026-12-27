@@ -903,7 +903,11 @@ try {
   for(const period of ['昼','夕方','夜']){
    const layers=resolveV39GachaFieldArtwork({...fieldConfig,period},name,assetBase);
    assert(layers.background&&layers.ground,name);
-   assert(layers.background.endsWith('.png'),name);
+   if(name==='宇宙の海'){
+    assert.equal(decodeURIComponent(layers.background),assetBase+'assets/images/background/terrain/神域/宇宙の海_背景.webp');
+   }else{
+    assert(layers.background.endsWith('.png'),name);
+   }
    assert.equal(decodeURIComponent(layers.ground),assetBase+'assets/images/background/terrain/神域/'+name+'_地面.webp');
    for(const url of [layers.background,layers.ground,layers.object1].filter(Boolean)){
     assert(url.startsWith(assetBase),url);
