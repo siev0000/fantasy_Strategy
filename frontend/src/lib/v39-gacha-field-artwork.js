@@ -47,7 +47,9 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
   };
   return {
     background:terrainLayer("背景"),
-    ground:groundPanels?.[0]??terrainLayer("地面"),
+    ground:config.shrineNames?.includes(name)
+      ?url(["terrain","神域",name+"_地面.webp"])
+      :groundPanels?.[0]??terrainLayer("地面"),
     groundPanels,
     object1:terrainObject1Format?terrainLayer("設置物1",terrainObject1Format):sceneryLayer(object1),
     object2:sceneryLayer(object2),

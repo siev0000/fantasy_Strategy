@@ -878,7 +878,7 @@ try {
  const {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-artwork.js');
  const {projectV39GachaEffectCamera}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-effects.js');
  assert.equal(resolveV39GachaGroundHeight(fieldConfig,'平地',80),80);
- assert.equal(resolveV39GachaGroundHeight(fieldConfig,'黄昏の樹・内部',80),127);
+ assert.equal(resolveV39GachaGroundHeight(fieldConfig,'黄昏の樹・内部',80),194);
  const baseView={tileWidth:56,tileHeight:80,height:400,offset:12,verticalOffset:24};
  const internalGround=resolveV39GachaGroundHeight(fieldConfig,'黄昏の樹・内部',baseView.tileHeight);
  assert.deepEqual(projectV39GachaEffectCamera(baseView),projectV39GachaEffectCamera({
@@ -903,7 +903,8 @@ try {
   for(const period of ['昼','夕方','夜']){
    const layers=resolveV39GachaFieldArtwork({...fieldConfig,period},name,assetBase);
    assert(layers.background&&layers.ground,name);
-   assert(layers.background.endsWith('.png')&&layers.ground.endsWith('.png'),name);
+   assert(layers.background.endsWith('.png'),name);
+   assert.equal(decodeURIComponent(layers.ground),assetBase+'assets/images/background/terrain/神域/'+name+'_地面.webp');
    for(const url of [layers.background,layers.ground,layers.object1].filter(Boolean)){
     assert(url.startsWith(assetBase),url);
     assert(statSync(new URL('../'+decodeURIComponent(url.slice(assetBase.length)),import.meta.url)).size>0,url);

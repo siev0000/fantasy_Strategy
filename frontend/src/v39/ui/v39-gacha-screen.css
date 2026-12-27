@@ -421,18 +421,36 @@
 .v39-gacha-battle-world [data-layer="ground"] {
   left:var(--v39-gacha-ground-left,0px); right:var(--v39-gacha-ground-right,0px);
 }
-/* 勝利土地の設置物は地面と同じ座標の透過画像。左右の余白も揃える。 */
-.v39-gacha-battle-stage[data-shrine] .v39-gacha-battle-world :is([data-layer="ground"],[data-layer="object1"]) {
-  left:var(--v39-gacha-ground-left); right:var(--v39-gacha-ground-right);
-  background-position:center bottom;
-  transform-origin:50% calc(100% - var(--v39-shrine-ground-depth));
-  transform:scale(var(--v39-shrine-ground-scale));
+/* 横長の原画から、樹の幹や鉱脈、浮島が見える位置を切り出す。 */
+.v39-gacha-battle-stage[data-shrine="黄昏の樹・内部"] { --shrine-focus:80%; }
+.v39-gacha-battle-stage[data-shrine="黄昏の樹・上部"] { --shrine-focus:9%; }
+.v39-gacha-battle-stage[data-shrine="太陽の山・内部"] { --shrine-focus:10%; }
+.v39-gacha-battle-stage[data-shrine="太陽の山・頂上"] { --shrine-focus:92%; }
+.v39-gacha-battle-stage[data-shrine="星の火口・内部"] { --shrine-focus:5%; }
+.v39-gacha-battle-stage[data-shrine="宇宙の海・内部"] { --shrine-focus:91%; }
+.v39-gacha-battle-stage[data-shrine] [data-layer="background"].v39-gacha-artwork-layer {
+  background-position-x:var(--shrine-focus,50%);
 }
-/* 星の火口は原画の中央に最大11pxの隙間があるため、岩山を12px分だけ床の裏に重ねる。 */
-.v39-gacha-battle-stage[data-shrine="星の火口"] .v39-gacha-battle-world [data-layer="object1"] {
-  z-index:-1; background-position-y:calc(100% + var(--ground-art-height) * 12 / 384);
+/* 神域の足場は中央の1枚と両端の反転像でつなぎ、段差のbottom指定も残す。 */
+.v39-gacha-battle-stage[data-shrine] .v39-gacha-battle-world [data-layer="ground"] {
+  left:var(--v39-shrine-panel-left); right:auto;
+  height:var(--v39-shrine-panel-height); width:calc(var(--v39-shrine-panel-height) * 8 / 3);
+  margin-bottom:calc(var(--v39-gacha-ground-height) - var(--v39-shrine-ground-depth));
+  background-size:100% 100%; background-repeat:no-repeat;
 }
-.v39-gacha-battle-stage[data-shrine] [data-layer="ground"]::after { display:none; }
+.v39-gacha-battle-stage[data-shrine] [data-layer="ground"]::before,
+.v39-gacha-battle-stage[data-shrine] [data-layer="ground"]::after {
+  content:""; position:absolute; inset:0 auto auto calc(100% - .5px); width:100%; height:100%;
+  background:inherit; transform:scaleX(-1);
+}
+.v39-gacha-battle-stage[data-shrine] [data-layer="ground"]::before { left:calc(-100% + .5px); }
+/* 岩山は足場のズームから独立させ、裾を地面の奥に重ねる。 */
+.v39-gacha-battle-stage[data-shrine] .v39-gacha-battle-world [data-layer="object1"] {
+  --shrine-height:calc(var(--v39-shrine-scene-width) * 1.7 * 3 / 8);
+  z-index:-1; left:var(--v39-shrine-scene-left); right:auto; width:var(--v39-shrine-scene-width);
+  height:var(--shrine-height); background-position:center bottom; background-repeat:no-repeat;
+  bottom:calc(var(--v39-gacha-ground-height) - var(--shrine-height) * .15 + var(--v39-shrine-panel-height) * .02);
+}
 /* Extend only the bottom pixel when zooming out exposes space below the ground. */
 .v39-gacha-battle-world [data-layer="ground"]::after {
   content:""; position:absolute; inset:100% 0 auto; height:1px;

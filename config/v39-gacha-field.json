@@ -13,15 +13,15 @@
     "洞窟": { "combatField": "山" },
     "雪山": { "terrain": "雪原", "weather": "雪" },
     "海辺": { "terrain": "海" },
-    "黄昏の樹": { "label": "黄昏の樹・外部", "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 295 },
-    "黄昏の樹・内部": { "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 257 },
-    "黄昏の樹・上部": { "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 257 },
-    "太陽の山": { "label": "太陽の山・外部", "combatField": "山", "terrainFormat": "png", "terrainObject1Format": "png", "groundSurfaceY": 309 },
-    "太陽の山・内部": { "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 264 },
-    "太陽の山・頂上": { "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 264 },
-    "星の火口": { "label": "星の火口・外部", "combatField": "火山", "terrainFormat": "png", "terrainObject1Format": "png", "groundSurfaceY": 317 },
-    "星の火口・内部": { "combatField": "火山", "terrainFormat": "png", "groundSurfaceY": 309 },
-    "宇宙の海": { "label": "宇宙の海・外部", "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 316 },
-    "宇宙の海・内部": { "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 307 }
+    "黄昏の樹": { "label": "黄昏の樹・外部", "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "黄昏の樹・内部": { "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "黄昏の樹・上部": { "combatField": "森", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "太陽の山": { "label": "太陽の山・外部", "combatField": "山", "terrainFormat": "png", "terrainObject1Format": "png", "groundSurfaceY": 190 },
+    "太陽の山・内部": { "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "太陽の山・頂上": { "combatField": "山", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "星の火口": { "label": "星の火口・外部", "combatField": "火山", "terrainFormat": "png", "terrainObject1Format": "png", "groundSurfaceY": 190 },
+    "星の火口・内部": { "combatField": "火山", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "宇宙の海": { "label": "宇宙の海・外部", "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 190 },
+    "宇宙の海・内部": { "combatField": "海辺", "terrainFormat": "png", "groundSurfaceY": 190 }
   }
 }

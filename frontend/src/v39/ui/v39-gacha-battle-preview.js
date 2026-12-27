@@ -704,21 +704,26 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     stage.style.setProperty("--v39-gacha-tile-height",`${tileHeight}px`);
     stage.style.setProperty("--v39-gacha-ground-height",`${groundHeight}px`);
     stage.style.setProperty("--v39-gacha-foot-inset",`${footInset}px`);
+    const worldWidth=tileWidth*tiles.length;
     if(stage.dataset.shrine){
-      // 岩山が重なる景観では、奥の縁と足元の中間を軸にして床を足元に残す。
-      const inset=liveField.visuals?.[fieldSelect.value]?.terrainObject1Format?back/2:0;
-      const depth=artHeight-inset;
-      const required=height-surfaceY-inset+(terrain?.maximum??0)*tileHeight;
-      // 接地位置の編集中に残り数pxの画像が過度に拡大されるのを防ぐ。
-      const scale=Math.max(1,(required+1)/Math.max(depth,tileHeight*.5));
-      world.style.setProperty("--v39-shrine-ground-depth",depth+"px");
-      world.style.setProperty("--v39-shrine-ground-scale",String(scale));
+      // 神域は足元を基準に配置。接地位置は従来の384px換算で、原画はその2倍。
+      const belowFoot=artHeight/(4.8*tileHeight);
+      const required=height-surfaceY-back+(terrain?.maximum??0)*tileHeight;
+      const panelHeight=Math.max(width*1.06*3/8,(required+2)/Math.max(.25,belowFoot));
+      const panelWidth=panelHeight*8/3;
+      // 正像＋左右の反転像の3枚だけで、カメラが何周しても途切れないようにする。
+      const period=2*panelWidth;
+      const center=worldWidth/2+period*Math.round(((width-worldWidth)/2-offset)/period);
+      world.style.setProperty("--v39-shrine-panel-left",(center-panelWidth/2)+"px");
+      world.style.setProperty("--v39-shrine-panel-height",panelHeight+"px");
+      world.style.setProperty("--v39-shrine-ground-depth",panelHeight*belowFoot+"px");
+      world.style.setProperty("--v39-shrine-scene-left",-offset+"px");
+      world.style.setProperty("--v39-shrine-scene-width",width+"px");
     }
     world.style.setProperty("--v39-ground-extension",String(Math.max(0,-verticalOffset)+(terrain?.maximum??0)*tileHeight));
     world.style.setProperty("--v39-ground-panel-width",Math.round(tileHeight*1024/80)+"px");
     world.style.setProperty("--v39-ground-panel-scale",String(Math.max(1,(height-surfaceY)/(front+back))));
-    stage.style.setProperty("--v39-gacha-ground-guide-y",`${surfaceY}px`);
-    const worldWidth=tileWidth*tiles.length;
+    stage.style.setProperty("--v39-gacha-ground-guide-y",(stage.dataset.shrine?surfaceY+back:surfaceY)+"px");
     world.style.setProperty("--v39-gacha-ground-left",`${Math.min(0,-offset)}px`);
     world.style.setProperty("--v39-gacha-ground-right",`${Math.min(0,worldWidth+offset-width)}px`);
     world.style.width=`${worldWidth}px`;
