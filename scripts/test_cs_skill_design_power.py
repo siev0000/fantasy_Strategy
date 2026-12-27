@@ -185,21 +185,28 @@ class CSPublishTests(unittest.TestCase):
 
 
     def test_petrification_primary_effect_is_not_stripped(self):
-        from cs_skill_json_converter import partial_row_to_skill
+        from unittest.mock import patch
+        from cs_skill_json_converter import PARTIAL_HELD_EFFECTS, partial_row_to_skill
         detail = "攻撃タイプ:独立 Tier:3 攻撃手段:眼 呪い+100 効果:石化 射程:15 判定:Lv 追加威力:魔力"
         row = {2: "石化の魔眼", 5: "A", 7: 30, 8: detail}
-        rec, audit = partial_row_to_skill(1113, row, {}, {}, None, known_effects=set())
+        for known in (set(), {"石化"}):
+            with self.subTest(known_effects=known):
+                rec, audit = partial_row_to_skill(1113, row, {}, {}, None, known_effects=known)
+                self.assertEqual((rec["行動"], rec["効果"], rec["呪い"]), ("A", "石化", 48))
+                self.assertEqual(audit["design_power"]["allocation"], {"呪い": 100})
+                self.assertNotIn("未完成", rec)
+                self.assertNotIn("partial_removed_effects", audit)
+
+        # A known effect explicitly put on hold must not become a curse-only attack.
+        with patch("cs_skill_json_converter.PARTIAL_HELD_EFFECTS", PARTIAL_HELD_EFFECTS | {"石化"}):
+            rec, audit = partial_row_to_skill(1113, row, {}, {}, None, known_effects={"石化"})
         self.assertTrue(rec["未完成"])
         self.assertEqual(rec["行動"], "未完成")
         self.assertNotIn("呪い", rec)
         self.assertEqual(audit["held_design_power"]["allocation"], {"呪い": 100})
         self.assertIn("石化", audit["partial_hold"])
         self.assertNotIn("partial_removed_effects", audit)
-        # Published vocabulary alone is not proof of runtime support.
-        held, _ = partial_row_to_skill(1113, row, {}, {}, None, known_effects={"石化"})
-        self.assertTrue(held["未完成"])
 
 
 if __name__ == '__main__':
     unittest.main()
-
