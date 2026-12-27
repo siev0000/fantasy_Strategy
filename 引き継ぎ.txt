@@ -1,3 +1,9 @@
+【2026-12-27 20:09 JST　デモニックシフター原本登録・防御Q】
+siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始時 e4827600c7a8f9285883b6e244b8bcc06d4519b5
+@game_data CS3914～3923と用語辞書A356:B357を更新・読み戻し済み。クラスBQ86:BZ86は式維持。悪鬼の腕の3効果は攻撃手段:肉体限定。防御Qは次の自身の手番開始まで。
+scripts/cs_passive_design.py、scripts/cs_skill_json_converter.py、scripts/test_cs_passive_design.py、docs/CLASS_SKILL_RULES_ATTACK.md、docs/ALL_TASKS_UNIFIED_CS.md を参照。追加5試験合格、既存17失敗は変更前と同じ。10件の簡易部分変換で6件通過、尾・外皮・眼光・翼は保留。全件JSON更新・戦闘確認は未実施。
+次は上記CSタスクの通常・召喚対応と検証後に最新原本から再変換。旧悪魔の邪印は復元しない。他作業の記録は以下を維持。
+
 【2026-12-27 JST　A残35件の承認26件反映・再変換済み】
 対象 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、作業前HEAD 1a3292be513cce7b279ce474bc717fe87b3c285e。原本CSの承認済み26件をJ列のみ一括更新し読戻し26/26一致、N/O・他列維持。先の追加6件も含め登録済みなので再登録不要。残35件中3件（2108魔眼、2138森の友、2574七彩の眼）出力成功、32件は実装/設計保留。64件全体は正常30・警告2・保留32（前回21/2/41）。最新XLSX・変換器v1.14のpreviewとpublish-design相当の隔離生成は両JSON一致。本体3294、ゴーレム33、同名重複0、非スキップ保留464（前回472）、効果除外35、警告81行。並行作業の固有魔法9件の保留理由変更と対善防護2462の新規保留も反映した集計。GitHub現行本体3286→3294、追加8、変更21、削除0。A→未完成は対善防護・悪の入魂・堕落の振るい、石化の魔眼は呪い48だが石化効果除外。原本 https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit#gid=1920758998 。
 次は既存の天候/地形/空中歩行/時間帯/範囲強化/疲労/固有効果等の共通・個別実装と確認（docs/ALL_TASKS_UNIFIED_CS.md、タスク記録 5f4428197a83eae5be09735c83056491628c0146）。記法を戻したり、効果を削って公開したりしない。本体JSON・戦闘コードは未更新。実装・正規再変換・公開確認を分けて進める。

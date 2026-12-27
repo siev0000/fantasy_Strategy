@@ -6,6 +6,62 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+class DefensePreparationTests(unittest.TestCase):
+    skin = ("Tier:2 対象:自身 準備:防御 装甲+40 炎耐性+20 氷耐性+20 "
+            "毒耐性+20 闇耐性+20 光耐性-20 効果:反射_炎_20")
+
+    def convert_row(self, detail, action="Q", ap=30):
+        row = {2: "検証", 4: "変身", 5: action, 7: ap, 8: detail}
+        return partial_row_to_skill(2, row, {}, {}, None, known_effects={"反射_炎_20"})
+
+    def test_defense_budget_and_hold(self):
+        record, info = self.convert_row(self.skin)
+        self.assertEqual(record["行動"], "未完成")
+        self.assertFalse({"効果", "装甲", "詳細", "準備"}.intersection(record))
+        audit = info["held_preparation_design"]
+        self.assertEqual(audit["values"], {"装甲": 40, "炎耐性": 10, "氷耐性": 10,
+                                           "毒耐性": 10, "闇耐性": 10, "光耐性": -6})
+        self.assertEqual(audit["効果"], "反射_炎_20")
+        self.assertEqual(audit["準備"], "防御")
+        self.assertEqual(sum(audit["allocation"].values()), 100)
+
+    def test_defense_only_and_rate_limits(self):
+        for field in ("防御", "物理軽減", "魔法軽減", "遠隔軽減", "炎耐性"):
+            for effect in ("", " 効果:反射_炎_1", " 効果:反射_炎_100"):
+                _, info = self.convert_row(f"Tier:2 対象:自身 準備:防御 {field}+100{effect}", ap=40)
+                self.assertEqual(info["held_preparation_design"]["values"], {field: 40})
+
+    def test_invalid_preparation_is_never_attack_q(self):
+        for detail in ("対象:自身 準備:防御 防御+100", self.skin.replace("自身", "敵"),
+                       self.skin.replace("装甲+40", "攻撃+40"), self.skin.replace("炎_20", "炎_0"),
+                       self.skin.replace("炎_20", "炎_101"), self.skin.replace("炎_20", "未知_5"),
+                       self.skin.replace("光耐性-20", ""), self.skin.replace("準備:防御", "準備:不明"),
+                       self.skin + " 効果時間:1t", self.skin + " 準備:防御"):
+            record, info = self.convert_row(detail)
+            self.assertTrue(record["未完成"])
+            self.assertNotIn("held_preparation_design", info)
+        for action, ap in (("Q", 0), ("P", 30), ("A", 30)):
+            self.assertNotIn("held_preparation_design", self.convert_row(self.skin, action, ap)[1])
+
+    def test_attack_q_body_filter(self):
+        record, _ = self.convert_row("Tier:2 対象:自身 攻撃手段:肉体 攻撃+40 魔力+40 怯み+20")
+        self.assertEqual(record["攻撃手段"], "肉体")
+        self.assertEqual((record["攻撃"], record["魔力"], record["怯み"]), (16, 16, 8))
+        self.assertNotIn("準備", record)
+
+    def test_body_values_and_petrification_remain_held(self):
+        for part, shares in (("尾", "毒+100 効果:速度ダメージ"), ("翼", "飛行+50 貫通+50")):
+            record, info = self.convert_row(
+                f"Tier:2 対象:自身 攻撃手段:{part} {part}+50 {shares} 効果時間:3t", "A", 40)
+            self.assertTrue(record["未完成"])
+            audit = info["held_active_buff_design"]
+            self.assertEqual(audit["fixed_body"], {part: 50})
+            self.assertEqual(sum(audit["allocation"].values()), 100)
+        record, info = self.convert_row("攻撃タイプ:独立 Tier:2 攻撃手段:眼 呪い+100 判定:魔力 効果:石化", "A", 40)
+        self.assertTrue(record["未完成"])
+        self.assertIn("石化", info["partial_hold"])
+
+
 class PassiveDesignTests(unittest.TestCase):
     def test_regeneration_allocations(self):
         for tier, expected in enumerate((15, 30, 45, 60), 1):
