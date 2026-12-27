@@ -1,8 +1,9 @@
 {
-  "mode": "preview",
+  "mode": "publish",
   "sheets": [
     "クラス",
     "出現敵"
   ],
-  "request_id": "body-shapes-20261228-051856-preview"
+  "request_id": "body-shapes-20261228-052046-publish",
+  "review_digest": "5a9c768a39ee29357b7ddb0259ff293c1800bea5d0eb0dc185d3249323b4b7dc"
 }
