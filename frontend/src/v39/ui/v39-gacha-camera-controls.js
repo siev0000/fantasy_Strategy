@@ -13,28 +13,30 @@ export function bindV39GachaCameraControls(stage,{tileCount,mirrored,currentView
     return {tileWidth,tileHeight:tileWidth,offset};
   }
 
+  function setManualView(visible,center){
+    // Allow half a cell beyond either end. At full width both limits coincide.
+    const minCenter=(visible-1)/2;
+    manual={visible,center:Math.max(minCenter,Math.min(tileCount-minCenter,center))};
+    showView(manualView());
+  }
+
   function zoom(scale,view=currentView()){
     const width=stage.clientWidth;
-    if(locked?.()||!automatic||!view||!width)return;
-    // Work in unmirrored world cells. Keep the footprint center at its current
-    // screen position even at the field edges, independent of the gesture location.
+    if(locked?.()||!automatic||!view?.tileWidth||!width)return;
     const currentCenter=(width/2-view.offset)/view.tileWidth;
-    const anchor=selectedCenter()??currentCenter;
-    const maxVisible=Math.max(tileCount+1,width/automatic.tileWidth);
-    const visible=Math.max(2,Math.min(maxVisible,width/(view.tileWidth*scale)));
+    const selected=selectedCenter();
+    const onScreen=selected!=null&&Math.abs(selected-currentCenter)*view.tileWidth<=width/2;
+    const anchor=onScreen?selected:currentCenter;
+    const visible=Math.max(2,Math.min(tileCount+1,width/(view.tileWidth*scale)));
     const center=anchor+(currentCenter-anchor)*view.tileWidth*visible/width;
-    manual={visible,center};
-    showView(manualView());
+    setManualView(visible,center);
   }
 
   function pan(dx){
     if(locked?.()||!manual||!stage.clientWidth)return;
     const {visible,center}=manual;
-    const half=Math.min(tileCount,visible-1)/2;
     const next=center+(mirrored?dx:-dx)*visible/stage.clientWidth;
-    // If zoom put an edge inside the viewport, allow a smooth drag back.
-    manual.center=Math.max(Math.min(half,center),Math.min(Math.max(tileCount-half,center),next));
-    showView(manualView());
+    setManualView(visible,next);
   }
   stage.addEventListener("wheel",event=>{
     if(!event.deltaY)return;
