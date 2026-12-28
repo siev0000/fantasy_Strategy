@@ -15,7 +15,7 @@ const runTest = async function(source,audioFiles,officialSeDefaults){
   }
   const check=(ok,label)=>{if(!ok)throw Error(label);};
   const code=source.replace(/^import .*;\r?$/gm,"").replace(/import\.meta\.env\?\.BASE_URL/g,'"/"').replace(/export\s*\{[\s\S]*?\};\s*$/,"");
-  const make=new Function("audioFiles","officialSeDefaults","Audio","globalThis","fetch",code+"\nreturn Object.assign(new GameAudioController(),{gachaBgmScene});");
+  const make=new Function("audioFiles","officialSeDefaults","Audio","globalThis","fetch",code+"\nreturn Object.assign(new GameAudioController(),{gachaBgmScene,gachaEncounterBgmScene});");
   const added="追加/サブフォルダ/テスト曲.MP3";
   const makeController=()=>make(audioFiles,officialSeDefaults,FakeAudio,{window:{localStorage:storage}},
     async()=>({ok:true,json:async()=>({bgm:[...audioFiles.bgm,added]})}));
@@ -54,6 +54,25 @@ const runTest = async function(source,audioFiles,officialSeDefaults){
   const boss=ctrl.overrideBgmScene("boss");
   check(playing.released&&ctrl.activeBgmScene==="boss","boss takes priority");
   boss();
+  const encounterScene=ctrl.gachaEncounterBgmScene;
+  for(const threat of [0,1,2]){
+    check(encounterScene({threat})===null,"wild encounters keep the regional track");
+    const key=encounterScene({faction:"アンデッド",threat});
+    const track=threat?"戦闘用/最強の竜人.mp3":"戦闘用/桜の剣士.mp3";
+    check(key===(threat?"gachaFactionStrong":"gachaFaction"),"faction threat "+threat);
+    check(audioFiles.bgm.includes(track)&&ctrl.getSoundSelection("bgm",key)===track,"independent default "+key);
+    const end=ctrl.overrideBgmScene(key);
+    const combat=ctrl.bgmAudio;
+    check(combat.loop&&!combat.paused&&ctrl.activeBgmScene===key,"faction music loops");
+    end();
+    check(combat.released&&ctrl.activeBgmScene===scene("森")&&!ctrl.bgmAudio.paused,"return to regional music");
+  }
+  const shrine={id:"seiryu",stages:["外部","内部","上部"]};
+  check(encounterScene({shrineDepth:2},shrine)===null,"shrine approach");
+  check(encounterScene({shrineDepth:3},shrine)==="gachaGuardian1","guardian battle");
+  check(encounterScene({final:true})==="gachaFinal","final battle");
+  ctrl.setSoundSelection("bgm","gachaFaction",added);
+  ctrl.setSoundSelection("bgm","gachaFactionStrong",bgm);
   forest();
   check(ctrl.activeBgmScene==="gachaHome","return to base");
   const waste=ctrl.overrideBgmScene(scene("荒野")), shared=ctrl.bgmAudio;
@@ -63,6 +82,8 @@ const runTest = async function(source,audioFiles,officialSeDefaults){
   ctrl.setSoundSelection("bgm",scene("山"),added);
   const reloaded=makeController();
   await reloaded.refreshBgmCatalog();
+  check(reloaded.getSoundSelection("bgm","gachaFaction")===added&&reloaded.getSoundSelection("bgm","gachaFactionStrong")===bgm,"faction selections persist separately");
+  check(reloaded.getSoundSelection("bgm","battle")===bgm&&reloaded.getSoundSelection("bgm","boss")===added,"common battle settings unchanged");
   check(shared.released&&reloaded.getSoundSelection("bgm",scene("山岳"))===added,"custom mountain persists");
   check(ctrl.getSoundSelection("bgm",scene("荒野"))!==added,"separate region settings");
   ctrl.setMuted(true);

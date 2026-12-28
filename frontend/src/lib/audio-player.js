@@ -5,17 +5,23 @@ function buildAudioPath(folder, filename) {
   return `${import.meta.env?.BASE_URL || "/"}assets/audio/${folder}/${filename.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-// Scene keys remain independent even when two regions share the same initial track.
+const battleTrack = "戦闘用/桜の剣士.mp3";
+const bossTrack = "戦闘用/最強の竜人.mp3";
+const gachaTrack = id => "決定BGM/"+id+".m4a";
+
+// Scene keys remain independent even when two scenes share the same initial track.
 const gachaBgmFields = [
-  ["gachaHome","通常画面","HOME01"],
-  ["gachaPlain","平地","EXP01"], ["gachaForest","森","EXP02"],
-  ["gachaWaste","荒野","EXP03"], ["gachaMountain","山岳","EXP03"],
-  ["gachaSnow","雪山","EXP04"], ["gachaCave","洞窟","EXP04"],
-  ["gachaVolcano","火山","EXP05"], ["gachaSea","海域","EXP06"],
-  ["gachaShrine","神域・道中","SHR01"],
-  ["gachaGuardian1","四神戦①（青龍・玄武）","BOSS02_巨神の進撃"],
-  ["gachaGuardian2","四神戦②（白虎・朱雀）","BOSS04_紅蓮の激闘"],
-  ["gachaFinal","最終決戦","BOSS07_闇の竜王・絶望の対峙"]
+  ["gachaHome","通常画面",gachaTrack("HOME01")],
+  ["gachaPlain","平地",gachaTrack("EXP01")], ["gachaForest","森",gachaTrack("EXP02")],
+  ["gachaWaste","荒野",gachaTrack("EXP03")], ["gachaMountain","山岳",gachaTrack("EXP03")],
+  ["gachaSnow","雪山",gachaTrack("EXP04")], ["gachaCave","洞窟",gachaTrack("EXP04")],
+  ["gachaVolcano","火山",gachaTrack("EXP05")], ["gachaSea","海域",gachaTrack("EXP06")],
+  ["gachaFaction","勢力戦",battleTrack],
+  ["gachaFactionStrong","勢力強敵戦",bossTrack],
+  ["gachaShrine","神域・道中",gachaTrack("SHR01")],
+  ["gachaGuardian1","四神戦①（青龍・玄武）",gachaTrack("BOSS02_巨神の進撃")],
+  ["gachaGuardian2","四神戦②（白虎・朱雀）",gachaTrack("BOSS04_紅蓮の激闘")],
+  ["gachaFinal","最終決戦",gachaTrack("BOSS07_闇の竜王・絶望の対峙")]
 ];
 function gachaBgmScene(region) {
   if(region==="神域")return "gachaShrine";
@@ -23,8 +29,9 @@ function gachaBgmScene(region) {
   return gachaBgmFields.find(([,label])=>label===name)?.[0] ?? "gachaHome";
 }
 
-function gachaBossBgmScene(encounter,shrine) {
+function gachaEncounterBgmScene(encounter,shrine) {
   if(encounter.final)return "gachaFinal";
+  if(!shrine && encounter.faction)return encounter.threat>0?"gachaFactionStrong":"gachaFaction";
   // 深度導入前の神域戦はすべて四神戦。
   if(!shrine || (encounter.shrineDepth??shrine.stages.length)!==shrine.stages.length)return null;
   if(shrine.id==="seiryu" || shrine.id==="genbu")return "gachaGuardian1";
@@ -34,11 +41,11 @@ function gachaBossBgmScene(encounter,shrine) {
 
 const defaultSounds = {
   bgm: {
-    ...Object.fromEntries(gachaBgmFields.map(([key,,id])=>[key,"決定BGM/"+id+".m4a"])),
+    ...Object.fromEntries(gachaBgmFields.map(([key,,track])=>[key,track])),
     title: "著作権フリーBGM 【たそがれて】ゲーム音楽   オープニングBGM.mp3",
     field: "古の世界地図.mp3",
-    battle: "戦闘用/桜の剣士.mp3",
-    boss: "戦闘用/最強の竜人.mp3",
+    battle: battleTrack,
+    boss: bossTrack,
     shrine: "戦闘用/天地砲哮.mp3"
   },
   se: {
@@ -482,7 +489,7 @@ function bindGameAudioInteractions() {
 export {
   gachaBgmFields,
   gachaBgmScene,
-  gachaBossBgmScene,
+  gachaEncounterBgmScene,
   audioAssetMap,
   audioCatalog,
   bindGameAudioInteractions,
