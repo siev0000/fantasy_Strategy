@@ -1,0 +1,13 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "physical-breath-v8_breath-dark_wide_0_0",
+  "file": "sheets/闇・暗黒弾・暗黒霧／大きい拡散（3倍表示用・噴流調整）.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 25,
+  "columns": 25,
+  "fps": 12,
+  "side": "combined",
+  "placement": "auto"
+}

@@ -85,13 +85,25 @@ try {
      ['火炎の直進する吐息','炎／大きい直線','beam-x'],
      ['火炎の拡散する吐息','炎／大きい拡散','beam-x'],
      ['暗黒の直進する吐息','闇・暗黒弾・暗黒霧／大きい直線','beam-x'],
-     ['暗黒の拡散する吐息','闇・暗黒弾・暗黒霧／炸裂','target'],
+     ['暗黒の拡散する吐息','闇・暗黒弾・暗黒霧／大きい拡散','beam-x'],
      ['雷の吐息','雷・電撃球・連続放電／吐息','beam-x'],
-     ['闇の吐息','闇・暗黒弾・暗黒霧／炸裂','target'],
+     ['闇の吐息','闇・暗黒弾・暗黒霧／吐息','beam-x'],
      ['石礫の吐息','地・石礫／吐息','beam-x'],
      ['地の吐息','地・岩石／吐息','beam-x'],
      ['太陽の吐息','炎／吐息','beam-x']
    ];
+   for(const [system,stem,family] of [['闇','闇','闇・暗黒弾・暗黒霧'],['地','砂','地・砂'],['毒','毒霧','毒・毒霧']]){
+     for(const [suffix,form,frames] of [['の吐息','吐息',18],['の拡散する吐息','大きい拡散',25]]){
+       const row={名前:stem+suffix,系統:system,行動:'A',攻撃手段:'吐息',範囲:'放射'};
+       const result=resolveV39AttackPreview(row);
+       assert(result.effect.effectName.startsWith(family+'／'+form+'（'),row.名前);
+       assert.equal(result.descriptor.placementMode,'beam-x',row.名前);
+       const source=result.descriptor.sequenceSources[0];
+       const {width,height,columns,fps,file}=source.sheet;
+       assert.deepEqual([width,height,columns,fps],[128,128,frames,12],row.名前);
+       assert(decodeURIComponent(source.src).endsWith(file),row.名前);
+     }
+   }
    for(const [name,prefix,placement] of breathChecks){
      const row=getGameDataRows('スキル一覧').find(skill=>skill.名前===name);
      const result=resolveV39AttackPreview(row);
@@ -124,22 +136,27 @@ try {
    const tiger=unit.buildV39UnitEntity({id:'breath-tiger',race:'タイガー',className:'タイガー',level:10,raceOnly:true,isNamed:false});
    tiger.techniques.push({name:groundBreath.名前,source:groundBreath});
    const bee=unit.buildV39UnitEntity({id:'breath-bee',race:'ビー',className:'ビー',level:10,raceOnly:true,isNamed:false});
-   const breathRequests=[];
-   const breathMatch=createV39GachaMatch([tiger],tiger.id,bee,()=>{},{playEffect:request=>breathRequests.push(request)});
-   const attacker=breathMatch.active(0);
-   const aimColumn=attacker.x+4;
-   breathMatch.active(1).x=attacker.x+2;
-   assert.equal(resolveAttackRange(groundBreath,attacker,{},breathMatch.state),2);
-   assert.equal(resolveAttackRange(groundBreath,attacker,{isUnderground:true},breathMatch.state),4);
-   const summonRange=breathMatch.range(0,groundBreath);
-   assert(summonRange.has(`${aimColumn},0`));
-   assert(!summonRange.has(`${aimColumn+1},0`));
-   assert(breathMatch.attack(0,groundBreath,aimColumn));
-   const breathRequest=breathRequests.find(request=>request.skillRow?.名前===groundBreath.名前);
-   assert.equal(breathRequest.tileX,attacker.x+2);
-   assert.deepEqual(breathRequest.aimedTile,{x:aimColumn,y:0});
-   assert.equal(breathRequest.effectRangeEnd.x,aimColumn);
-   assert(breathRequest.effectAreaTiles.some(tile=>tile.x===aimColumn));
+   // 横幅のある攻撃者の前端から測る。照準は奥に置き、途中の敵で止まる場合も確認する。
+   for(const blocked of [false,true]){
+     const breathRequests=[];
+     const breathMatch=createV39GachaMatch([tiger],tiger.id,bee,()=>{},{playEffect:request=>breathRequests.push(request)});
+     const attacker=breathMatch.active(0);
+     const front=Math.max(...breathMatch.footprint(attacker).map(tile=>tile.x));
+     const aimColumn=front+4;
+     const impact=blocked?front+1:aimColumn;
+     breathMatch.active(1).x=impact;
+     assert.equal(resolveAttackRange(groundBreath,attacker,{},breathMatch.state),2);
+     assert.equal(resolveAttackRange(groundBreath,attacker,{isUnderground:true},breathMatch.state),4);
+     const summonRange=breathMatch.range(0,groundBreath);
+     assert(summonRange.has(`${aimColumn},0`));
+     assert(!summonRange.has(`${aimColumn+1},0`));
+     assert(breathMatch.attack(0,groundBreath,aimColumn));
+     const breathRequest=breathRequests.find(request=>request.skillRow?.名前===groundBreath.名前);
+     assert.equal(breathRequest.tileX,impact);
+     assert.deepEqual(breathRequest.aimedTile,{x:aimColumn,y:0,z:0});
+     assert.deepEqual(breathRequest.effectRangeEnd,{x:impact,y:0,z:0});
+     assert.deepEqual(breathRequest.effectAreaTiles.map(tile=>tile.x),blocked?[front+1]:[front+1,front+2,front+3,front+4]);
+   }
    updateV39EffectCategory('breath',{placementMode:'target'});
    try {
      for(const [from,to] of [[2,4],[2,6],[6,2]]){
@@ -232,13 +249,7 @@ try {
      for(const form of ['直進','拡散'])assert(breathRows.some(row=>row.系統===system&&row.名前.includes(form)),system+form);
    }
    for(const row of breathRows){
-     if(!spitSheets[row.系統]){
-       const preview=resolveV39AttackPreview(row);
-       assert.equal(preview.effect.effectName,defaultBreath,row.名前);
-       assert(preview.descriptor.sequenceSources.length);
-       continue;
-     }
-     const form=row.名前.includes("直進")?"大きい直線":row.系統==="闇"?"炸裂":"大きい拡散";
+     const form=row.名前.includes("直進")?"大きい直線":"大きい拡散";
      assert(decodeURIComponent(resolveV39AttackPreview(row).descriptor.sequenceSources[0].src).includes('／'+form),row.名前);
    }
 

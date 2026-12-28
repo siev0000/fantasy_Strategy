@@ -1,0 +1,13 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "physical-breath-v8_breath-earth-sand_breath_0_1",
+  "file": "sheets/地・砂／吐息（2倍表示用・噴流調整）.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 18,
+  "columns": 18,
+  "fps": 12,
+  "side": "combined",
+  "placement": "auto"
+}

@@ -9,6 +9,7 @@ const breathSheets = {
   水:"水・水弾・水流／吐息（2倍表示用・噴流調整）",
   風:"風・圧縮風・風噴流／吐息（2倍表示用・タービュランス竜巻）",
   地:"地・岩石／吐息（2倍表示用・噴流調整）",
+  闇:"闇・暗黒弾・暗黒霧／吐息（2倍表示用・噴流調整）",
   毒:"毒・毒液／吐息（2倍表示用・噴流調整）",
   酸:"毒・酸液／吐息（2倍表示用・噴流調整）",
   光:"光・光弾・光線／吐息（2倍表示用・噴流調整）",
@@ -49,7 +50,7 @@ function chooseBreathSheet(row, name, attributeName, straight, spread, findName)
   const standardFamily=breathSheets[element]?.split("／")[0]??breathBursts[element]?.split("／")[0];
   const family=!spit&&system==="植物"?(name.includes("果弾")?"植物・炸裂する木の実":"植物・鋭い木枝・棘")
     :!spit&&system==="星"?"光・光弾・光線"
-    :spread&&element==="闇"?"悪・赤黒い混沌"
+    :!spit&&element==="地"&&name.includes("砂")?"地・砂"
     :name.includes("石礫集合弾")?"地・石礫集合弾"
     :name.includes("石礫")?"地・石礫"
     :name.includes("毒霧")?"毒・毒霧"
@@ -119,7 +120,8 @@ export function resolveV39BundledAttackEffect(row,attributeName,available,attack
   const method=v39AttackEffectMethod(row.攻撃手段);
   const breath=method==="ブレス";
   const breathArea=resolveV39BreathArea(row);
-  const straight=breathArea?breathArea==="line":/直進|直線/.test(name)||row.範囲==="直線";
+  // 通常の「放射」「縦」も命中判定は直線。大きい直線の素材は直進技・直線指定に限る。
+  const straight=breathArea!=="fan"&&(/直進|直線/.test(name)||row.範囲==="直線");
   const decorate=effect=>breath?{...effect,breath:true,placementMode:straight?"beam-x":"target"}:effect;
   const sequence=(clips,extra={})=>clips&&decorate({effectName:clips[0].effectName,clips,...extra});
   // 同名の旧素材よりも、物理カテゴリの斬撃・刺突・打撃を優先する。

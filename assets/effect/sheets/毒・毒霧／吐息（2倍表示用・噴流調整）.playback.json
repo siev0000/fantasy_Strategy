@@ -1,0 +1,13 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "physical-breath-v8_breath-poison_breath_0_0",
+  "file": "sheets/毒・毒霧／吐息（2倍表示用・噴流調整）.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 18,
+  "columns": 18,
+  "fps": 12,
+  "side": "combined",
+  "placement": "auto"
+}
