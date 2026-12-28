@@ -52,7 +52,7 @@ from cs_passive_design import (
     PREPARATION_LOSS_EFFECTS, preparation_attack_effect, validate_preparation_changes,
 )
 
-VERSION = "1.15"
+VERSION = "1.16"
 DEFAULT_OUTPUT = Path("スキル一覧.json")
 
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -1158,6 +1158,10 @@ def row_to_skill(
                     raise ValueError("変身の身体武器値は正の整数で指定してください")
                 budget_data = dict(parsed)
                 del budget_data[part]
+                # 悪魔の翼だけの外見補正。通常のAPP配分・ペナルティ判定は維持する。
+                if (name == "悪魔の翼" and part == "翼" and parsed.get("効果時間") == "3t"
+                        and parsed.get("APP") == -100):
+                    del budget_data["APP"]
                 if part == "尾" and parsed.get("効果") == "速度ダメージ" and "毒" in parsed:
                     del budget_data["効果"]
             calculated, audit = calculate_passive_design(
@@ -1168,6 +1172,8 @@ def row_to_skill(
             if partial_body:
                 calculated = {**parsed, **calculated}
                 audit["fixed_body"] = {part: parsed[part]}
+                if "APP" in parsed and "APP" not in budget_data:
+                    audit["fixed_modifiers"] = {"APP": parsed["APP"]}
                 audit["scope_review"] = "部位変身の身体武器・攻撃付与の戦闘接続待ち"
             audit["source"] = detail
             tokens = []
