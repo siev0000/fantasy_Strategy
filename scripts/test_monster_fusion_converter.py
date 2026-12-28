@@ -66,6 +66,22 @@ class FusionConverterTests(unittest.TestCase):
                                          "画像ファイル":"image","画像番号":1,"反転表示":True},
                                         {"種族名":"F","画像ファイル":"image","画像番号":2,"反転表示":False}])
 
+    def test_normal_spawn_off_keeps_gacha_definition(self):
+        header = ["種族名", "種族", "出現地形", "通常出現"]
+        rows = [["A", "B_1", "森", " off "], ["C", "D_2", "森", None],
+                ["E", "F_3", None, "OFF"]]
+        result = convert_sheet(Reader([header, *rows]), "出現敵", "test.json")
+        self.assertFalse(result.errors)
+        off, common, catalog = result.records
+        self.assertEqual(off["通常出現"], "OFF")
+        self.assertEqual(off["ID"], "出現敵:森:A::")
+        self.assertNotIn("通常出現", common)
+        self.assertIn("ID", common)
+        self.assertNotIn("ID", catalog)
+        bad = convert_sheet(Reader([header, ["A", "B_1", "森", "OF"]]), "出現敵", "test.json")
+        self.assertEqual(bad.errors[0]["type"], "invalid_normal_spawn")
+        self.assertEqual((bad.errors[0]["row"], bad.errors[0]["column"]), (2, 4))
+
     def test_equipment_survives_without_spawn_terrain(self):
         gear = {"武器": "剣_C / 槍_C", "副武器": "盾_U", "胴": "鎧_R", "頭": "兜_U",
                 "足": "重靴_C", "装飾1": "腕輪_R", "装飾2": "首飾り_E"}

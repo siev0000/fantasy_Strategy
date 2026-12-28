@@ -156,7 +156,8 @@ function validDefinition(row) {
   if (!(entries?.map(entry=>entry.name) ?? [race,className]).every(value=>classNames.has(value))) return null;
   const guardianOnly=[name,race,className,...(entries?.map(entry=>entry.name) ?? [])].some(value=>V39_GUARDIAN_ONLY_SPECIES.has(value)||value==='神獣');
   const explicitOnly=text(row?.出現数)!==""&&Number(row.出現数)===0;
-  return { row, definitionId, name, race, className, terrain, terrains, minLevel, maxLevel, memberCount, composition, guardianOnly, explicitOnly };
+  const gachaOnly=text(row.通常出現).toUpperCase()==="OFF";
+  return { row, definitionId, name, race, className, terrain, terrains, minLevel, maxLevel, memberCount, composition, guardianOnly, explicitOnly, gachaOnly };
 }
 
 const definitionsByTerrain = new Map();
@@ -175,8 +176,8 @@ for (const row of enemySpawnData) {
 }
 
 // イベント敵も、通常敵と同じクラス・出現定義の検証結果を使う。
-export function getV39EnemySpawnDefinitions(terrain) {
-  return (definitionsByTerrain.get(text(terrain)) || []).filter(row=>!row.explicitOnly);
+export function getV39EnemySpawnDefinitions(terrain,{gacha=false}={}) {
+  return (definitionsByTerrain.get(text(terrain)) || []).filter(row=>!row.explicitOnly&&(gacha||!row.gachaOnly));
 }
 
 export function getV39RegisteredEnemyDefinitions({includeExplicit=false}={}) {
@@ -204,7 +205,7 @@ function definitionsForTile(data, x, y, climateAt) {
   const seen=new Set();
   for (const terrain of tileTerrainKeys(data, x, y)) {
     for(const definition of definitionsByTerrain.get(terrain)||[]){
-      if(seen.has(definition.definitionId))continue;
+      if(definition.gachaOnly||seen.has(definition.definitionId))continue;
       seen.add(definition.definitionId);
       if(v39EnemyClimateWeight(definition.row,climateAt?.(x,y))>0)rows.push(definition);
     }

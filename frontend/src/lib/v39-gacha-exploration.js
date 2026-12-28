@@ -27,6 +27,9 @@ const defeatTicketsPerEnemy=1;
 const winTickets=(depth,threat)=>1+Math.floor(depth/2)+threat;
 const uniqueRecipeNames=rows=>[...new Set(rows.map(row=>row.合成結果))];
 
+// 通常出現OFFも召喚の探索・神域・候補表示では同じ抽選対象。
+const explorationEnemies=terrain=>getV39EnemySpawnDefinitions(terrain,{gacha:true});
+
 function encounterEnemyPool(rows,min,max){
   const matching=rows.filter(row=>row.minLevel<=max&&row.maxLevel>=min);
   return matching.length
@@ -212,7 +215,7 @@ function createEncounterEnemy(row,index,level,random) {
 }
 
 function shrineMinions(terrain,{level,count},random) {
-  const rows=getV39EnemySpawnDefinitions(terrain).filter(row=>
+  const rows=explorationEnemies(terrain).filter(row=>
     (!row.composition.entries||row.minLevel<=level)&&!config.shrines.some(shrine=>shrine.guardian===row.name));
   const remaining=[...rows];
   const units=[];
@@ -271,7 +274,7 @@ export function createV39GachaEncounter({region,depth,shrineId,shrineDepth=1,fin
   const terrain=config.regions[region];
   if(!terrain||!Number.isInteger(depth)||depth<terrain.min||depth>terrain.max)return null;
   const [min,max,strongLevel,minUnits,maxUnits]=config.depths[depth];
-  const rows=getV39EnemySpawnDefinitions(terrain.terrain);
+  const rows=explorationEnemies(terrain.terrain);
   if(!rows.length)return null;
   const roll=random();
   const threat=roll<.7?0:roll<.95?1:2;
@@ -327,7 +330,7 @@ export function getV39GachaRegionRewardPreview(region,depth,knownRecipes=[]){
   const [min,max,strong,minEnemies,maxEnemies]=config.depths[depth];
   const key=region+"-"+depth;
   if(!regionRecipeCache.has(key)){
-    const rows=getV39EnemySpawnDefinitions(terrain.terrain);
+    const rows=explorationEnemies(terrain.terrain);
     const bands=[...encounterEnemyPool(rows,min,max),...encounterEnemyPool(rows,strong,strong)];
     const tested=new Set();
     const enemies=[];

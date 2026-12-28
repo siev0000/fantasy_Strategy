@@ -937,6 +937,13 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                     continue
 
                 value = normalize_value(raw)
+                if sheet_name == "出現敵" and h == "通常出現" and not is_blank(value):
+                    if str(value).upper() != "OFF":
+                        result.errors.append({"type": "invalid_normal_spawn", "row": row_no,
+                                              "column": col + 1, "header": h, "value": raw,
+                                              "message": "通常出現は空欄またはOFFで指定してください"})
+                        continue
+                    value = "OFF"
                 if sheet_name == "装備" and h in EQUIPMENT_MODIFIERS and not is_blank(value) and value != h:
                     try:
                         value = equipment_modifier(value, cell.percent_format)
