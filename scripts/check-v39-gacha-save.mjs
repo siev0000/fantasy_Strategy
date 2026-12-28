@@ -889,8 +889,10 @@ try {
  for(const name of fieldConfig.openSkyFields){
   const day=resolveV39GachaFieldArtwork({...fieldConfig,period:'昼'},name,assetBase);
   assert(day.skyLayers.outdoor,name);
+  assert(decodeURIComponent(day.skyLayers.clouds).endsWith('/sky/流れ雲.webp'),name);
+  assert(decodeURIComponent(day.skyLayers.far).endsWith('/sky/遠い雲.webp'),name);
   assert.equal(new Set(day.groundPanels).size,4,name);
-  for(const url of new Set([day.skyLayers.clouds,day.background,...day.groundPanels])){
+  for(const url of new Set([day.skyLayers.clouds,day.skyLayers.far,day.background,...day.groundPanels])){
    const path=decodeURIComponent(url.slice(assetBase.length));
    assert(statSync(new URL('../'+path,import.meta.url)).size>0,path);
   }

@@ -62,11 +62,12 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
   };
   const cloud=type=>url(["scenery","altitude","sky",type+".webp"]);
   let sky=null;
-  if(outdoor)sky={outdoor:true,clouds:cloud("浮雲")};
-  else if(atmosphere){
+  if(outdoor||atmosphere){
+    sky=outdoor?{outdoor:true}:{atmosphere};
+    sky.clouds=cloud("流れ雲");
+    sky.far=cloud("遠い雲");
     // 神域選択には合成済みの背景を残し、戦闘では雲の前に透過遠景を重ねる。
-    sky={atmosphere,clouds:cloud("流れ雲"),far:cloud("遠い雲")};
-    if(atmosphere!=="galaxy")sky.scenery=url(["terrain","神域",name+"_透過遠景.webp"]);
+    if(atmosphere&&atmosphere!=="galaxy")sky.scenery=url(["terrain","神域",name+"_透過遠景.webp"]);
   }else if(skyLayers){
     sky=Object.fromEntries(Object.entries(skyLayers).map(([key,suffix])=>
       [key,url(["terrain","神域",name+"_"+suffix+".webp"])]));

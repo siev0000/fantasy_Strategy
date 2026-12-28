@@ -169,10 +169,11 @@ export function createV39GachaSky(stage,settings,reducedMotion){
       frame.append(el);
       return el;
     }
-    if(outdoor||atmosphere){
+    if(layers.far){
+      frame.classList.add("v39-flowing-sky");
       if((openAir&&period==="夜")||atmosphere==="astral"||atmosphere==="galaxy")starField(part("stars"));
       if(celestial)part(period==="夜"?"moon":"sun").innerHTML=bodyLayers;
-      part("far",layers.far??layers.clouds);
+      part("far",layers.far);
       part("clouds",layers.clouds);
       if(openAir)skyWeather(part,precip);
       // 遠景のズームや色補正は空にかけない。銀河だけは原画の前に薄い星雲を流す。
@@ -198,7 +199,7 @@ export function createV39GachaSky(stage,settings,reducedMotion){
       controls.querySelector("[data-sea-controls]").hidden=!layers.sea;
       controls.querySelector("[data-night-controls]").hidden=!frame.querySelector(".sky-stars");
       controls.querySelector("[data-star-controls]").hidden=!frame.querySelector(".sky-meteor");
-      const far=Boolean(layers.far||outdoor);
+      const far=Boolean(layers.far);
       const label=({roots:"霞",caldera:"煙",astral:"星雲",galaxy:"星雲"})[atmosphere]??"雲";
       controls.querySelector("[data-far-controls]").hidden=!far;
       controls.querySelector("[data-far-name]").textContent="遠くの"+label;

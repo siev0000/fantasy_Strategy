@@ -102,17 +102,18 @@
   height:var(--v39-gacha-ground-guide-y,100%);
   background:linear-gradient(#2060b2,#509ddc 23%,#9fdafb 46%,#fff6d7 70%);
   --disk-color:#fffceb; --glare:#fff095; --rim:#fffcdd; --body-y:0%;
-  --cloud-tone:none; --far-opacity:.7;
+  --near-y:1%; --near-h:min(29%,27cqw); --near-alpha:.68;
+  --far-y:26%; --far-h:min(24%,22cqw); --far-alpha:.56; --mist:none;
 }
 .v39-sky-frame[data-sky=outdoor][data-period="夕方"] {
   background:linear-gradient(#473e8b,#b96182 21%,#fd885c 37%,#ffc470 51%,#fff6b0 63%);
   --disk-color:#fff6bb; --glare:#ffac38; --rim:#ffffac; --body-y:11%;
-  --cloud-tone:brightness(.82) sepia(.82) saturate(2.7) hue-rotate(-37deg);
+  --mist:brightness(.9) sepia(.82) saturate(2.7) hue-rotate(-37deg);
 }
 .v39-sky-frame[data-sky=outdoor][data-period="夜"] {
   background:linear-gradient(#090e31,#192858 26%,#39518b 47%,#6b89b7 65%);
   --disk-color:#f3fbff; --glare:#8cc8ff; --rim:#ade2ff;
-  --cloud-tone:brightness(.42) sepia(.6) hue-rotate(177deg) saturate(1.65); --far-opacity:.48;
+  --mist:brightness(.42) sepia(.6) hue-rotate(177deg) saturate(1.65); --far-alpha:.4; --near-alpha:.5;
 }
 .v39-sky-frame[data-sky=outdoor] :is(.sky-sun,.sky-moon) {
   position:absolute; inset:auto; left:68%; top:calc(100% - var(--sky-altitude,71%) + var(--body-y));
@@ -144,12 +145,6 @@
 }
 .v39-sky-frame[data-sky=outdoor] .sky-glow::after { border-radius:50%; }
 .v39-sky-frame .sky-stars canvas { width:100%; height:67%; object-fit:cover; }
-.v39-sky-frame[data-sky=outdoor] :is(.sky-clouds,.sky-far) {
-  inset:0 -28% auto; height:min(24%,27cqw); filter:var(--cloud-tone); opacity:var(--sky-cloud,100%);
-}
-.v39-sky-frame[data-sky=outdoor] .sky-far {
-  inset:33% -14% auto; height:min(21%,22cqw); scale:-1 1; opacity:calc(var(--far-opacity) * var(--sky-cloud,100%));
-}
 .v39-sky-frame .sky-overcast {
   background:linear-gradient(#10223ccc,#36445da6 36%,transparent 75%); opacity:var(--sky-weather,.78);
 }
@@ -160,11 +155,8 @@
   position:absolute; left:30%; height:56%; filter:drop-shadow(0 0 4px #95d5ff);
 }
 @media (prefers-reduced-motion:no-preference) {
-  .v39-sky-frame[data-sky=outdoor] .sky-clouds { animation:v39-near-cloud 58s ease-in-out infinite alternate; }
-  .v39-sky-frame .sky-far { animation:v39-cloud-drift 96s ease-in-out infinite alternate-reverse; }
   .v39-sky-frame .sky-lightning { animation:v39-lightning 8s linear infinite; }
 }
-@keyframes v39-near-cloud { from { transform:translateX(-11%); } to { transform:translateX(11%); } }
 @keyframes v39-lightning {
   0%,17%,22%,100% { opacity:0; }
   18% { opacity:var(--sky-weather,.78); }
@@ -186,10 +178,9 @@
 }
 
 /* 枝や稜線はズームのみに追従。雲の動きと遠景の左右往復が重ならないようにする。 */
-.v39-gacha-battle-stage .v39-sky-frame[data-atmosphere] + [data-layer="background"].v39-gacha-artwork-layer {
+.v39-gacha-battle-stage .v39-sky-frame.v39-flowing-sky + [data-layer="background"].v39-gacha-artwork-layer {
   animation:none;
 }
-/* 勝利土地の空。横に同じ雲を2枚敷き、ちょうど1枚分を等速で流す。 */
 .v39-sky-frame[data-atmosphere] {
   inset:0; height:100%; aspect-ratio:auto; transform:none;
   overflow:hidden; pointer-events:none;
@@ -197,20 +188,21 @@
   --far-alpha:.53; --near-alpha:.63;
   --mist:sepia(.5) saturate(1.65) hue-rotate(-32deg);
 }
-.v39-sky-frame[data-atmosphere] > :is(.sky-clouds,.sky-far) {
-  inset:var(--near-y) auto auto -100%; width:200%; height:var(--near-h); scale:none;
+/* 通常地形と勝利土地で共用。横に同じ雲を2枚敷き、ちょうど1枚分を等速で流す。 */
+.v39-flowing-sky > :is(.sky-clouds,.sky-far) {
+  inset:var(--near-y) auto auto -100%; width:200%; height:var(--near-h);
   background-repeat:repeat-x; background-size:50% 100%; background-position:0 0;
   opacity:calc(var(--near-alpha) * var(--sky-cloud,100%)); filter:var(--mist);
 }
-.v39-sky-frame[data-atmosphere] > .sky-far {
+.v39-flowing-sky > .sky-far {
   top:var(--far-y); height:var(--far-h); background-position-x:33%;
   opacity:calc(var(--far-alpha) * var(--sky-cloud,100%));
 }
 @media (prefers-reduced-motion:no-preference) {
-  .v39-sky-frame[data-atmosphere] > .sky-clouds {
+  .v39-flowing-sky > .sky-clouds {
     animation:v39-cloud-flow var(--near-time,92s) linear infinite;
   }
-  .v39-sky-frame[data-atmosphere] > .sky-far {
+  .v39-flowing-sky > .sky-far {
     animation:v39-cloud-flow var(--far-time,217s) linear infinite;
   }
 }
