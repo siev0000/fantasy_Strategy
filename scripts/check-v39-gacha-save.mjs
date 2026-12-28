@@ -876,6 +876,14 @@ try {
  assert(Math.abs(a.offset-b.offset-a.tileWidth)<1e-8);
  const fieldConfig=JSON.parse(readFileSync(new URL('../config/v39-gacha-field.json',import.meta.url),'utf8'));
  const {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-artwork.js');
+ const {battleWeatherNames}=await vite.ssrLoadModule('/src/v39/ui/v39-gacha-weather.js');
+ const savedWeather=['曇り','雨','霧','雪','雪景色','吹雪','地吹雪','強風','大嵐','暴風雨','砂嵐','砂塵暴風','雷雲','雷雨','巨大積乱雲','毒霧'];
+ assert.deepEqual([...battleWeatherNames].sort(),savedWeather.sort());
+ for(const [name,visual] of Object.entries(fieldConfig.visuals)){
+  if(!visual.weather)continue;
+  assert(battleWeatherNames.includes(visual.weather),name);
+  assert.equal(resolveV39GachaFieldArtwork(fieldConfig,name).weather,undefined);
+ }
  const {projectV39GachaEffectCamera}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-effects.js');
  assert.equal(resolveV39GachaGroundHeight(fieldConfig,'平地',80),80);
  assert.equal(resolveV39GachaGroundHeight(fieldConfig,'黄昏の樹・内部',80),194);

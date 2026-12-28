@@ -148,20 +148,6 @@
 .v39-sky-frame .sky-overcast {
   background:linear-gradient(#10223ccc,#36445da6 36%,transparent 75%); opacity:var(--sky-weather,.78);
 }
-.v39-sky-frame .sky-lightning {
-  background:radial-gradient(ellipse at 39% 12%,#ecfaff9c,transparent 45%); opacity:0;
-}
-.v39-sky-frame .sky-lightning svg {
-  position:absolute; left:30%; height:56%; filter:drop-shadow(0 0 4px #95d5ff);
-}
-@media (prefers-reduced-motion:no-preference) {
-  .v39-sky-frame .sky-lightning { animation:v39-lightning 8s linear infinite; }
-}
-@keyframes v39-lightning {
-  0%,17%,22%,100% { opacity:0; }
-  18% { opacity:var(--sky-weather,.78); }
-}
-
 /* 画面下の余白には地面の下部を使い、つなぎ目だけを折り返してなじませる。 */
 .v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::before,
 .v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::after {
@@ -263,24 +249,24 @@
 }
 .v39-sky-frame[data-atmosphere=galaxy] .sky-stars { opacity:.5; }
 
-/* 降水は画面いっぱいに描画し、カメラ移動で端が途切れないようにする。 */
+/* 天候は画面いっぱいに描画し、カメラ移動で端が途切れないようにする。 */
 .v39-gacha-battle-stage [data-layer="weather"][data-precipitation] {
   transform:none;
   background:linear-gradient(#101e3940,#3f628343 47%,#233f5c44);
 }
-.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="雷雨"] {
+.v39-gacha-battle-stage [data-layer="weather"][data-cloud-cover="storm"] {
   background:linear-gradient(#07142d5e,#16294792 47%,#17234068);
 }
-.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="雪"] {
+.v39-gacha-battle-stage [data-layer="weather"][data-cloud-cover="snow"] {
   background:linear-gradient(#8aa4c130,#d8edff50 58%,#d7f2ff18);
 }
 .v39-sky-frame[data-precipitation] .sky-overcast {
   background:linear-gradient(#26364aef,#324e6dbb 40%,#8199b85c 70%,transparent);
 }
-.v39-sky-frame[data-precipitation="雷雨"] .sky-overcast {
+.v39-sky-frame[data-cloud-cover="storm"] .sky-overcast {
   background:linear-gradient(#0c182bfa,#1b263eee 38%,#44547199 67%,transparent);
 }
-.v39-sky-frame[data-precipitation="雪"] .sky-overcast {
+.v39-sky-frame[data-cloud-cover="snow"] .sky-overcast {
   background:linear-gradient(#647f9adb,#c1d8ebbb 52%,transparent 90%);
 }
 .v39-flowing-sky[data-precipitation] {
@@ -289,8 +275,8 @@
   --near-h:50%; --far-h:32%; --near-y:6%; --far-y:27%;
   --near-alpha:.88; --far-alpha:.79;
 }
-.v39-flowing-sky[data-precipitation="雷雨"] { --mist:brightness(.34) saturate(1.3); --near-time:36s; --far-time:97s; }
-.v39-flowing-sky[data-precipitation="雪"] { --mist:brightness(.92) saturate(.63); --near-time:105s; --far-time:243s; }
+.v39-flowing-sky[data-cloud-cover="storm"] { --mist:brightness(.34) saturate(1.3); --near-time:36s; --far-time:97s; }
+.v39-flowing-sky[data-cloud-cover="snow"] { --mist:brightness(.92) saturate(.63); --near-time:105s; --far-time:243s; }
 .v39-flowing-sky[data-precipitation][data-period="夜"] { --mist:brightness(.32) saturate(1.65); }
 .v39-sky-frame .v39-weather-bolt,.v39-gacha-battle-stage [data-layer="weather"] .v39-weather-bolt {
   position:absolute; inset:0; pointer-events:none; opacity:0;
@@ -306,3 +292,77 @@
   }
 }
 @keyframes v39-weather-in { from { opacity:0; } }
+
+/* 霧・風雪・砂塵は2枚の透過雲をマスクに使い、濃淡のある帯を流す。 */
+.v39-weather-haze {
+  position:absolute; inset:0; overflow:hidden; pointer-events:none;
+}
+.v39-weather-haze > div {
+  position:absolute; width:200%; left:-100%; top:var(--veil-y,10%); height:var(--veil-h,80%);
+  background:var(--veil,#d6ecff); mask-repeat:repeat-x; mask-size:50% 100%;
+  opacity:var(--veil-alpha,.55);
+}
+.v39-weather-haze > div + div {
+  top:var(--veil-front-y,38%); height:var(--veil-front-h,58%);
+  mask-position:50% 0; opacity:calc(.8 * var(--veil-alpha,.55));
+}
+@media (prefers-reduced-motion:no-preference) {
+  .v39-weather-haze > div { animation:v39-cloud-flow var(--veil-time,42s) linear infinite; }
+  .v39-weather-haze > div + div { animation-duration:calc(var(--veil-time,42s) * .55); }
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="曇り"] {
+  --veil:#7d8caa; --veil-y:-28%; --veil-h:64%; --veil-front-y:-19%; --veil-front-h:44%; --veil-time:89s;
+  background:linear-gradient(#6477897a,#45527038 51%,#33476621);
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="霧"] {
+  background:linear-gradient(#93b2c64a,#d3e3e98a 49%,#acc8de56);
+  --veil-time:50s; --veil-alpha:.51;
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="毒霧"] {
+  background:linear-gradient(transparent 19%,#6b29854a 45%,#842d9e98 71%,#461e6738);
+  --veil:#cd7fde; --veil-y:31%; --veil-h:54%; --veil-front-y:42%; --veil-time:32s;
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="強風"] {
+  background:linear-gradient(#bfebff24,transparent);
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="雪景色"] {
+  background:linear-gradient(#c0d6f67d,#e8f5ff48 43%,#f9ffff70 68%,#e2f8ffca);
+  --veil-alpha:.53; --veil-y:19%; --veil-h:49%; --veil-front-y:53%; --veil-time:87s;
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="吹雪"] {
+  background:linear-gradient(#748eaf85,#c1ddec82 50%,#e7f6ff50);
+  --veil-alpha:.46; --veil-y:-20%; --veil-h:94%; --veil-time:4.7s;
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="地吹雪"] {
+  background:linear-gradient(transparent 50%,#d1e5ff45 79%,#c4deff24);
+  --veil-y:calc(var(--v39-gacha-ground-guide-y,68%) - 14%); --veil-h:29%;
+  --veil-front-y:var(--v39-gacha-ground-guide-y,68%); --veil-front-h:32%; --veil-time:3.4s;
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="砂嵐"] {
+  background:linear-gradient(#dc98343d,#edaf5a80 50%,#99592670);
+  --veil:#ffd489; --veil-y:29%; --veil-h:50%; --veil-front-y:48%; --veil-time:8s;
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="砂塵暴風"] {
+  background:linear-gradient(#7f45287a,#dc88378c 55%,#81412c8c);
+  --veil:#fdc16a; --veil-y:-25%; --veil-h:100%; --veil-time:3.3s; --veil-alpha:.7;
+}
+[data-precipitation="大嵐"],[data-precipitation="暴風雨"] {
+  --veil-alpha:.25; --veil-y:-29%; --veil-h:84%; --veil-time:4.9s;
+}
+[data-precipitation="雷雲"],[data-precipitation="巨大積乱雲"] {
+  --veil:#182237; --veil-y:-19%; --veil-h:50%; --veil-front-y:-22%; --veil-front-h:67%; --veil-time:36s;
+}
+[data-precipitation="巨大積乱雲"] {
+  --veil:#10112b; --veil-alpha:.8; --veil-front-h:71%; --veil-h:70%; --veil-time:23s;
+}
+.v39-flowing-sky[data-precipitation="吹雪"] { --near-time:21s; --far-time:57s; }
+.v39-flowing-sky[data-precipitation="雪景色"] { --near-time:146s; --far-time:307s; }
+.v39-flowing-sky[data-precipitation="暴風雨"],.v39-flowing-sky[data-precipitation="大嵐"] {
+  --near-time:14s; --far-time:48s;
+}
+
+.v39-flowing-sky[data-cloud-cover="wind"] {
+  --near-time:13s; --far-time:36s; --mist:none;
+  --near-h:30%; --near-y:17%; --near-alpha:.48; --far-alpha:.38;
+}
+.v39-flowing-sky[data-cloud-cover="wind"] .sky-overcast { display:none; }

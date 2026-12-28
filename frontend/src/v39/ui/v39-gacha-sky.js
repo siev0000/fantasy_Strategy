@@ -53,20 +53,11 @@ function starField(layer){
 
 const bodyLayers='<div class="sky-halo"></div><div class="sky-disk"></div><div class="sky-glow"></div>';
 
-function skyWeather(part,weather){
-  if(["雨","雪","曇り","雷雨","雷雲","吹雪","大嵐","暴風雨","巨大積乱雲"].includes(weather)){
-    part("overcast");
-  }
-  if(weather==="雷雲"){
-    part("lightning").innerHTML='<svg viewBox="0 0 120 200" fill="none" stroke="#e5edff" stroke-width="1.4"><path d="M28 0l11 27-4 10 19 23-7 19 13-4 17 30-9 10 13 13-6 15 24 51"/><path stroke-width=".7" d="M53 60l22 7 7 10 25 7M72 119l-20 6-3 12-25 14"/></svg>';
-  }
-}
-
 export function createV39GachaSky(stage,settings,reducedMotion){
   const backdrop=stage.querySelector('[data-layer="background"]');
   const weather=stage.querySelector('[data-layer="weather"]');
   const controls=settings.querySelector(".v39-sky-settings");
-  let frame,stopPrecipitation;
+  let frame,stopWeather;
   function adjust(){
     if(!frame||!controls)return;
     for(const input of controls.querySelectorAll("[data-sky-part]")){
@@ -89,8 +80,8 @@ export function createV39GachaSky(stage,settings,reducedMotion){
   // 「動きを減らす」を解除するとアニメーションが作り直される。
   if(controls)reducedMotion.addEventListener("change",adjust);
   function show(layers,period,precip){
-    stopPrecipitation?.();
-    stopPrecipitation=null;
+    stopWeather?.();
+    stopWeather=null;
     frame?.remove();
     frame=null;
     const atmosphere=layers?.atmosphere;
@@ -103,8 +94,8 @@ export function createV39GachaSky(stage,settings,reducedMotion){
     weather.style.opacity=layers?"0.78":"";
     if(controls)controls.hidden=!layers;
     if(!layers){
-      stopPrecipitation=startBattleWeather(stage,weather,null,precip,reducedMotion);
-      return Boolean(stopPrecipitation);
+      stopWeather=startBattleWeather(stage,weather,null,precip,reducedMotion);
+      return;
     }
     frame=document.createElement("div");
     frame.className="v39-sky-frame";
@@ -124,7 +115,6 @@ export function createV39GachaSky(stage,settings,reducedMotion){
       if(celestial)part(period==="夜"?"moon":"sun").innerHTML=bodyLayers;
       part("far",layers.far);
       part("clouds",layers.clouds);
-      if(openAir)skyWeather(part,precip);
       // 遠景のズームや色補正は空にかけない。銀河だけは原画の前に薄い星雲を流す。
       if(atmosphere==="galaxy")backdrop.append(frame);
       else backdrop.before(frame);
@@ -156,12 +146,10 @@ export function createV39GachaSky(stage,settings,reducedMotion){
       controls.querySelector("[data-density-name]").textContent=label+"の濃さ";
       adjust();
     }
-    if(openAir&&(precip==="曇り"||precip==="雷雲"))return true;
-    stopPrecipitation=startBattleWeather(stage,weather,openAir?frame:null,precip,reducedMotion);
-    return Boolean(stopPrecipitation);
+    stopWeather=startBattleWeather(stage,weather,openAir?frame:null,precip,reducedMotion);
   }
   return {show,dispose(){
-    stopPrecipitation?.();
+    stopWeather?.();
     controls?.removeEventListener("input",adjust);
     reducedMotion.removeEventListener("change",adjust);
   }};

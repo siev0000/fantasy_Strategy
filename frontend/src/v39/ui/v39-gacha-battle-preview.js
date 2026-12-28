@@ -46,6 +46,7 @@ import {renderV39BasicActionOption} from "../unit/v39-basic-action-navigation.js
 import {renderV39CompactHeader} from "./v39-screen-layout.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
+import {battleWeatherNames} from "./v39-gacha-weather.js";
 import {createV39GachaSky,skyControls} from "./v39-gacha-sky.js";
 import {createV39GachaGroundEditor,groundEditorMarkup} from "./v39-gacha-ground-editor.js";
 import {bindV39GachaCameraControls} from "./v39-gacha-camera-controls.js";
@@ -53,7 +54,7 @@ import {bindV39GachaCameraControls} from "./v39-gacha-camera-controls.js";
 const fieldImages=import.meta.glob("../../../../assets/images/background/*_{地面,背景,設置物1,設置物2,天候}.{webp,png,jpg,jpeg,avif}",{
   eager:true,query:"?url",import:"default"
 });
-const fieldAnimationModules=import.meta.glob("../../../../assets/images/background/**/*_animation.json",{
+const fieldAnimationModules=import.meta.glob("../../../../assets/images/background/scenery/**/*_animation.json",{
   eager:true,import:"default"
 });
 const fieldAnimations=Object.fromEntries(Object.entries(fieldAnimationModules).map(([path,data])=>[
@@ -549,10 +550,6 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   });
   const finished=()=>[0,1].some(side=>!match.faction(side).units.some(living));
   const survivors=()=>settleV39BattleSplits(match.faction(0).units,roster);
-  const availableWeather=Object.keys(fieldAnimations)
-    .filter(path=>path.startsWith("weather/")&&fieldAnimations[path].files?.weather)
-    .map(path=>path.slice("weather/".length,-"_animation.json".length))
-    .sort((a,b)=>a.localeCompare(b,"ja"));
   function setOptions(select,entries,value){
     for(const [key,label] of entries)select.add(new Option(label,key));
     select.value=value;
@@ -563,7 +560,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     [savedField,initialField,field.name,fieldNames[0]].find(name=>fieldNames.includes(name)));
   const periods=["昼","夕方","夜"];
   setOptions(periodSelect,periods.map(name=>[name,name]),periods.includes(checkpoint?.period)?checkpoint.period:field.period??"昼");
-  const weatherOptions=[["auto","地形に合わせる"],["none","なし"],...availableWeather.map(name=>[name,name])];
+  const weatherOptions=[["auto","地形に合わせる"],["none","なし"],...battleWeatherNames.map(name=>[name,name])];
   setOptions(weatherSelect,weatherOptions,weatherOptions.some(([id])=>id===checkpoint?.weather)?checkpoint.weather:"auto");
   const groundEditor=allowGroundEditing?createV39GachaGroundEditor(panel,field,fieldSelect,()=>{
     if(!closed&&cameraView)drawCamera(cameraView);
@@ -584,24 +581,25 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const selection=field.visuals?.[name];
     match.setField(selection?.combatField??name);
     const weather=weatherSelect.value==="auto"?selection?.weather:weatherSelect.value==="none"?null:weatherSelect.value;
-    const visualConfig={...field,period:periodSelect.value,visuals:{...field.visuals,[name]:{...selection,weather}}};
+    const visualConfig={...field,period:periodSelect.value};
     const artwork=resolveV39GachaFieldArtwork(visualConfig,name,import.meta.env.BASE_URL);
     const outdoor=artwork.skyLayers?.outdoor;
     stage.classList.toggle("v39-gacha-day-sky",outdoor||(visualConfig.period==="昼"&&field.names.includes(name)));
     stage.classList.toggle("v39-gacha-cave",name==="洞窟");
     if(field.shrineNames.includes(name))stage.dataset.shrine=name;
     else delete stage.dataset.shrine;
-    const separateWeather=sky.show(artwork.skyLayers,visualConfig.period,weather);
+    sky.show(artwork.skyLayers,visualConfig.period,weather);
     for(const element of stage.querySelectorAll("[data-layer]:not(.v39-test-step > *)")){
       const layer=element.dataset.layer;
-      // The summit sky has its own sun. The legacy image and precipitation sheets include baked-in scenery.
-      if((layer==="background"&&artwork.skyLayers?.sun)||(layer==="weather"&&separateWeather)){
+      // 天候は専用レイヤーが描画する。山頂の旧背景には太陽が含まれる。
+      if(layer==="weather")continue;
+      if(layer==="background"&&artwork.skyLayers?.sun){
         element.style.backgroundImage="";
         element.classList.remove("v39-gacha-artwork-layer");
         continue;
       }
       const scenery=layer==="background"?artwork.skyLayers?.scenery:null;
-      const url=scenery??artwork[layer]??(layer==="weather"&&weatherSelect.value!=="auto"?null:legacyLayerImage(name,layer));
+      const url=scenery??artwork[layer]??legacyLayerImage(name,layer);
       const fixedSky=layer==="background"&&artwork.skyLayers&&!outdoor&&!scenery;
       element.classList.toggle("v39-gacha-artwork-layer",Boolean(artwork[layer])&&!fixedSky);
       const groundPanels=layer==="ground"&&artwork.groundPanels;

@@ -46,8 +46,13 @@ export function resolveV39GachaGroundHeight(config,name,tileHeight,surfaceY=reso
   return (384-surfaceY)/80*tileHeight;
 }
 
+export function gachaCloudTextures(baseUrl="/"){
+  const cloud=type=>gachaBackgroundUrl(["scenery","altitude","sky",type+".webp"],baseUrl);
+  return {clouds:cloud("流れ雲"),far:cloud("遠い雲")};
+}
+
 export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
-  const {terrain=name,terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,atmosphere,object1,object2,weather}=config.visuals?.[name]??{};
+  const {terrain=name,terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,atmosphere,object1,object2}=config.visuals?.[name]??{};
   // 屋外は全時間帯で空を透過した昼の遠景と地面パネルを使う。
   const outdoor=config.openSkyFields?.includes(name);
   const period=outdoor?"昼":config.period??"昼";
@@ -61,12 +66,9 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
     const filename=parts.pop();
     return url(["scenery",...parts,`${filename}_設置物1.webp`]);
   };
-  const cloud=type=>url(["scenery","altitude","sky",type+".webp"]);
   let sky=null;
   if(outdoor||atmosphere){
-    sky=outdoor?{outdoor:true}:{atmosphere};
-    sky.clouds=cloud("流れ雲");
-    sky.far=cloud("遠い雲");
+    sky={...gachaCloudTextures(baseUrl),...(outdoor?{outdoor:true}:{atmosphere})};
     // 神域選択には合成済みの背景を残し、戦闘では雲の前に透過遠景を重ねる。
     if(atmosphere&&atmosphere!=="galaxy")sky.scenery=url(["terrain","神域",name+"_透過遠景.webp"]);
   }else if(skyLayers){
@@ -81,15 +83,13 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
       :groundPanels?.[0]??terrainLayer("地面"),
     groundPanels,
     object1:terrainObject1Format?terrainLayer("設置物1",terrainObject1Format):sceneryLayer(object1),
-    object2:sceneryLayer(object2),
-    weather:weather?url(["weather",`${weather}.webp`]):null
+    object2:sceneryLayer(object2)
   };
 }
 
 export function resolveV39GachaLayerAnimation(config,name,layer,metadata,baseUrl="/") {
   const selection=config.visuals?.[name];
-  const prefix=layer==="weather"&&selection?.weather?"weather/"+selection.weather
-    :layer==="background"&&selection?.backgroundAnimation?"scenery/"+selection.backgroundAnimation:"";
+  const prefix=layer==="background"&&selection?.backgroundAnimation?"scenery/"+selection.backgroundAnimation:"";
   const source=prefix?metadata[prefix+"_animation.json"]:null;
   const file=source?.files?.[layer];
   if(!file)return null;
