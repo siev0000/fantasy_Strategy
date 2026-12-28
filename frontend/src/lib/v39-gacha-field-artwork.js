@@ -32,12 +32,13 @@ export function gachaGroundLayout(bottom,tileHeight,stageHeight=0){
   return {surfaceY,footY,back:footY-surfaceY,front:bottom-footY};
 }
 
-// 画角の基準は横5マス・縦3マス。手動操作、攻撃演出とも現在のマス寸法から算出する。
-export function gachaSceneryLayout(width,height,tileHeight){
-  const base=Math.min(width/5,height/3);
-  const change=tileHeight/base-1;
-  const middleScale=1+change*.5;
-  return {middleScale,middleTile:base*middleScale,farScale:1+change*.2};
+// Project a single field-space reference through the same camera as the units.
+export function gachaSceneryLayout(view,reference,footY,shrine){
+  const scale=view.tileHeight/reference.tileHeight;
+  const x=view.offset-reference.offset*scale;
+  const y=footY*(1-scale);
+  const back=shrine?0:GACHA_GROUND_BACK*view.tileHeight;
+  return {scale,x,y,back,surfaceY:footY-back};
 }
 
 export function resolveV39GachaGroundHeight(config,name,tileHeight,surfaceY=resolveV39GachaGroundSurfaceY(config,name)) {

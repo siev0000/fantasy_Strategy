@@ -24,7 +24,7 @@ const bodySizes=new Map([
   ['縦長型',[[0,1,1],[150,1,2],[300,2,2],[500,2,3],[1000,3,3],[1500,3,4],[3000,4,4]]],
   ['均整型',[[0,1,1],[150,2,1],[300,2,2],[500,3,2],[1000,3,3],[2000,4,4]]],
   ['横長型',[[0,1,1],[150,2,1],[300,2,2],[500,3,2],[1000,4,2],[1500,4,3],[3000,4,4]]],
-  ['長大型',[[0,1,1],[150,2,1],[300,4,1],[1000,4,2],[1500,4,3],[3000,4,4]]]
+  ['長大型',[[0,1,1],[150,2,1],[300,3,2],[500,4,2],[1000,4,3],[3000,4,4]]]
 ]);
 const sizesForShape=shape=>bodySizes.get(shape)??bodySizes.get(normalizeV39BodyShape(shape))??unclassifiedSizes;
 
@@ -43,6 +43,10 @@ export function gachaBodySize(siz,shape){
   const sizes=sizesForShape(shape);
   const [,width,height]=sizes[bandIndex(sizes,sizes===unclassifiedSizes?siz:resolveV39Siz(siz))];
   return {width,height};
+}
+
+export function formatGachaBodySize({shape,siz,width,height}){
+  return `${shape||"体型未設定"}　SIZ${resolveV39Siz(siz)}　${width}×${height}マス`;
 }
 
 // Even-sized units use the left of the two middle tiles as their position.
@@ -107,9 +111,10 @@ export function fitGachaFighterImage(siz,shape,aspect=1){
   const elongated=sizes===bodySizes.get("長大型");
   if(previous&&(sizes===bodySizes.get("横長型")||elongated)){
     const imageWidth=grow(previous[1],width);
-    // Preserve the visual allowance for coiled bodies without capping taller bands at 2.5.
-    const maxImageHeight=elongated?Math.max(height,(width+1)/2):height+.5;
-    return {imageWidth,imageHeight:Math.min(maxImageHeight,imageWidth/aspect)};
+    const naturalHeight=imageWidth/aspect;
+    // Coiled bodies may extend above their cells. Limit vertical compression to 15%.
+    const allowance=elongated?Math.max(height,(width+1)/2,naturalHeight*.85):height+.5;
+    return {imageWidth,imageHeight:Math.min(allowance,naturalHeight)};
   }
   let maximum=fittedHeight(band,aspect);
   // An unclassified body changes from 3x1 to 2x2. Limit the wider band in

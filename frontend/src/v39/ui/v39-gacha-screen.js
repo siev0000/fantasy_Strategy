@@ -2,6 +2,7 @@ import {bannerExamples} from "../../lib/v39-gacha-presentation.js";
 import {normalizeV39EquipmentInventory,getV39EquipmentEnhancementDisplay} from "../../lib/v39-equipment-rules.js";
 import {renderV39EquipmentIcon,renderV39EquipmentRarityBadge} from "./v39-equipment-display.js";
 import { escapeHtml } from "../../lib/escape-html.js";
+import {formatGachaBodySize} from "../../lib/v39-gacha-field-rules.js";
 import {openV39AudioSettings} from "./v39-audio-settings.js";
 import {getGameAudioController,gachaBgmScene} from "../../lib/audio-player.js";
 import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
@@ -481,6 +482,11 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
     <div data-test-options="defense terrain flight large">
       <div data-test-options="defense terrain flight">${renderBattleMode()}</div>
       <p data-test-options="large" hidden>戦闘方式　複数戦（3対3固定）</p>
+      <label class="v39-gacha-menu-toggle" data-test-options="large" hidden>編成
+        <select data-large-formation>
+          ${V39_GACHA_BATTLE_TESTS.large.formations.map(({label},i)=>`<option value="${i}">${escapeHtml(label)}</option>`).join("")}
+        </select>
+      </label>
       <label class="v39-gacha-menu-toggle">敵の操作
         <select data-opponent><option value="manual">手動</option><option value="ai">AI</option></select>
       </label>
@@ -498,7 +504,7 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
     <div data-test-options="flight" hidden>
       <p>「基本」で上昇・下降し、ターン開始時の維持APを確認できます。敵を手動にするとブラキオサウルスで「骨壁」（柵）や壁を設置できます。編成や報酬には反映されません。</p>
     </div>
-    <p data-test-options="large" hidden>大型6体の占有幅に合わせて戦場を広げます。編成や報酬には反映されません。</p>
+    <p data-test-options="large" hidden>占有マスは横×縦です。6体の占有幅に合わせて戦場を広げます。編成や報酬には反映されません。</p>
   </section>`;
   return `<div class="v39-gacha-test-options" data-v39-gacha-page="battleTest" hidden>${renderV39TwoPanes(picker,settings)}</div>`;
 }
@@ -512,16 +518,22 @@ function selectBattleTest(kind){
   const settings=screen.querySelector("[data-test-settings]");
   settings.scrollTop=0;
   if(kind==="normal")return;
-  const {allies,opponents}=testTeams(kind,settings.querySelector("[data-v39-gacha-mode]").value==="multi");
-  const names=team=>team.map(role=>escapeHtml(role.name||role.race)+" Lv"+role.level).join(" / ");
-  settings.querySelector("[data-test-teams]").innerHTML=`<p><b>味方</b> ${names(allies)}</p><p><b>敵</b> ${names(opponents)}</p>`;
+  const {allies,opponents}=testTeams(kind,settings.querySelector("[data-v39-gacha-mode]").value==="multi",
+    settings.querySelector("[data-large-formation]").selectedIndex);
+  const names=team=>team.map(role=>{
+    const name=escapeHtml(role.name||role.race)+" Lv"+role.level;
+    if(kind!=="large")return name;
+    return `<b>${name}</b><br>${escapeHtml(formatGachaBodySize(role))}`;
+  }).join(kind==="large"?"<br>":" / ");
+  const side=(label,team)=>`<p><b>${label}</b>${kind==="large"?"<br>":" "}${names(team)}</p>`;
+  settings.querySelector("[data-test-teams]").innerHTML=side("味方",allies)+side("敵",opponents);
 }
 
 export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests}={}) {
   if(screen)return true;
   const {buildV39GachaBattleTest,getV39GachaTestMagic,V39_GACHA_AREA_TESTS,V39_GACHA_BATTLE_TESTS,buildV39GachaTestMaterials,
     createV39GachaTestProgress,prepareV39GachaTestRecipeMaterials,V39_GACHA_TEST_PRESETS}=tests??{};
-  testTeams=tests?.getV39GachaTestTeams;
+  testTeams=tests?.previewV39GachaTestTeams;
   if(testMode){
     const progress=createV39GachaTestProgress();
     testReturnState=captureProgress();
@@ -1152,7 +1164,8 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     const mode=presets.querySelector("[data-v39-gacha-mode]");
     mode.value="multi";
     const selectedTest=()=>setup.querySelector('[data-battle-test][aria-pressed="true"]').dataset.battleTest;
-    mode.onchange=()=>selectBattleTest(selectedTest());
+    const formation=presets.querySelector("[data-large-formation]");
+    mode.onchange=formation.onchange=()=>selectBattleTest(selectedTest());
     selectBattleTest(selectedTest());
     for(const button of setup.querySelectorAll("[data-battle-test]"))
       button.onclick=()=>selectBattleTest(button.dataset.battleTest);
@@ -1161,6 +1174,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
       status.textContent="";
       const kind=selectedTest();
       startBattle(undefined,kind==="normal"?null:{
+        formationIndex:formation.selectedIndex,
         kind,multiBattle:V39_GACHA_BATTLE_TESTS[kind].fixedMulti||mode.value==="multi",enemyAi:presets.querySelector("[data-opponent]").value==="ai"
       });
     };
@@ -1200,12 +1214,12 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
         &&!setup.querySelector("dialog[open]"),
       ({createV39GachaBattlePreview})=>{
       if(testMode&&preset){
-        const {allies,opponents}=buildV39GachaBattleTest(preset.kind,preset.multiBattle);
+        const {allies,opponents}=buildV39GachaBattleTest(preset.kind,preset.multiBattle,preset.formationIndex);
         const preview=createV39GachaBattlePreview(allies,allies[0].id,opponents,()=>{
           preview.remove();
           setup.hidden=false;
           startTest.focus({preventScroll:true});
-        },{...preset,terrain,terrainReport:preset.kind==="terrain"?tests.renderV39TerrainTest:null,
+        },{...preset,terrain,showGrid:true,terrainReport:preset.kind==="terrain"?tests.renderV39TerrainTest:null,
           testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
         setup.hidden=true;
         screen.append(preview);
@@ -1232,7 +1246,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
         const members=getV39GachaParty(exploration,units);
         // Position the next opponents while the encounter is still open for party edits.
         const preview=createV39GachaBattlePreview(members,members[0].id,encounter.enemies,()=>false,
-          {exploration:true,multiBattle:!testMode&&exploration.multiBattle,initialField:encounter.field});
+          {exploration:true,showGrid:testMode,multiBattle:!testMode&&exploration.multiBattle,initialField:encounter.field});
         const dialog=document.createElement("dialog");
         dialog.className="v39-gacha-reward-choice";
         dialog.setAttribute("aria-labelledby","v39-expedition-next-enemies");
@@ -1358,7 +1372,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
             closeBattle();
             showBankedResult(screen,expedition,units,result.previous,result.lostExp,result.battleEnd).addEventListener("close",homeMusic,{once:true});
           },{enemyAi:true,exploration:true,multiBattle,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,bossBattle:encounter.final===true,
-            allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint,onVictory:showVictory});
+            showGrid:testMode,allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint,onVictory:showVictory});
           setup.hidden=true;
           screen.append(preview);
           return;
@@ -1387,7 +1401,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           round:index+1,totalRounds:rounds.length,enemyAi:true,multiBattle,checkpoint,initialHistory,
           clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
           showDefeatTickets:!testMode,bossBattle:!testMode&&last,
-          ...(testMode?{terrain,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
+          ...(testMode?{terrain,showGrid:true,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{
             if(!pendingReward){

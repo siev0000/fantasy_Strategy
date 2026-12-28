@@ -330,16 +330,24 @@
   --ground-art-height:var(--v39-gacha-tile-height);
   top:auto; height:var(--ground-art-height); background-size:auto 100%; background-repeat:repeat-x;
 }
+.v39-gacha-scenery,.v39-gacha-battle-stage [data-layer="weather"] {
+  position:absolute; inset:0; pointer-events:none;
+  transform-origin:0 0; transform:var(--v39-scene-transform);
+}
+.v39-gacha-scenery {
+  /* The sky and landscape are laid out before the camera transform. */
+  --v39-gacha-ground-guide-y:var(--v39-scene-horizon,100%);
+}
+.v39-gacha-scenery .v39-sky-frame[data-sky=outdoor] {
+  margin-inline:-100%; border-inline:100cqw solid transparent;
+}
 .v39-gacha-battle-stage [data-layer="background"].v39-gacha-artwork-layer {
+  margin-inline:-100%; padding-inline:100%;
+  background-origin:content-box; background-repeat:repeat-x;
   /* Keep the scale of the landscape artwork consistent across short and tall views. */
   background-size:auto max(100%,75cqw);
   background-position:center 35%;
   transform-origin:var(--shrine-focus,50%) 35%;
-}
-/* 遠景の最小倍率0.8でも画面を覆う。空と天候は固定し、分離素材は遠山だけを動かす。 */
-.v39-gacha-battle-stage [data-layer="background"].v39-gacha-artwork-layer,
-.v39-gacha-battle-stage .v39-sky-frame .sky-peaks {
-  scale:calc(1.25 * var(--v39-far-scale,1));
 }
 .v39-gacha-battle-stage.v39-gacha-day-sky [data-layer="background"].v39-gacha-artwork-layer {
   /* 地面の奥端に遠景の下端を合わせ、草の透過部分まで重ねる。 */
@@ -375,6 +383,28 @@
   background:transparent; box-shadow:none;
 }
 .v39-gacha-battle-grid button:disabled { pointer-events:none; }
+/* The ground buttons retain their tap depth and individual terrain offsets.
+   Air rows start above the highest step, just as in movement selection. */
+.v39-gacha-show-grid:not(.v39-gacha-target-selection) .v39-gacha-battle-grid {
+  --grid-line:rgba(235,251,255,.26);
+  --cell:var(--v39-gacha-tile-height);
+}
+.v39-gacha-show-grid:not(.v39-gacha-target-selection) .v39-gacha-battle-grid::before {
+  content:""; position:absolute; pointer-events:none; left:0; right:0;
+  bottom:calc(var(--v39-gacha-ground-front) + (1 + var(--v39-air-lift,0)) * var(--cell));
+  height:calc((var(--v39-gacha-layers) - 1) * var(--cell));
+  background:repeating-linear-gradient(to right,var(--grid-line) 0 1px,transparent 1px var(--cell)),
+             repeating-linear-gradient(to bottom,var(--grid-line) 0 1px,transparent 1px var(--cell));
+  box-shadow:inset -1px -1px var(--grid-line);
+}
+.v39-gacha-show-grid:not(.v39-gacha-target-selection) .v39-gacha-battle-grid button:not([data-level]) {
+  position:relative; opacity:1; filter:none;
+}
+.v39-gacha-show-grid:not(.v39-gacha-target-selection) .v39-gacha-battle-grid button:not([data-level])::before {
+  content:""; position:absolute; pointer-events:none; left:0; right:0;
+  bottom:var(--v39-gacha-ground-front); height:var(--cell);
+  box-shadow:inset 1px -1px var(--grid-line);
+}
 .v39-gacha-target-selection .v39-gacha-battle-grid {
   bottom:var(--v39-gacha-ground-height);
   z-index:1;
@@ -443,8 +473,6 @@
 }
 .v39-gacha-battle-world [data-layer^="object"].v39-gacha-artwork-layer {
   left:var(--v39-scene-left); right:auto; width:var(--v39-scene-width);
-  height:calc(var(--v39-middle-tile) * 4.8);
-  bottom:calc(var(--v39-gacha-ground-height) - var(--v39-middle-tile));
   background-position-x:var(--v39-middle-x);
 }
 /* 横長の原画から、樹の幹や鉱脈、浮島が見える位置を切り出す。 */
@@ -461,14 +489,15 @@
 }
 .v39-shrine-ground-panel {
   position:relative; height:100%;
-  flex:0 0 calc(var(--v39-ground-panel-width) + 1px); margin-inline:-.5px;
+  flex:0 0 calc(var(--v39-ground-panel-width) + var(--v39-gacha-tile-width) * .1);
+  margin-inline:calc(var(--v39-gacha-tile-width) * -.05);
   background-size:100% 100%; background-repeat:no-repeat;
 }
 /* 岩山の裾を足場に合わせる。横方向は中央を基準にズームする。 */
 .v39-gacha-battle-stage[data-shrine] .v39-gacha-battle-world [data-layer="object1"] {
   --shrine-height:calc(var(--v39-scene-width) * 1.7 * 3 / 8 * var(--v39-middle-scale));
   z-index:-1;
-  height:var(--shrine-height); background-position:center bottom; background-repeat:no-repeat;
+  height:var(--shrine-height); background-position:calc(50% + var(--v39-scene-shift)) bottom; background-repeat:no-repeat;
   bottom:calc(var(--v39-gacha-ground-height) - var(--shrine-height) * .15);
 }
 /* Extend only the bottom pixel when zooming out exposes space below the ground. */
@@ -484,7 +513,7 @@
 .v39-gacha-battle-world [data-layer="ground"].v39-gacha-ground-panels {
   --ground-art-height:calc(var(--v39-gacha-tile-height) * 1.6);
   /* 配置間隔は固定し、端数座標で隣のパネルと隙間が開かないようにする。 */
-  --ground-panel-paint-width:calc(var(--v39-ground-panel-width) + 2px);
+  --ground-panel-paint-width:calc(var(--v39-ground-panel-width) + var(--v39-gacha-tile-width) * .1);
   background-size:var(--ground-panel-paint-width) 100%;
   background-repeat:no-repeat;
   transform:translateY(calc(var(--v39-gacha-tile-height) * .5));
@@ -493,16 +522,35 @@
   background-position-x:inherit; background-repeat:no-repeat;
   background-size:var(--ground-panel-paint-width) var(--ground-art-height);
 }
+.v39-gacha-battle-stage :is(.v39-gacha-battle-unit,.v39-gacha-selection-frame) {
+  position:absolute; transform:translateX(-50%);
+  bottom:calc(var(--v39-gacha-ground-height) - var(--v39-gacha-foot-inset) + var(--v39-gacha-hover,0px));
+}
 .v39-gacha-battle-stage .v39-gacha-battle-unit {
-  position:absolute; bottom:calc(var(--v39-gacha-ground-height) - var(--v39-gacha-foot-inset) + var(--v39-gacha-hover,0px)); width:0; min-height:0; min-width:0; padding:0; border:0;
-  transform:translateX(-50%); background:transparent; box-shadow:none;
+  width:0; min-height:0; min-width:0; padding:0; border:0;
+  background:transparent; box-shadow:none;
 }
 .v39-gacha-battle-stage .v39-gacha-battle-unit:disabled { pointer-events:none; }
+.v39-gacha-battle-stage .v39-gacha-battle-unit:focus:not(:focus-visible) { outline:none; }
+.v39-gacha-selection-frame {
+  pointer-events:none;
+  --corner:clamp(4px,calc(var(--v39-gacha-tile-width) * .24),13px);
+  --line:linear-gradient(#9cf7ff,#9cf7ff);
+  background:
+    var(--line) left top, var(--line) right top, var(--line) left bottom, var(--line) right bottom,
+    var(--line) left top, var(--line) right top, var(--line) left bottom, var(--line) right bottom;
+  background-size:var(--corner) 2px,var(--corner) 2px,var(--corner) 2px,var(--corner) 2px,
+    2px var(--corner),2px var(--corner),2px var(--corner),2px var(--corner);
+  background-repeat:no-repeat;
+  filter:drop-shadow(0 0 1px #103a48);
+}
+.v39-gacha-effect-playing .v39-gacha-selection-frame { visibility:hidden; }
 .v39-gacha-battle-image {
   position:absolute; inset:0; display:block; pointer-events:none;
   background-position:center; background-size:contain; background-repeat:no-repeat;
 }
 .v39-gacha-battle-image.v39-gacha-idle {
+  transform-origin:center bottom;
   animation:v39-gacha-idle-bob 1.8s ease-in-out infinite;
 }
 .v39-gacha-idle.v39-gacha-flying { animation-name:v39-gacha-hover-bob; animation-duration:2.4s; }
@@ -528,8 +576,8 @@
 [data-v39-battle-sprite="1"] .v39-gacha-idle { animation-delay:-.9s; }
 .v39-gacha-effect-playing .v39-gacha-idle { animation-play-state:paused; }
 @keyframes v39-gacha-idle-bob {
-  0%, 100% { transform:translateY(0); }
-  50% { transform:translateY(-1.5%); }
+  0%, 100% { transform:scaleY(1); }
+  50% { transform:scaleY(1.015); }
 }
 @media (prefers-reduced-motion:reduce) {
   .v39-gacha-battle-image.v39-gacha-idle,[data-cast-phase="casting"] .v39-battle-cast-ring > svg { animation:none; }

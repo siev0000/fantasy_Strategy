@@ -43,6 +43,7 @@ import {V39_CAVE_BALANCE} from '../../lib/v39-gameplay-balance.js';
 import {isV39SlimeSplit,isV39SlimeFusion,splitCountLimit,recoverV39SplitSize} from '../../lib/v39-slime-split.js';
 
 const worldId='surface';
+const bodyShapeVersion=2;
 const reserveWorldId='gacha-reserve';
 const playerKeys=['gacha-player','gacha-opponent'];
 const terrainByField={山:'山岳',雪山:'雪原',海辺:'平地'};
@@ -754,8 +755,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     return null;
   }
 
-  // A wider footprint can cross an edge or another body in pre-migration saves.
-  if(savedMatch?.state&&!savedMatch.bodyShapeVersion){
+  // A changed footprint can cross an edge or overlap an airborne ally on resume.
+  if(savedMatch?.state&&(savedMatch.bodyShapeVersion??0)<bodyShapeVersion){
     for(const side of [0,1])for(const member of deployed(side)){
       if(!alive(member))continue;
       const owner=faction(side);
@@ -1165,7 +1166,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
 
   function snapshot(){
     const mapData=Object.fromEntries(Object.entries(map).filter(([,value])=>typeof value!=='function'));
-    return structuredClone({state,map:mapData,bodyShapeVersion:1,firstSide,lastOpponentTurn,frenzyHandled:[...frenzyHandled],settledTurns:[...settledTurns],startedTurns:[...startedTurns],
+    return structuredClone({state,map:mapData,bodyShapeVersion,firstSide,lastOpponentTurn,frenzyHandled:[...frenzyHandled],settledTurns:[...settledTurns],startedTurns:[...startedTurns],
       rewardedDefeats:[...rewardedDefeats]});
   }
   return {get state(){return state;},get opponentAiLevel(){return opponentLevelFromTier(active(1));},

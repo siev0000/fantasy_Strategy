@@ -8,7 +8,7 @@ export function getV39UnitDisplayName(unit,name=unit?.name||unit?.id||'') {
   return unit?.summon?String(name).replace(/\s*[（(](?:施設)?召喚[）)]$/u,''):String(name);
 }
 
-export function renderV39UnitHeading(unit,{state,skillSort=false}={}) {
+export function renderV39UnitHeading(unit,{state,skillSort=false,subtitle=""}={}) {
   if(!unit)return '';
   const summon=unit.summon;
   let origin='';
@@ -28,5 +28,6 @@ export function renderV39UnitHeading(unit,{state,skillSort=false}={}) {
     }
   }
   const name=getV39UnitDisplayName(unit);
-  return `<div class="v39-unit-heading"><strong class="v39-unit-heading-name" title="${escape(name)}">${escape(name)}</strong>${skillSort?skillSortControls():''}${origin?`<small class="v39-unit-heading-origin">${escape(origin)}</small>`:''}</div>`;
+  const info=subtitle?`<small class="v39-unit-heading-origin">${escape(subtitle)}</small>`:'';
+  return `<div class="v39-unit-heading"><strong class="v39-unit-heading-name" title="${escape(name)}">${escape(name)}</strong>${skillSort?skillSortControls():''}${info}${origin?`<small class="v39-unit-heading-origin">${escape(origin)}</small>`:''}</div>`;
 }

@@ -3,6 +3,8 @@ import {createV39EquipmentEntry} from "./v39-equipment-rules.js";
 import {resolveV39GachaEquipment} from "./v39-gacha-equipment.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
 import {buildV39UnitEntity} from "./v39-unit-creation-rules.js";
+import {resolveV39UnitBodyShape} from "./v39-body-types.js";
+import {gachaBodySize} from "./v39-gacha-field-rules.js";
 import {classData,getGameDataRows} from "./game-data-registry.js";
 import {describeV39TestSkillData,getV39TestSkillRows} from "./v39-test-skill-rules.js";
 import {getV39MagicSkillRows} from "./v39-magic-skill-list.js";
@@ -115,22 +117,35 @@ export const V39_GACHA_BATTLE_TESTS={
   defense:{label:"壁・柵・結界の検証",allies:[defender,attacker,target],opponents:[attacker,defender,target]},
   terrain:{label:"地形検証",allies:terrainTeam(true),opponents:terrainTeam(false)},
   flight:{label:"大型・飛行の検証",...config.flightTest},
-  large:{label:"大型同士の検証",...config.largeTest,fixedMulti:true}
+  large:{label:"大型同士の検証",...config.largeTest,fixedMulti:true,
+    formations:[...config.largeComparisons,{label:"従来の大型編成",...config.largeTest}]}
 };
 
-export function getV39GachaTestTeams(kind,multiBattle){
+export function getV39GachaTestTeams(kind,multiBattle,formationIndex=0){
   const preset=V39_GACHA_BATTLE_TESTS[kind];
+  const formation=preset.formations?.[formationIndex]??preset;
   const count=preset.fixedMulti||multiBattle?3:1;
   const team=roles=>roles.slice(0,count).map(testDefinition);
-  return {allies:team(preset.allies),opponents:team(preset.opponents)};
+  return {allies:team(formation.allies),opponents:team(formation.opponents)};
+}
+
+export function previewV39GachaTestTeams(kind,multiBattle,formationIndex){
+  const teams=getV39GachaTestTeams(kind,multiBattle,formationIndex);
+  if(kind!=="large")return teams;
+  const describe=roles=>buildTestUnits(roles,[]).map(unit=>{
+    const siz=unit.status?.SIZ??unit.SIZ;
+    const shape=resolveV39UnitBodyShape(unit)??unit.bodyShape;
+    return {name:unit.name,level:unit.level,shape,siz,...gachaBodySize(siz,shape)};
+  });
+  return {allies:describe(teams.allies),opponents:describe(teams.opponents)};
 }
 
 export const buildV39GachaDefenseTest=multiBattle=>buildV39GachaBattleTest("defense",multiBattle);
 export const buildV39GachaFlightTest=multiBattle=>buildV39GachaBattleTest("flight",multiBattle);
 
 // Build temporary opponents and allies together so their IDs never collide.
-export function buildV39GachaBattleTest(kind,multiBattle){
-  const {allies,opponents}=getV39GachaTestTeams(kind,multiBattle);
+export function buildV39GachaBattleTest(kind,multiBattle,formationIndex){
+  const {allies,opponents}=getV39GachaTestTeams(kind,multiBattle,formationIndex);
   const roles=[...allies,...opponents];
   const rows=new Map([...getGameDataRows("スキル一覧"),...getV39TestSkillRows()].map(row=>[row.名前,row]));
   const fire=rows.get("炎の壁");
