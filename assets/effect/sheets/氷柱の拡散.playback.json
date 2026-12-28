@@ -1,0 +1,13 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-275",
+  "file": "sheets/氷柱の拡散.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 22,
+  "columns": 22,
+  "fps": 12,
+  "side": "combined",
+  "placement": "impact"
+}
