@@ -148,19 +148,15 @@
 .v39-sky-frame .sky-overcast {
   background:linear-gradient(#10223ccc,#36445da6 36%,transparent 75%); opacity:var(--sky-weather,.78);
 }
-/* 画面下の余白には地面の下部を使い、つなぎ目だけを折り返してなじませる。 */
-.v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::before,
-.v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::after {
-  content:""; position:absolute; inset:calc(100% - 1px) 0 auto;
-  height:calc(var(--v39-ground-extension,0) * 1px);
-  background-image:inherit; background-position-x:inherit; background-position-y:bottom;
-  background-repeat:no-repeat; background-size:var(--ground-panel-paint-width) max(var(--ground-art-height),150%);
-}
-.v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::before {
+/* 手前の延長画像を地面に重ね、端数座標でも元画像の下端より2px手前で完全に覆う。 */
+.v39-gacha-battle-stage[data-outdoor]:not([data-shrine]) .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::after {
+  --ground-blend:clamp(6px,calc(var(--v39-gacha-tile-height) * .3),32px);
+  top:calc(100% - var(--ground-blend) - 2px);
+  height:calc(var(--v39-ground-extension,0) * 1px + var(--ground-blend) + 3px);
+  transform:none;
+  background-size:var(--ground-panel-paint-width) max(var(--ground-art-height),150%);
+  mask-image:linear-gradient(to bottom,transparent,#000 var(--ground-blend));
   filter:brightness(.83);
-}
-.v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::after {
-  transform-origin:center; transform:scaleY(-1); mask-image:linear-gradient(to top,#000,transparent 19%);
 }
 
 /* 枝や稜線はズームのみに追従。雲の動きと遠景の左右往復が重ならないようにする。 */

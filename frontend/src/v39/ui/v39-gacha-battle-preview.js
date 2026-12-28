@@ -47,6 +47,7 @@ import {renderV39CompactHeader} from "./v39-screen-layout.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
 import {battleWeatherNames} from "./v39-gacha-weather.js";
+import {gachaWeatherAt,gachaWeatherChange} from "../../lib/v39-gacha-weather-rules.js";
 import {createV39GachaSky,skyControls} from "./v39-gacha-sky.js";
 import {createV39GachaGroundEditor,groundEditorMarkup} from "./v39-gacha-ground-editor.js";
 import {bindV39GachaCameraControls} from "./v39-gacha-camera-controls.js";
@@ -575,12 +576,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     for(const {animation,element} of environmentLayers){animation.cancel();element.remove();}
     environmentLayers=[];
   }
+  let displayedWeather,skyLayers;
+  function showWeather(){
+    displayedWeather=gachaWeatherAt(match.map);
+    sky.show(skyLayers,periodSelect.value,displayedWeather);
+  }
   function updateLayers() {
     stopEnvironmentAnimations();
     const name=fieldSelect.value;
     const selection=field.visuals?.[name];
     match.setField(selection?.combatField??name);
-    const weather=weatherSelect.value==="auto"?selection?.weather:weatherSelect.value==="none"?null:weatherSelect.value;
+    match.map.gachaBaseWeather=weatherSelect.value==="auto"?selection?.weather??null:weatherSelect.value==="none"?null:weatherSelect.value;
     const visualConfig={...field,period:periodSelect.value};
     const artwork=resolveV39GachaFieldArtwork(visualConfig,name,import.meta.env.BASE_URL);
     const outdoor=artwork.skyLayers?.outdoor;
@@ -588,7 +594,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     stage.classList.toggle("v39-gacha-cave",name==="洞窟");
     if(field.shrineNames.includes(name))stage.dataset.shrine=name;
     else delete stage.dataset.shrine;
-    sky.show(artwork.skyLayers,visualConfig.period,weather);
+    skyLayers=artwork.skyLayers;
+    showWeather();
     for(const element of stage.querySelectorAll("[data-layer]:not(.v39-test-step > *)")){
       const layer=element.dataset.layer;
       // 天候は専用レイヤーが描画する。山頂の旧背景には太陽が含まれる。
@@ -1361,6 +1368,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   let clearRewardName=clearReward;
   function render() {
+    if(displayedWeather!==gachaWeatherAt(match.map))showWeather();
     if(multiBattle&&selectedReserveId&&match.deployed(own).some(unit=>unit.id===selectedReserveId))selectedReserveId="";
     const sustainAp=apHudSustain=sides.map(side=>{
       const owner=match.faction(side);
@@ -1474,7 +1482,34 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     selectFighter(index);
     list.querySelector(`[data-v39-battle-fighter="${index}"]`)?.focus({preventScroll:true});
   });
-  function useSelectedSkill(tile,shares,targetUnitId,altitude){
+  function useSelectedSkill(tile,shares,targetUnitId,altitude,weatherChoice){
+    const weather=gachaWeatherChange(attackRow,match.map);
+    if(weather?.options&&!weatherChoice){
+      const row=attackRow,actor=match.active(selected),turn=match.turn();
+      const cast=getV39UnitCast(match.state,actor.id);
+      if(cast?.skillName===row.名前&&describeV39Cast(cast,turn).ready){
+        const dialog=document.createElement("dialog");
+        dialog.className="v39-gacha-reward-choice";
+        dialog.innerHTML='<h2></h2><form method="dialog"><button>取消</button></form>';
+        dialog.querySelector("h2").textContent=`${row.名前}　天候を選択（${weather.turns}T）`;
+        for(const kind of weather.options){
+          const button=document.createElement("button");
+          button.type="button";
+          button.textContent=kind;
+          button.onclick=()=>dialog.close(kind);
+          dialog.insertBefore(button,dialog.lastElementChild);
+        }
+        dialog.onclose=()=>{
+          dialog.remove();
+          if(closed||attackRow!==row||match.active(selected).id!==actor.id||match.turn()!==turn||!canControl(selected))return;
+          if(weather.options.includes(dialog.returnValue))useSelectedSkill(tile,shares,targetUnitId,altitude,dialog.returnValue);
+          else {clearAction();render();}
+        };
+        panel.append(dialog);
+        dialog.showModal();
+        return;
+      }
+    }
     if(isV39SlimeFusion(attackRow)&&!targetUnitId){
       const row=attackRow,actor=match.active(selected),turn=match.turn();
       const cancel=()=>{clearAction();render();};
@@ -1533,10 +1568,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
     }
     if(duel){
-      sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId,altitude});
+      sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId,altitude,weatherChoice});
       return;
     }
-    const success=charge?match.charge(selected,attackRow,tile,shares,targetUnitId):match.attack(selected,attackRow,tile,shares,targetUnitId,altitude,attackPreview?.start);
+    const success=charge?match.charge(selected,attackRow,tile,shares,targetUnitId):match.attack(selected,attackRow,tile,shares,targetUnitId,altitude,attackPreview?.start,weatherChoice);
     if(success){clearAction();saveCheckpoint();}
     else if(charge)report(v39ChargeUnavailableMessage(attackRow));
     else if(!log.textContent)report('そのマスには攻撃できません。');
@@ -1667,6 +1702,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           expandedSkill="";
           if(previewPreparation(row))return;
           attackRow=row;
+          if(gachaWeatherChange(row)?.weatherOnly)return useSelectedSkill(unit.x);
           const cast=getV39UnitCast(match.state,unit.id);
           const cost=cast?.aimAfterCast&&cast.skillName===row.名前?"支払済":resolveAttackApCost(row,unit);
           report(`${row.名前} / AP ${cost}`+(areaTest?" / "+row.検証説明:""));

@@ -2040,7 +2040,9 @@ function queueCombatCast(session,attacker,player,state,target=null){
   window.dispatchEvent(new CustomEvent("v39:combat-log", {
     detail:{ summary:`${text(attacker.name)}：${pending.skillName} ${action} / AP-${apCost}${maintenanceNotice}`, attackerId:text(attacker.id), skillName:pending.skillName, apCost, target:pending.target, entries:[],castStarted:true,castLabel:action }
   }));
-  showToast(`${pending.skillName}：${action}。完了後に攻撃位置を指定`);
+  const weather=activeRuntime()?.data?.gachaWeatherChange?.(pending.skillRow);
+  const afterCast=weather?.options?"同じ魔法から天候を選択":weather?.weatherOnly?"同じ魔法を選んで発動":"攻撃位置を指定";
+  showToast(`${pending.skillName}：${action}。完了後に${afterCast}`);
   cancelAttack("cast-started");
   renderActionPanel();
   return true;
@@ -2361,7 +2363,12 @@ function performAttack(target, session = attackSession, options = {}) {
   const revivalSpec = resolveV39RevivalSpec(session.skillRow);
   const transformSpec = resolveV39TileTransformEffect(session.skillRow, TERRAIN_DATA_ROWS);
   const damagePlacement=Array.isArray(ctx.data.damageZones)&&isV39DamagePlacement(session.skillRow);
-  const supportSkill = damagePlacement||isV39SupportSkill(session.skillRow, adjustedAttacker);
+  const weather=ctx.data.gachaWeatherChange?.(session.skillRow,ctx.data);
+  if(weather?.options){
+    if(!weather.options.includes(session.weatherChoice))return false;
+    weather.kind=session.weatherChoice;
+  }
+  const supportSkill = weather?.weatherOnly||damagePlacement||isV39SupportSkill(session.skillRow, adjustedAttacker);
   const defenseKind = resolveV39DefenseKind(session.skillRow);
   if(isV39ExplicitSelfTarget(session.skillRow)&&!supportSkill&&!transformSpec&&!revivalSpec&&!isV39SustainedTornado(session.skillRow)&&resolveAreaType(session.skillRow)==='single'){
     showToast(`${session.skillRow.名前}の自身への効果は未対応です。`);
@@ -2651,6 +2658,8 @@ function performAttack(target, session = attackSession, options = {}) {
     const placed=placeV39DamageZone(ctx.data,attacker,session.skillRow,areaScale,attackTurn);
     resolvedPlayers=applyDamageZones({...state,players:resolvedPlayers},ctx.data,{placed,log:combatLog}).players;
   }
+  // A cast changes the whole battle only on resolution. Damage above still uses its own area.
+  if(weather)ctx.data.gachaWeather={kind:weather.kind,expiresAtTurn:attackTurn+weather.turns};
   placeV39SkillFog(ctx.data,areaScale,session.skillRow,currentV39TurnNumber(state));
   if(!supportSkill)applyV39AttackGroundDamage(ctx.data,areaScale,attacker,session.skillRow,currentV39TurnNumber(state),state,window);
   applyV39DeathBlade(ctx.data,attacker,combatLog);
@@ -2678,13 +2687,17 @@ function performAttack(target, session = attackSession, options = {}) {
   const supportCount = supportTargetIds.size;
   const attackerExp = expResult.awards.find(row => row.unitId === text(attacker.id))?.amount ?? 0;
   const expText = attackerExp > 0 ? ` / EXP+${attackerExp}` : "";
-  const summary = damagePlacement
+  const weatherText=weather?`天候：${weather.kind}（${weather.turns}T）`:"";
+  const resultText = weather?.weatherOnly
+    ? `${attacker.name}：${session.skillRow.名前} / ${weatherText} / AP-${apCost}`
+    : damagePlacement
     ? `${attacker.name}：${session.skillRow.名前}を設置 / 合計${total} / AP-${apCost}`
     : defenseKind==="柵"
     ? `${attacker.name}：${session.skillRow.名前} / 柵を設置 HP ${session.skillRow.ガード} / AP-${apCost}`
     : supportSkill
     ? `${text(attacker.name)}：${text(session.skillRow.名前)} / ${forestRestoration?`森HP+${forestHealingReports.reduce((sum,report)=>sum+report.healing,0)} (${forestHealingReports.length}マス)`:healing > 0 ? `回復${healing} × ${supportCount}` : grantedGuard > 0 ? `ガード+${grantedGuard} × ${supportCount}` : `効果付与 × ${supportCount}`} / AP-${apCost}`
     : `${text(attacker.name)}：${text(session.skillRow.名前)} / ${obstruction?.reason || `合計${total+(areaScale.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""}`} / AP-${apCost}${expText}${areaScale.groundSummary||''}`;
+  const summary=weather&&!weather.weatherOnly?`${resultText} / ${weatherText}`:resultText;
   window.dispatchEvent(new CustomEvent("v39:combat-log", {
     detail:{
       summary,
@@ -2698,7 +2711,7 @@ function performAttack(target, session = attackSession, options = {}) {
       actionResult:{
         placed:!!damagePlacement||isV39PlacedDefense(defenseKind),
         groundDamage:areaScale.groundDamageTotal||0,supportCount,
-        support:!supportSkill?'':healing>0?'回復'+healing:grantedGuard>0?'🛡 +'+grantedGuard:'効果付与'
+        support:weather?.weatherOnly?weatherText:!supportSkill?'':healing>0?'回復'+healing:grantedGuard>0?'🛡 +'+grantedGuard:'効果付与'
       },
       experience:{ pool:expResult.expPool, awards:expResult.awards, levelUps:expResult.levelUps }
     }
@@ -3165,7 +3178,7 @@ function resolvePendingActions(turnNumber = currentV39TurnNumber(),ownerId) {
   }
 }
 
-function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skillRow, apPaid = false, shares, chosen, defenseFacing } = {}) {
+function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skillRow, apPaid = false, shares, chosen, defenseFacing, weatherChoice } = {}) {
     const state = window.getV39GameState?.({ includeWorlds:false });
     const targetUnit = state?.players?.flatMap(player => player?.factionState?.units || [])
       .find(unit => text(unit?.id) === text(targetUnitId))
@@ -3201,14 +3214,14 @@ function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skil
     }
     if(pending?.aimAfterCast){
       if(!describeV39Cast(pending,state.timeline.turnNumber).ready)return false;
-      return performAttack(point,{playerId,unitId:attackerId,skillName:pending.skillName,skillRow,releaseCast:true,shares,chosen,targetUnitId,defenseFacing},{apPaid:true,clearPending:true});
+      return performAttack(point,{playerId,unitId:attackerId,skillName:pending.skillName,skillRow,releaseCast:true,shares,chosen,targetUnitId,defenseFacing,weatherChoice},{apPaid:true,clearPending:true});
     }
     if(caster&&!apPaid&&isV39CastingMagic(skillRow)&&castDurationTurns(skillRow)>0)return queueCombatCast({unitId:attackerId,skillName:skillRow.名前,skillRow},caster,owner,state);
     return performAttack(point, {
       playerId:text(playerId),
       unitId:text(attackerId),
       skillName:text(skillRow?.名前),
-      skillRow,shares,chosen,targetUnitId,defenseFacing
+      skillRow,shares,chosen,targetUnitId,defenseFacing,weatherChoice
     }, { apPaid });
   }
 

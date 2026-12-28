@@ -24,7 +24,11 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
       history.unshift("T"+turn+" "+entry.summary);
     }
   });
-  if(!frame)match.setField(fieldConfig.visuals?.[field]?.combatField??field);
+  if(!frame){
+    const selection=fieldConfig.visuals?.[field];
+    match.setField(selection?.combatField??field);
+    match.map.gachaBaseWeather=selection?.weather??null;
+  }
   const first=match.prepareStart({randomTie:true});
   let actor=frame?.actor??first;
   const side=frame?.side??actor;
@@ -59,7 +63,7 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
     }else if(type==="attack"||type==="charge"){
       const rows=type==="charge"?match.chargeActions(side):match.actions(side);
       const row=rows.find(skill=>skill.名前===name);
-      if(!Number.isInteger(tile)||!row||!match.canAim(side,row)||!match[type](side,row,tile,command.shares,command.targetUnitId,command.altitude))return null;
+      if(!Number.isInteger(tile)||!row||!match.canAim(side,row)||!match[type](side,row,tile,command.shares,command.targetUnitId,command.altitude,undefined,command.weatherChoice))return null;
     }else return null;
   }
   if(match.needsFrenzyTurn(actor))match.frenzyTurn(actor);

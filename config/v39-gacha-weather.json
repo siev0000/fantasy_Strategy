@@ -1,0 +1,22 @@
+{
+  "profiles": {
+    "曇り": {"cover":"gray","veil":true},
+    "霧": {"veil":true},
+    "毒霧": {"veil":true,"flow":"spores","counts":[34,18,8]},
+    "強風": {"cover":"wind","flow":"wind","counts":[24,18,13]},
+    "雨": {"cover":"gray","flow":"rain","counts":[142,78,32],"wind":0.15},
+    "雷雨": {"cover":"storm","flow":"rain","counts":[224,130,55],"wind":0.39,"bolt":"ground"},
+    "暴風雨": {"cover":"storm","veil":true,"flow":"rain","counts":[247,161,67],"wind":0.87},
+    "大嵐": {"cover":"storm","veil":true,"flow":"wind","counts":[37,28,18],"vortex":true},
+    "雪": {"cover":"snow","flow":"snow","counts":[138,85,31]},
+    "雪景色": {"cover":"snow","veil":true,"flow":"snow","counts":[97,50,17],"gentle":true},
+    "吹雪": {"cover":"snow","veil":true,"flow":"snow","counts":[233,142,58],"gale":true},
+    "地吹雪": {"veil":true,"flow":"drift","counts":[95,58,29]},
+    "砂嵐": {"veil":true,"flow":"sand","counts":[107,65,38]},
+    "砂塵暴風": {"veil":true,"flow":"sand","counts":[187,108,52],"gale":true},
+    "雷雲": {"cover":"storm","veil":true,"bolt":"cloud"},
+    "巨大積乱雲": {"cover":"storm","veil":true,"bolt":"cell"}
+  },
+  "aliases": {"晴れ":null,"嵐":"大嵐","雪嵐":"吹雪"},
+  "choices": {"雲選択":["晴れ","曇り"],"選択":["晴れ","雨","雪","嵐","暴風雨","雷雨","雪嵐"]}
+}

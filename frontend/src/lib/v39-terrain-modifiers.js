@@ -50,7 +50,7 @@ export function applyV39TerrainModifiers(unit, mapData = globalThis.window?.__v3
       skillLevels[key] = number(skillLevels[key]) + value;
     }
   }
-  const adjusted=applyV39TerrainPassiveBonuses({...base,status,skillLevels},terrain.terrainName);
+  const adjusted=applyV39TerrainPassiveBonuses({...base,status,skillLevels},terrain.terrainName,mapData);
   const terrainAdjustmentDeltas={};
   const terrainAdjustmentAddedKeys={};
   for (const bucket of ["status","skillLevels","resistances"]) {

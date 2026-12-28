@@ -1,24 +1,7 @@
 import {gachaCloudTextures} from "../../lib/v39-gacha-field-artwork.js";
 
-// none と auto は戦場設定側の選択肢。名前は保存済みの戦闘と共通。
-const weatherTypes={
-  曇り:{cover:"gray",veil:true},
-  霧:{veil:true},
-  毒霧:{veil:true,flow:"spores",counts:[34,18,8]},
-  強風:{cover:"wind",flow:"wind",counts:[24,18,13]},
-  雨:{cover:"gray",flow:"rain",counts:[142,78,32],wind:.15},
-  雷雨:{cover:"storm",flow:"rain",counts:[224,130,55],wind:.39,bolt:"ground"},
-  暴風雨:{cover:"storm",veil:true,flow:"rain",counts:[247,161,67],wind:.87},
-  大嵐:{cover:"storm",veil:true,flow:"wind",counts:[37,28,18],vortex:true},
-  雪:{cover:"snow",flow:"snow",counts:[138,85,31]},
-  雪景色:{cover:"snow",veil:true,flow:"snow",counts:[97,50,17],gentle:true},
-  吹雪:{cover:"snow",veil:true,flow:"snow",counts:[233,142,58],gale:true},
-  地吹雪:{veil:true,flow:"drift",counts:[95,58,29]},
-  砂嵐:{veil:true,flow:"sand",counts:[107,65,38]},
-  砂塵暴風:{veil:true,flow:"sand",counts:[187,108,52],gale:true},
-  雷雲:{cover:"storm",veil:true,bolt:"cloud"},
-  巨大積乱雲:{cover:"storm",veil:true,bolt:"cell"}
-};
+import weatherConfig from "../../../../config/v39-gacha-weather.json";
+const {profiles:weatherTypes,aliases}=weatherConfig;
 export const battleWeatherNames=Object.keys(weatherTypes).sort((a,b)=>a.localeCompare(b,"ja"));
 
 function mistLayer(layer){
@@ -249,6 +232,7 @@ function drawVortex(pen,t,horizon){
 }
 
 export function startBattleWeather(stage,layer,sky,kind,reducedMotion){
+  if(Object.hasOwn(aliases,kind))kind=aliases[kind];
   const profile=weatherTypes[kind];
   if(!profile)return null;
   layer.dataset.precipitation=kind;

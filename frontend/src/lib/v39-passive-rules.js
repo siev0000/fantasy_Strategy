@@ -5,6 +5,7 @@ import {combineV39Resistance,mergeV39Resistances,normalizeV39ReductionKey,normal
 import { COMBAT_STATUS_FIELDS, SKILL_LEVEL_FIELDS, SKILL_FIELD_DEFS, RESISTANCE_FIELDS, DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
 import { getGameDataRows } from "./game-data-registry.js";
 import { resolveV39TerrainNameAt } from "./v39-terrain-location.js";
+import {gachaWeatherAt,gachaWeatherCondition} from "./v39-gacha-weather-rules.js";
 import {isV39SquadPassive} from "./v39-squad-passive-context.js";
 import {getV39UnitTestSkillRows} from './v39-test-skill-rules.js';
 
@@ -79,6 +80,8 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
   if(condition==='変身中')return {matches:!!text(unit?.activeTransformationSystem)&&(!system||system===text(unit.activeTransformationSystem))};
   if (!matchesSystem) return {matches:false};
   if (!condition) return {matches:true};
+  const weather=gachaWeatherCondition(condition);
+  if(weather)return {matches:gachaWeatherAt(mapData)===weather};
   if (isTerrainCondition(condition)) {
     const currentTerrain=terrainName ?? resolveV39TerrainNameAt(mapData ?? globalThis.window?.__v39FieldRuntime?.mapData,unit?.x,unit?.y,unit);
     return {matches:matchesTerrainCondition(condition,currentTerrain)};
@@ -160,10 +163,10 @@ export function applyV39TransformationPassives(unit){
     passiveContextSkillNames:[...(unit.passiveContextSkillNames||[]),...rows.map(row=>row.名前)]};
 }
 
-export function applyV39TerrainPassiveBonuses(unit, terrainName) {
-  const rows=getV39PassiveRows(unit).filter(row=>isTerrainCondition(text(row.条件))
+export function applyV39TerrainPassiveBonuses(unit, terrainName, mapData) {
+  const rows=getV39PassiveRows(unit).filter(row=>(isTerrainCondition(text(row.条件))||gachaWeatherCondition(text(row.条件)))
     && !text(row.攻撃手段) && !text(row.条件系統)
-    && matchV39PassiveCondition(row,unit,null,{terrainName}).matches);
+    && matchV39PassiveCondition(row,unit,null,{terrainName,mapData}).matches);
   const bonuses=collectV39PassiveBonuses(rows);
   return {...unit,status:addV39PassiveValues(unit.status,bonuses.status),
     skillLevels:addV39PassiveValues(unit.skillLevels,bonuses.skillLevels),

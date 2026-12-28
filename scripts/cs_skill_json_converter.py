@@ -515,6 +515,39 @@ def check_stat_effects(parsed):
 DESIGN_FIELDS = frozenset(ATTACK_POWER_FIELDS) | frozenset(
     "威力 回復 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
 )
+WEATHER_CONFIG = json.loads((Path(__file__).resolve().parents[1] / "config" / "v39-gacha-weather.json").read_text(encoding="utf-8"))
+WEATHERS = set(WEATHER_CONFIG["profiles"]) | set(WEATHER_CONFIG["aliases"])
+WEATHER_CHOICES = set(WEATHER_CONFIG["choices"])
+WEATHER_CONDITIONS = WEATHERS | {"天候_" + name for name in WEATHERS}
+WEATHER_EFFECTS = {"天候変更", "吹雪"} | {"天候_" + name for name in WEATHERS | WEATHER_CHOICES}
+
+
+def check_weather(action, parsed):
+    """Keep the CS notation. Only weather-only actions use the battlefield as target."""
+    condition = str(parsed.get("条件", ""))
+    if condition.startswith("天候_") and (condition not in WEATHER_CONDITIONS or action != "P"):
+        raise ValueError("天候条件はPに 条件:天候_雨 などの登録済み天候を指定してください")
+    tags = re.split(r"[/／]", str(parsed.get("効果", "")))
+    weather = [tag for tag in tags if tag.startswith("天候_") or tag in ("天候変更", "吹雪")]
+    if not weather and "天候" not in parsed:
+        return False
+    if action != "A" or len(weather) != 1 or weather[0] not in WEATHER_EFFECTS:
+        raise ValueError("天候変更には行動Aと登録済みの天候効果を1つ指定してください")
+    tag = weather[0]
+    if (tag == "天候変更" and parsed.get("天候") not in WEATHERS) or (tag != "天候変更" and "天候" in parsed):
+        raise ValueError("効果:天候変更 天候:雨 または 効果:天候_雨 のいずれかで指定してください")
+    if not re.fullmatch(r"[1-9]\d*[tT]?", str(parsed.get("効果時間", ""))):
+        raise ValueError("天候変更には効果時間:5tなどの正のターン数が必要です")
+    if DESIGN_FIELDS.intersection(parsed) or "全威力" in parsed:
+        if parsed.get("対象") in ("戦場", "自身", "自分") or tag.removeprefix("天候_") in WEATHER_CHOICES:
+            raise ValueError("攻撃を伴う天候変更には固定天候と攻撃対象を指定してください")
+        return False
+    if len(tags) != 1 or parsed.get("対象", "戦場") != "戦場":
+        raise ValueError("天候変更のみの魔法は対象:戦場で指定してください")
+    parsed["対象"] = "戦場"
+    return True
+
+
 DESIGN_BASE = {"独立": (40, 50, 70, 90), "加算": (20, 25, 35, 45), "牽制": (20, 25, 35, 45)}
 MAGIC_BASE = (50, 75, 85, 100, 110, 125, 135)
 MAGIC_TIER = (1, 2, 2, 3, 3, 4, 4)
@@ -783,7 +816,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         if breath and out.get("範囲") == "直線" and effect == "貫通":
             continue  # already included in the approved straight-breath design
         # Charge power is calculated at runtime from the actual travel distance.
-        if is_movement_attack_effect(effect) or effect in DAMAGE_PLACEMENT_EFFECTS:
+        if is_movement_attack_effect(effect) or effect in DAMAGE_PLACEMENT_EFFECTS or effect in WEATHER_EFFECTS and effect not in effect_rates:
             continue
         if effect == "外向攻撃不可" and "結界" in effects:
             continue  # 結界の方向フラグであり、別個の攻撃威力項目ではない。
@@ -967,6 +1000,9 @@ def row_to_skill(
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
     check_stat_effects(parsed)
+    weather_only = check_weather(action, parsed)
+    if action == "P" and parsed.get("条件") in WEATHER_CONDITIONS:
+        known_passive_conditions = set(known_passive_conditions) | WEATHER_CONDITIONS
     if "準備" in parsed and (action != "Q" or _clean_text(row.get(9))):
         raise ValueError("準備はQ専用。防御Qの反射はデータ欄の効果に指定してください")
     if action == "Q" and parsed.keys() & {"準備", "攻撃回数", "範囲", "炸裂", "効果", "効果時間", "回復量低下", "耐性貫通"}:
@@ -1060,7 +1096,7 @@ def row_to_skill(
             raise ValueError("部隊支援の属性威力・威力には攻撃手段:武器が必要")
     # 壁・柵の固定耐久は能力強化の配分値には変換しない。
     # 狂乱の能力補正は対象の能力から戦闘時に計算する。攻撃配分は通常処理を使う。
-    numeric_buff = not fixed_defense and not damage_placement and not frenzy and ("Tier" in parsed or is_rank_buff_allocation(action, parsed)) and (
+    numeric_buff = not weather_only and not fixed_defense and not damage_placement and not frenzy and ("Tier" in parsed or is_rank_buff_allocation(action, parsed)) and (
         (passive_design_preview and action == "P") or
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
@@ -1154,7 +1190,7 @@ def row_to_skill(
                 info["warnings"].append({"passive_design_review": "複数条件のOR実行対応は要検証"})
         except ValueError as exc:
             raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
-    elif "攻撃タイプ" in parsed or is_immediate_heal_allocation(action, parsed):
+    elif not weather_only and ("攻撃タイプ" in parsed or is_immediate_heal_allocation(action, parsed)):
         if design_effects is None:
             raise ValueError(f"CS row {row_no}: design allocation requires --design-preview or --publish-design")
         try:
@@ -1316,6 +1352,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         return partial_placeholder(row_no, row, "必須項目なし")
     try:
         check_stat_effects(parsed)
+        check_weather(action, parsed)
     except ValueError as exc:
         return partial_placeholder(row_no, row, str(exc))
     if name.startswith("旧参照："):
@@ -1378,7 +1415,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
             return partial_placeholder(row_no, row, "石化には行動A・呪いの正の配分・効果:石化が必要")
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - ALL_STAT_DAMAGE_EFFECTS - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", "石化", REVENANT_IMMORTALITY}
+        unsupported |= {effect for effect in effect_tokens - known_effects - ALL_STAT_DAMAGE_EFFECTS - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - WEATHER_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", "石化", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
                         and not (action == "Q" and (preparation_attack_effect(effect)
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}

@@ -35,6 +35,7 @@ import {resolveV39SquadMovementGroup,applyV39SquadMovement,unitCurrentAp} from '
 import {buildReachablePlan,pathTo} from '../unit/v39-unit-movement.js';
 import {restoreV39CombatUnitForTurn,settleV39CombatFactionTurn,settleV39SustainedEffectsForTurn} from '../core/v39-turn-system.js';
 import {createV39CombatRuntime} from './v39-combat.js';
+import {gachaWeatherChange,gachaWeatherCommand} from '../../lib/v39-gacha-weather-rules.js';
 import {gachaFieldTiles,V39_GACHA_DEPLOY_LIMIT,V39_GACHA_FRONT_GAP,V39_GACHA_LAYERS,gachaVerticalGap,gachaBodySize,gachaFootprintLeftOffset} from '../../lib/v39-gacha-field-rules.js';
 import {resolveV39UnitBodyShape} from '../../lib/v39-body-types.js';
 import {resolveV39GachaLanding} from '../../lib/v39-gacha-landing.js';
@@ -82,7 +83,7 @@ function makePlayer(id,units,selectedId,start){
 export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false,multiBattle=false,testMagic=null}={}){
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],damageZones:[],
-    gachaAltitudes:{},gachaBodyShape:bodyShape,
+    gachaAltitudes:{},gachaBodyShape:bodyShape,gachaWeatherChange,
     gachaAltitude(unit){return this.gachaAltitudes[unit?.mountId||unit?.id]??0;},
     isGachaAirborne(unit){return this.gachaAltitude(unit)>0;},
     gachaVerticalGap(a,b,snapshot=state){
@@ -437,7 +438,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const adjusted=currentUnit??resolveV39CurrentUnitAbilities(unit,{state:snapshot,mapData:map});
     const summons=getV39SummonEntries(adjusted).map(entry=>entry.row).filter(isV39MountedSummonSkill);
     const commands=isV39Frenzied(adjusted,turn())?resolveAttackRows(adjusted):resolveV39CombatCommands(adjusted);
-    return [...commands.filter(row=>hasV39SkillWeapon(adjusted,row)),...summons];
+    return [...commands.filter(row=>hasV39SkillWeapon(adjusted,row)).map(gachaWeatherCommand),...summons];
   }
 
   const fusionTargets=(side,row)=>combat.fusionTargets(state,map,active(side),row);
@@ -707,7 +708,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   function previewArea(side,row,x,z,segmentStart){
     return combat.buildAreaScaleMap(map,active(side),{x,y:0,z,segmentStart},row,0,state);
   }
-  function attack(side,row,tile,shares,targetUnitId,z,segmentStart){
+  function attack(side,row,tile,shares,targetUnitId,z,segmentStart,weatherChoice){
     // Test actions are selected explicitly. Never add the catalogue to AI or learned actions.
     const skillRow=testMagic?.has(row.__preparationSource??row)?(canAim(side,row)?row:null):actions(side).find(skill=>skill.名前===row.名前);
     if(carryPlan(side,skillRow))return prepareSkill(side,skillRow);
@@ -725,7 +726,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const aim=skillRow&&range(side,skillRow).get(`${tile},0`);
     if(!aim)return false;
     if(z!==undefined&&(!Number.isInteger(z)||z<0||z>=V39_GACHA_LAYERS))return false;
-    return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0,z,segmentStart},shares,targetUnitId,defenseFacing:aim.defenseFacing});
+    return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0,z,segmentStart},shares,targetUnitId,defenseFacing:aim.defenseFacing,weatherChoice});
   }
 
   const swapCost=side=>alive(active(side))?swapAp:0;
@@ -1125,6 +1126,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     advanceV39Fog(map,next);
     map.defenseStructures=pruneV39DefenseStructures(map.defenseStructures,next);
     map.damageZones=map.damageZones.filter(zone=>zone.expiresAtTurn>next);
+    if(map.gachaWeather?.expiresAtTurn<=next)delete map.gachaWeather;
     update({timeline:{...state.timeline,turnNumber:next}});
     // 手動検証は両側を同じ手番で操作する。
     for(const side of first==null?[0,1]:[first])startFactionTurn(side);

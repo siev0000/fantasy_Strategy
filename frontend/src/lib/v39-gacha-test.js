@@ -11,6 +11,7 @@ import {getV39MagicSkillRows} from "./v39-magic-skill-list.js";
 import {normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
 import {isV39DamagePlacement,touchesV39DamageZone} from "./v39-gacha-damage-zones.js";
 import {applyV39TerrainModifiers} from "./v39-terrain-modifiers.js";
+import {gachaWeatherAt,gachaWeatherCommand} from "./v39-gacha-weather-rules.js";
 import {escapeHtml} from "./escape-html.js";
 import {techniqueFromRow} from "../v39/unit/v39-character-derived-rules.js";
 import {buildV39MonsterCatalog} from "../v39/ui/v39-monster-catalog.js";
@@ -50,7 +51,7 @@ export function getV39GachaTestMagic(){
   return new Set(getV39MagicSkillRows().concat(extra)
     .filter(row=>!/_変換$|^(転移|蘇生|召喚|呼集|合体)(?:_|$)/.test(row.効果))
     // Keep selection identity separate from a learned copy of the same skill.
-    .map(row=>({...normalizeV39WeaponGenerationSkill(row)})));
+    .map(row=>gachaWeatherCommand({...normalizeV39WeaponGenerationSkill(row)})));
 }
 
 // 図鑑の最大Lv表示と同じ出現行を選び、素材専用の定義には適用しない。
@@ -109,9 +110,18 @@ function buildTestUnits(definitions,roster){
 
 const {defender,attacker,target}=config.defenseTest;
 const {races,passives,placements}=config.terrainTest;
+// CSの公開前でも、地形検証だけは原本の6件と同じ設定で操作できる。
+const weatherTests=[
+  ["雨雲","水",3,10,"雨",5],["雪曇","氷",3,10,"雪",5],["吹雪","氷",4,13,"吹雪",5],
+  ["暴風雨","風",7,20,"暴風雨",6],["雲操作","風",3,10,"雲選択",5],["天候操作","風",4,13,"選択",6]
+].map(([名前,系統,Rank,MP消費,kind,turns])=>({
+  名前,系統,Rank,MP消費,行動:"A",AP消費:60,攻撃手段:"魔法",対象:"戦場",効果:"天候_"+kind,効果時間:turns+"t",
+  詳細:`Rank:${Rank} 攻撃手段:魔法 対象:戦場 効果:天候_${kind} 効果時間:${turns}t`
+}));
+const rainPassive={名前:"検証・雨の加護",行動:"P",条件:"天候_雨",防御:10,詳細:"条件:天候_雨 防御+10"};
 const terrainTeam=withPassives=>races.map(race=>({
   race,
-  skills:withPassives?[...placements,...passives]:placements
+  skills:[...weatherTests.map(row=>row.名前),"極渦",rainPassive.名前,...placements,...(withPassives?passives:[])]
 }));
 export const V39_GACHA_BATTLE_TESTS={
   defense:{label:"壁・柵・結界の検証",allies:[defender,attacker,target],opponents:[attacker,defender,target]},
@@ -148,6 +158,10 @@ export function buildV39GachaBattleTest(kind,multiBattle,formationIndex){
   const {allies,opponents}=getV39GachaTestTeams(kind,multiBattle,formationIndex);
   const roles=[...allies,...opponents];
   const rows=new Map([...getGameDataRows("スキル一覧"),...getV39TestSkillRows()].map(row=>[row.名前,row]));
+  if(kind==="terrain"){
+    rows.set(rainPassive.名前,rainPassive);
+    for(const row of weatherTests)if(rows.get(row.名前)?.行動!=="A")rows.set(row.名前,row);
+  }
   const fire=rows.get("炎の壁");
   if(fire&&!isV39DamagePlacement(fire)){
     rows.set(fire.名前,{...fire,対象:"地点",範囲:"単体",効果:"設置",効果時間:"2t",
@@ -181,7 +195,11 @@ export function renderV39TerrainTest(match,unit){
   const held=unit.techniques.filter(skill=>passives.includes(skill.name));
   const active=held.filter(skill=>adjusted.passiveContextSkillNames.includes(skill.name));
   const total=Object.assign({},...Object.values(adjusted.terrainAdjustmentDeltas));
+  const remaining=map.gachaWeather?.expiresAtTurn-match.turn();
+  const weather=gachaWeatherAt(map)||"なし";
   const lines=[
+    ["天候",remaining>0?`${weather}（残り${remaining}T → ${map.gachaBaseWeather||"なし"}）`:weather],
+    ["天候パッシブ",adjusted.passiveContextSkillNames.includes(rainPassive.名前)?rainPassive.名前+" 防御+"+rainPassive.防御:"発動なし"],
     ["判定地形",map.isGachaAirborne(unit)?"飛行中（地形無効）":adjusted.terrainModifierSource],
     ["地形補正",signed(adjusted.terrainModifiers)],
     ["発動中",held.length?active.map(skill=>skill.name).join("・")||"該当なし":"地形パッシブなし"],
