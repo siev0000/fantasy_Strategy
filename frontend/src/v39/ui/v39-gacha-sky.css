@@ -262,3 +262,47 @@
   filter:brightness(.8) sepia(1) hue-rotate(247deg) saturate(6);
 }
 .v39-sky-frame[data-atmosphere=galaxy] .sky-stars { opacity:.5; }
+
+/* 降水は画面いっぱいに描画し、カメラ移動で端が途切れないようにする。 */
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation] {
+  transform:none;
+  background:linear-gradient(#101e3940,#3f628343 47%,#233f5c44);
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="雷雨"] {
+  background:linear-gradient(#07142d5e,#16294792 47%,#17234068);
+}
+.v39-gacha-battle-stage [data-layer="weather"][data-precipitation="雪"] {
+  background:linear-gradient(#8aa4c130,#d8edff50 58%,#d7f2ff18);
+}
+.v39-sky-frame[data-precipitation] .sky-overcast {
+  background:linear-gradient(#26364aef,#324e6dbb 40%,#8199b85c 70%,transparent);
+}
+.v39-sky-frame[data-precipitation="雷雨"] .sky-overcast {
+  background:linear-gradient(#0c182bfa,#1b263eee 38%,#44547199 67%,transparent);
+}
+.v39-sky-frame[data-precipitation="雪"] .sky-overcast {
+  background:linear-gradient(#647f9adb,#c1d8ebbb 52%,transparent 90%);
+}
+.v39-flowing-sky[data-precipitation] {
+  --mist:brightness(.66) saturate(.6);
+  --near-time:65s; --far-time:155s;
+  --near-h:50%; --far-h:32%; --near-y:6%; --far-y:27%;
+  --near-alpha:.88; --far-alpha:.79;
+}
+.v39-flowing-sky[data-precipitation="雷雨"] { --mist:brightness(.34) saturate(1.3); --near-time:36s; --far-time:97s; }
+.v39-flowing-sky[data-precipitation="雪"] { --mist:brightness(.92) saturate(.63); --near-time:105s; --far-time:243s; }
+.v39-flowing-sky[data-precipitation][data-period="夜"] { --mist:brightness(.32) saturate(1.65); }
+.v39-sky-frame .v39-weather-bolt,.v39-gacha-battle-stage [data-layer="weather"] .v39-weather-bolt {
+  position:absolute; inset:0; pointer-events:none; opacity:0;
+  background:radial-gradient(ellipse at var(--bolt-x) 13%,#d5e6ffd9,transparent 49%);
+}
+.v39-weather-bolt svg {
+  width:100%; height:100%; display:block; filter:drop-shadow(0 0 5px #acc6ff);
+}
+.v39-gacha-battle-stage [data-layer="weather"] .v39-weather-bolt { bottom:42%; }
+@media (prefers-reduced-motion:no-preference) {
+  [data-precipitation] .sky-overcast,[data-layer="weather"][data-precipitation] {
+    animation:v39-weather-in 1.1s ease-out;
+  }
+}
+@keyframes v39-weather-in { from { opacity:0; } }

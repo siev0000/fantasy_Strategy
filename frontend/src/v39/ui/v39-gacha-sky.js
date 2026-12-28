@@ -1,4 +1,5 @@
 import "./v39-gacha-sky.css";
+import {startBattleWeather} from "./v39-gacha-weather.js";
 
 export const skyControls=`<details class="v39-sky-settings" hidden>
   <summary>空と光の調整</summary>
@@ -18,61 +19,6 @@ export const skyControls=`<details class="v39-sky-settings" hidden>
   <label>流れる速さ<input data-sky-speed type="range" value="40"></label>
   <label>天候の濃さ<input data-sky-weather type="range" value="78"></label>
 </details>`;
-
-// 通常の雨・雪シートには雲も含まれる。空を分けた景観では降水だけを描く。
-function precipitation(layer,snow,reducedMotion){
-  const canvas=document.createElement("canvas");
-  const pen=canvas.getContext("2d");
-  if(!pen)return;
-  layer.append(canvas);
-  const drops=Array.from({length:310},()=>({
-    x:Math.random(),y:Math.random(),depth:.48+Math.random()*.78,phase:Math.random()*Math.PI*2
-  }));
-  let frame=0,last=0;
-  const start=performance.now();
-  function draw(now){
-    if(!reducedMotion.matches)frame=requestAnimationFrame(draw);
-    if(last&&now-last<30)return;
-    last=now;
-    const t=(now-start)/1000,w=canvas.width,h=canvas.height;
-    pen.clearRect(0,0,w,h);
-    pen.strokeStyle="#e5f5ff";
-    pen.fillStyle="#fff";
-    pen.lineCap="round";
-    for(const {x,y,depth,phase} of drops){
-      const left=x-t*depth*(snow ? 0.017 : 0.225)+(snow?Math.sin(t*1.6+phase)*.024:0);
-      const px=(left-Math.floor(left))*w;
-      const py=((y+t*depth*(snow ? 0.16 : 1.12))%1)*(h+40)-20;
-      pen.globalAlpha=depth*(snow ? 0.63 : 0.45);
-      pen.beginPath();
-      if(snow){
-        pen.arc(px,py,depth*2,0,Math.PI*2);
-        pen.fill();
-      }else{
-        pen.lineWidth=depth*1.25;
-        pen.moveTo(px,py);
-        pen.lineTo(px+depth*4,py-depth*20);
-        pen.stroke();
-      }
-    }
-  }
-  function restart(){
-    cancelAnimationFrame(frame);
-    canvas.height=650;
-    canvas.width=Math.round(650*layer.clientWidth/Math.max(1,layer.clientHeight));
-    last=0;
-    draw(performance.now());
-  }
-  const observer=new ResizeObserver(restart);
-  observer.observe(layer);
-  reducedMotion.addEventListener("change",restart);
-  return ()=>{
-    cancelAnimationFrame(frame);
-    observer.disconnect();
-    reducedMotion.removeEventListener("change",restart);
-    canvas.remove();
-  };
-}
 
 // 星の並びは固定し、戦闘の乱数を消費しない。
 function starField(layer){
@@ -111,7 +57,7 @@ function skyWeather(part,weather){
   if(["雨","雪","曇り","雷雨","雷雲","吹雪","大嵐","暴風雨","巨大積乱雲"].includes(weather)){
     part("overcast");
   }
-  if(weather==="雷雨"||weather==="雷雲"){
+  if(weather==="雷雲"){
     part("lightning").innerHTML='<svg viewBox="0 0 120 200" fill="none" stroke="#e5edff" stroke-width="1.4"><path d="M28 0l11 27-4 10 19 23-7 19 13-4 17 30-9 10 13 13-6 15 24 51"/><path stroke-width=".7" d="M53 60l22 7 7 10 25 7M72 119l-20 6-3 12-25 14"/></svg>';
   }
 }
@@ -156,7 +102,10 @@ export function createV39GachaSky(stage,settings,reducedMotion){
     backdrop.classList.toggle("v39-layered-sky",Boolean(layers)&&!outdoor&&!layers.scenery);
     weather.style.opacity=layers?"0.78":"";
     if(controls)controls.hidden=!layers;
-    if(!layers)return;
+    if(!layers){
+      stopPrecipitation=startBattleWeather(stage,weather,null,precip,reducedMotion);
+      return Boolean(stopPrecipitation);
+    }
     frame=document.createElement("div");
     frame.className="v39-sky-frame";
     frame.dataset.period=period;
@@ -208,7 +157,7 @@ export function createV39GachaSky(stage,settings,reducedMotion){
       adjust();
     }
     if(openAir&&(precip==="曇り"||precip==="雷雲"))return true;
-    if(precip==="雨"||precip==="雪"||(openAir&&precip==="雷雨"))stopPrecipitation=precipitation(weather,precip==="雪",reducedMotion);
+    stopPrecipitation=startBattleWeather(stage,weather,openAir?frame:null,precip,reducedMotion);
     return Boolean(stopPrecipitation);
   }
   return {show,dispose(){
