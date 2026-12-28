@@ -2189,16 +2189,7 @@ try {
 
  const ally=unit.buildV39UnitEntity({id:'winner',name:'ライオン',race:'ライオン',className:'ライオン',level:60,raceOnly:true,isNamed:false,unitType:'通常ユニット'});
  const {clearRewardChoices}=JSON.parse(readFileSync(new URL('../config/v39-gacha-battle-rounds.json',import.meta.url),'utf8'));
- const mixedReward=clearRewardChoices.find(row=>row.id==='chaos');
- assert.equal(mixedReward.mixedSpeciesRequired,4);
- assert.equal(mixedReward.count,2);
- // 未登録の種族は候補から除外される。合体条件と受取数は登録済みの種族で検証する。
- const registered=rules.getV39GachaClearRewardChoices(4).some(row=>row.id===mixedReward.id);
- const mixedId=registered?mixedReward.id:'test-mixed';
- const mixedOptions={choices:registered?[]:[{...mixedReward,id:mixedId,species:'ブラックプディング'}]};
- if(!registered)console.warn('報酬候補に「'+mixedReward.species+'」がないため、合体条件と受取数はブラックプディングで検証します。');
- const missing={...mixedReward,id:'test-missing',species:'未登録のテスト種族'};
- assert(!rules.getV39GachaClearRewardChoices(4,{choices:[missing]}).some(row=>row.id===missing.id));
+ assert(!clearRewardChoices.some(row=>row.id==='chaos'||row.species==='ショゴスタイプ'));
 
  for(const difficulty of rules.V39_GACHA_BATTLE_DIFFICULTIES){
   for(const random of [()=>0,()=>0.9999]){
@@ -2233,10 +2224,9 @@ try {
   assert.deepEqual(restored.pendingReward,pendingReward);
   assert.equal(new Set(pendingReward.choices.map(choice=>choice.sourceDefinitionId)).size,3);
   assert(pendingReward.choices.every(choice=>choice.rarity===difficulty.rewardRarity));
-  const withMixed={...pendingReward,choices:[...pendingReward.choices,...mixedOptions.choices]};
-  assert.equal(rules.getV39GachaClearRewardChoices(3,withMixed).find(row=>row.id===mixedId).available,false);
-  assert.equal(rules.getV39GachaClearRewardChoices(4,withMixed).find(row=>row.id===mixedId).available,true);
-  assert.deepEqual(rules.buildV39GachaClearRewardChoice([ally],mixedId,3,withMixed),[]);
+  const choices=rules.getV39GachaClearRewardChoices(4,restored.pendingReward);
+  assert(!choices.some(row=>row.id==='chaos'||row.name==='ショゴスタイプ'));
+  assert.deepEqual(rules.buildV39GachaClearRewardChoice([ally],'chaos',4,restored.pendingReward),[]);
   const [choice]=pendingReward.choices;
   const [reward]=rules.buildV39GachaClearRewardChoice([ally],choice.id,0,restored.pendingReward);
   assert.equal(reward.race,choice.species);
@@ -2346,11 +2336,9 @@ try {
  const pending=save.readV39GachaSave();
  assert.equal(pending.pendingReward,earned.name);
  assert(earned.sourceDefinitionId);
- assert(rules.getV39GachaClearRewardChoices(pending.mixedFusionSpecies.length,mixedOptions).find(row=>row.id===mixedId).available);
- const rewards=rules.buildV39GachaClearRewardChoice(pending.units,mixedId,pending.mixedFusionSpecies.length,mixedOptions);
- assert.equal(rewards.length,2);
- assert(save.writeV39GachaSave({...pending,units:[...pending.units,...rewards],pendingReward:''}));
- assert.equal(save.readV39GachaSave().units.length,units.length+3);
+ assert.equal(pending.units.at(-1).sourceDefinitionId,earned.sourceDefinitionId);
+ assert(save.writeV39GachaSave({...pending,pendingReward:''}));
+ assert.equal(save.readV39GachaSave().units.length,units.length+1);
  assert.equal(save.readV39GachaSave().pendingReward,'');
  assert.equal(save.normalizeV39GachaSave({...pending,version:0}),null);
  assert.equal(save.normalizeV39GachaSave({...pending,units:[pending.units[0],pending.units[0]]}),null);
