@@ -12,11 +12,24 @@ const gachaBgmFields = [
   ["gachaWaste","荒野","EXP03"], ["gachaMountain","山岳","EXP03"],
   ["gachaSnow","雪山","EXP04"], ["gachaCave","洞窟","EXP04"],
   ["gachaVolcano","火山","EXP05"], ["gachaSea","海域","EXP06"],
-  ["gachaShrine","神域","SHR01"]
+  ["gachaShrine","神域・道中","SHR01"],
+  ["gachaGuardian1","四神戦①（青龍・玄武）","BOSS02_巨神の進撃"],
+  ["gachaGuardian2","四神戦②（白虎・朱雀）","BOSS04_紅蓮の激闘"],
+  ["gachaFinal","最終決戦","BOSS07_闇の竜王・絶望の対峙"]
 ];
 function gachaBgmScene(region) {
+  if(region==="神域")return "gachaShrine";
   const name = region === "山" ? "山岳" : region === "海辺" ? "海域" : region;
   return gachaBgmFields.find(([,label])=>label===name)?.[0] ?? "gachaHome";
+}
+
+function gachaBossBgmScene(encounter,shrine) {
+  if(encounter.final)return "gachaFinal";
+  // 深度導入前の神域戦はすべて四神戦。
+  if(!shrine || (encounter.shrineDepth??shrine.stages.length)!==shrine.stages.length)return null;
+  if(shrine.id==="seiryu" || shrine.id==="genbu")return "gachaGuardian1";
+  if(shrine.id==="byakko" || shrine.id==="suzaku")return "gachaGuardian2";
+  return null;
 }
 
 const defaultSounds = {
@@ -469,6 +482,7 @@ function bindGameAudioInteractions() {
 export {
   gachaBgmFields,
   gachaBgmScene,
+  gachaBossBgmScene,
   audioAssetMap,
   audioCatalog,
   bindGameAudioInteractions,

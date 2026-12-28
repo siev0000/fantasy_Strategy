@@ -4,7 +4,7 @@ import {renderV39EquipmentIcon,renderV39EquipmentRarityBadge} from "./v39-equipm
 import { escapeHtml } from "../../lib/escape-html.js";
 import {formatGachaBodySize} from "../../lib/v39-gacha-field-rules.js";
 import {openV39AudioSettings} from "./v39-audio-settings.js";
-import {getGameAudioController,gachaBgmScene} from "../../lib/audio-player.js";
+import {getGameAudioController,gachaBgmScene,gachaBossBgmScene} from "../../lib/audio-player.js";
 import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
   carryV39GachaRoster,collectV39GachaMixedFusionSpecies,getV39GachaClearRewardChoices,
   claimV39GachaRoundDefeatTickets,rollV39GachaStreakReward,V39_GACHA_BATTLE_DIFFICULTIES,V39_GACHA_DRAW_COUNT} from "../../lib/v39-gacha-rules.js";
@@ -1371,7 +1371,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
             status.textContent=`全滅しました。戦闘不能は維持されます。${result.lostExp?` 出撃部隊のEXPを合計${Math.round(result.lostExp)}減らしました。`:""}`;
             closeBattle();
             showBankedResult(screen,expedition,units,result.previous,result.lostExp,result.battleEnd).addEventListener("close",homeMusic,{once:true});
-          },{enemyAi:true,exploration:true,multiBattle,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,bossBattle:encounter.final===true,
+          },{enemyAi:true,exploration:true,multiBattle,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,fixedBgmScene:gachaBossBgmScene(encounter,shrine),
             showGrid:testMode,allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint,onVictory:showVictory});
           setup.hidden=true;
           screen.append(preview);
@@ -1400,7 +1400,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
         },{
           round:index+1,totalRounds:rounds.length,enemyAi:true,multiBattle,checkpoint,initialHistory,
           clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
-          showDefeatTickets:!testMode,bossBattle:!testMode&&last,
+          showDefeatTickets:!testMode,fixedBgmScene:!testMode&&last?"boss":null,
           ...(testMode?{terrain,showGrid:true,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{

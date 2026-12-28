@@ -133,7 +133,7 @@ function renderBattleUnit(host,unit,animateAura=false,art=resolveUnitArtwork(uni
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   multiBattle=false,testMagic=null,testAreas=null,terrain=null,terrainReport=null,showGrid=false,
-  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,bossBattle=false
+  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,fixedBgmScene=null
 }={}) {
   const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
   const testActions=testAreas?new Set([...testMagic,...testAreas]):testMagic;
@@ -654,7 +654,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   let releaseBattleBgm;
   function syncBattleBgm(){
     if(!panel.isConnected||closed)return;
-    const scene=bossBattle?"boss":field.shrineNames.includes(fieldSelect.value)?"gachaShrine":gachaBgmScene(fieldSelect.value);
+    const scene=fixedBgmScene??gachaBgmScene(field.shrineNames.includes(fieldSelect.value)?"神域":fieldSelect.value);
     if(scene===battleBgmScene)return;
     const releasePrevious=releaseBattleBgm;
     releaseBattleBgm=getGameAudioController().overrideBgmScene(scene);
