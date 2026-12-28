@@ -1246,7 +1246,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
         const members=getV39GachaParty(exploration,units);
         // Position the next opponents while the encounter is still open for party edits.
         const preview=createV39GachaBattlePreview(members,members[0].id,encounter.enemies,()=>false,
-          {exploration:true,showGrid:testMode,multiBattle:!testMode&&exploration.multiBattle,initialField:encounter.field});
+          {exploration:true,showGrid:testMode,multiBattle:!testMode&&exploration.multiBattle,initialField:encounter.field,initialWeather:encounter.weather});
         const dialog=document.createElement("dialog");
         dialog.className="v39-gacha-reward-choice";
         dialog.setAttribute("aria-labelledby","v39-expedition-next-enemies");
@@ -1371,7 +1371,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
             status.textContent=`全滅しました。戦闘不能は維持されます。${result.lostExp?` 出撃部隊のEXPを合計${Math.round(result.lostExp)}減らしました。`:""}`;
             closeBattle();
             showBankedResult(screen,expedition,units,result.previous,result.lostExp,result.battleEnd).addEventListener("close",homeMusic,{once:true});
-          },{enemyAi:true,exploration:true,multiBattle,initialField,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,fixedBgmScene:gachaBossBgmScene(encounter,shrine),
+          },{enemyAi:true,exploration:true,multiBattle,initialField,initialWeather:encounter.weather,checkpoint:activeCheckpoint,initialHistory,showDefeatTickets:!testMode,fixedBgmScene:gachaBossBgmScene(encounter,shrine),
             showGrid:testMode,allowShrineFields:testMode,allowGroundEditing:testMode,onCheckpoint:saveRoundCheckpoint,onVictory:showVictory});
           setup.hidden=true;
           screen.append(preview);

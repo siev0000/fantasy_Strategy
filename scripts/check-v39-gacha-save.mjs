@@ -913,6 +913,48 @@ try {
  }
  const caveEncounter=exploration.createV39GachaEncounter({region:'洞窟',depth:1},{clearedDepths:{}},()=>.5);
  assert.equal(caveEncounter?.field,'洞窟');
+ {
+  assert.equal(caveEncounter.weather,null);
+  const {regions,weatherByDepth}=exploration.V39_GACHA_EXPLORATION;
+  const {rollV39GachaExplorationWeather:rollWeather}=exploration;
+  const {gachaWeatherAt}=await vite.ssrLoadModule('/src/lib/v39-gacha-weather-rules.js');
+  // 1% 刻みの全区間を検査し、敵の出現レベルに依存せず全地域・全深度を網羅する。
+  for(const [region,{min,max}] of Object.entries(regions)){
+   for(let depth=min;depth<=max;depth++){
+    const rates=weatherByDepth.find(row=>depth<=row.maxDepth).rates[region];
+    const label=region+' 深度'+depth;
+    assert.equal(Object.values(rates).reduce((a,b)=>a+b,0),100,label);
+    const counts={};
+    for(let i=0;i<100;i++){
+     const kind=rollWeather(region,depth,()=>(i+.5)/100)??'なし';
+     assert(['なし','晴れ',...battleWeatherNames].includes(kind),kind);
+     counts[kind]=(counts[kind]??0)+1;
+    }
+    assert.deepEqual(counts,rates,label);
+   }
+  }
+  for(const [depth,roll,kind] of [[1,.99,null],[3,.49,null],[5,.5,'霧'],[5,.9,'毒霧'],[6,.1,'霧'],[8,.4,'毒霧']]){
+   assert.equal(rollWeather('洞窟',depth,()=>roll),kind);
+  }
+  const ally={...caveEncounter.enemies[0],id:'weather-ally'};
+  const units=[ally],selectedId=ally.id;
+  const progress=exploration.normalizeV39GachaExploration({},units,selectedId);
+  const request={region:'洞窟',depth:6};
+  const encounter=exploration.scoutV39GachaEncounter(request,progress,units,()=>.5);
+  assert.equal(encounter.weather,'毒霧');
+  const restored=save.parseV39GachaSave(save.serializeV39GachaSave({units,selectedId,exploration:progress,mixedFusionSpecies:[]}));
+  assert.equal(restored.exploration.expedition.encounter.weather,'毒霧');
+  assert.equal(exploration.scoutV39GachaEncounter(request,restored.exploration,restored.units,()=>assert.fail('再抽選')),null);
+  const match=matchModule.createV39GachaMatch(units,selectedId,encounter.enemies,()=>{});
+  match.map.gachaBaseWeather=encounter.weather;
+  match.prepareStart();
+  match.map.gachaWeather={kind:'雨',expiresAtTurn:match.turn()+1};
+  assert.equal(gachaWeatherAt(match.map),'雨');
+  const resumed=matchModule.createV39GachaMatch(units,selectedId,encounter.enemies,()=>{},{savedMatch:match.snapshot()});
+  assert.equal(gachaWeatherAt(resumed.map),'雨');
+  resumed.nextTurn();
+  assert.equal(gachaWeatherAt(resumed.map),'毒霧');
+ }
  assert(fieldConfig.names.includes(caveEncounter.field));
  assert.equal(fieldConfig.visuals[caveEncounter.field].combatField,'山');
  const caveArt=resolveV39GachaFieldArtwork(fieldConfig,caveEncounter.field,assetBase);
@@ -956,6 +998,7 @@ try {
   assert.equal(encounter?.field,shrine.name);
   assert.equal(encounter.enemies.length,3);
   const freshProgress={clearedDepths:{},shrines:[]};
+  assert.equal(encounter.weather,undefined);
   assert.equal(exploration.createV39GachaEncounter({shrineId:shrine.id},freshProgress,()=>0.5),null);
   const testEncounter=exploration.createV39GachaEncounter({shrineId:shrine.id},freshProgress,()=>0.5,{testMode:true});
   assert.equal(testEncounter?.field,shrine.name);

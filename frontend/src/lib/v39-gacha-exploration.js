@@ -234,6 +234,16 @@ function shrineMinions(terrain,{level,count},random) {
   return units;
 }
 
+export function rollV39GachaExplorationWeather(region,depth,random=Math.random){
+  const rates=config.weatherByDepth.find(row=>depth<=row.maxDepth).rates[region];
+  let roll=randomInteger(0,99,random);
+  for(const [kind,percent] of Object.entries(rates)){
+    if(roll<percent)return kind==="なし"?null:kind;
+    roll-=percent;
+  }
+  throw new Error(`探索天候の出現率が不足しています（${region} 深度${depth}）`);
+}
+
 export function createV39GachaEncounter({region,depth,shrineId,shrineDepth=1,final=false},progress,random=Math.random,{testMode=false}={}) {
   if(final){
     const boss=config.finalBoss;
@@ -280,7 +290,8 @@ export function createV39GachaEncounter({region,depth,shrineId,shrineDepth=1,fin
     if(!enemy)return null;
     enemies.push(enemy);
   }
-  return {region,depth,field:terrain.field,label:encounterRewards[threat].label,threat,enemies};
+  const weather=rollV39GachaExplorationWeather(region,depth,random);
+  return {region,depth,field:terrain.field,weather,label:encounterRewards[threat].label,threat,enemies};
 }
 
 export function scoutV39GachaEncounter(request,progress,units,random=Math.random,{testMode=false}={}) {

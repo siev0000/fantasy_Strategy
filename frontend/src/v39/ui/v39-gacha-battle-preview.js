@@ -133,7 +133,7 @@ function renderBattleUnit(host,unit,animateAura=false,art=resolveUnitArtwork(uni
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   multiBattle=false,testMagic=null,testAreas=null,terrain=null,terrainReport=null,showGrid=false,
-  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,fixedBgmScene=null
+  round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,initialWeather,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,fixedBgmScene=null
 }={}) {
   const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
   const testActions=testAreas?new Set([...testMagic,...testAreas]):testMagic;
@@ -586,7 +586,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const name=fieldSelect.value;
     const selection=field.visuals?.[name];
     match.setField(selection?.combatField??name);
-    match.map.gachaBaseWeather=weatherSelect.value==="auto"?selection?.weather??null:weatherSelect.value==="none"?null:weatherSelect.value;
+    // 未抽選の旧セーブでは地形設定を使う。洞窟で抽選した「なし」は null のまま扱う。
+    const baseWeather=name===initialField&&initialWeather!==undefined?initialWeather:selection?.weather??null;
+    match.map.gachaBaseWeather=weatherSelect.value==="auto"?baseWeather:weatherSelect.value==="none"?null:weatherSelect.value;
     const visualConfig={...field,period:periodSelect.value};
     const artwork=resolveV39GachaFieldArtwork(visualConfig,name,import.meta.env.BASE_URL);
     const outdoor=artwork.skyLayers?.outdoor;
