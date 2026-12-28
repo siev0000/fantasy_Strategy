@@ -7,7 +7,7 @@ import {countV39GachaDefeats,drawV39GachaUnits} from "./v39-gacha-rules.js";
 import {normalizeV39EquipmentInventory,rollV39AccessoryReward} from "./v39-equipment-rules.js";
 import {parseV39EnemyClassComposition,resolveV39EnemyClassGrowth} from "./v39-enemy-class-composition.js";
 import {resolveV39UnitExpDisplay,resolveV39UnitTotalExpForLevel} from "./v39-unit-experience.js";
-import {getV39EnemySpawnDefinitions,createV39EventEnemy} from "../v39/ai/v39-enemy-spawn.js";
+import {getV39EnemySpawnDefinitions,getV39FactionEnemyDefinitions,createV39EventEnemy} from "../v39/ai/v39-enemy-spawn.js";
 import {hasV39MonsterPortrait} from "./map-entity-artwork.js";
 import {applyV39DerivedCharacterData} from "../v39/unit/v39-character-derived-rules.js";
 
@@ -30,11 +30,32 @@ const uniqueRecipeNames=rows=>[...new Set(rows.map(row=>row.合成結果))];
 // 通常出現OFFも召喚の探索・神域・候補表示では同じ抽選対象。
 const explorationEnemies=terrain=>getV39EnemySpawnDefinitions(terrain,{gacha:true});
 
-function encounterEnemyPool(rows,min,max){
+function encounterEnemyPool(rows,min,max,strict=false){
   const matching=rows.filter(row=>row.minLevel<=max&&row.maxLevel>=min);
-  return matching.length
+  return strict||matching.length
     ?matching.map(row=>({row,min:Math.max(row.minLevel,min),max:Math.min(row.maxLevel,max)}))
     :rows.filter(row=>!row.composition.entries).map(row=>({row,min,max}));
+}
+
+// 抽選前に候補不足の勢力を除くと、その分が他勢力に振り替わってしまう。
+function factionRates(region,depth){
+  const entry=config.factionEncounters[region]?.[depth];
+  if(!entry?.rate)return [];
+  const weights=Object.entries(entry.weights).filter(([,weight])=>weight>0);
+  const total=weights.reduce((sum,[,weight])=>sum+weight,0);
+  return weights.map(([name,weight])=>({name,percent:entry.rate*weight/total}));
+}
+
+function rollFaction(region,depth,random){
+  const rates=factionRates(region,depth);
+  if(!rates.length)return null;
+  const roll=random()*100;
+  let end=0;
+  for(const {name,percent} of rates){
+    end+=percent;
+    if(roll<end)return name;
+  }
+  return null;
 }
 
 // Interior nulls preserve slot positions. Trailing empty slots are implicit.
@@ -273,17 +294,26 @@ export function createV39GachaEncounter({region,depth,shrineId,shrineDepth=1,fin
   }
   const terrain=config.regions[region];
   if(!terrain||!Number.isInteger(depth)||depth<terrain.min||depth>terrain.max)return null;
-  const [min,max,strongLevel,minUnits,maxUnits]=config.depths[depth];
-  const rows=explorationEnemies(terrain.terrain);
-  if(!rows.length)return null;
+  const [,,,minUnits,maxUnits]=config.depths[depth];
   const roll=random();
   const threat=roll<.7?0:roll<.95?1:2;
   const count=randomInteger(minUnits,maxUnits,random);
+  const faction=rollFaction(region,depth,random);
+  const group=faction&&createEncounterGroup(getV39FactionEnemyDefinitions(faction,{gacha:true}),depth,count,threat,random,true);
+  const enemies=group??createEncounterGroup(explorationEnemies(terrain.terrain),depth,count,threat,random);
+  if(!enemies)return null;
+  const weather=rollV39GachaExplorationWeather(region,depth,random);
+  const label=(group?`${faction}部隊 · `:"")+encounterRewards[threat].label;
+  return {region,depth,field:terrain.field,weather,threat,enemies,label,...(group?{faction}:{})};
+}
+
+function createEncounterGroup(rows,depth,count,threat,random,strict=false){
+  const [min,max,strongLevel]=config.depths[depth];
   const enemies=[];
   for(let index=0;index<count;index++){
     const targetMin=index===0&&threat?strongLevel:min;
     const targetMax=index===0&&threat?strongLevel:max;
-    const candidates=encounterEnemyPool(rows,targetMin,targetMax);
+    const candidates=encounterEnemyPool(rows,targetMin,targetMax,strict);
     let enemy=null;
     while(candidates.length&&!enemy){
       const [{row,min,max}]=candidates.splice(Math.floor(random()*candidates.length),1);
@@ -293,8 +323,7 @@ export function createV39GachaEncounter({region,depth,shrineId,shrineDepth=1,fin
     if(!enemy)return null;
     enemies.push(enemy);
   }
-  const weather=rollV39GachaExplorationWeather(region,depth,random);
-  return {region,depth,field:terrain.field,weather,label:encounterRewards[threat].label,threat,enemies};
+  return enemies;
 }
 
 export function scoutV39GachaEncounter(request,progress,units,random=Math.random,{testMode=false}={}) {
@@ -332,6 +361,11 @@ export function getV39GachaRegionRewardPreview(region,depth,knownRecipes=[]){
   if(!regionRecipeCache.has(key)){
     const rows=explorationEnemies(terrain.terrain);
     const bands=[...encounterEnemyPool(rows,min,max),...encounterEnemyPool(rows,strong,strong)];
+    for(const {name} of factionRates(region,depth)){
+      const members=getV39FactionEnemyDefinitions(name,{gacha:true});
+      const regular=encounterEnemyPool(members,min,max,true);
+      if(regular.length||minEnemies===1)bands.push(...regular,...encounterEnemyPool(members,strong,strong,true));
+    }
     const tested=new Set();
     const enemies=[];
     for(const band of bands){

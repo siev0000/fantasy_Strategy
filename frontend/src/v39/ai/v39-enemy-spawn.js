@@ -1,4 +1,4 @@
-import { classData, enemySpawnData, getGameDataRows } from "../../lib/game-data-registry.js";
+import { classData, enemyCatalogData, getGameDataRows } from "../../lib/game-data-registry.js";
 import {parseV39SpawnTerrains} from '../../lib/v39-spawn-terrain-list.js';
 import {hasV39MonsterPortrait} from '../../lib/map-entity-artwork.js';
 import {createV39EnemyClimateLookup,v39EnemyClimateWeight} from '../../lib/v39-enemy-climate.js';
@@ -141,34 +141,42 @@ function shuffle(list, random) {
 }
 
 function validDefinition(row) {
-  const definitionId = text(row?.ID ?? row?.id);
   const name = text(row?.種族名);
+  const factions = parseV39SpawnTerrains(row.出現勢力);
+  const terrains = parseV39SpawnTerrains(row.出現地形);
+  // 地形なしの勢力専用行にはシート由来の出現IDがない。所属変更でも同じ個体を参照する。
+  const definitionId = terrains.length ? text(row.ID ?? row.id) : factions.length ? `出現敵:勢力:${name}` : "";
+  if (!definitionId || !name) return null;
   const composition = parseV39EnemyClassComposition(row);
   // 種族未設定の行は制作途中として扱い、敵出現候補には含めない。
   if (!composition) return null;
   const {race,className,entries}=composition;
-  const terrains=parseV39SpawnTerrains(row?.出現地形);
   const terrain=terrains.join('/');
   const {minLevel,maxLevel} = composition;
   const memberCount=resolveV39EnemyMemberCount(row);
   if(memberCount===null)return null;
-  if (!definitionId || !name || !terrain || minLevel <= 0 || maxLevel < minLevel) return null;
+  if (minLevel <= 0 || maxLevel < minLevel) return null;
   if (!(entries?.map(entry=>entry.name) ?? [race,className]).every(value=>classNames.has(value))) return null;
   const guardianOnly=[name,race,className,...(entries?.map(entry=>entry.name) ?? [])].some(value=>V39_GUARDIAN_ONLY_SPECIES.has(value)||value==='神獣');
   const explicitOnly=text(row?.出現数)!==""&&Number(row.出現数)===0;
   const gachaOnly=text(row.通常出現).toUpperCase()==="OFF";
-  return { row, definitionId, name, race, className, terrain, terrains, minLevel, maxLevel, memberCount, composition, guardianOnly, explicitOnly, gachaOnly };
+  return { row, definitionId, name, race, className, terrain, terrains, factions, minLevel, maxLevel, memberCount, composition, guardianOnly, explicitOnly, gachaOnly };
 }
 
 const definitionsByTerrain = new Map();
+const definitionsByFaction = new Map();
 const definitionsById = new Map();
-for (const row of enemySpawnData) {
+for (const row of enemyCatalogData) {
   const definition = validDefinition(row);
   if (!definition) continue;
   definitionsById.set(definition.definitionId,definition);
   definition.hasPortrait=hasV39MonsterPortrait({name:definition.name,race:definition.race,className:definition.className,
     sourceDefinitionId:definition.definitionId,level:definition.minLevel},{enemyOnly:true});
   if(definition.guardianOnly||!definition.hasPortrait)continue;
+  if(!definition.explicitOnly)for(const faction of definition.factions){
+    if(!definitionsByFaction.has(faction))definitionsByFaction.set(faction,[]);
+    definitionsByFaction.get(faction).push(definition);
+  }
   for(const terrain of definition.terrains){
     if (!definitionsByTerrain.has(terrain)) definitionsByTerrain.set(terrain, []);
     definitionsByTerrain.get(terrain).push({...definition,terrain});
@@ -180,12 +188,16 @@ export function getV39EnemySpawnDefinitions(terrain,{gacha=false}={}) {
   return (definitionsByTerrain.get(text(terrain)) || []).filter(row=>!row.explicitOnly&&(gacha||!row.gachaOnly));
 }
 
+export function getV39FactionEnemyDefinitions(faction,{gacha=false}={}) {
+  return (definitionsByFaction.get(text(faction)) || []).filter(row=>gacha||!row.gachaOnly);
+}
+
 export function getV39RegisteredEnemyDefinitions({includeExplicit=false}={}) {
-  return [...definitionsById.values()].filter(row=>row.hasPortrait&&!row.guardianOnly&&(includeExplicit||!row.explicitOnly));
+  return [...definitionsById.values()].filter(row=>row.terrain&&row.hasPortrait&&!row.guardianOnly&&(includeExplicit||!row.explicitOnly));
 }
 
 export function findV39EnemySpawnDefinition(name) {
-  return [...definitionsById.values()].find(row=>row.name===name&&row.composition.entries);
+  return [...definitionsById.values()].find(row=>row.terrain&&row.name===name&&row.composition.entries);
 }
 
 function tileTerrainKeys(data, x, y) {

@@ -82,6 +82,20 @@ class FusionConverterTests(unittest.TestCase):
         self.assertEqual(bad.errors[0]["type"], "invalid_normal_spawn")
         self.assertEqual((bad.errors[0]["row"], bad.errors[0]["column"]), (2, 4))
 
+    def test_faction_membership_does_not_create_terrain_spawns(self):
+        header = ["種族名", "種族", "出現地形", "出現勢力", "通常出現", "出現数"]
+        rows = [["A", "B_1", None, "アンデッド、ヴァンパイア", "OFF", 0],
+                ["C", "D_2", "森", "悪魔"]]
+        result = convert_sheet(Reader([header, *rows]), "出現敵", "test.json")
+        self.assertFalse(result.errors)
+        special, shared = result.records
+        self.assertEqual(special["出現勢力"], "アンデッド/ヴァンパイア")
+        self.assertEqual(special["通常出現"], "OFF")
+        self.assertEqual(special["出現数"], 0)
+        self.assertNotIn("ID", special)
+        self.assertEqual(shared["出現勢力"], "悪魔")
+        self.assertEqual(shared["ID"], "出現敵:森:C::")
+
     def test_equipment_survives_without_spawn_terrain(self):
         gear = {"武器": "剣_C / 槍_C", "副武器": "盾_U", "胴": "鎧_R", "頭": "兜_U",
                 "足": "重靴_C", "装飾1": "腕輪_R", "装飾2": "首飾り_E"}

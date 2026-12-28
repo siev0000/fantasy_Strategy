@@ -204,6 +204,9 @@ def logical_table_rows(reader, table_name):
         projected = {col: cell for col, cell in header.items()
                      if header_text(cell.value) not in {"ID", "Lv", "Lv_Min", "Lv_Max", "画像"}}
         catalog_cols = {col for col, cell in projected.items() if header_text(cell.value) in included}
+        faction_cols = [col for col, cell in projected.items() if header_text(cell.value) == "出現勢力"]
+        faction_fields = catalog_cols | {col for col, cell in projected.items()
+                                         if header_text(cell.value) in {"出現勢力", "通常出現", "出現数"}}
         yield header_row_no, projected
         file_cols = [col for col, cell in header.items() if header_text(cell.value) == "画像ファイル"]
         class_cols = [col for col, cell in header.items() if header_text(cell.value) == "種族"]
@@ -219,7 +222,10 @@ def logical_table_rows(reader, table_name):
                 raise ValueError(f"出現敵 {row_no}行目の出現地形に数式の計算結果がありません")
             spawn = not is_blank(terrain.value)
             if spawn or any(not is_blank(cells.get(col, CellValue()).value) for col in file_cols + class_cols):
-                selected = projected if spawn else catalog_cols
+                # 地形のない勢力専用行でも、通常出現OFF・出現数0を保持する。
+                faction = any(not is_blank(cells.get(col, CellValue()).value) or cells.get(col, CellValue()).formula
+                              for col in faction_cols)
+                selected = projected if spawn else faction_fields if faction else catalog_cols
                 yield row_no, {col: cell for col, cell in cells.items() if col in selected}
         return
     if source == table_name:
@@ -937,6 +943,13 @@ def convert_sheet(reader, sheet_name, output_name, allow_missing_formula_cache=F
                     continue
 
                 value = normalize_value(raw)
+                if sheet_name == "出現敵" and h == "出現勢力" and not is_blank(value):
+                    names = [s.strip() for s in re.split(r"[/／,、，]", str(value))]
+                    if not all(names) or len(names) != len(set(names)):
+                        result.errors.append({"type": "invalid_spawn_faction", "row": row_no, "column": col + 1,
+                                              "header": h, "value": raw, "message": "出現勢力は重複なしで / 区切り"})
+                        continue
+                    value = "/".join(names)
                 if sheet_name == "出現敵" and h == "通常出現" and not is_blank(value):
                     if str(value).upper() != "OFF":
                         result.errors.append({"type": "invalid_normal_spawn", "row": row_no,
