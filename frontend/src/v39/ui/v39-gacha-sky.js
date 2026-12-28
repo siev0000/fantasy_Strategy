@@ -12,9 +12,9 @@ export const skyControls=`<details class="v39-sky-settings" hidden>
   </div>
   <label data-star-controls>流星<input data-sky-part="meteor" type="checkbox" checked></label>
   <label data-night-controls>星空<input data-sky-part="stars" type="checkbox" checked></label>
-  <label data-far-controls>遠くの雲<input data-sky-part="far" type="checkbox" checked></label>
+  <label data-far-controls><span data-far-name>遠くの雲</span><input data-sky-part="far" type="checkbox" checked></label>
   <label><span data-cloud-name>薄雲</span><input data-sky-part="clouds" type="checkbox" checked></label>
-  <label>雲の濃さ<input data-sky-level="cloud" type="range" value="100"></label>
+  <label><span data-density-name>雲の濃さ</span><input data-sky-level="cloud" type="range" value="100"></label>
   <label>流れる速さ<input data-sky-speed type="range" value="40"></label>
   <label>天候の濃さ<input data-sky-weather type="range" value="78"></label>
 </details>`;
@@ -107,12 +107,7 @@ function starField(layer){
 
 const bodyLayers='<div class="sky-halo"></div><div class="sky-disk"></div><div class="sky-glow"></div>';
 
-function outdoorSky(part,clouds,period,weather){
-  if(period==="夜")starField(part("stars"));
-  const body=part(period==="夜"?"moon":"sun");
-  body.innerHTML=bodyLayers;
-  part("far",clouds);
-  part("clouds",clouds);
+function skyWeather(part,weather){
   if(["雨","雪","曇り","雷雨","雷雲","吹雪","大嵐","暴風雨","巨大積乱雲"].includes(weather)){
     part("overcast");
   }
@@ -145,22 +140,28 @@ export function createV39GachaSky(stage,settings,reducedMotion){
     frame.style.setProperty("--sky-weather",weather.style.opacity);
   }
   controls?.addEventListener("input",adjust);
+  // 「動きを減らす」を解除するとアニメーションが作り直される。
+  if(controls)reducedMotion.addEventListener("change",adjust);
   function show(layers,period,precip){
     stopPrecipitation?.();
     stopPrecipitation=null;
     frame?.remove();
     frame=null;
+    const atmosphere=layers?.atmosphere;
     const outdoor=Boolean(layers?.outdoor);
+    const celestial=outdoor||atmosphere==="mountain";
+    const openAir=celestial||atmosphere==="grove"||atmosphere==="canopy";
     if(outdoor)stage.dataset.outdoor=period;
     else delete stage.dataset.outdoor;
-    backdrop.classList.toggle("v39-layered-sky",Boolean(layers)&&!outdoor);
+    backdrop.classList.toggle("v39-layered-sky",Boolean(layers)&&!outdoor&&!layers.scenery);
     weather.style.opacity=layers?"0.78":"";
     if(controls)controls.hidden=!layers;
     if(!layers)return;
     frame=document.createElement("div");
     frame.className="v39-sky-frame";
     frame.dataset.period=period;
-    frame.dataset.sky=outdoor?"outdoor":layers.sun?"summit":"crater";
+    frame.dataset.sky=celestial?"outdoor":atmosphere??(layers.sun?"summit":"crater");
+    if(atmosphere)frame.dataset.atmosphere=atmosphere;
     function part(name,image){
       const el=document.createElement("div");
       el.className="sky-"+name;
@@ -168,10 +169,15 @@ export function createV39GachaSky(stage,settings,reducedMotion){
       frame.append(el);
       return el;
     }
-    if(outdoor){
-      outdoorSky(part,layers.clouds,period,precip);
-      // 遠景のズームや色補正は空にかけない。
-      backdrop.before(frame);
+    if(outdoor||atmosphere){
+      if((openAir&&period==="夜")||atmosphere==="astral"||atmosphere==="galaxy")starField(part("stars"));
+      if(celestial)part(period==="夜"?"moon":"sun").innerHTML=bodyLayers;
+      part("far",layers.far??layers.clouds);
+      part("clouds",layers.clouds);
+      if(openAir)skyWeather(part,precip);
+      // 遠景のズームや色補正は空にかけない。銀河だけは原画の前に薄い星雲を流す。
+      if(atmosphere==="galaxy")backdrop.append(frame);
+      else backdrop.before(frame);
     }else{
       if(layers.sun){
         const sun=part("sun");
@@ -186,19 +192,27 @@ export function createV39GachaSky(stage,settings,reducedMotion){
       backdrop.append(frame);
     }
     if(controls){
-      const night=outdoor&&period==="夜";
-      controls.querySelector("[data-sun-controls]").hidden=!outdoor&&!layers.sun;
+      const night=celestial&&period==="夜";
+      controls.querySelector("[data-sun-controls]").hidden=!celestial&&!layers.sun;
       controls.querySelector("[data-body-name]").textContent=night?"月":"太陽";
       controls.querySelector("[data-sea-controls]").hidden=!layers.sea;
-      controls.querySelector("[data-night-controls]").hidden=!night;
-      controls.querySelector("[data-star-controls]").hidden=outdoor||Boolean(layers.sun);
-      controls.querySelector("[data-far-controls]").hidden=!outdoor;
-      controls.querySelector("[data-cloud-name]").textContent=outdoor?"手前の雲":"薄雲";
+      controls.querySelector("[data-night-controls]").hidden=!frame.querySelector(".sky-stars");
+      controls.querySelector("[data-star-controls]").hidden=!frame.querySelector(".sky-meteor");
+      const far=Boolean(layers.far||outdoor);
+      const label=({roots:"霞",caldera:"煙",astral:"星雲",galaxy:"星雲"})[atmosphere]??"雲";
+      controls.querySelector("[data-far-controls]").hidden=!far;
+      controls.querySelector("[data-far-name]").textContent="遠くの"+label;
+      controls.querySelector("[data-cloud-name]").textContent=far?"手前の"+label:"薄雲";
+      controls.querySelector("[data-density-name]").textContent=label+"の濃さ";
       adjust();
     }
-    if(outdoor&&(precip==="曇り"||precip==="雷雲"))return true;
-    if(precip==="雨"||precip==="雪"||(outdoor&&precip==="雷雨"))stopPrecipitation=precipitation(weather,precip==="雪",reducedMotion);
+    if(openAir&&(precip==="曇り"||precip==="雷雲"))return true;
+    if(precip==="雨"||precip==="雪"||(openAir&&precip==="雷雨"))stopPrecipitation=precipitation(weather,precip==="雪",reducedMotion);
     return Boolean(stopPrecipitation);
   }
-  return {show,dispose:()=>stopPrecipitation?.()};
+  return {show,dispose(){
+    stopPrecipitation?.();
+    controls?.removeEventListener("input",adjust);
+    reducedMotion.removeEventListener("change",adjust);
+  }};
 }

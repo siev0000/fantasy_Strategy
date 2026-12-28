@@ -596,8 +596,10 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         element.classList.remove("v39-gacha-artwork-layer");
         continue;
       }
-      const url=artwork[layer]??(layer==="weather"&&weatherSelect.value!=="auto"?null:legacyLayerImage(name,layer));
-      element.classList.toggle("v39-gacha-artwork-layer",Boolean(artwork[layer])&&!(layer==="background"&&artwork.skyLayers&&!outdoor));
+      const scenery=layer==="background"?artwork.skyLayers?.scenery:null;
+      const url=scenery??artwork[layer]??(layer==="weather"&&weatherSelect.value!=="auto"?null:legacyLayerImage(name,layer));
+      const fixedSky=layer==="background"&&artwork.skyLayers&&!outdoor&&!scenery;
+      element.classList.toggle("v39-gacha-artwork-layer",Boolean(artwork[layer])&&!fixedSky);
       const groundPanels=layer==="ground"&&artwork.groundPanels;
       element.classList.toggle("v39-gacha-ground-panels",Boolean(groundPanels));
       if(layer==="ground")element.replaceChildren();

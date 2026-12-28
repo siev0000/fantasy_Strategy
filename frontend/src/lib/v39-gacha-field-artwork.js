@@ -46,7 +46,7 @@ export function resolveV39GachaGroundHeight(config,name,tileHeight,surfaceY=reso
 }
 
 export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
-  const {terrain=name,terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,object1,object2,weather}=config.visuals?.[name]??{};
+  const {terrain=name,terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,atmosphere,object1,object2,weather}=config.visuals?.[name]??{};
   // 屋外は全時間帯で空を透過した昼の遠景と地面パネルを使う。
   const outdoor=config.openSkyFields?.includes(name);
   const period=outdoor?"昼":config.period??"昼";
@@ -60,10 +60,19 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
     const filename=parts.pop();
     return url(["scenery",...parts,`${filename}_設置物1.webp`]);
   };
+  const cloud=type=>url(["scenery","altitude","sky",type+".webp"]);
+  let sky=null;
+  if(outdoor)sky={outdoor:true,clouds:cloud("浮雲")};
+  else if(atmosphere){
+    // 神域選択には合成済みの背景を残し、戦闘では雲の前に透過遠景を重ねる。
+    sky={atmosphere,clouds:cloud("流れ雲"),far:cloud("遠い雲")};
+    if(atmosphere!=="galaxy")sky.scenery=url(["terrain","神域",name+"_透過遠景.webp"]);
+  }else if(skyLayers){
+    sky=Object.fromEntries(Object.entries(skyLayers).map(([key,suffix])=>
+      [key,url(["terrain","神域",name+"_"+suffix+".webp"])]));
+  }
   return {
-    skyLayers:outdoor?{outdoor:true,clouds:url(["scenery","altitude","sky","浮雲.webp"])}
-      :skyLayers?Object.fromEntries(Object.entries(skyLayers).map(([key,suffix])=>
-      [key,url(["terrain","神域",name+"_"+suffix+".webp"])])):null,
+    skyLayers:sky,
     background:sharedBackground?url(["terrain","神域",sharedBackground]):terrainLayer("背景"),
     ground:config.shrineNames?.includes(name)
       ?url(["terrain","神域",name+"_地面.webp"])

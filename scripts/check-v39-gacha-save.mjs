@@ -927,9 +927,13 @@ try {
     assert(layers.background.endsWith('.png'),name);
    }
    assert.equal(decodeURIComponent(layers.ground),assetBase+'assets/images/background/terrain/神域/'+name+'_地面.webp');
-   const skyKeys=name==='太陽の山・頂上'?['clouds','peaks','sea','sun']:name==='星の火口'?['clouds','peaks']:[];
-   assert.deepEqual(Object.keys(layers.skyLayers??{}).sort(),skyKeys,name);
-   for(const url of [layers.background,layers.ground,layers.object1,...Object.values(layers.skyLayers??{})].filter(Boolean)){
+   const {atmosphere,...skyUrls}=layers.skyLayers??{};
+   const skyKeys=name==='太陽の山・頂上'?['clouds','peaks','sea','sun']:name==='星の火口'?['clouds','peaks']
+    :name==='太陽の山・内部'?[]:name==='宇宙の海'?['clouds','far']:['clouds','far','scenery'];
+   assert.deepEqual(Object.keys(skyUrls).sort(),skyKeys,name);
+   assert.equal(atmosphere,fieldConfig.visuals[name].atmosphere,name);
+   if(skyUrls.scenery)assert(decodeURIComponent(skyUrls.scenery).endsWith('/神域/'+name+'_透過遠景.webp'),name);
+   for(const url of [layers.background,layers.ground,layers.object1,...Object.values(skyUrls)].filter(Boolean)){
     assert(url.startsWith(assetBase),url);
     assert(statSync(new URL('../'+decodeURIComponent(url.slice(assetBase.length)),import.meta.url)).size>0,url);
    }

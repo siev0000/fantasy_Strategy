@@ -184,3 +184,89 @@
 .v39-gacha-battle-stage[data-outdoor] .v39-gacha-battle-world > [data-layer="ground"].v39-gacha-ground-panels::after {
   transform-origin:center; transform:scaleY(-1); mask-image:linear-gradient(to top,#000,transparent 19%);
 }
+
+/* 枝や稜線はズームのみに追従。雲の動きと遠景の左右往復が重ならないようにする。 */
+.v39-gacha-battle-stage .v39-sky-frame[data-atmosphere] + [data-layer="background"].v39-gacha-artwork-layer {
+  animation:none;
+}
+/* 勝利土地の空。横に同じ雲を2枚敷き、ちょうど1枚分を等速で流す。 */
+.v39-sky-frame[data-atmosphere] {
+  inset:0; height:100%; aspect-ratio:auto; transform:none;
+  overflow:hidden; pointer-events:none;
+  --far-y:15%; --near-y:0%; --far-h:24%; --near-h:26%;
+  --far-alpha:.53; --near-alpha:.63;
+  --mist:sepia(.5) saturate(1.65) hue-rotate(-32deg);
+}
+.v39-sky-frame[data-atmosphere] > :is(.sky-clouds,.sky-far) {
+  inset:var(--near-y) auto auto -100%; width:200%; height:var(--near-h); scale:none;
+  background-repeat:repeat-x; background-size:50% 100%; background-position:0 0;
+  opacity:calc(var(--near-alpha) * var(--sky-cloud,100%)); filter:var(--mist);
+}
+.v39-sky-frame[data-atmosphere] > .sky-far {
+  top:var(--far-y); height:var(--far-h); background-position-x:33%;
+  opacity:calc(var(--far-alpha) * var(--sky-cloud,100%));
+}
+@media (prefers-reduced-motion:no-preference) {
+  .v39-sky-frame[data-atmosphere] > .sky-clouds {
+    animation:v39-cloud-flow var(--near-time,92s) linear infinite;
+  }
+  .v39-sky-frame[data-atmosphere] > .sky-far {
+    animation:v39-cloud-flow var(--far-time,217s) linear infinite;
+  }
+}
+@keyframes v39-cloud-flow { to { transform:translateX(50%); } }
+.v39-sky-frame[data-atmosphere=grove] {
+  background:linear-gradient(#271746,#69385e 20%,#ee9573 49%,#c599b2);
+  --far-y:6%; --near-y:-4%; --far-alpha:.28; --near-alpha:.35;
+}
+.v39-gacha-battle-stage[data-shrine="黄昏の樹"] [data-layer="background"].v39-gacha-artwork-layer {
+  inset:21% -15% -4%; background-size:cover; background-position:center top;
+  scale:var(--v39-far-scale,1);
+}
+.v39-sky-frame[data-atmosphere=canopy] {
+  background:linear-gradient(#510f20,#dc4721 24%,#ff9d29 43%,#ffe681 59%,#ffb551);
+  --far-y:21%; --near-y:3%; --near-alpha:.42; --far-alpha:.47;
+  --mist:sepia(.9) saturate(2.8) hue-rotate(-39deg);
+}
+.v39-sky-frame[data-atmosphere=mountain] {
+  background:linear-gradient(#335385,#769ace 22%,#ffdc91 57%,#ffac5c);
+  --mist:sepia(.17) saturate(1.3); --near-alpha:.65; --far-alpha:.7;
+  --far-y:21%; --near-y:2%; --body-y:-11%;
+}
+.v39-sky-frame[data-atmosphere=mountain] :is(.sky-sun,.sky-moon) { left:50%; }
+.v39-sky-frame[data-atmosphere=mountain][data-period="夕方"] {
+  --body-y:1%; --mist:sepia(.74) saturate(2.3) hue-rotate(-36deg);
+}
+.v39-sky-frame:is([data-atmosphere=grove],[data-atmosphere=canopy])[data-period="夕方"] {
+  background:linear-gradient(#2d1649,#a33b52 29%,#ff8c49 45%,#ffce60 59%);
+}
+.v39-sky-frame:is([data-atmosphere=grove],[data-atmosphere=canopy],[data-atmosphere=mountain])[data-period="夜"] {
+  background:linear-gradient(#0c0928,#282356 21%,#794679 43%,#e39878 69%);
+  --mist:brightness(.44) sepia(.4) hue-rotate(184deg) saturate(1.9);
+}
+.v39-sky-frame[data-atmosphere=roots] {
+  background:radial-gradient(ellipse at 43% 28%,#ffe789,#be702f 53%,#682638);
+  --far-y:-9%; --far-h:82%; --near-y:19%; --near-h:70%; --near-time:138s;
+  --mist:sepia(.94) saturate(2.8) hue-rotate(-18deg); --near-alpha:.48;
+}
+.v39-sky-frame[data-atmosphere=caldera] {
+  background:radial-gradient(ellipse at 56% 79%,#bf381b,#361322 35%,#0f0b15 77%);
+  --near-h:64%; --near-y:-7%; --far-h:69%; --far-y:16%;
+  --mist:brightness(.39) sepia(.8) saturate(1.9) hue-rotate(-45deg); --near-alpha:.6; --far-alpha:.47;
+}
+.v39-sky-frame:is([data-atmosphere=astral],[data-atmosphere=galaxy]) {
+  --near-h:63%; --near-y:10%; --far-h:75%; --far-y:-21%;
+  --near-time:154s; --far-time:315s; --near-alpha:.26; --far-alpha:.22;
+  --mist:brightness(.82) sepia(1) hue-rotate(184deg) saturate(5);
+}
+.v39-sky-frame[data-atmosphere=astral] {
+  background:radial-gradient(ellipse at 34% 63%,#19437d,transparent 38%),
+    radial-gradient(ellipse at 61% 19%,#50206c,transparent 38%),#03071a;
+}
+.v39-sky-frame[data-atmosphere=galaxy] {
+  --near-alpha:.13; --far-alpha:.12; --near-y:32%;
+}
+.v39-sky-frame:is([data-atmosphere=astral],[data-atmosphere=galaxy]) .sky-far {
+  filter:brightness(.8) sepia(1) hue-rotate(247deg) saturate(6);
+}
+.v39-sky-frame[data-atmosphere=galaxy] .sky-stars { opacity:.5; }
