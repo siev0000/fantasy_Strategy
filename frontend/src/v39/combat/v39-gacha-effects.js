@@ -44,7 +44,7 @@ function fighterEffectGeometry(fighter,view){
     occupancy:{x:tile,width,z:fighter.level,height:fighter.bodyHeight},
     mouthToward:target=>({x:center+Math.sign(target.x-center)*dx,y:bottom-y*spriteHeight}),
     torso:{x:center,y:bottom-spriteHeight/2},
-    spriteWidth,
+    spriteWidth,spriteHeight,
     scale:Math.max(.5,Math.min(2,Math.max(imageWidth,imageHeight)/referenceSize))
   };
 }

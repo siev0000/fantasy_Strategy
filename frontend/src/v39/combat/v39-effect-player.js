@@ -332,7 +332,7 @@ export async function playV39MapEffect(request = {}, context) {
   }
   const surfaceSheet=request.skillRow?.範囲==="円"&&(!sheet||sheet.placement==="auto")?{placement:"ground",anchorY:.7}:sheet;
   const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&!support
-    ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position):null;
+    ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,targetBody):null;
   const projectile=!surface&&sheet?.placement!=="impact"&&origin&&!request.radialArea&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
   let beamOrigin=launch;
   if (!fighter&&!mouth&&origin&&(directed||projectile)) {

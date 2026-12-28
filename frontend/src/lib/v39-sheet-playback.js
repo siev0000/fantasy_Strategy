@@ -12,6 +12,8 @@ export function readSheetPlayback(data,file){
     !["auto","travel","contact","bite","thrust","extend","ground","column","impact"].includes(data.placement))return null;
   const fraction=v=>Number.isFinite(v)&&v>=0&&v<=1;
   if(["ground","column"].includes(data.placement)&&!fraction(data.anchorY))return null;
+  if(data.fitTarget!=null&&(data.placement!=="column"||
+    ![data.fitTarget.width,data.fitTarget.height].every(n=>Number.isFinite(n)&&n>0&&n<=8)))return null;
   if(data.reach!=null&&(!Number.isFinite(data.reach)||data.reach<.1||data.reach>8))return null;
   if(["thrust","extend","travel"].includes(data.placement)&&
     (!fraction(data.start)||!fraction(data.end)||data.end-data.start<.2))return null;
@@ -55,7 +57,14 @@ export function contactPose(sheet,from,to,canStep){
   return {point:along(hand+(.5-sheet.start)*width),advance,width};
 }
 
-export function surfacePose(sheet,area,point){
+export function surfacePose(sheet,area,point,target){
+  // The sheet includes transparent margins. Scale from the trimmed sprite and pin its feet.
+  if(sheet.fitTarget&&!area&&target?.spriteWidth>0&&target.spriteHeight>0){
+    const width=target.spriteWidth*sheet.fitTarget.width;
+    const height=target.spriteHeight*sheet.fitTarget.height;
+    const foot=target.torso.y+target.spriteHeight/2;
+    return {x:target.torso.x,y:foot-(sheet.anchorY-.5)*height,width,height};
+  }
   const ground=sheet.placement==="ground";
   const width=area?.span??tile*1.6;
   // Preserve the height of rocks and debris when spreading cracks horizontally.

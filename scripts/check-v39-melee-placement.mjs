@@ -65,6 +65,19 @@ try{
  const ranged=await placement("射撃",a,b,{射撃:1},{inspect:true,sheet:bundledSheetPlayback("矢（1回）")});
  assert.deepEqual(ranged.sheetTravel.from,a);
  assert.equal(ranged.stretchLengthPx,undefined);
+ const freezeRow=skillData.find(x=>x.名前==="凍結");
+ for(const [spriteWidth,spriteHeight,foot] of [[74,108,68],[160,196,-56],[180,66,68]]){
+  const torso={x:175,y:foot-spriteHeight/2};
+  const frozen=await placement("魔法",a,b,freezeRow,{inspect:true,targetGeometry:{torso,spriteWidth,spriteHeight}});
+  const sheet=frozen.sequenceSources[0].sheet;
+  assert.equal(sheet.id,"magic-cs-274");
+  assert.equal(frozen.x,torso.x);
+  assert.ok(!frozen.flight);
+  assert.equal(frozen.stretchLengthPx,spriteWidth*sheet.fitTarget.width);
+  assert.equal(frozen.fitDiameterPx,spriteHeight*sheet.fitTarget.height);
+  assert.ok(Math.abs(frozen.y+(sheet.anchorY-.5)*frozen.fitDiameterPx-foot)<.001);
+  assert.equal(readSheetPlayback({...sheet,fitTarget:{width:1,height:-1}},sheet.file),null);
+ }
  const column=await placement("魔法",a,b,skillData.find(x=>x.名前==="酸の落流"),{inspect:true});
  assert.ok(column.fitDiameterPx>column.stretchLengthPx&&!column.flight);
  const ground=await placement("魔法",a,b,skillData.find(x=>x.名前==="地震"),{inspect:true},{attackArea:true,areaTiles:[0,1,2,3].map(x=>({x,y:0,z:0}))});
