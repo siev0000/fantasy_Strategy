@@ -6,6 +6,48 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+class DemonicShifterTests(unittest.TestCase):
+    wing = "Tier:2 対象:自身 攻撃手段:翼 翼+50 飛行+50 貫通+50 APP-100 効果時間:3t"
+
+    def make_row(self, name, detail):
+        return {2: name, 4: "変身", 5: "A", 7: 40, 8: detail, 16: 10}
+
+    def test_fixed_app_does_not_change_budget_or_amplify_wing(self):
+        row = self.make_row("悪魔の翼", self.wing)
+        record, info = partial_row_to_skill(3923, row, {}, {}, None)
+        self.assertTrue(record["未完成"])
+        audit = info["held_active_buff_design"]
+        self.assertEqual(audit["fixed_body"], {"翼": 50})
+        self.assertEqual(audit["fixed_modifiers"], {"APP": -100})
+        self.assertEqual(audit["allocation"], {"飛行": 50, "貫通": 50})
+        self.assertEqual(audit["penalty_total"], 0)
+        self.assertEqual(audit["positive_budget"], 100)
+        self.assertEqual(audit["drawback_multiplier"], "1")
+        preview, _ = row_to_skill(3923, row, {}, {}, None, allow_unresolved_buff_scope=True)
+        self.assertEqual(preview["APP"], -100)
+        self.assertEqual(preview["詳細"].count("APP-100"), 1)
+        old = {**row, 8: self.wing.replace(" APP-100", "")}
+        _, previous = partial_row_to_skill(3923, old, {}, {}, None)
+        self.assertEqual(audit["values"], previous["held_active_buff_design"]["values"])
+
+    def test_other_app_penalties_still_count(self):
+        for name, detail in [("別の翼", self.wing), ("悪魔の翼", self.wing.replace("翼", "尾")),
+                             ("悪魔の翼", self.wing.replace("APP-100", "APP-90"))]:
+            _, info = partial_row_to_skill(2, self.make_row(name, detail), {}, {}, None)
+            self.assertNotIn("held_active_buff_design", info)
+            self.assertIn("配分", info["partial_hold"])
+
+    def test_skin_is_timed_not_preparation(self):
+        row = self.make_row("異形の外皮", "Tier:2 対象:自身 物理軽減+30 魔法軽減+30 炎耐性+20 毒耐性+20 闇耐性+20 光耐性-20 効果時間:3t")
+        record, info = partial_row_to_skill(3918, row, {}, {}, None)
+        self.assertEqual(record["行動"], "A")
+        self.assertEqual(record["効果時間"], "3t")
+        self.assertFalse(record.get("準備") or record.get("効果"))
+        self.assertEqual(info["active_buff_design"]["penalty_total"], 20)
+        self.assertEqual(info["active_buff_design"]["values"], {
+            "物理軽減": 25, "魔法軽減": 25, "炎耐性": 16, "毒耐性": 16, "闇耐性": 16, "光耐性": -9})
+
+
 class DefensePreparationTests(unittest.TestCase):
     skin = ("Tier:2 対象:自身 準備:防御 装甲+40 炎耐性+20 氷耐性+20 "
             "毒耐性+20 闇耐性+20 光耐性-20 効果:反射_炎_20")

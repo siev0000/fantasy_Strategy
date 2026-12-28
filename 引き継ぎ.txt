@@ -1,3 +1,9 @@
+【2026-12-29 00:28 JST　デモニックシフター外皮・翼の再調整】
+siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始時 cb8161667ba093f569f7e19d684082762b0091ab
+CS3918はST10/AP40の3t変身A。物理・魔法軽減、炎・毒・闇耐性、光弱点。反射なし。防御Q共通仕様は維持。CS3923のAPP-100は翼の3t固定補正でペナルティ配分外。用語辞書B95/B356とCSを読み戻し済み。
+scripts/cs_skill_json_converter.py・scripts/test_cs_passive_design.py、docs/CLASS_SKILL_RULES_ACTIVE_BUFF.md・CLASS_SKILL_RULES_ATTACK.md、docs/ALL_TASKS_UNIFIED_CS.md 更新。新規3試験成功。既存17失敗・石化の旧期待値による1エラーは変更前と同じ。実行JSON更新・戦闘確認は未実施。
+次はCSタスクに従い、通常・召喚の部位変身と解除を検証し、翼の戦闘接続後に再変換。以前の外皮防御Q案は復元しない。
+
 【2026-12-27 20:09 JST　デモニックシフター原本登録・防御Q】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、開始時 e4827600c7a8f9285883b6e244b8bcc06d4519b5
 @game_data CS3914～3923と用語辞書A356:B357を更新・読み戻し済み。クラスBQ86:BZ86は式維持。悪鬼の腕の3効果は攻撃手段:肉体限定。防御Qは次の自身の手番開始まで。
