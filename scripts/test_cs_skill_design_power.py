@@ -70,8 +70,8 @@ class DesignPowerTests(unittest.TestCase):
         self.assertTrue(audit['warnings'])
 
     def test_magic_range_deduction(self):
-        table = {"魔法": [65], "対応Tier": [1]}
-        for distance, expected in [(0, 65), (5, 63), (10, 60), (20, 55), (140, 0)]:
+        table = {"魔法": [90], "対応Tier": [1]}
+        for distance, expected in [(0, 90), (5, 88), (10, 85), (20, 80), (200, 0)]:
             with self.subTest(distance=distance):
                 detail = f"攻撃タイプ:魔法 Rank:1 炎+100 射程:{distance}"
                 parsed, _, _ = parse_data_field(detail)
