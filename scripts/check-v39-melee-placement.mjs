@@ -99,6 +99,25 @@ try{
  const ranged=await placement("射撃",a,b,{射撃:1},{inspect:true,sheet:bundledSheetPlayback("矢（1回）")});
  assert.deepEqual(ranged.sheetTravel.from,a);
  assert.equal(ranged.stretchLengthPx,undefined);
+ // The sheet contains the bolt from start to end. Never send the entire bolt as a projectile.
+ const spark=skillData.find(row=>row.名前==="放電");
+ const bolt={...config,placement:"extend",start:.236,end:.764};
+ for(const [from,to] of [[a,b],[b,a],[a,{x:15,y:10}],[a,{x:77,y:80}]]){
+  const req=await placement("魔法",from,to,spark,{inspect:true,sheet:bolt});
+  assert.ok(!req.flight&&!req.sheetTravel&&!req.instances);
+  const half=req.stretchLengthPx*(bolt.end-.5)*(req.sequenceSources[0].stepTransform?.flipX?-1:1);
+  const dx=half*Math.cos(req.angleDeg*Math.PI/180),dy=half*Math.sin(req.angleDeg*Math.PI/180);
+  assert.ok(Math.hypot(req.x+dx-to.x,req.y+dy-to.y)<1e-6);
+  assert.ok(Math.abs(Math.hypot(req.x-dx-from.x,req.y-dy-from.y)-.18*62)<1e-6);
+ }
+ const {gachaEffectCenter}=await vite.ssrLoadModule('/src/lib/v39-effect-area-geometry.js');
+ const points=[{x:4,y:0,z:2},{x:3,y:0,z:1},{x:2,y:0,z:0}];
+ const segment=await placement("魔法",a,b,{...spark,範囲:"ライン",範囲検証:"segment"},{inspect:true,sheet:bolt},
+  {attackArea:true,effectAreaTiles:points,aimedTile:points.at(-1)});
+ const start=gachaEffectCenter(points[0]),end=gachaEffectCenter(points.at(-1));
+ assert.ok(!segment.flight&&segment.sequenceSources[0].stepTransform.flipX);
+ assert.ok(Math.abs(segment.x-(start.x+end.x)/2)<1e-6&&Math.abs(segment.y-(start.y+end.y)/2)<1e-6);
+ assert.ok(Math.abs(segment.stretchLengthPx*(bolt.end-bolt.start)-Math.hypot(end.x-start.x,end.y-start.y))<1e-6);
  const freezeRow=skillData.find(x=>x.名前==="凍結");
  for(const [spriteWidth,spriteHeight,foot] of [[74,108,68],[160,196,-56],[180,66,68]]){
   const torso={x:175,y:foot-spriteHeight/2};

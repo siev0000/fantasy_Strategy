@@ -55,6 +55,18 @@ export function bundledSheetPlayback(id){
   return legacy[key];
 }
 
+// Bind the authored ends of a spell to the cast and hit points. A two-point
+// line starts on its selected cell, not in the caster's hand.
+export function spellBeamPose(sheet,from,to,segment=false){
+  const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy);
+  if(length<.001)return null;
+  const inset=segment?0:Math.min(.18*tile,length*.22);
+  const width=(length-inset)/(sheet.end-sheet.start);
+  const fraction=(inset+(.5-sheet.start)*width)/length;
+  return {x:from.x+fraction*dx,y:from.y+fraction*dy,angleDeg:Math.atan2(dy,dx)*180/Math.PI,
+    stretchLengthPx:width,stretchAxis:"x",height:Math.min(2.4*tile,Math.max(tile,width*.68))};
+}
+
 // Only the displayed pose moves. Keep tile coordinates, range and hit checks intact.
 export function contactPose(sheet,from,to,canStep){
   const dx=to.x-from.x,dy=to.y-from.y,d=Math.hypot(dx,dy);

@@ -4,7 +4,7 @@ import { resolveV39AttackEffectCount,resolveV39HitTargets } from '../../lib/v39-
 import { V39AreaEffectPlayer } from "../../lib/v39-area-effect-player.js";
 import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
-import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose,resolveV39DrawMargin} from "../../lib/v39-sheet-playback.js";
+import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose,spellBeamPose,resolveV39DrawMargin} from "../../lib/v39-sheet-playback.js";
 import magicSheetManifest from "../../../../assets/effect/manifest.json";
 import { resolveV39EffectCatalogName, resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
 import { normalizeV39EffectTransform, resolveV39EffectTransform, resolveV39ProjectileTransform, resolveV39EffectBeam, resolveV39BreathOrigin, V39_EFFECT_BASE_SCALE_PERCENT } from "../../lib/v39-effect-transform.js";
@@ -321,7 +321,9 @@ export async function playV39MapEffect(request = {}, context) {
   const bite=fighter&&(method==="牙"||sheet?.placement==="bite")&&!area&&!(request.skillRow.射程>0||request.skillRow.射程補正>0)
     &&!support;
   const attackMagic=magic&&!support;
-  const directed=!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
+  const spellBeam=attackMagic&&sheet?.placement==="extend"&&origin&&!request.radialArea;
+  const segment=spellBeam&&request.skillRow.範囲検証==="segment"&&visualTiles.length>0;
+  const directed=spellBeam||!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
   const aim=(breathAttack||attackMagic)?request.aimedTile:null;
   const targetBody=fighter&&!support&&!request.fitArea&&!request.attackArea?context.targetGeometry:null;
   const selectedPoint=targetBody?targetBody.torso:aim?effectCenter(aim)
@@ -342,16 +344,25 @@ export async function playV39MapEffect(request = {}, context) {
       endpoint={x:launch.x+dx*factor,y:launch.y+(selectedPoint.y-launch.y)*factor};
     }
   }
+  // A piercing beam must keep going through the selected torso, even if
+  // its final cell lies beyond that unit. Preserve the clipped range column.
+  if(spellBeam&&fighter&&!segment&&rangeEnd&&aim&&context.targetGeometry?.torso){
+    const torso=context.targetGeometry.torso;
+    const dx=torso.x-origin.x;
+    if(Math.abs(dx)>.001&&aim.x!==request.attackerTile?.x)
+      endpoint={x:endpoint.x,y:origin.y+(torso.y-origin.y)*(endpoint.x-origin.x)/dx};
+  }
   const drawMargin=resolveV39DrawMargin(sheet,request);
   const pad=drawMargin*HEX_TILE_CONFIG.width;
   const groundOnly=!!context?.stormLayout||!!context?.groundProjection||!!fighter&&(request.skillRow?.範囲==="円"||request.skillRow?.高度==="地上");
   const airOnly=!groundOnly&&!!fighter&&request.skillRow?.高度==="空中"&&visualTiles.some(t=>t.z===1);
   const surfaceSheet=request.skillRow?.範囲==="円"&&(!sheet||sheet.placement==="auto")?{placement:"ground",anchorY:.7}:sheet;
-  const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&!support
-    ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,targetBody,drawMargin,groundOnly,airOnly):null;
+  const supportBody=support&&surfaceSheet?.fitTarget?(selfSupport?fighter:context?.targetGeometry):null;
+  const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&(!support||supportBody)
+    ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,supportBody||targetBody,drawMargin,groundOnly,airOnly):null;
   const projectile=!surface&&sheet?.placement!=="impact"&&origin&&!request.radialArea&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
   let beamOrigin=launch;
-  if (!fighter&&!mouth&&origin&&(directed||projectile)) {
+  if (!fighter&&!mouth&&origin&&!spellBeam&&(directed||projectile)) {
     let frontTile=origin;
     if ((context?.mapData?.attackFromAnchor||context?.mapData?.gachaBodyHeight)&&request.attacker) {
       const footprint=getV39UnitFootprint(request.attacker,context.mapData,context.state,request.attackerTile);
@@ -364,10 +375,12 @@ export async function playV39MapEffect(request = {}, context) {
     ?fitV39BreathSheet(v39BreathSheetKey(requestedEffectName),beamOrigin,tileOrigin,endpoint,visualTiles.map(effectCenter),
       {gacha:!!fighter,singleTarget:!request.attackArea&&targetBody?.torso})
     :null;
-  const beamFrom=breathFit?.from??beamOrigin,beamTo=breathFit?.to??endpoint;
+  const beamFrom=segment?effectCenter(visualTiles[0]):breathFit?.from??beamOrigin;
+  const beamTo=segment?effectCenter(visualTiles.at(-1)):breathFit?.to??endpoint;
   const mirror=!!fighter&&!support&&beamTo.x<beamFrom.x;
   const beam=spit||bite||request.radialArea?null:directionalTransform(
-    (from,to)=>resolveV39EffectBeam(playbackSettings,from,to),beamFrom,beamTo,selectedPoint,mirror);
+    (from,to)=>spellBeam?spellBeamPose(sheet,from,to,segment):resolveV39EffectBeam(playbackSettings,from,to),
+    beamFrom,beamTo,selectedPoint,mirror);
   const flight=projectile?{from:beamOrigin,durationMs:Math.min(effectDurationMs*0.75,420,
     150+Math.hypot(endpoint.x-beamOrigin.x,endpoint.y-beamOrigin.y)*1.5)}:null;
   const areaFlight=flight&&area;
@@ -711,7 +724,8 @@ export async function playV39MapEffect(request = {}, context) {
     // Surface sheets are already fitted around their anchor. For unscaled
     // frames the portable player knows the actual pixel width and height.
     const fitHex=!surface&&!fitGrid&&!playbackSettings.breathStream&&!beam&&!perTile&&area;
-    const free=!surface&&!fitHex&&!fitGrid;
+    const fittedBeam=spellBeam&&beam;
+    const free=!surface&&!fitHex&&!fitGrid&&!fittedBeam;
     const extraHeight=groundOnly?0:airOnly?pad:2*pad;
     const playback = targetPlayer.play({
       instances,
@@ -722,9 +736,9 @@ export async function playV39MapEffect(request = {}, context) {
       y:transform.y-(fitGrid&&airOnly?pad/2:0),
       sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional)?mirrorSource(source):source),
       scalePercent,
-      powerScale:surface||fitGrid||breathFit?.diameter?1:powerScale,
+      powerScale:surface||fitGrid||fittedBeam||breathFit?.diameter?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
-      fitDiameterPx:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise+extraHeight:fitHex?area.diameter*areaScale+2*pad:undefined,
+      fitDiameterPx:fittedBeam?beam.height+2*pad:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise+extraHeight:fitHex?area.diameter*areaScale+2*pad:undefined,
       stretchLengthPx:surface?.width??pose?.width??(fitGrid?area.span+2*pad:beam?.stretchLengthPx),
       drawMarginPx:free?pad:0,
       drawMarginYPx:free?extraHeight/2:0,
