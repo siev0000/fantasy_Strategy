@@ -26,6 +26,14 @@ export function fitV39BreathSheet(sheet,mouth,origin,end,centers,{gacha=false,si
   if(gacha&&singleTarget)return breathEndpoints(mouth,singleTarget);
   const fan=sheet.endsWith("／大きい拡散");
   if(!fan&&!sheet.endsWith("／大きい直線")&&!gacha)return null;
+  const bounds=projectV39EffectArea(origin,end,centers,fan,gacha);
+  if(!bounds)return null;
+  return {...breathEndpoints(mouth,bounds.tip),diameter:bounds.width*128/breathInkHeight(sheet,fan)};
+}
+
+// Project the visible cells along and across the cast direction before
+// allowing for the transparent border specific to each sheet.
+export function projectV39EffectArea(origin,end,centers,fan,gacha){
   const dx=end.x-origin.x,dy=end.y-origin.y,length=Math.hypot(dx,dy);
   if(!length)return null;
   const ux=dx/length,uy=dy/length;
@@ -46,10 +54,7 @@ export function fitV39BreathSheet(sheet,mouth,origin,end,centers,{gacha=false,si
   if(gacha)reach+=cell*.5*(Math.abs(ux)+Math.abs(uy));
   const offset=(left+right)/2;
   const tipX=origin.x+ux*reach-uy*offset,tipY=origin.y+uy*reach+ux*offset;
-  return {
-    ...breathEndpoints(mouth,{x:tipX,y:tipY}),
-    diameter:(right-left+cell)*128/breathInkHeight(sheet,fan)
-  };
+  return {tip:{x:tipX,y:tipY},width:right-left+cell};
 }
 
 // 再生エフェクトと常設結界で共通の、全対象マスを包む重心・外接円。

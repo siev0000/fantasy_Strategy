@@ -121,6 +121,22 @@ try{
  const net=await placement("魔法",a,b,{...spark,名前:"雷網",範囲:"ライン"},{inspect:true,sheet:bolt},
   {attackArea:true,effectAreaTiles:points,aimedTile:points.at(-1)});
  assert.deepEqual([net.x,net.y,net.stretchLengthPx],[segment.x,segment.y,segment.stretchLengthPx]);
+ // A blocked axis must not squash a fan whose other branches still reach the last column.
+ for(const facing of [1,-1]){
+  const tile=(d,z)=>({x:5+d*facing,y:0,z});
+  const from=gachaEffectCenter(tile(0,0)),to=gachaEffectCenter(tile(1,0));
+  const sheet={...bolt,id:"thunder-streamer",start:.1788,end:.8212};
+  const emit=tiles=>placement("魔法",from,to,{...spark,名前:"前駆放電",範囲:"放射"},
+   {inspect:true,sheet},{attackerTile:tile(0,0),attackArea:true,effectAreaTiles:tiles,aimedTile:tile(1,0),effectRangeEnd:tile(1,0)});
+  const near=await emit([tile(1,0)]);
+  const fan=await emit([tile(1,0),tile(2,1),tile(4,2)]);
+  assert.ok(fan.stretchLengthPx>near.stretchLengthPx*3);
+  assert.ok(Math.abs((fan.fitDiameterPx-near.fitDiameterPx)*(sheet.end-sheet.start)-2*62)<1e-6);
+  assert.equal(!!fan.sequenceSources[0].stepTransform?.flipX,facing<0);
+  assert.ok(fan.angleDeg*facing<0);
+  const h=fan.stretchLengthPx*(sheet.end-.5)*facing,rad=fan.angleDeg*Math.PI/180;
+  assert.ok(Math.abs(Math.hypot(fan.x-h*Math.cos(rad)-from.x,fan.y-h*Math.sin(rad)-from.y)-.18*62)<1e-6);
+ }
  const freezeRow=skillData.find(x=>x.名前==="凍結");
  for(const [spriteWidth,spriteHeight,foot] of [[74,108,68],[160,196,-56],[180,66,68]]){
   const torso={x:175,y:foot-spriteHeight/2};

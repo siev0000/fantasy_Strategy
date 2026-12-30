@@ -14,7 +14,7 @@ import { getV39UnitFootprint } from "../../lib/v39-unit-footprint.js";
 import { getV39EffectCategories, getV39EffectCategory } from "../../lib/v39-effect-category-settings.js";
 import { getV39EffectAttributes } from "../../lib/v39-effect-attribute-settings.js";
 import { resolveV39CombatEffect, resolveV39PhysicalHitEffect } from "../../lib/v39-combat-effect-rules.js";
-import { fitV39BreathSheet,gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
+import { fitV39BreathSheet,projectV39EffectArea,gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
 import {resolveV39GachaAreaType,resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod,isV39FenceMelee} from '../../lib/v39-combat-engine.js';
 import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {beginV39NamedUnitPose,resolveV39NamedUnitSpecialPose,V39_NAMED_UNIT_POSE} from '../../lib/v39-named-unit-artwork.js';
@@ -375,8 +375,13 @@ export async function playV39MapEffect(request = {}, context) {
     ?fitV39BreathSheet(v39BreathSheetKey(requestedEffectName),beamOrigin,tileOrigin,endpoint,visualTiles.map(effectCenter),
       {gacha:!!fighter,singleTarget:!request.attackArea&&targetBody?.torso})
     :null;
+  // A nearby unit can block the centre while the upper branches keep going.
+  // Use all visible cells for the fan, not just the last centre-line hit.
+  const fanFit=spellBeam&&sheet.id==="thunder-streamer"&&tileOrigin&&aim&&visualTiles.length&&
+      resolveV39GachaAreaType(request.skillRow)==="fan"
+    ?projectV39EffectArea(tileOrigin,effectCenter(aim),visualTiles.map(effectCenter),true,!!fighter):null;
   const beamFrom=segment?effectCenter(visualTiles[0]):breathFit?.from??beamOrigin;
-  const beamTo=segment?effectCenter(visualTiles.at(-1)):breathFit?.to??endpoint;
+  const beamTo=segment?effectCenter(visualTiles.at(-1)):fanFit?.tip??breathFit?.to??endpoint;
   const mirror=!!fighter&&!support&&beamTo.x<beamFrom.x;
   const beam=spit||bite||request.radialArea?null:directionalTransform(
     (from,to)=>spellBeam?spellBeamPose(sheet,from,to,segment):resolveV39EffectBeam(playbackSettings,from,to),
@@ -727,6 +732,8 @@ export async function playV39MapEffect(request = {}, context) {
     // frames the portable player knows the actual pixel width and height.
     const fitHex=!surface&&!fitGrid&&!playbackSettings.breathStream&&!beam&&!perTile&&area;
     const fittedBeam=spellBeam&&beam;
+    // The outer forks occupy the same fraction of the frame as the bolt's span.
+    const beamHeight=fanFit&&fittedBeam?(fanFit.width+2*pad)/(sheet.end-sheet.start):beam?.height+2*pad;
     const free=!surface&&!fitHex&&!fitGrid&&!fittedBeam;
     const extraHeight=groundOnly?0:airOnly?pad:2*pad;
     const playback = targetPlayer.play({
@@ -740,7 +747,7 @@ export async function playV39MapEffect(request = {}, context) {
       scalePercent,
       powerScale:surface||fitGrid||fittedBeam||breathFit?.diameter?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
-      fitDiameterPx:fittedBeam?beam.height+2*pad:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise+extraHeight:fitHex?area.diameter*areaScale+2*pad:undefined,
+      fitDiameterPx:fittedBeam?beamHeight:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise+extraHeight:fitHex?area.diameter*areaScale+2*pad:undefined,
       stretchLengthPx:surface?.width??pose?.width??(fitGrid?area.span+2*pad:beam?.stretchLengthPx),
       drawMarginPx:free?pad:0,
       drawMarginYPx:free?extraHeight/2:0,
