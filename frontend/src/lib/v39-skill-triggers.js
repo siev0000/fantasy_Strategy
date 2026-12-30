@@ -22,7 +22,7 @@ import {getV39UnitTestTechniques} from './v39-test-skill-rules.js';
 import config from '../../../config/v39-skill-triggers.json';
 import { addV39Bleeding, reduceV39Bleeding, tickV39Bleeding } from './v39-bleeding.js';
 import { applyV39PassiveCombatSkills, computeAttackDamage, resolveV39HarmfulEffectPower, resolveV39StateInfliction, resolveV39StaggerDamage, resolvesV39Knockdown, resolveAttackPower, resolveAttackRange, resolveSkillHealing, isV39FireSkill, isV39SupportSkill } from './v39-combat-engine.js';
-import { resolveSkillBasePower } from './skill-power.js';
+import { resolveSkillBasePower, resolveSkillBurnPower } from './skill-power.js';
 import {getV39UnitFootprintDistance,getV39AttackFootprint,v39MapHexDistance} from './v39-unit-footprint.js';
 import {isV39FenceMelee,isV39MovementDebuff} from './v39-combat-engine.js';
 import {traceV39AttackRay} from './v39-combat-ray.js';
@@ -559,7 +559,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     const poisonBonus=first?(row.__nextEffects??[]).reduce((sum,key)=>sum+(Number(attacker.skillCounters[key].ready.毒)||0),0):0;
     for(const [status,base]of [
       ['毒',poisonBonus+(effects.includes('毒')||(!baseAbility&&!effects.includes('麻痺'))?Number(row.毒)||0:0)],
-      ['燃焼',Number(row.燃焼)||(effects.includes('燃焼')?Number(row.炎)||0:0)]
+      ['燃焼',resolveSkillBurnPower(row,effects)]
     ]){
       if(!(base>0))continue;
       const receiver=status==='毒'?resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map}):target;

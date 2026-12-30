@@ -77,6 +77,15 @@ export function resolveSkillAllPowerMultiplier(row) {
   return match ? Math.max(0,1+Number(match[1])/100) : null;
 }
 
+// Use the same base on the skill card and on each successful hit.
+export function resolveSkillBurnPower(row,effects) {
+  const fixed=toSafeNumber(row.燃焼);
+  if(fixed!==null)return Math.max(0,fixed);
+  if(!effects.includes('燃焼'))return 0;
+  if(row.名前==='雷火')return Math.round(Math.max(0,toSafeNumber(row.雷,0))*.30);
+  return Math.max(0,toSafeNumber(row.炎,0));
+}
+
 export function resolveSkillBaseState(row) {
   if(!row)return 0;
   const effects=normalizeText(row.効果).split(/[\s/／,:：|]+/);
@@ -88,7 +97,7 @@ export function resolveSkillBaseState(row) {
   // 魔法は効果欄の有無によらず numeric で一度だけ表示する。
   const control=Object.keys(V39_CONTROL_STATUS_FIELDS).reduce((sum,key)=>
     key==='沈黙'?sum:sum+resolveV39ControlStatusPower(row,effects,key),0);
-  const burn=Math.max(0,toSafeNumber(row.燃焼,effects.includes('燃焼')?toSafeNumber(row.炎,0):0));
+  const burn=resolveSkillBurnPower(row,effects);
   const knockdown=effects.some(effect=>effect==='転倒'||effect==='打ち倒し')?Math.max(0,toSafeNumber(row.体幹??row.ノックバック,0)):0;
   const ability=abilityDamageTarget(row)&&!row.呪い&&!row.毒?Math.max(0,resolveSkillBasePower(row)):0;
   return numeric+sourced+control+burn+knockdown+ability;
