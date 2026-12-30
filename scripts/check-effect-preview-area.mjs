@@ -24,6 +24,13 @@ const manual=(shape,opts={})=>api.resolve(row,caster,target,{shape,...opts});
 for(const shape of ["single","ground","around","all","line","fan","front","column","row","segment"]){
   assert.ok(manual(shape,{start:{x:4,z:0}}).cells.length,shape);
 }
+const net={...skillData.find(r=>r.名前==="雷網"),範囲:"ライン"};
+assert.equal(api.isSegment(net),true);
+assert.equal(api.isSegment({...net,名前:"前駆放電"}),false);
+const start={x:4,y:0,z:2};
+assert.deepEqual([...match.previewArea(0,net,6,0,start).cells.values()].map(({x,z})=>[x,z]),[[4,2],[5,1],[6,0]]);
+assert.equal(match.previewArea(0,net,6,0).size,0);
+assert.equal(match.previewArea(0,net,6,0,{...start,x:10}).size,0);
 assert.ok(manual("ground").cells.every(c=>c.z===0));
 assert.ok(manual("single",{reach:1}).error);
 assert.ok(api.resolve(row,caster,{x:5,z:2},{shape:"ground"}).error);
@@ -50,5 +57,30 @@ assert.deepEqual(self.geometry.aimedTile,{...caster,y:0});
 assert.equal(self.hit,false);
 assert.deepEqual(far,{x:8,z:0});
 assert.equal(JSON.stringify(row),before);
+{
+  const {createV39CombatRuntime}=await v.ssrLoadModule('/src/v39/combat/v39-combat.js');
+  const combat=createV39CombatRuntime(window,document);
+  const map={w:20,h:20,grid:Array.from({length:20},()=>Array(20).fill("洞窟")),isUnderground:true,defenseStructures:[],worldWrapEnabled:false};
+  map.heightLevelMap=map.grid.map(row=>row.map(()=>0));
+  const unit=(id,x)=>({id,name:id,hp:100,maxHp:100,x,y:8,level:1,status:{SIZ:15},techniques:[]});
+  const hero=unit('caster',4),front=unit('front',5),target=unit('target',7);
+  const state={players:[{id:"p",factionState:{units:[hero],squads:[]}}],enemies:[front,target],neutralVillages:[],timeline:{turnNumber:1}};
+  const skill={名前:'雷誘導',行動:'A',攻撃手段:'魔法',対象:'敵',射程:30,雷:55,範囲:'単体',判定:'魔力'};
+  const ray=row=>combat.buildAreaScaleMap(map,hero,target,row,0,state);
+  const guide={...skill,効果:"すり抜け"};
+  assert.deepEqual([...ray(skill).keys()],['5,8']);
+  assert.deepEqual([...ray(guide).keys()],['7,8']);
+  front.shield={remaining:10};
+  assert.deepEqual([...ray(guide).keys()],['5,8']);
+  front.shield.remaining=0;
+  assert.deepEqual([...ray(guide).keys()],['7,8']);
+  front.rayBlockExpiresAtTurn=3;
+  assert.equal(ray(guide).ray.reason,"遮断");
+  delete front.rayBlockExpiresAtTurn;
+  map.defenseStructures=[{id:'wall',kind:'壁',hp:100,tiles:[{x:6,y:8}]}];
+  const stopped=ray(guide);
+  assert.equal(stopped.ray.reason,"壁");
+  assert.ok(!stopped.has('7,8'));
+}
 console.log("effect preview area OK");
 }finally{await v.close()}

@@ -1,5 +1,5 @@
 import {createV39GachaMatch} from "../../frontend/src/v39/combat/v39-gacha-match.js";
-import {resolveAttackRange,resolveAttackRawRange,resolveSplashSpec,resolveAreaType,isV39SupportSkill} from "../../frontend/src/lib/v39-combat-engine.js";
+import {resolveAttackRange,resolveAttackRawRange,resolveSplashSpec,resolveV39GachaAreaType as resolveAreaType,isV39SupportSkill} from "../../frontend/src/lib/v39-combat-engine.js";
 import {areaPreviewColor,squareAttackEffectGeometry} from "../../frontend/src/lib/v39-attack-area.js";
 import {V39_SQUAD_MOVEMENT_BALANCE} from "../../frontend/src/lib/v39-gameplay-balance.js";
 

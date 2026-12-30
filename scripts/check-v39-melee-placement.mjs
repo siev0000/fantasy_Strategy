@@ -118,6 +118,9 @@ try{
  assert.ok(!segment.flight&&segment.sequenceSources[0].stepTransform.flipX);
  assert.ok(Math.abs(segment.x-(start.x+end.x)/2)<1e-6&&Math.abs(segment.y-(start.y+end.y)/2)<1e-6);
  assert.ok(Math.abs(segment.stretchLengthPx*(bolt.end-bolt.start)-Math.hypot(end.x-start.x,end.y-start.y))<1e-6);
+ const net=await placement("魔法",a,b,{...spark,名前:"雷網",範囲:"ライン"},{inspect:true,sheet:bolt},
+  {attackArea:true,effectAreaTiles:points,aimedTile:points.at(-1)});
+ assert.deepEqual([net.x,net.y,net.stretchLengthPx],[segment.x,segment.y,segment.stretchLengthPx]);
  const freezeRow=skillData.find(x=>x.名前==="凍結");
  for(const [spriteWidth,spriteHeight,foot] of [[74,108,68],[160,196,-56],[180,66,68]]){
   const torso={x:175,y:foot-spriteHeight/2};
@@ -130,6 +133,17 @@ try{
   assert.equal(frozen.fitDiameterPx,spriteHeight*sheet.fitTarget.height);
   assert.ok(Math.abs(frozen.y+(sheet.anchorY-.5)*frozen.fitDiameterPx-foot)<.001);
   assert.equal(readSheetPlayback({...sheet,fitTarget:{width:1,height:-1}},sheet.file),null);
+ }
+ for(const [from,to] of [[a,b],[b,a]]){
+  const sheet={id:"thunder-contact",placement:"column",fitTarget:{width:3.5,height:1.78},anchorY:.5+.5/1.78};
+  const motions=[];
+  const req=await placement("魔法",from,to,{名前:"放電接触",対象:"敵",射程:0,雷:50,効果:"感電"},
+   {inspect:true,sheet,targetGeometry:{torso:to,spriteWidth:40,spriteHeight:80},
+    playUnitMotion(id,motion){motions.push(motion);return {finished:Promise.resolve()};}});
+  assert.equal(req.x,to.x);
+  assert.ok(!req.flight);
+  assert.equal(!!req.sequenceSources[0].stepTransform?.flipX,from.x>to.x);
+  assert.ok(motions.some(m=>m.phase==="release"),JSON.stringify(motions));
  }
  const column=await placement("魔法",a,b,skillData.find(x=>x.名前==="酸の落流"),{inspect:true});
  assert.ok(column.fitDiameterPx>column.stretchLengthPx&&!column.flight);

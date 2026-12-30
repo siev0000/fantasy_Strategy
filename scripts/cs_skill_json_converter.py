@@ -1425,6 +1425,12 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
                         and not (action == "Q" and (preparation_attack_effect(effect)
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}
+    # A direct ranged attack can pass intervening units. Movement and granted effects remain held.
+    if ("すり抜け" in unsupported and action == "A" and not trigger
+            and parsed.get("攻撃タイプ") == "魔法" and parsed.get("対象") == "敵"
+            and parsed.get("範囲") == "単体" and (_power_number(parsed.get("射程")) or 0) > 0
+            and parsed.get("効果") == "すり抜け" and not parsed.get("炸裂")):
+        unsupported.discard("すり抜け")
     # 結界の既存方向フラグはランタイムで処理済み。単独では許容しない。
     if "結界" in effect_tokens:
         unsupported.discard("外向攻撃不可")

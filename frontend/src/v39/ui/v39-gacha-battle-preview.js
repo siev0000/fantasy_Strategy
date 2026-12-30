@@ -8,7 +8,7 @@ import {getGameAudioController,gachaBgmScene} from "../../lib/audio-player.js";
 import {V39_GACHA_DEPLOY_LIMIT,V39_GACHA_LAYERS,fitGachaFighterImage,fitGachaFighters,formatGachaBodySize,gachaBodySize,gachaVerticalGap,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {createGachaFrameCache} from "./v39-gacha-fighter-art.js";
 import {gachaGroundLayout,gachaSceneryLayout,resolveV39GachaDefenseFrame,resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
-import {prepareV39AttackRow,resolveAttackApCost,resolveAttackRange,resolveAttackRangeScale} from "../../lib/v39-combat-engine.js";
+import {resolveV39GachaAreaType,prepareV39AttackRow,resolveAttackApCost,resolveAttackRange,resolveAttackRangeScale} from "../../lib/v39-combat-engine.js";
 import {areaConfirmationKey,areaConfirmationMessage,areaPreviewColor} from "../../lib/v39-attack-area.js";
 import {gachaBattleLog} from "./v39-gacha-battle-log.js";
 import {hasV39SkillEffect,resolveV39ArcDeadZone} from "../../lib/v39-combat-ray.js";
@@ -1550,17 +1550,17 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
       attackPreview=null;
     }else if(areaSelected()){
-      const segment=attackRow.範囲検証==="segment";
+      const segment=resolveV39GachaAreaType(attackRow)==="segment";
       const start=segment?attackPreview?.start:undefined;
       if(segment&&!start){
         attackPreview={row:attackRow,start:{x:tile,y:0,z:altitude},path:[]};
-        report("雷の壁 / 終点を選択し、同じ終点を再タップで発動");
+        report(attackRow.名前+" / 終点を選択し、同じ終点を再タップで発動");
         updateStage();
         return;
       }
       if(start&&start.x===tile&&start.z===altitude){
         attackPreview=null;
-        report("雷の壁 / 始点を選択");
+        report(attackRow.名前+" / 始点を選択");
         updateStage();
         return;
       }
@@ -1575,7 +1575,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       }
     }
     if(duel){
-      sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId,altitude,weatherChoice});
+      sendAction({type:charge?"charge":"attack",name:attackRow.名前,tile,shares,targetUnitId,altitude,segmentStart:attackPreview?.start,weatherChoice});
       return;
     }
     const success=charge?match.charge(selected,attackRow,tile,shares,targetUnitId):match.attack(selected,attackRow,tile,shares,targetUnitId,altitude,attackPreview?.start,weatherChoice);

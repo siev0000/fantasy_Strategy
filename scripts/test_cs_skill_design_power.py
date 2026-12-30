@@ -184,6 +184,20 @@ class CSPublishTests(unittest.TestCase):
             self.assertFalse(dest.exists())
 
 
+    def test_guided_lightning_passes_units_only_for_direct_attacks(self):
+        from cs_skill_json_converter import partial_row_to_skill
+        detail = "攻撃タイプ:魔法 Rank:3 攻撃手段:魔法 特殊:攻撃 対象:敵 範囲:単体 雷+100 射程:30 効果:すり抜け 判定:魔力"
+        row = {1: 3, 2: "雷誘導", 5: "A", 7: 70, 8: detail, 15: 10}
+        record, audit = partial_row_to_skill(317, row, {}, {}, None, known_effects=set())
+        self.assertEqual((record["行動"], record["効果"], record["射程"]), ("A", "すり抜け", 30))
+        self.assertEqual((record["雷"], record["MP消費"], record["AP消費"]), (55, 10, 70))
+        self.assertEqual(audit["design_power"]["allocation"], {"雷": 100})
+        for invalid in ("射程:0", "範囲:周囲", "対象:自身"):
+            key = invalid.split(":")[0]
+            other = " ".join(invalid if t.startswith(key + ":") else t for t in detail.split())
+            held, _ = partial_row_to_skill(317, {**row, 8: other}, {}, {}, None, known_effects={"すり抜け"})
+            self.assertNotEqual(held.get("効果"), "すり抜け")
+
     def test_petrification_primary_effect_is_not_stripped(self):
         from unittest.mock import patch
         from cs_skill_json_converter import PARTIAL_HELD_EFFECTS, partial_row_to_skill

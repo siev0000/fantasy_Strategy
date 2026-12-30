@@ -717,6 +717,13 @@ export function resolveSplashSpec(skillRow) {
   };
 }
 
+// Only the two-point battle picker supplies a second endpoint. Preserve the
+// normal AP, range and casting rules for real spells without a test override.
+export function resolveV39GachaAreaType(row) {
+  if (!row?.範囲検証 && row?.名前 === "雷網" && row.範囲 === "ライン") return "segment";
+  return resolveAreaType(row);
+}
+
 export function resolveAreaType(skillRow) {
   // 着弾点中心の周囲は単体照準＋炸裂。放射→周囲だけなら自身中心。
   if(skillRow?.__impactSplash)return "single";

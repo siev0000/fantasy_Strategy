@@ -78,7 +78,7 @@ import {
   canTriggerMeleeCounter,
   isV39SupportSkill,
   isV39TimedWeaponEnhancement,
-  resolveAreaType,
+  resolveAreaType,resolveV39GachaAreaType,
   resolveV39AttackChain,
   resolveAttackApCost,
   resolveAttackPower,
@@ -909,7 +909,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
       ray:{impact,tiles:[tile.origin,impact]},footprintScale:unit=>unit.id===held.id?1:undefined});
   }
   const attackRange=resolveAttackRange(skillRow,attacker,data,state);
-  const type=resolveAreaType(skillRow);
+  const type=data.gachaAltitude?resolveV39GachaAreaType(skillRow):resolveAreaType(skillRow);
   const altitude=data.gachaAltitude&&gachaTargetAltitude(skillRow);
   const radial=['around','all','ground'].includes(type);
   const shared=isAreaAttack(skillRow,attacker,state,data);
@@ -938,10 +938,12 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   }
   const support=isV39SupportSkill(skillRow,attacker)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
   const piercing=hasV39SkillEffect(skillRow,"貫通")&&!support;
+  // Only ordinary intervening units are transparent. The ray still checks 遮断 and structures.
+  const passUnits=type==="single"&&attackRange>1&&!support&&hasV39SkillEffect(skillRow,"すり抜け");
   const splash=resolveSplashSpec(skillRow).value>0;
   const arcDeadZone=resolveV39ArcDeadZone(skillRow,resolveAttackRange(skillRow,attacker,data,state));
   const melee=!support&&data.defenseStructures?.some(w=>w.kind==='柵'&&w.hp>0)&&isV39FenceMelee(skillRow,attacker,data,state);
-  const traceOptions={turn,melee,ignoreFirstTiles:arcDeadZone,ignoreUnit:ignoreFriendly,
+  const traceOptions={turn,melee,ignoreFirstTiles:arcDeadZone,ignoreUnit:passUnits?unit=>!(Number(unit.shield?.remaining)>0):ignoreFriendly,
     ignoreUnits:support||piercing||splash||["all","ground","column","row","segment"].includes(type)};
   const body=shared?attackTargetFootprint(data,attacker,attacker,skillRow,state):[];
   const heights=new Map();

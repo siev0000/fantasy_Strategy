@@ -18,6 +18,9 @@ try{
     const entries=[{targetId:target.id,beforeHp:100,afterHp:100,hitResults:[{hit,damage:0}]}];
     return applyV39SkillTriggerCombat(state,state,actor,row,entries).state.enemies[1];
   }
+  const contact=apply({攻撃手段:"魔法",名前:"放電接触",雷:50,効果:"感電"});
+  assert.equal(contact.controlStatuses.感電.value,50);
+  assert.equal(contact.ap,100);
   for(const [雷,base] of [[75,19],[84,21],[10,3],[9,2]]){
     const row={攻撃手段:'魔法',雷,効果:'麻痺',判定:'魔力'};
     const hit=apply(row);

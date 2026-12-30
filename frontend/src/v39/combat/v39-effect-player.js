@@ -15,7 +15,7 @@ import { getV39EffectCategories, getV39EffectCategory } from "../../lib/v39-effe
 import { getV39EffectAttributes } from "../../lib/v39-effect-attribute-settings.js";
 import { resolveV39CombatEffect, resolveV39PhysicalHitEffect } from "../../lib/v39-combat-effect-rules.js";
 import { fitV39BreathSheet,gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
-import {resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod,isV39FenceMelee} from '../../lib/v39-combat-engine.js';
+import {resolveV39GachaAreaType,resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod,isV39FenceMelee} from '../../lib/v39-combat-engine.js';
 import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {beginV39NamedUnitPose,resolveV39NamedUnitSpecialPose,V39_NAMED_UNIT_POSE} from '../../lib/v39-named-unit-artwork.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
@@ -322,7 +322,7 @@ export async function playV39MapEffect(request = {}, context) {
     &&!support;
   const attackMagic=magic&&!support;
   const spellBeam=attackMagic&&sheet?.placement==="extend"&&origin&&!request.radialArea;
-  const segment=spellBeam&&request.skillRow.範囲検証==="segment"&&visualTiles.length>0;
+  const segment=spellBeam&&resolveV39GachaAreaType(request.skillRow)==="segment"&&visualTiles.length>0;
   const directed=spellBeam||!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
   const aim=(breathAttack||attackMagic)?request.aimedTile:null;
   const targetBody=fighter&&!support&&!request.fitArea&&!request.attackArea?context.targetGeometry:null;
@@ -425,8 +425,10 @@ export async function playV39MapEffect(request = {}, context) {
   const stream=targetBody&&!area&&!beam&&!support&&!magic&&sheet?.placement==="extend";
   const closeSheet=stream||contact&&["contact","thrust","extend"].includes(sheet?.placement);
   const vector={x:endpoint.x-(origin?.x??endpoint.x),y:endpoint.y-(origin?.y??endpoint.y)};
+  // A touch spell uses the melee release motion but stays anchored to the victim.
+  const touchSpell=attackMagic&&targetBody&&sheet?.id==="thunder-contact";
   const attackAction=origin&&request.attacker?.id&&request.skillRow
-    ? resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge&&!request.motionAfterCharge,
+    ? touchSpell?"body":resolveV39AttackMotionAction(request.skillRow,{magic,charge:request.motionCharge&&!request.motionAfterCharge,
       support,
       ranged:/射撃|投擲|弓|銃/.test([request.skillRow.攻撃手段,request.skillRow.攻撃タイプ].join(" "))||
         Number(request.skillRow.射撃)>0||(!closeSheet&&!bite&&Math.hypot(vector.x,vector.y)>HEX_TILE_CONFIG.width*1.2)})
@@ -734,7 +736,7 @@ export async function playV39MapEffect(request = {}, context) {
       areaDelayMs:playbackSettings.areaDelayMs,
       x:transform.x,
       y:transform.y-(fitGrid&&airOnly?pad/2:0),
-      sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional)?mirrorSource(source):source),
+      sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional||touchSpell)?mirrorSource(source):source),
       scalePercent,
       powerScale:surface||fitGrid||fittedBeam||breathFit?.diameter?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
