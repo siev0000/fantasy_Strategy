@@ -57,6 +57,9 @@ assert.equal(colorFilter(dark,6,12,1),"brightness(0.5)");
 assert.equal(colorFilter(dark,13.5,12,1),"brightness(0.75)");
 assert.equal(colorFilter(dark,15,12,1),"");
 assert.equal(colorFilter(cue("flash"),3,12,1),"invert(1) brightness(0.5) invert(1)");
+const blueFlash={...cue("flash"),color:"#b8eaff"};
+assert.deepEqual(colorFilter(blueFlash,3,12,1,(color,amount)=>[color,amount]),["#b8eaff",.5]);
+assert.equal(colorFilter({...blueFlash,color:"invalid"},3,12,1,()=>assert.fail()),colorFilter(cue("flash"),3,12,1));
 assert.equal(colorFilter(cue("invert"),3,12,1),"invert(0.5)");
 assert.deepEqual(screenCues({...base,screenEffects:[null,cue("tint"),cue("unknown"),{...dark,frame:41}]}),[]);
 

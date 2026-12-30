@@ -84,7 +84,9 @@ export function colorFilter(c,frame,fps,scale,tint){
   if(!a)return "";
   switch(c.type){
     case "dark":return "brightness("+(1-a)+")";
-    case "flash":return "invert(1) brightness("+(1-a)+") invert(1)";
+    case "flash":
+      if(tint&&typeof c.color==="string"&&/^#[\da-f]{6}$/i.test(c.color)&&c.color.toLowerCase()!=="#ffffff")return tint(c.color,a);
+      return "invert(1) brightness("+(1-a)+") invert(1)";
     case "invert":return "invert("+a+")";
     case "mono":return "grayscale("+a+")";
     case "tint":return tint(c.color,a);
