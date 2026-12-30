@@ -757,7 +757,7 @@ function strongestDamageType(skillRow,attacker) {
 const matchesDamageType=(key,type)=>key===type||(type==="貫通"&&key==="射撃");
 
 export function resolveAttackPower(skillRow, attacker, options = {}) {
-  if(isV39SquadAction(skillRow))return 0;
+  if(options.onlyDamageType==="魔法"||isV39SquadAction(skillRow))return 0;
   if (isV39WeaponGeneration(skillRow)||isBodyEnhancement(skillRow)||isV39TimedWeaponEnhancement(skillRow)) return 0;
   const adjusted = options.resolvedContext?{attacker,skillRow}:applyV39PassiveCombatSkills(attacker, skillRow, options);
   const grants=adjusted.skillRow.__attackGrants;

@@ -48,6 +48,7 @@ export function getV39EquipmentDisplayStats(item) {
       .map(type=>[type,physical?.[type]??item.source?.[type]]),
     ...DAMAGE_TYPE_FIELDS.filter(type=>!V39_WEAPON_PHYSICAL_TYPES.includes(type))
       .map(type=>[type,item.enchantAttackFields?.[type]]),
+    ["魔法効果", item.enchantAttackFields?.魔法],
     ["魔力", item.statusBonus?.魔力], ["ガード", item.guard],
     ["攻撃AP", item.attackAp], ["魔法AP", item.magicAp], ["射撃", item.shot], ["射程", item.range],
     ["Cr率", item.criticalRate, "%"], ["Cr威力", item.criticalPower, "%"],
