@@ -93,7 +93,11 @@ export function resolveV39ControlStatusPower(row, effects, kind) {
 export function resolveV39NumericStatusPower(row,effects,kind) {
   const value=key=>Math.max(0,Number(row[key])||0);
   if(kind==='疲労')return effects.includes(kind)?value('呪い'):0;
-  if(kind==='麻痺')return effects.includes(kind)?value('毒')+value('呪い'):0;
+  if(kind==='麻痺'){
+    if(!effects.includes(kind))return 0;
+    // 雷の寄与分だけを基礎威力の段階で四捨五入し、従来の毒・呪いに加える。
+    return value('毒')+value('呪い')+Math.round(value('雷')*.25);
+  }
   return value(kind);
 }
 
