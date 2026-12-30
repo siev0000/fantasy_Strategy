@@ -17,7 +17,7 @@ class DesignPowerTests(unittest.TestCase):
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:森 使用制約:TRUE', '打撃', 97),
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:HP50%以下/HP25%以下', '打撃', 105),
             ('攻撃タイプ:独立 Tier:3 打撃+100 条件:炎の武器', '打撃', 70),
-            ('攻撃タイプ:魔法 Rank:5 炎+100 射程:30 炸裂:10', '炎', 72),
+            ('攻撃タイプ:魔法 Rank:5 炎+100 射程:30 炸裂:10', '炎', 86),
             ('攻撃タイプ:独立 Tier:3 打撃100', '打撃', 70),
             ('攻撃タイプ:加算 Tier:2 威力+100 射程+10 命中-20% 追加威力:変装', '威力', 15),
             ('攻撃タイプ:加算 Tier:3 威力+100 射程+10 待機時間1t 追加威力:変装', '威力', 29),
@@ -68,6 +68,15 @@ class DesignPowerTests(unittest.TestCase):
         result, _, audit = self.calculate('攻撃タイプ:独立 Tier:3 打撃+100 炸裂:100 範囲:周囲')
         self.assertEqual(result['打撃'], 70)
         self.assertTrue(audit['warnings'])
+
+    def test_magic_range_deduction(self):
+        table = {"魔法": [65], "対応Tier": [1]}
+        for distance, expected in [(0, 65), (5, 63), (10, 60), (20, 55), (140, 0)]:
+            with self.subTest(distance=distance):
+                detail = f"攻撃タイプ:魔法 Rank:1 炎+100 射程:{distance}"
+                parsed, _, _ = parse_data_field(detail)
+                result, _, _ = calculate_design_power(parsed, detail, '', {}, power_table=table)
+                self.assertEqual((result["炎"], result["射程"]), (expected, distance))
 
     def test_dec03_range_and_breath(self):
         cases = [
@@ -190,7 +199,7 @@ class CSPublishTests(unittest.TestCase):
         row = {1: 3, 2: "雷誘導", 5: "A", 7: 70, 8: detail, 15: 10}
         record, audit = partial_row_to_skill(317, row, {}, {}, None, known_effects=set())
         self.assertEqual((record["行動"], record["効果"], record["射程"]), ("A", "すり抜け", 30))
-        self.assertEqual((record["雷"], record["MP消費"], record["AP消費"]), (55, 10, 70))
+        self.assertEqual((record["雷"], record["MP消費"], record["AP消費"]), (70, 10, 70))
         self.assertEqual(audit["design_power"]["allocation"], {"雷": 100})
         for invalid in ("射程:0", "範囲:周囲", "対象:自身"):
             key = invalid.split(":")[0]

@@ -706,8 +706,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
     immediate_heal = parts.keys() == {"回復"}
     if len(parts) > 5:
         warn("six or more power components require review")
-    # 2026-12-03: only weapon-independent attacks use the half range deduction.
-    independent_range = mode == "独立" or (
+    # 魔法・独立・武器非依存の牽制は射程10につき威力を5減算する。
+    independent_range = mode in ("独立", "魔法") or (
         mode == "牽制" and out.get("攻撃手段") in ("吐息", "念動", "音波", "眼")
     )
     if mode == "牽制" and not out.get("攻撃手段"):
