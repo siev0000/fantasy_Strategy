@@ -462,6 +462,8 @@ export function resolveAttackApCost(skillRow, attacker = null) {
   if (skillRow?.反撃 === true) return skillRow.AP消費;
   if (attacker) skillRow=applyV39PassiveCombatSkills(attacker,skillRow).skillRow;
   const skillAp = Math.max(0, Math.floor(number(skillRow?.AP消費, 0)));
+  // 独立攻撃は攻撃手段に関係なく、武器・肉体武器・装備魔法APの補正を受けない。
+  if (text(skillRow?.攻撃タイプ) === "独立") return skillAp;
   if (skillRow?.装備攻撃 === true || isV39WeaponGeneration(skillRow)) return skillAp;
   const method = text(skillRow?.攻撃手段);
   if (skillRow?.無刀元||text(skillRow?.攻撃タイプ) === "加算") {

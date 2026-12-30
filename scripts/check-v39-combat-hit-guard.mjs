@@ -16,7 +16,7 @@ assert.equal(count({攻撃回数:2,__resolvedSkillAttackCount:true,詳細:'攻�
 assert.equal(resolveV39EquipmentAttackCount({source:{攻撃回数:3},enchantAttackCount:2}),5);
 const vite=await createServer({root:'frontend',configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}});
 try{
-  const {buildWeaponAttackRow,resolveAttackPower,resolveSkillGuard,resolveAttackRows,resolveV39SkillStatePower,computeAttackDamage,applyV39GuardToDamage}=await vite.ssrLoadModule('/src/lib/v39-combat-engine.js');
+  const {buildWeaponAttackRow,resolveAttackApCost,resolveAttackPower,resolveSkillGuard,resolveAttackRows,resolveV39SkillStatePower,computeAttackDamage,applyV39GuardToDamage}=await vite.ssrLoadModule('/src/lib/v39-combat-engine.js');
   const weapon={name:'テスト剣',slot:'武器1',rarityMultiplier:1.5,power:45,guard:35,enchantAttackCount:1,
     source:{装備名:'テスト剣',武器分類:'近接',威力:30,ガード:20,攻撃回数:3,攻撃AP:25}};
   const a={id:'atk',equipment:[weapon],techniques:[],level:1,status:{攻撃:0,防御:100,魔力:0,命中:100,精神:100}};
@@ -82,6 +82,16 @@ try{
   near(resolveAttackPower(claw,boostedBody,{unrounded:true}),resolveAttackPower(claw,body,{unrounded:true})+10);
   near(damage(claw,boostedBody).detail.power,resolveAttackPower(claw,boostedBody,{unrounded:true}));
   const independent={名前:'独立テスト',行動:'A',攻撃タイプ:'独立',攻撃手段:'念動',対象:'敵',判定:'攻撃',物理:100,攻撃回数:2,効果:'必中'};
+  const equipped={...a,equipment:[{...weapon,magicAp:20}]};
+  for(const method of ['肉体','翼','爪','武器','魔法','念動','吐息']){
+    const row={...independent,攻撃手段:method,AP消費:60};
+    assert.equal(resolveAttackApCost(row,equipped),60,method);
+    assert.equal(resolveAttackApCost(row),60,method);
+  }
+  assert.equal(resolveAttackApCost({...independent,攻撃手段:'肉体',AP消費:120},equipped),120);
+  assert.equal(resolveAttackApCost({...independent,攻撃手段:'武器',AP消費:0},equipped),0);
+  assert.equal(resolveAttackApCost({...skill,AP消費:60},equipped),85);
+  assert.equal(resolveAttackApCost({...independent,攻撃タイプ:'魔法',攻撃手段:'魔法',AP消費:60},equipped),80);
   const baseline=damage(independent);assert.equal(baseline.hits.length,2);near(baseline.detail.power,100);
   const shielded={...target,guard:120,barrier:{remaining:10},shield:{remaining:4}};
   const guarded=damage(independent,a,shielded);
