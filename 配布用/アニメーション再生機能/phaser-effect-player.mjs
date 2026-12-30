@@ -423,8 +423,10 @@ export class PhaserEffectPlayer {
       * Math.max(0.01, numberOr(source.sourceScaleMultiplier, 1));
     const stretched=Number.isFinite(request.stretchLengthPx)&&request.stretchLengthPx>0;
     const powerAxes=resolveEffectPowerAxes(request);
-    const scaleX=(step.flipX===true?-1:1)*stepScale*(stretched&&request.stretchAxis!=='y'?request.stretchLengthPx/layout.frameWidth:scale)*powerAxes.x;
-    const scaleY=(step.flipY===true?-1:1)*stepScale*(stretched&&request.stretchAxis==='y'?request.stretchLengthPx/layout.frameHeight:scale)*powerAxes.y;
+    const marginX=Math.max(0,numberOr(request.drawMarginPx))*2;
+    const marginY=Math.max(0,numberOr(request.drawMarginYPx,marginX/2))*2;
+    const scaleX=(step.flipX===true?-1:1)*(stepScale*(stretched&&request.stretchAxis!=='y'?request.stretchLengthPx/layout.frameWidth:scale)*powerAxes.x+marginX/layout.frameWidth);
+    const scaleY=(step.flipY===true?-1:1)*(stepScale*(stretched&&request.stretchAxis==='y'?request.stretchLengthPx/layout.frameHeight:scale)*powerAxes.y+marginY/layout.frameHeight);
     const impactBounds=resolveEffectImpactPlacement({x:position.x,y:position.y,
       width:layout.frameWidth*Math.abs(scaleX),height:layout.frameHeight*Math.abs(scaleY),
       angleDeg:angle,screenScaleX:screenX,screenScaleY:screenY},step);

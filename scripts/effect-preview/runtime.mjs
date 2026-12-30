@@ -91,6 +91,7 @@ export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeome
    ...aim,worldX:center.x,worldY:center.y,attackerTile,aimedTile:aim,
    attacker,skillRow:row,effectName:name,power,hitEntries,areaTiles:area,attackArea:area.length>1,...areaPreview?.geometry
   },{player,getScene:()=>closed?null:scene,fighterGeometry,targetGeometry:recipient,playUnitMotion,
+    groundProjection:areaPreview?.ground||areaPreview?.groundProjection,
     sheet:areaPreview?.ground&&sheet?.placement==="auto"?{...sheet,placement:"ground",anchorY:.7}:sheet,singleSheet:editorTiming||(!skill&&physical?.count>1),contactAttack:skill?undefined:physical?.contact,hitPoint:()=>targetGeometry.torso});
   if(closed)return false;
   const cached=new Set(player.textureKeys.values());

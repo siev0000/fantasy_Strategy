@@ -4,7 +4,7 @@ const vite=await createServer({root:'frontend',configFile:false,server:{middlewa
 const {skillData}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
 globalThis.window={localStorage:{getItem:()=>null,setItem(){}},dispatchEvent(){},addEventListener(){}};
 try{
- const {playV39MapEffect}=await vite.ssrLoadModule('/src/v39/combat/v39-effect-player.js');
+ const {playV39MapEffect,resolveV39GachaDrawMargin}=await vite.ssrLoadModule('/src/v39/combat/v39-effect-player.js');
  async function placement(method,from,to,extra={},context={},options={}){
   let result;
   const player={play:async request=>{result=request;if(context.playUnitMotion)request.onFrame?.({frameIndex:0});return true;}};
@@ -29,12 +29,46 @@ try{
  assert.deepEqual(await placement("刺突",a,b,{},{targetGeometry:null}),[175,20]);
  assert.deepEqual(await placement("刺突",a,b,{},{},{attackArea:true}),[175,20]);
  const {buildV39UnitMotionFrames,sampleV39UnitMotionFrame}=await vite.ssrLoadModule('/src/lib/v39-unit-motion.js');
- const {readSheetPlayback,bundledSheetPlayback}=await vite.ssrLoadModule('/src/lib/v39-sheet-playback.js');
+ const {readSheetPlayback,bundledSheetPlayback,resolveV39DrawMargin}=await vite.ssrLoadModule('/src/lib/v39-sheet-playback.js');
  const file="sheets/直線突きⅡ・2回（大）.webp";
  const config={format:"battle-effect",version:1,file,width:256,height:256,columns:6,frames:6,fps:12,placement:"thrust",start:.1,end:.92};
  assert.equal(readSheetPlayback({...config,end:.1},file),null);
  assert.equal(readSheetPlayback(config,"sheets/別名.webp"),null);
  assert.equal(readSheetPlayback(config,file),config);
+ assert.equal(readSheetPlayback({...config,drawMargin:-1},file),null);
+ assert.equal(readSheetPlayback({...config,drawMargin:0},file).drawMargin,0);
+ assert.equal(resolveV39DrawMargin(config),0);
+ assert.equal(resolveV39DrawMargin(config,{skillRow:{範囲:"単体",炸裂:20}}),.5);
+ assert.equal(resolveV39DrawMargin(config,{skillRow:{範囲:"直線"}}),.5);
+ assert.equal(resolveV39DrawMargin(config,{skillRow:{範囲:"単体"}}),0);
+ assert.equal(resolveV39GachaDrawMargin({attacker:{},skillRow:skillData.find(x=>x.名前==="地震"),attackArea:true}),.5);
+ const hex=async drawMargin=>placement("打撃",a,b,{},{inspect:true,fighterGeometry:null,sheet:{placement:"impact",drawMargin}},
+   {areaTiles:[{x:1,y:1},{x:2,y:1}]});
+ const hexBase=await hex(0),hexAuto=await hex(undefined);
+ assert.equal(hexAuto.fitDiameterPx,hexBase.fitDiameterPx+62);
+ assert.equal(hexAuto.x,hexBase.x);
+ assert.equal(hexAuto.y,hexBase.y);
+ assert.equal(resolveV39DrawMargin(config,{attackArea:false,effectAreaTiles:[a,b]}),0);
+ assert.equal(resolveV39DrawMargin(config,{attackArea:true,areaTiles:[a]}),.5);
+ assert.equal(resolveV39DrawMargin(config,{areaTiles:[a,b]}),.5);
+ const override=await placement("打撃",a,b,{},{inspect:true,sheet:{placement:"impact",drawMargin:.25}});
+ assert.equal(override.drawMarginPx,15.5);
+ const square={attackArea:true,effectAreaTiles:[{x:0,y:0,z:1},{x:4,y:0,z:3}]};
+ const blast=async (drawMargin,extra={},placementType="impact")=>placement("魔法",a,b,extra,
+  {inspect:true,sheet:{placement:placementType,anchorY:1,drawMargin}},square);
+ for(const form of ["impact","column"]){
+  const padded=await blast(undefined,{},form),base=await blast(0,{},form);
+  assert.equal(base.stretchLengthPx,5*62);
+  assert.equal(padded.stretchLengthPx,6*62);
+  assert.equal(padded.fitDiameterPx,4*62);
+  assert.equal(padded.y,base.y);
+  assert.equal(padded.drawMarginPx,0);
+  const air=await blast(.75,{高度:"空中"},form);
+  assert.equal(air.stretchLengthPx,6.5*62);
+  assert.equal(air.fitDiameterPx,3.75*62);
+  assert.equal(air.y+air.fitDiameterPx/2,base.y+base.fitDiameterPx/2);
+ }
+ assert.equal(square.effectAreaTiles.length,2);
  assert.equal(bundledSheetPlayback("直線突きⅡ・2回（大）").placement,"thrust");
  for(const [from,to] of [[a,b],[b,a],[{x:31,y:37},{x:279,y:37}]]){
   for(const method of ["槍","刺突"]){
@@ -81,7 +115,7 @@ try{
  const column=await placement("魔法",a,b,skillData.find(x=>x.名前==="酸の落流"),{inspect:true});
  assert.ok(column.fitDiameterPx>column.stretchLengthPx&&!column.flight);
  const ground=await placement("魔法",a,b,skillData.find(x=>x.名前==="地震"),{inspect:true},{attackArea:true,areaTiles:[0,1,2,3].map(x=>({x,y:0,z:0}))});
- assert.equal(ground.stretchLengthPx,248);
+ assert.equal(ground.stretchLengthPx,310);
  const {V39AreaEffectPlayer}=await vite.ssrLoadModule('/src/lib/v39-area-effect-player.js');
  const {groundPlanes}=await vite.ssrLoadModule('/src/lib/v39-ground-planes.js');
  const anchor=ground.sequenceSources[0].sheet.anchorY;
@@ -118,7 +152,7 @@ try{
   assert.equal(split.length,name==="大地震"?2:3);
   assert.equal(split[0].fitDiameterPx,62*height);
  }
- assert.equal(layers[0].stretchLengthPx,248);
+ assert.equal(layers[0].stretchLengthPx,310);
  for(const part of layers){
   assert.ok(Math.abs(part.y+(anchor-.5)*part.fitDiameterPx-68)<.001);
   if(part!==layers[0])assert.equal(part.stretchLengthPx,part.fitDiameterPx);

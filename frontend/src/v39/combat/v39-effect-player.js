@@ -4,7 +4,7 @@ import { resolveV39AttackEffectCount,resolveV39HitTargets } from '../../lib/v39-
 import { V39AreaEffectPlayer } from "../../lib/v39-area-effect-player.js";
 import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
-import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose} from "../../lib/v39-sheet-playback.js";
+import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose,resolveV39DrawMargin} from "../../lib/v39-sheet-playback.js";
 import magicSheetManifest from "../../../../assets/effect/manifest.json";
 import { resolveV39EffectCatalogName, resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
 import { normalizeV39EffectTransform, resolveV39EffectTransform, resolveV39ProjectileTransform, resolveV39EffectBeam, resolveV39BreathOrigin, V39_EFFECT_BASE_SCALE_PERCENT } from "../../lib/v39-effect-transform.js";
@@ -253,6 +253,27 @@ function mirrorSource(source){
     rotationDeg:-number(step.rotationDeg,0),offsetX:-number(step.offsetX,0)}};
 }
 
+// Frame the same sheet that will be played, including multi-hit variants.
+function attackPlayback(request,x,y,previewSheet){
+  const support=request.summon===true||!!request.skillRow&&(
+    isV39ExplicitSelfTarget(request.skillRow)||isV39SupportSkill(request.skillRow,request.attacker));
+  const selfSupport=support&&request.attackerTile?.x===x&&request.attackerTile?.y===y;
+  const attackCount=request.skillRow&&!support
+    ? resolveV39AttackEffectCount(request.hitEntries,request.skillRow.攻撃回数) : 1;
+  const combatEffect = request.skillRow ? resolveV39CombatEffect(request.skillRow, request.attacker,
+    getV39EffectCategories(), getV39EffectAttributes(),{attackCount,selfSupport}) : null;
+  const requestedEffectName = combatEffect?.effectName || text(request.effectName ?? request.name ?? request.animation, "斬撃");
+  const playbackSettings = effectPlaybackSettings(requestedEffectName,combatEffect?.settings);
+  const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
+  const sheet=previewSheet??sources.get(requestedEffectName)?.sheet??sequence[0]?.source.sheet;
+  return {support,selfSupport,attackCount,combatEffect,requestedEffectName,playbackSettings,sequence,sheet};
+}
+
+export function resolveV39GachaDrawMargin(request){
+  const {sheet}=attackPlayback(request,request.x??request.tileX,request.y??request.tileY);
+  return resolveV39DrawMargin(sheet,request);
+}
+
 export async function playV39MapEffect(request = {}, context) {
   const targetPlayer = context ? context.player : effectPlayer();
   if (!targetPlayer) return false;
@@ -281,18 +302,9 @@ export async function playV39MapEffect(request = {}, context) {
   // Some callers supply a live array and append the results before returning.
   if(request.skillRow&&Array.isArray(request.hitEntries))await Promise.resolve();
   if(getScene()!==sceneAtStart)return false;
-  const support=request.summon===true||!!request.skillRow&&(
-    isV39ExplicitSelfTarget(request.skillRow)||isV39SupportSkill(request.skillRow,request.attacker));
-  const selfSupport=support&&request.attackerTile?.x===x&&request.attackerTile?.y===y;
-  const attackCount=request.skillRow&&!support
-    ? resolveV39AttackEffectCount(request.hitEntries,request.skillRow.攻撃回数) : 1;
-  const combatEffect = request.skillRow ? resolveV39CombatEffect(request.skillRow, request.attacker,
-    getV39EffectCategories(), getV39EffectAttributes(),{attackCount,selfSupport}) : null;
-  const requestedEffectName = combatEffect?.effectName || text(request.effectName ?? request.name ?? request.animation, "斬撃");
-  const playbackSettings = effectPlaybackSettings(requestedEffectName,combatEffect?.settings);
-  const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
-  if (!sequence.length) return false;
-  const sheet=context?.sheet??sources.get(requestedEffectName)?.sheet??sequence[0].source.sheet;
+  const {support,selfSupport,attackCount,combatEffect,requestedEffectName,playbackSettings,sequence,sheet}=
+    attackPlayback(request,x,y,context?.sheet);
+  if(!sequence.length)return false;
   const authoredMs=sheet?.fps?1000*sheet.frames/sheet.fps:EFFECT_TOTAL_DURATION_MS;
   const effectDurationMs=Math.max(16,Math.round(number(request.totalDurationMs,
     authoredMs*100/number(request.previewPlaybackSpeedPercent ?? playbackSettings.playbackSpeedPercent,100))));
@@ -330,9 +342,13 @@ export async function playV39MapEffect(request = {}, context) {
       endpoint={x:launch.x+dx*factor,y:launch.y+(selectedPoint.y-launch.y)*factor};
     }
   }
+  const drawMargin=resolveV39DrawMargin(sheet,request);
+  const pad=drawMargin*HEX_TILE_CONFIG.width;
+  const groundOnly=!!context?.stormLayout||!!context?.groundProjection||!!fighter&&(request.skillRow?.範囲==="円"||request.skillRow?.高度==="地上");
+  const airOnly=!groundOnly&&!!fighter&&request.skillRow?.高度==="空中"&&visualTiles.some(t=>t.z===1);
   const surfaceSheet=request.skillRow?.範囲==="円"&&(!sheet||sheet.placement==="auto")?{placement:"ground",anchorY:.7}:sheet;
   const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&!support
-    ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,targetBody):null;
+    ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,targetBody,drawMargin,groundOnly,airOnly):null;
   const projectile=!surface&&sheet?.placement!=="impact"&&origin&&!request.radialArea&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
   let beamOrigin=launch;
   if (!fighter&&!mouth&&origin&&(directed||projectile)) {
@@ -691,20 +707,27 @@ export async function playV39MapEffect(request = {}, context) {
         if(getScene()!==sceneAtStart)return false;
       }
     }
-    const fitGrid=area?.span&&!beam&&!perTile&&!playbackSettings.breathStream;
+    const fitGrid=!surface&&area?.span&&!beam&&!perTile&&!playbackSettings.breathStream;
+    // Surface sheets are already fitted around their anchor. For unscaled
+    // frames the portable player knows the actual pixel width and height.
+    const fitHex=!surface&&!fitGrid&&!playbackSettings.breathStream&&!beam&&!perTile&&area;
+    const free=!surface&&!fitHex&&!fitGrid;
+    const extraHeight=groundOnly?0:airOnly?pad:2*pad;
     const playback = targetPlayer.play({
       instances,
       screenFocus:{target:context?.targetGeometry?.torso??position,caster:origin},
       areaTiming:playbackSettings.areaTiming,
       areaDelayMs:playbackSettings.areaDelayMs,
       x:transform.x,
-      y:transform.y,
+      y:transform.y-(fitGrid&&airOnly?pad/2:0),
       sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional)?mirrorSource(source):source),
       scalePercent,
       powerScale:surface||fitGrid||breathFit?.diameter?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
-      fitDiameterPx:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise:!playbackSettings.breathStream && !beam && !perTile && area ? area.diameter * areaScale : undefined,
-      stretchLengthPx:surface?.width??pose?.width??(fitGrid?area.span:beam?.stretchLengthPx),
+      fitDiameterPx:surface?surface.height:breathFit?breathFit.diameter:fitGrid?area.rise+extraHeight:fitHex?area.diameter*areaScale+2*pad:undefined,
+      stretchLengthPx:surface?.width??pose?.width??(fitGrid?area.span+2*pad:beam?.stretchLengthPx),
+      drawMarginPx:free?pad:0,
+      drawMarginYPx:free?extraHeight/2:0,
       stretchAxis:surface||pose?.width||fitGrid?"x":beam?.stretchAxis,
       sheetTravel:travel,
       flight:areaFlight?undefined:flight,

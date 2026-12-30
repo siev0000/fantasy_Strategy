@@ -1,15 +1,28 @@
+import {resolveAreaType,resolveSplashSpec} from "./v39-combat-engine.js";
 import {hasScreenPreset} from "./v39-screen-effects.js";
 import manifest from "../../../assets/effect/manifest.json";
 import legacy from "../../../config/v39-sheet-placement.json";
 import { HEX_TILE_CONFIG } from "./phaser-map-panel-config.js";
 
 const tile=HEX_TILE_CONFIG.width;
+// Omitted margin follows the actual attack, including manual preview shapes.
+// Never infer a hit from the enlarged visual bounds of a single-target sheet.
+export function resolveV39DrawMargin(sheet,request={}){
+  const margin=sheet?.drawMargin;
+  if(Number.isFinite(margin)&&margin>=0)return margin;
+  const area=request.attackArea??(request.fitArea||request.radialArea||
+    (request.effectAreaTiles?.length??request.areaTiles?.length??0)>1||
+    request.skillRow&&(resolveSplashSpec(request.skillRow).value>0||resolveAreaType(request.skillRow)!=="single"));
+  return area ? .5 : 0;
+}
+
 export function readSheetPlayback(data,file){
   if(data?.format!=="battle-effect"||data.version!==1||data.file!==file||
     data.width!==data.height||data.columns!==data.frames||
     ![data.width,data.frames].every(v=>Number.isInteger(v)&&v>0)||data.width*data.frames>16384||
     !Number.isFinite(data.fps)||data.fps<=0||data.fps>240||
     !["auto","travel","contact","bite","thrust","extend","ground","column","impact"].includes(data.placement))return null;
+  if(data.drawMargin!==undefined&&(!Number.isFinite(data.drawMargin)||data.drawMargin<0))return null;
   const fraction=v=>Number.isFinite(v)&&v>=0&&v<=1;
   if(["ground","column"].includes(data.placement)&&!fraction(data.anchorY))return null;
   if(data.fitTarget!=null&&(data.placement!=="column"||
@@ -57,11 +70,12 @@ export function contactPose(sheet,from,to,canStep){
   return {point:along(hand+(.5-sheet.start)*width),advance,width};
 }
 
-export function surfacePose(sheet,area,point,target){
+export function surfacePose(sheet,area,point,target,margin=0,groundOnly=false,airOnly=false){
+  const pad=margin*tile;
   // The sheet includes transparent margins. Scale from the trimmed sprite and pin its feet.
   if(sheet.fitTarget&&!area&&target?.spriteWidth>0&&target.spriteHeight>0){
-    const width=target.spriteWidth*sheet.fitTarget.width;
-    const height=target.spriteHeight*sheet.fitTarget.height;
+    const width=target.spriteWidth*sheet.fitTarget.width+2*pad;
+    const height=target.spriteHeight*sheet.fitTarget.height+(groundOnly?0:2*pad);
     const foot=target.torso.y+target.spriteHeight/2;
     return {x:target.torso.x,y:foot-(sheet.anchorY-.5)*height,width,height};
   }
@@ -70,5 +84,9 @@ export function surfacePose(sheet,area,point,target){
   // Preserve the height of rocks and debris when spreading cracks horizontally.
   const height=ground?Math.min(width,(sheet.planes||sheet.raisedOnly?1.6:1)*tile):Math.max(area?.rise||0,tile*1.75);
   const base=ground?HEX_TILE_CONFIG.height/2+tile/2:(area||point).y+(area?.rise??tile)/2;
-  return {x:(area||point).x,y:base-(sheet.anchorY-.5)*height,width,height};
+  // Preserve the ground band and the contact point of foot-anchored columns.
+  // Full-frame sheets have no contact pivot. Only their airborne floor is fixed.
+  const extra=ground||groundOnly?0:airOnly?pad:2*pad;
+  const bottom=base+(area&&sheet.anchorY===1&&!airOnly?extra/2:0);
+  return {x:(area||point).x,y:bottom-(sheet.anchorY-.5)*(height+extra),width:width+2*pad,height:height+extra};
 }

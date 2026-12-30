@@ -54,6 +54,7 @@ const plugin={name:"preview",setup(build){
  });
 }};
 esbuild.build({absWorkingDir:root,stdin:{resolveDir:root,contents:`
+ export {resolveV39DrawMargin} from "./frontend/src/lib/v39-sheet-playback.js";
  export {createAreaPreview} from "./scripts/effect-preview/area.mjs";
  export {createBattlePreview,shakeCues,screenCues,screenPulses} from "./scripts/effect-preview/runtime.mjs";
  export * as previewClock from "battle-clock";

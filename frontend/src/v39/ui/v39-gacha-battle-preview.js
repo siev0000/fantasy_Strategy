@@ -22,6 +22,7 @@ import defenseFieldImage from "../../../../assets/effect/320×240/シールド.w
 import defenseSheet from "../../../../assets/images/background/terrain/防御物_斜め柵と壁.webp";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
+import {resolveV39GachaDrawMargin} from "../combat/v39-effect-player.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
 import {appendPlacementClip,placementClip} from "../combat/v39-gacha-wall-effects.js";
 import {parseV39TurnCount} from "../../lib/v39-turn-timing.js";
@@ -892,21 +893,25 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const arrival={...source,tile:source.tile-delta,hover:source.level+lift(source.tile-delta,source.width,source.level)};
     const subjects=[arrival];
     const hits=[...entries,...(request.motionTargets??[])];
+    const margin=resolveV39GachaDrawMargin(request);
     const area=request.effectAreaTiles?.length?request.effectAreaTiles:request.areaTiles??[];
     const columns=new Set([request.aimedTile?.x??request.tileX??request.x,
       ...area.map(tile=>tile.x),
       ...hits.map(hit=>hit.x)].filter(Number.isFinite));
     for(const target of cameraFighters){
       if(target!==source&&(hits.some(hit=>hit.targetId===target.unit.id)||target.occupiedTiles.some(x=>columns.has(x)))){
-        subjects.push(target);
+        subjects.push(margin&&!area.length?{...target,
+          imageHeight:(target.imageHeight??target.imageSize)+margin,
+          imageWidth:(target.imageWidth??target.imageSize)+2*margin}:target);
       }
     }
-    for(const tile of columns)subjects.push({tile,width:1,imageSize:1,hover:lift(tile)});
+    for(const tile of columns)subjects.push({tile,width:1,imageWidth:1+2*margin,imageHeight:1,hover:lift(tile)});
     if(stormLayout){
       // The actual columns already set the width. Only reserve extra sky.
       subjects.push({tile:area[0].x,width:1,imageWidth:1,imageHeight:stormLayout.cameraHeight});
     }else{
-      for(const tile of area)if(tile.z!==undefined)subjects.push({tile:tile.x,width:1,imageSize:tile.z+1});
+      const topMargin=request.skillRow.範囲==="円"||request.skillRow.高度==="地上"?0:margin;
+      for(const tile of area)if(tile.z!==undefined)subjects.push({tile:tile.x,width:1,imageWidth:1,imageHeight:tile.z+1+topMargin});
     }
     const impact=fitCamera(subjects);
     actionCamera.impact=impact;
