@@ -71,6 +71,7 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 - [ ] [火山泥流](../ALL_TASKS_UNIFIED_GACHA.md#volcanic-mudflow)は「縦」から「直線」への一括置換から除外する。再出力後に射程20・前方・地上限定・吹き飛ばしを照合する。
 - [ ] [火砕流・火砕サージ](../ALL_TASKS_UNIFIED_GACHA.md#pyroclastic-front)は前方・燃焼で確定。再出力後に火砕流の射程20・高さ2、火砕サージの射程30・高さ3を照合する。[高さの判定と表示](../ALL_TASKS_UNIFIED_GACHA.md#wave-height)は本体実装待ち。
 - [ ] [横・列の置換13件](../ALL_TASKS_UNIFIED_GACHA.md#spell-range-13)を原本の一括更新後に照合する。水の球の射程、地上限定の4件、山越風の炸裂値・方向、塁壁の地点指定を確認する。刈り取る光はRank2・射程0・前方、光60／ガード40配分で切断を削除する。[津波・大津波の高さ指定](../ALL_TASKS_UNIFIED_GACHA.md#wave-height)は別タスクとして追う。
+- [ ] [魔法の標準AP60・MP一括補完](../ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch)を原本に反映する。今回の18件と既決67件のMP、光粒のAP60を再出力後に照合する。個別APと代替消費を維持し、光粒・機と取り違えない。
 - [ ] [炎・氷・水・雷のMP未記載15件](../ALL_TASKS_UNIFIED_GACHA.md#magic-mp-15)は原本のMP消費欄を補完し、再出力後に確定Rank・MP・AP60を照合する。凍結光線・巨大氷柱・電弧放電はRank変更後の消費を使う。
 - [ ] [炎・氷・雷・毒・闇・光の15件](../ALL_TASKS_UNIFIED_GACHA.md#magic-rank-mp-15)のRank・MPを原本へ反映し、再出力後にAP60、既決の射程・範囲・効果・持続・攻撃回数を照合する。凍結は含めない。
 - [ ] [防御4件・力場7件・範囲治癒5件](../ALL_TASKS_UNIFIED_GACHA.md#defense-force-heal-16)の確定表を原本一括更新時に反映し、AP60・Rank・MP・対象・射程・範囲を照合する。
