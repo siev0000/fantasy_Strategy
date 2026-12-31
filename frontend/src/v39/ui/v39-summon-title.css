@@ -6,8 +6,7 @@
   position:relative; isolation:isolate; overflow:hidden; width:100%; height:100%;
   display:grid; grid-template-rows:auto auto minmax(0,1fr) auto;
   padding-block:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom));
-  --gold:#ffe3a4; --aura:#81d4ff; --serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;
-  color:#fff4d7; background:#070c19;
+  --aura:#81d4ff; background:#070c19;
 }
 .v39-summon-title[data-shrine="seiryu"] { --aura:#94ffcc; }
 .v39-summon-title[data-shrine="byakko"] { --aura:#fff1cb; }
@@ -103,12 +102,6 @@
   background:url("../../../../assets/images/スキルカード/召喚陣.webp") center/100% 100% no-repeat;
   mix-blend-mode:screen; opacity:0;
 }
-.summon-atmosphere { position:absolute; inset:-50% 0 0; }
-.summon-atmosphere i {
-  position:absolute; left:var(--x); top:90%; width:4px; height:4px; border-radius:50%;
-  color:var(--aura); background:currentColor; box-shadow:0 0 8px 2px currentColor;
-  animation:summon-float var(--duration) linear var(--delay) infinite;
-}
 [data-shrine="seiryu"] .summon-atmosphere i:nth-child(odd) {
   width:7px; height:13px; background:#abd765; border-radius:100% 0;
   box-shadow:none; animation-name:summon-leaf;
@@ -122,10 +115,6 @@
   width:7vw; height:1.6vw; top:94%; background:none; border:1px solid #9ce4ff;
   box-shadow:none; animation-name:summon-ripple;
 }
-@keyframes summon-float {
-  0%,100% { opacity:0; } 25%,65% { opacity:.9; }
-  to { transform:translate(26px,-55dvh) rotate(27deg); }
-}
 @keyframes summon-leaf {
   0% { transform:translate(-8vw,-53dvh) rotate(0deg); opacity:0; }
   30%,70% { opacity:.9; } 100% { transform:translate(12vw,0) rotate(380deg); opacity:0; }
@@ -137,31 +126,23 @@
 @keyframes summon-ripple {
   0% { opacity:0; transform:scale(.3); } 25% { opacity:.9; } to { opacity:0; transform:scale(3.5); }
 }
-@media (prefers-reduced-motion:reduce) { .summon-atmosphere { display:none; } }
 
 .summon-actions {
   display:grid; justify-items:center; gap:clamp(7px,1.35dvh,15px); padding:0 12px;
   z-index:3; background:linear-gradient(transparent,#050914a8 45%,#050a14 95%);
 }
-.summon-legend {
-  display:flex; align-items:center; gap:12px; padding:6px 30px;
-  font:600 clamp(14px,2dvh,19px)/1.4 var(--serif); letter-spacing:.12em;
-  background:linear-gradient(90deg,transparent,#060a1acf 20% 80%,transparent); text-shadow:0 2px 3px black;
-}
-.summon-legend b { color:var(--gold); }
-.summon-legend b::before { content:"◆"; font-size:.62em; vertical-align:middle; margin-right:12px; }
 .summon-actions > button { font-family:var(--serif); font-weight:800; letter-spacing:.1em; }
 .summon-actions > [data-v39-start-gacha] {
   display:flex; justify-content:space-around; align-items:center; width:min(84vw,350px); height:clamp(52px,8dvh,70px);
   font-size:clamp(21px,3.1dvh,27px); color:#34200c; text-shadow:0 1px #fff3c5;
-  background:linear-gradient(#fff1ba,#f2c56b 72%,#d7a14a); border:3px double #82551f; border-radius:8px;
-  box-shadow:0 0 0 1px #ffe090,0 6px 20px #0b060299,inset 0 0 0 2px #fff2bc;
+  background:var(--summon-brass); border:3px double #82551f; border-radius:8px;
+  box-shadow:var(--summon-edge);
 }
 .summon-actions > [data-v39-start-gacha]::before,.summon-actions > [data-v39-start-gacha]::after {
   content:""; width:7px; height:7px; transform:rotate(45deg); border:1px solid #986628; outline:1px solid #986628; outline-offset:3px;
 }
 .summon-actions > [data-v39-start-monster-catalog] {
-  width:min(74vw,300px); min-height:46px; background:linear-gradient(#172939eb,#0b1628eb); border:1px solid #ac9265; font-size:17px;
+  width:min(74vw,300px); min-height:46px; background:var(--summon-panel); border:1px solid #ac9265; font-size:17px;
 }
 .summon-actions summary { min-height:42px; padding:0 18px; font-size:14px; color:#d8dfef; }
 @media (max-height:540px) {
