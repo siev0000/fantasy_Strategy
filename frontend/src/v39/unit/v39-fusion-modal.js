@@ -25,7 +25,7 @@ import {renderV39UnitHeading} from './v39-unit-heading.js';
 import {renderV39ItemListScreen3,showV39RecipeDetail} from '../ui/v39-item-list-screen-3.js';
 import {updateV39RetainedMarkup} from '../ui/v39-retained-markup.js';
 import defaults from '../../../../config/v39-fusion-defaults.json';
-import {getV39GachaAdditionalFusionRecipes,getV39GachaTargetCatalog} from '../../lib/v39-gacha-fusion-recipes.js';
+import {getV39GachaEvolutionGuides} from '../../lib/v39-gacha-fusion-recipes.js';
 
 let session=null,lock=null,timer=null;
 let fusionInversionEnabled=true;
@@ -40,20 +40,20 @@ const gachaGroups={recipe:'レシピ合成',evolve:'派生進化',exp:'経験値
 const selectedGroup=()=>usingExpFusion()?'exp':session.group||'recipe';
 const gachaTabs=()=>`<div class="fusion-kind-tabs">${Object.entries(gachaGroups).map(([key,label])=>
   `<button type="button" data-gacha-group="${key}" aria-pressed="${selectedGroup()===key}">${label}</button>`).join('')}</div>`;
-function openGachaGroup(group,mutationMainId=''){
+function openGachaGroup(group,mutationMainId='',viewingAdditionalRecipes=false){
   clearTimeout(timer);timer=null;
   const exp=group==='exp';
   // 経験値合成は一覧を経由しないため、戻り先の一覧を保持する。
   if(!exp)session.group=group;
   Object.assign(session,{recipeId:exp?V39_GACHA_EXP_FUSION_ID:undefined,pickingRecipe:!exp,pickingSlot:exp,
-    mutationMainId,mutationRecipe:null,viewingAdditionalRecipes:false,materialIds:[],outcomeId:'',appearanceClass:'',
+    mutationMainId,mutationRecipe:null,viewingAdditionalRecipes,materialIds:[],outcomeId:'',appearanceClass:'',
     activeSlot:0,candidateId:'',expSubPrevious:null,confirming:false,created:null,originalMain:null,animationMaterials:[],
     animating:false,busy:false,detailSource:'material',expandedSkillName:'',lastDetailKey:null,message:''});
   render();
 }
 function backToGachaList(){
   const mainId=session.mutationRecipe&&!session.created?session.materialIds[0]:'';
-  openGachaGroup(session.group||'recipe',mainId);
+  openGachaGroup(session.group||'recipe',mainId,session.viewingAdditionalRecipes);
 }
 const fusionKindTabs=()=>session.source?'':`<div class="fusion-kind-tabs" role="tablist" aria-label="合体の種類">
   <button type="button" role="tab" data-fusion-kind="recipe" aria-selected="${!usingEvolution()}">レシピ合成</button>
@@ -253,6 +253,7 @@ function levelInfo(requirement){
 }
 
 function renderRecipePicker(host,state,recipes,check){
+  const additional=session.viewingAdditionalRecipes;
   const group=session.source?session.group||'recipe':'recipe';
   const history=session.source?new Set(check.faction.discoveredFusionKeys):null;
   const testMaterials=session.source?.testMaterials;
@@ -269,9 +270,9 @@ function renderRecipePicker(host,state,recipes,check){
       const owned=materials.filter(unit=>matchesV39FusionRecipeSlot(recipe,unit,slot,name)).length;
       return [{label,owned,count}];
     });
-    const testOnly=['テスト専用','候補','未定'].includes(recipe.状態);
+    const testOnly=(!session.source||testMaterials&&!additional)&&['テスト専用','候補','未定'].includes(recipe.状態);
     const hidden=unknownResult(check,v39FusionResultKey(recipe.合成結果));
-    const status=session.source&&!testMaterials
+    const status=session.source&&(!testMaterials||additional)
       ?recipe.materialFailure||recipe.levelFailure||'合成可能':recipeReadiness(state,recipe,materials);
     const band=status==='合成可能'?status:recipe.levelFailure?'Lv不足':/不足/.test(status)?'素材不足':'条件を確認';
     const rank=status==='合成可能'?0:counts.some(row=>row.owned<row.count)||recipe.materialFailure&&band==='素材不足'?2:1;
@@ -296,15 +297,17 @@ function renderRecipePicker(host,state,recipes,check){
         band:ready?`強化先 ${outcomes.length}件`:'条件不足',tone:ready?'leaf':'gold'
       };
     }));
+  }else if(additional){
+    rows.push(...evolutionGuideRows(recipes,history));
   }else if(session.source){
     rows.push({id:'gacha-additional-recipes',navigation:true,label:'追加レシピ',preview:'＋',band:'召喚バトル専用'});
   }
-  const presetControls=testMaterials?`<details class="fusion-test-materials"><summary>検証用の素材セットを追加</summary>
+  const presetControls=testMaterials&&!additional?`<details class="fusion-test-materials"><summary>検証用の素材セットを追加</summary>
     <div class="fusion-toolbar">${testMaterials.presets.map(({id,label})=>
       `<button type="button" data-fusion-test-preset="${esc(id)}">${esc(label)}</button>`).join('')}</div>
     <output role="status">${esc(session.message)}</output></details>`:'';
   updateV39RetainedMarkup(host,renderV39ItemListScreen3({
-    title:group==='evolve'?'派生進化':'レシピ合成',titleId:'fusion-recipe-title',
+    title:additional?'召喚バトル専用の追加レシピ':group==='evolve'?'派生進化':'レシピ合成',titleId:'fusion-recipe-title',
     closeAction:{attribute:'data-fusion-recipe-back',label:session.recipeId||session.source?'戻る':'閉じる'},
     recipes:rows,listMode:group,
     recipeAttribute:'data-fusion-pick-recipe',controls:(session.source?gachaTabs():fusionKindTabs())+presetControls,emptyText:'選べるレシピがありません。'
@@ -363,24 +366,15 @@ function renderEvolutionPicker(host,state,check){
     emptyText:main&&sub?check.reasons.filter(reason=>!check.accessReasons.includes(reason)).join(' / '):'条件を満たす候補がありません。'}));
 }
 
-function renderAdditionalRecipes(host,state,check){
-  const roster=(check.faction?.units||[]).filter(unit=>
-    !inspectV39FusionMaterial(state,session.playerId,check.actor,unit,defaults,session.mode).length);
-  const targets=getV39GachaTargetCatalog(roster);
-  const superseded=new Set(targets.flatMap(row=>row.supersedesLegacyRecipeIds||[]));
-  const legacy=getV39GachaAdditionalFusionRecipes().filter(row=>!superseded.has(row.id));
-  const recipes=[...targets,...legacy].map(({id,group,result,materialLabels,issues,enoughMaterials,pending,levelRequirement})=>({
-    ...levelInfo(levelRequirement||{}),searchNames:materialLabels,
-    rank:enoughMaterials&&!pending?.length?0:issues.includes('必要素材が不足')?2:1,
-    created:check.faction.discoveredFusionKeys?.includes(v39FusionResultKey(result.name))??false,
-    id,label:result.name,preview:portrait(result),readOnly:true,band:'素材条件',
-    notes:[...materialLabels,...issues,...(group==='animalMutation'&&!issues.length?['メインを選び、毒の強化先から合成できます']:[])]
-  }));
-  updateV39RetainedMarkup(host,renderV39ItemListScreen3({
-    title:'召喚バトル専用の追加レシピ',titleId:'fusion-additional-title',
-    closeAction:{attribute:'data-fusion-recipe-back',label:'戻る'},
-    recipes,listMode:'recipe',controls:gachaTabs(),emptyText:'追加レシピはありません。'
-  }));
+function evolutionGuideRows(recipes,history){
+  return getV39GachaEvolutionGuides(recipes).map(({result,materialLabels})=>{
+    const name=result.name;
+    return {
+      id:'gacha-evolution-guide',label:name,preview:portrait(result),band:'派生進化へ',rank:1,
+      created:history.has(v39FusionResultKey(name)),searchNames:materialLabels,
+      notes:[`派生進化でメインを選び、強化先「${name}」を選択`,...materialLabels]
+    };
+  });
 }
 
 function renderMutationOutcomePicker(host,state){
@@ -444,7 +438,8 @@ function renderFusionBody(state){
   const check=inspectV39MonsterFusion(state,session),units=getV39FusionMaterials(check.faction),recipe=check.recipe;
   if(session.pickingRecipe){
     if(usingEvolution())renderEvolutionPicker(host,state,check);
-    else if(session.viewingAdditionalRecipes)renderAdditionalRecipes(host,state,check);
+    else if(session.viewingAdditionalRecipes)renderRecipePicker(host,state,
+      getV39GachaFusionRecipeList(state,session.playerId,[],{additional:true}),check);
     else if(session.mutationMainId)renderMutationOutcomePicker(host,state);
     else renderRecipePicker(host,state,session.source&&!session.source.testMaterials&&(!session.group||session.group==='recipe')
       ?getV39GachaFusionRecipeList(state,session.playerId,session.source.getKnownRecipes?.()):recipes,check);
@@ -623,6 +618,9 @@ document.addEventListener('click',event=>{
     session.pickingSlot=false;
     if(session.source&&recipeId==='gacha-additional-recipes'){
       session.viewingAdditionalRecipes=true;render();return;
+    }
+    if(session.source&&session.viewingAdditionalRecipes&&recipeId==='gacha-evolution-guide'){
+      openGachaGroup('evolve');return;
     }
     const state=currentState();
     if(usingEvolution()){

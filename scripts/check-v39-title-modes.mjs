@@ -27,6 +27,10 @@ try {
     assert.equal(menu.html.includes('data-v39-title-group="maps"'), menu !== summon);
   }
   assert(summon.html.includes('>ゲーム開始</button>'));
+  const seal = summon.html.match(/<div class="summon-sigil">([\s\S]*?)<\/div>/)?.[1];
+  assert(seal?.includes('data-seal="summon"'));
+  assert.equal(seal.match(/class="v39-seal-rotate"/g)?.length, 3);
+  assert.equal(seal.match(/<img src="[^"]+\.webp[^"]*"/g)?.length, 3);
   assert(summon.html.includes('>検証メニュー</summary>'));
   for (const menu of [common,strategy]) assert(!menu.html.includes('v39-summon-title'));
 

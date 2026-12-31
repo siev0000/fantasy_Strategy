@@ -14,8 +14,11 @@ try{
   const data=lineup();
   const wallet={tickets:100,drawBox:"beasts"};
   const roster=[{id:"gacha-ticket-unit-1",race:"タイガー"}];
-  const groups={standard:[1],animals:[1,2],insects:[1,2],mythic:[2,3],spirits:[1,2,3],
-    slimes:[2,3],undead:[1,2,3],demihumans:[1,2,3],angels:[1,2,3],demons:[1,2,3]};
+  const {v39GachaTicketGroups}=await vite.ssrLoadModule("/src/v39/ui/v39-gacha-tier-preview.js");
+  const groups=Object.fromEntries(v39GachaTicketGroups.map(({id,tiers})=>[id,tiers]));
+  assert.deepEqual(groups,{standard:[1],animals:[1,2],insects:[1,2],mythic:[2,3],spirits:[1,2,3],
+    slimes:[2,3],undead:[1,2,3],angels:[1,2,3],demons:[1,2,3]});
+  for(const tier of [1,2,3])assert.equal(box(data,"demihumans",tier),null);
   const results=[];
   for(const [group,tiers] of Object.entries(groups))for(const tier of tiers){
     const pool=box(data,group,tier);
@@ -59,13 +62,18 @@ try{
   }
   // Angel and devil classes contribute only when encountered in a valid composition.
   const basicFixtures=lineup({enemyRows:[
+    {種族名:"レムレ",種族:"デヴィル_1"},
+    {種族名:"カッシシアン",種族:"エンジェル_1"},
+    {種族名:"アアシマール",種族:"アアシマール_1"},
     {種族名:"試験悪魔",種族:"デヴィル_1"},
     {種族名:"試験天使",種族:"エンジェル_1"},
-    {種族名:"試験スライム",種族:"スライム_1"}
+    {種族名:"スライム",種族:"スライム_1"}
   ]});
-  for(const [group,name] of [["demons","試験悪魔"],["angels","試験天使"]]){
+  for(const [group,name,missing] of [["demons","レムレ","試験悪魔"],["angels","カッシシアン","試験天使"]]){
     const boxWithBase=box(basicFixtures,group,1);
     assert.equal(boxWithBase.status,"normal-only");
+    assert.deepEqual(boxWithBase.normal.candidates.map(row=>row.name),[name]);
+    assert.deepEqual(boxWithBase.normal.held,[{name:missing,reason:"unit-not-usable"}]);
     const result=draw(boxWithBase,wallet,roster,{count:1,random:()=>0});
     assert.equal(result.tickets,99);
     assert.equal(result.drawn[0].name,name);
@@ -73,6 +81,9 @@ try{
     assert.equal(result.drawn[0].level,10);
     assert.ok(!box(basicFixtures,"standard",1).normal.candidates.some(row=>row.name===name));
   }
+  const demi=basicFixtures.candidates.find(row=>row.name==="アアシマール");
+  assert.ok(demi.standard&&demi.groups.includes("demihumans"));
+  assert.ok(box(basicFixtures,"standard",1).normal.held.some(row=>row.name===demi.name));
   const initial=starterBox(data);
   assert.equal(initial.normal.probability,100);
   assert.equal(initial.hit.probability,0);
@@ -101,44 +112,45 @@ try{
   const encounterName=row=>String(row.種族名??"").trim().normalize("NFC");
   const enemyNames=new Set(enemies.map(encounterName));
   assert.ok(data.candidates.every(row=>enemyNames.has(row.name)));
-  const previouslyLeaked=[
-    ["クラブ","insects"],["ドラゴンフライ","insects"],["アラクノイド","insects"],["アアシマール","demihumans"]
-  ];
-  const fixtureNames=new Set(["タイガー","キャット","オウル","試験雷キャット",...previouslyLeaked.map(([name])=>name)]);
+  const baseFixtures=[["クラブ","insects"],["アリ","insects"],["サソリ","insects"],["ウルフ","animals"],["オウル","animals"]];
+  const fixtureNames=new Set(["タイガー",...baseFixtures.map(([name])=>name)]);
   const otherEnemies=enemies.filter(row=>!fixtureNames.has(encounterName(row)));
   const notRegistered=lineup({enemyRows:otherEnemies});
   assert.equal(lineup({enemyRows:[]}).candidates.length,0);
   const registered=lineup({enemyRows:[...otherEnemies,
-    {種族名:"キャット",種族:"キャット_1"}, {種族名:"キャット",種族:"キャット_2"},
-    {種族名:"オウル",種族:"オウル_1"},
-    {種族名:"試験雷キャット",種族:"キャット_1",サブクラス:"スパークアニマル_1"},
-    ...previouslyLeaked.map(([name])=>({種族名:name,種族:name+"_1"}))]});
-  for(const [name,group] of [...previouslyLeaked,["キャット","animals"],["オウル","animals"]]){
+    {種族名:"タイガー",種族:"タイガー_1",サブクラス:"スパークアニマル_1"},
+    {種族名:"オウル",種族:"オウル_2"},
+    ...enemies.filter(row=>baseFixtures.some(([name])=>name===encounterName(row)))]});
+  for(const [name,group] of baseFixtures){
     for(const project of [data=>box(data,group,1),data=>box(data,"standard",1),starterBox]){
       assert.ok(!project(notRegistered).normal.candidates.some(row=>row.name===name));
       assert.equal(project(registered).normal.candidates.filter(row=>row.name===name).length,1);
     }
   }
-  const promoted=registered.candidates.find(row=>row.name==="試験雷キャット");
+  const promoted=registered.candidates.find(row=>row.name==="タイガー");
   assert.equal(promoted?.resultTier,2);
-  assert.deepEqual(promoted.members.map(row=>[row.name,row.tier]),[["キャット",1],["スパークアニマル",2]]);
+  assert.deepEqual(promoted.members.map(row=>[row.name,row.tier]),[["タイガー",1],["スパークアニマル",2]]);
   assert.ok(!box(registered,"animals",1).normal.candidates.some(row=>row.name===promoted.name));
   assert.ok(box(registered,"animals",1).hit.candidates.some(row=>row.name===promoted.name));
   assert.deepEqual(box(registered,"animals",2).normal.candidates.find(row=>row.name===promoted.name)?.levels,
-    [{name:"キャット",level:10},{name:"スパークアニマル",level:5}]);
+    [{name:"タイガー",level:10},{name:"スパークアニマル",level:5}]);
   assert.ok(!starterBox(registered).normal.candidates.some(row=>row.name===promoted.name));
   const slimes=box(data,"slimes",2);
   assert.equal(slimes.status,"normal-and-hit");
   assert.ok(slimes.normal.candidates.some(row=>row.name==="ポイズンスライム"));
   assert.equal(slimes.normal.probability,95);
   const topSlimes=box(data,"slimes",3);
-  assert.equal(topSlimes.normal.probability,100);
-  assert.equal(topSlimes.hit.probability,0);
+  assert.equal(topSlimes.normal.probability,97);
+  assert.equal(topSlimes.hit.probability,3);
+  assert.ok(topSlimes.hit.candidates.some(row=>row.name==="タイタンウーズ"));
+  assert.equal(draw(topSlimes,wallet,roster,{count:1,random:()=>0.97}).drawn[0].gachaRarity,4);
+  const noHit=box(lineup({enemyRows:enemies.filter(row=>row.種族名==="アダプティブスライム")}),"slimes",3);
+  assert.equal(noHit.status,"normal-only");
+  assert.equal(noHit.normal.probability,100);
+  assert.equal(noHit.hit.probability,0);
   assert.equal(box(data,"spirits",3).hit.totalLevel,31);
-  const spiritFixtures=lineup({enemyRows:[
-    {種族名:"試験精霊三",種族:"フレイムエレメンタル_1",サブクラス:"グレーターフレイムエレメンタル_1"},
-    {種族名:"試験精霊四",種族:"フレイムエレメンタル_1",サブクラス:"エルダーフレイムエレメンタル_1"}
-  ]});
+  const spiritFixtures=lineup({enemyRows:enemies.filter(row=>
+    ["グレーターフレイムエレメンタル","エルダーフレイムエレメンタル"].includes(row.種族名))});
   const spiritBox=box(spiritFixtures,"spirits",3);
   assert.equal(spiritBox.status,"normal-and-hit");
   assert.equal(draw(spiritBox,wallet,roster,{count:1,random:()=>0.99}).drawn[0].level,31);
