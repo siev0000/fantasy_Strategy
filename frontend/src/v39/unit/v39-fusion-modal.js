@@ -21,8 +21,6 @@ import {playV39FusionMesh} from './v39-fusion-mesh.js';
 import {renderV39UnitCard} from './v39-unit-card.js';
 import {renderV39UnitHeading} from './v39-unit-heading.js';
 import {renderV39ItemListScreen3,showV39RecipeDetail} from '../ui/v39-item-list-screen-3.js';
-import '../ui/v39-summon-theme.css';
-import './v39-fusion-lab.css';
 import {updateV39RetainedMarkup} from '../ui/v39-retained-markup.js';
 import defaults from '../../../../config/v39-fusion-defaults.json';
 import {getV39GachaAdditionalFusionRecipes,getV39GachaTargetCatalog} from '../../lib/v39-gacha-fusion-recipes.js';
@@ -105,22 +103,6 @@ function portrait(unit,silhouette=false){
   return `<div class="fusion-portrait${silhouette?' silhouette':''}${composite?' v39-aura-composite':''}" style="${composite?'':style}${art?.flipX ? "scale:-1 1;" : ""}" aria-label="${esc(silhouette?'未作成の合体結果':unit?.name||'画像なし')}">${composite||(art?'':'?')}</div>`;
 }
 function renderFusionVortex(materials){
-  // The first material survives evolution and EXP fusion. Only the other
-  // specimens are absorbed. Keep the original mesh for recipe fusion.
-  const group=session.source&&selectedGroup();
-  if(group==='evolve'||group==='exp'){
-    const main=session.originalMain||materials[0];
-    const effect=group==='evolve'
-      ? '<span class="fusion-scan"></span>'
-      : materials.slice(1).map((unit,i,subs)=>{
-          const angle=Math.PI+i*2*Math.PI/subs.length;
-          const offset=`${(32*Math.cos(angle)).toFixed(1)}cqw,${(33*Math.sin(angle)).toFixed(1)}cqh`;
-          return `<div class="fusion-essence" style="--offset:${offset}">${portrait(unit)}<i></i></div>`;
-        }).join('');
-    return `<div class="fusion-vortex fusion-culture" aria-hidden="true">
-      ${portrait(main)}${effect}<span class="fusion-vortex-flash"></span>
-    </div>`;
-  }
   const portraits=materials.map((unit,index)=>{
     const angle=180+index*360/materials.length;
     return `<div class="fusion-vortex-material" style="--fusion-angle:${angle}deg">${portrait(unit)}</div>`;
@@ -442,8 +424,7 @@ function render(){
 function renderFusionBody(state){
   let host=document.getElementById('v39-fusion-modal');
   if(!host){host=document.createElement('div');host.id='v39-fusion-modal';document.body.append(host);}
-  if(session.source)host.dataset.fusionLab=selectedGroup();
-  else delete host.dataset.fusionLab;
+  host.toggleAttribute('data-fusion-lab',Boolean(session.source));
   const recipes=getV39FusionRecipes(state);
   if(!session.source&&!usingEvolution()&&session.recipeId&&!recipes.some(r=>r.id===session.recipeId)){
     Object.assign(session,{recipeId:undefined,materialIds:[],activeSlot:0,candidateId:'',confirming:false,pickingRecipe:true});
@@ -757,7 +738,7 @@ document.addEventListener('click',event=>{
     const vortex=document.querySelector('#v39-fusion-modal .fusion-vortex');
     const mesh=vortex?.querySelector('.fusion-vortex-mesh');
     const center=vortex?.querySelector('.fusion-vortex-center');
-    if(mesh)void playV39FusionMesh(mesh,center,session.animationMaterials.map(fusionArtwork),fusionConvergeMs);
+    void playV39FusionMesh(mesh,center,session.animationMaterials.map(fusionArtwork),fusionConvergeMs);
     timer=setTimeout(()=>{
       if(session!==current||!current.animating)return;
       audio.playSe('fusionSuccess');

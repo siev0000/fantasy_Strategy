@@ -1,4 +1,7 @@
 #v39-fusion-modal{position:fixed;inset:0;z-index:2100;background:#0b171b;color:#e2edea;font-size:var(--font-body,15px)}
+#v39-fusion-modal[data-fusion-lab] {
+  background:linear-gradient(#0b171b99,#0b171bb3),#0b171b url("../../../../assets/images/background/scenery/interior/laboratory/fusion-lab.webp") center/cover no-repeat;
+}
 .v39-item-list-screen-3{width:100%;height:100%;height:100svh;display:grid;grid-template-rows:auto minmax(100px,36fr) minmax(0,64fr) auto;overflow:hidden}
 .v39-item-list-screen-3 header,.v39-item-list-screen-3 footer{background:#11282e;padding:5px 8px;min-width:0}
 .v39-item-list-screen-3 header{display:flex;align-items:center;gap:8px;border-bottom:1px solid #3a555c}
