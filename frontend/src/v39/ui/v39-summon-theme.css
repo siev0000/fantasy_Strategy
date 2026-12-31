@@ -1,0 +1,28 @@
+.v39-summon-title, [data-v39-gacha-setup]:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]) {
+  --gold:#ffe3a4;
+  --serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;
+  --summon-panel:linear-gradient(#172939eb,#0b1628eb);
+  --summon-brass:linear-gradient(#fff1ba,#f2c56b 72%,#d7a14a);
+  --summon-edge:0 0 0 1px #ffe090,0 6px 20px #0b060299,inset 0 0 0 2px #fff2bc;
+  --summon-toolbar:#071020cf;
+  --summon-trim:#d4b17394;
+  color:#fff4d7;
+}
+.summon-legend {
+  display:flex; align-items:center; gap:12px; padding:6px 30px;
+  font:600 clamp(14px,2dvh,19px)/1.4 var(--serif); letter-spacing:.12em;
+  background:linear-gradient(90deg,transparent,#060a1acf 20% 80%,transparent); text-shadow:0 2px 3px black;
+}
+.summon-legend b { color:var(--gold); }
+.summon-legend b::before { content:"◆"; font-size:.62em; vertical-align:middle; margin-right:12px; }
+.summon-atmosphere { position:absolute; inset:-50% 0 0; pointer-events:none; }
+.summon-atmosphere i {
+  position:absolute; left:var(--x); top:90%; width:4px; height:4px; border-radius:50%;
+  color:var(--aura); background:currentColor; box-shadow:0 0 8px 2px currentColor;
+  animation:summon-float var(--duration) linear var(--delay) infinite;
+}
+@keyframes summon-float {
+  0%,100% { opacity:0; } 25%,65% { opacity:.9; }
+  to { transform:translate(26px,-55dvh) rotate(27deg); }
+}
+@media (prefers-reduced-motion:reduce) { .summon-atmosphere { display:none; } }

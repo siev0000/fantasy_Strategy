@@ -15,13 +15,13 @@ import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39Gac
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,v39ExplorationLocation,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
-import baseBackground from "../../../../assets/images/background/scenery/settlement/village/村_背景.webp";
+import {resolveV39UnitFlightValue} from "../../lib/v39-terrain-traversal.js";
+import {renderSummonAtmosphere} from "./v39-summon-theme.js";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
 import goldReveal from "../../../../assets/effect/アニメーション追記/ガチャ・金色確定-v1.webp";
 import rainbowReveal from "../../../../assets/effect/アニメーション追記/ガチャ・虹色確定-v1.webp";
 import "../unit/v39-named-weapon-presentation.css";
 import "./v39-gacha-screen.css";
-import "./v39-gacha-idle.css";
 import {settleV39BattleSplits} from '../../lib/v39-slime-split.js';
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {renderV39IconButton,renderV39TicketWallet} from "./v39-screen-icons.js";
@@ -113,9 +113,9 @@ function renderSummonPool(box,label,key){
   const entries=[box?.normal,box?.hit].filter(Boolean).flatMap(band=>
     band.candidates.map(row=>({...row,tier:band.tier})));
   const picks=bannerExamples(entries.map(row=>({...row.variants[0],rarity:row.tier})),"スライム");
-  banner.innerHTML=`<h3>${escapeHtml(label)} · 召喚候補 ${entries.length}種</h3>
+  banner.innerHTML=`<h3 class="summon-legend"><span>${escapeHtml(label)}</span><b>召喚候補 ${entries.length}種</b></h3>
     ${picks.length?`<div class="v39-banner-art" data-count="${picks.length}">${picks.map(unit=>
-      `<div class="v39-banner-portrait" title="${escapeHtml(unit.name)}">${renderUnitPortrait(unit)}</div>`
+      `<div class="v39-banner-portrait" title="${escapeHtml(unit.name)}"><div class="v39-gacha-idle">${renderUnitPortrait(unit)}</div></div>`
     ).join("")}</div>`:"<p>召喚できるユニットがありません。</p>"}`;
   const list=screen.querySelector("[data-v39-gacha-pool-list]");
   list.innerHTML=entries.length?entries.sort(compareV39MonsterOrder).map(row=>
@@ -233,10 +233,19 @@ function setRevealControls(revealing) {
       else if(button.parentNode===resume)button._home.after(button);
     }
     resume.hidden=!priority;
-    screen.querySelector("[data-v39-gacha-leader]").innerHTML=leader?renderUnitPortrait(leader):"";
-    screen.querySelector("[data-v39-gacha-party-summary]").textContent=leader
-      ? `編成${exploration.activeParty+1} · ${party.length}体　先発 ${leader.name} Lv${leader.level}`
-      :"合体でユニットを作り、「編成」で出撃メンバーを決めましょう。";
+    const portrait=screen.querySelector("[data-v39-gacha-leader]");
+    portrait.innerHTML=leader?renderUnitPortrait(leader):"";
+    const sprite=portrait.firstElementChild;
+    if(sprite){
+      sprite.classList.add("v39-gacha-idle");
+      sprite.classList.toggle("v39-gacha-flying",resolveV39UnitFlightValue(leader)>0);
+    }
+    const summary=screen.querySelector("[data-v39-gacha-party-summary]");
+    if(leader){
+      summary.innerHTML=`<span>${escapeHtml(`編成${exploration.activeParty+1} · ${party.length}体`)}</span><b>${escapeHtml(`先発 ${leader.name} Lv${leader.level}`)}</b>`;
+    }else{
+      summary.textContent="合体でユニットを作り、「編成」で出撃メンバーを決めましょう。";
+    }
   }
   screen.querySelector("[data-v39-gacha-abandon]").hidden=!battle||!!pendingReward||battle.kind==="exploration";
   screen.querySelector("[data-v39-gacha-reward]").hidden=!pendingReward||!!battle;
@@ -596,9 +605,10 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
         <div class="v39-pool-actions"><button data-probabilities>提供割合</button>${renderV39IconButton({icon:"一覧",label:"召喚候補一覧",showLabel:true,attributes:"data-v39-gacha-pool",fallback:"☷"})}</div>
       </section>
       <div class="v39-gacha-results" data-v39-gacha-results data-v39-gacha-page="starterResult ticketResult" aria-live="polite"></div>
-      <section class="v39-gacha-base-scene" data-v39-gacha-page="base" style="--gacha-base-background:url(&quot;${escapeHtml(baseBackground)}&quot;)">
+      <section class="v39-gacha-base-scene" data-v39-gacha-page="base">
+        ${renderSummonAtmosphere(8)}
         <div class="v39-gacha-base-leader" data-v39-gacha-leader></div>
-        <p data-v39-gacha-party-summary></p>
+        <p class="summon-legend" data-v39-gacha-party-summary></p>
       </section>
     </section>
     <section class="v39-gacha-controls" aria-label="召喚バトルの操作">

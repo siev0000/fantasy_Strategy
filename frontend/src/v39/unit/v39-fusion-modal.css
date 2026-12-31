@@ -1,4 +1,7 @@
 #v39-fusion-modal{position:fixed;inset:0;z-index:2100;background:#0b171b;color:#e2edea;font-size:var(--font-body,15px)}
+#v39-fusion-modal[data-fusion-lab] {
+  background:linear-gradient(#0b171b99,#0b171bb3),#0b171b url("../../../../assets/images/background/scenery/interior/laboratory/fusion-lab.webp") center/cover no-repeat;
+}
 .v39-item-list-screen-3{width:100%;height:100%;height:100svh;display:grid;grid-template-rows:auto minmax(100px,36fr) minmax(0,64fr) auto;overflow:hidden}
 .v39-item-list-screen-3 header,.v39-item-list-screen-3 footer{background:#11282e;padding:5px 8px;min-width:0}
 .v39-item-list-screen-3 header{display:flex;align-items:center;gap:8px;border-bottom:1px solid #3a555c}
@@ -143,6 +146,14 @@
   0%,32% { opacity:0; }
   80%,100% { opacity:1; }
 }
+/* Use the result's resting position. Keep the CSS reveal if images cannot be sampled. */
+.fusion-result > [data-fusion-particles] { translate:none; justify-self:stretch; }
+.fusion-particle-canvas { position:absolute; inset:0; width:100%; height:100%; }
+[data-fusion-particles] > .fusion-portrait { grid-area:1/1; animation:fusion-material-fade var(--fusion-gather-ms) both; }
+.fusion-vortex[data-particle-state] > :not(canvas) { visibility:hidden; }
+.fusion-result.animating > [data-particle-state] + .fusion-portrait,
+.fusion-result.animating > [data-fusion-particles="exp"] + .fusion-portrait { animation:none; }
+[data-particle-state="playing"]:not([data-fusion-particles="exp"]) + .fusion-portrait { visibility:hidden; }
 @media(min-width:800px){.v39-item-list-screen-3{grid-template-rows:auto minmax(120px,42fr) minmax(0,58fr) auto}.v39-item-list-screen-3 .fusion-panes{grid-template-columns:minmax(220px,32%) minmax(0,1fr)}}
 @media(max-width:600px){.v39-item-list-screen-3 .fusion-toolbar label>span{display:none}.v39-item-list-screen-3 .fusion-footer-buttons>button{flex:1;padding:6px 3px!important}.v39-item-list-screen-3 .fusion-panes{gap:3px;padding:2px 3px}}
 @media(prefers-reduced-motion:reduce){

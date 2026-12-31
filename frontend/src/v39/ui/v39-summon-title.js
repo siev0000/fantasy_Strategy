@@ -2,7 +2,7 @@ import {shrines} from "../../../../config/v39-gacha-exploration.json";
 import field from "../../../../config/v39-gacha-field.json";
 import {resolveV39GachaFieldArtwork} from "../../lib/v39-gacha-field-artwork.js";
 import {renderV39CompactHeader} from "./v39-screen-layout.js";
-import "./v39-gacha-idle.css";
+import {renderSummonAtmosphere} from "./v39-summon-theme.js";
 import "./v39-summon-title.css";
 
 // The four guardians share the second row of 妖怪_ユニット集2. Keep the
@@ -33,8 +33,7 @@ export function renderSummonTitle({title,updates,settings,tests}) {
     </div>
     <div class="summon-stage" aria-hidden="true">
       <div class="summon-ground"></div>
-      <div class="summon-atmosphere">${Array.from({length:12},(_,i)=>
-        `<i style="--x:${(i*37+4)%100}%;--delay:-${i*.73}s;--duration:${5+i%4}s"></i>`).join("")}</div>
+      ${renderSummonAtmosphere()}
       <div class="summon-sigil"></div>
       <div class="summon-guardian v39-gacha-idle"></div>
     </div>
