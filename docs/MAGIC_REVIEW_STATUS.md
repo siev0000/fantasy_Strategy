@@ -12,6 +12,8 @@
 
 ## 集計
 
+2027-01-01に決定済み303件を[原本に反映・照合](ALL_TASKS_UNIFIED_GACHA.md#magic-cs-recorded)。既存286件を更新、四凶4件を新規登録、13件は変更不要。以下のJSONの集計は再出力前の記録。
+
 | 状態 | 件数 |
 |---|---:|
 | [〇 決定済み](#decided-spells) | 303 |
@@ -131,7 +133,7 @@
 | 〇 決定済み | 地 | 隕石 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
 | 〇 決定済み | 地 | 土石流 | [地表を流れる前方](ALL_TASKS_UNIFIED_GACHA.md#ground-flow) |
 | 〇 決定済み | 地 | 砂界 | [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) |
-| 〇 決定済み | 地 | 破軍崩山 | 専用魔法・Rank7・AP100・MP30・CT10t（新規登録待ち） ／ [檮杌](ALL_TASKS_UNIFIED_GACHA.md#taowu-rocks) |
+| 〇 決定済み | 地 | 破軍崩山 | 専用魔法・Rank7・AP100・MP30・CT10t（CS1099反映済み） ／ [檮杌](ALL_TASKS_UNIFIED_GACHA.md#taowu-rocks) |
 | 〇 決定済み | 太陽 | 焼灼光 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 太陽 | 太陽の矢 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 太陽 | 太陽の怒り | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
@@ -278,7 +280,7 @@
 | 〇 決定済み | 重力 | 潮汐力 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
 | 〇 決定済み | 重力 | 重力波 | [横・列の変更](ALL_TASKS_UNIFIED_GACHA.md#spell-range-13) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
 | 〇 決定済み | 重力 | 黒穴 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
-| 〇 決定済み | 重力 | 万物呑喰 | 専用魔法・Rank7・AP100・MP30・CT10t（新規登録待ち） ／ [饕餮](ALL_TASKS_UNIFIED_GACHA.md#taotie-devour) |
+| 〇 決定済み | 重力 | 万物呑喰 | 専用魔法・Rank7・AP100・MP30・CT10t（CS1096反映済み） ／ [饕餮](ALL_TASKS_UNIFIED_GACHA.md#taotie-devour) |
 | 〇 決定済み | 重力 | 重力レンズ | 射程40・指定地点・炸裂20 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
 | 〇 決定済み | 金属・光 | 白銀の嵐 | 専用魔法・Rank7・AP100・MP30・CT10t ／ [白虎](ALL_TASKS_UNIFIED_GACHA.md#silver-storm) |
 | 〇 決定済み | 錬金 | 爆薬 | [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
@@ -289,7 +291,7 @@
 | 〇 決定済み | 闇 | 常闇の吸引 | [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) ／ [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) ／ [射程・範囲](ALL_TASKS_UNIFIED_GACHA.md#legacy-magic-range) |
 | 〇 決定済み | 闇 | 影の膜 | 自己強化の指定省略は反映時に照合 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 闇 | 夜の衣 | [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
-| 〇 決定済み | 闇 | 天地混沌 | 専用魔法・Rank7・AP100・MP30・CT10t（新規登録待ち） ／ [混沌](ALL_TASKS_UNIFIED_GACHA.md#hundun-chaos) |
+| 〇 決定済み | 闇 | 天地混沌 | 専用魔法・Rank7・AP100・MP30・CT10t（CS1100反映済み） ／ [混沌](ALL_TASKS_UNIFIED_GACHA.md#hundun-chaos) |
 | 〇 決定済み | 闇 | 闇減光 | 射程20・指定地点・炸裂10・霧3ターン ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
 | 〇 決定済み | 闇 | 暗黒星雲 | 射程30・指定地点・炸裂20・盲目と霧3ターン ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
 | 〇 決定済み | 闇 | 暗闇 | 射程10・敵単体 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
@@ -329,7 +331,7 @@
 | 〇 決定済み | 雷 | 放電の盾 | 本体の未完成欄に残っていても仕様は確定済み ／ [雷の確定表](ALL_TASKS_UNIFIED_GACHA.md#lightning-25) |
 | 〇 決定済み | 雷 | 雷誘導 | 本体の未完成欄に残っていても仕様は確定済み ／ [雷の確定表](ALL_TASKS_UNIFIED_GACHA.md#lightning-25) |
 | 〇 決定済み | 雷 | 巨大積乱雲 | 本体の未完成欄に残っていても仕様は確定済み ／ [雷の確定表](ALL_TASKS_UNIFIED_GACHA.md#lightning-25) ／ [威力分割](ALL_TASKS_UNIFIED_GACHA.md#thundercloud-power) |
-| 〇 決定済み | 雷 | 春雷 | 専用魔法・Rank7・AP100・MP30・CT10t（新規登録待ち） ／ [青龍](ALL_TASKS_UNIFIED_GACHA.md#spring-thunder) |
+| 〇 決定済み | 雷 | 春雷 | 専用魔法・Rank7・AP100・MP30・CT10t（CS1095反映済み） ／ [青龍](ALL_TASKS_UNIFIED_GACHA.md#spring-thunder) |
 | 〇 決定済み | 音 | 超音波 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
 | 〇 決定済み | 音 | 低周波 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
 | 〇 決定済み | 音 | 定常波 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
@@ -349,7 +351,7 @@
 | 〇 決定済み | 風 | 風噴流 | 縦を直線に統一 ／ [直線・個別指定](ALL_TASKS_UNIFIED_GACHA.md#magic-lines) |
 | 〇 決定済み | 風 | 砂塵暴風 | [全体・吹き飛ばし](ALL_TASKS_UNIFIED_GACHA.md#magic-area-types) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
 | 〇 決定済み | 風 | 大嵐 | [持続](ALL_TASKS_UNIFIED_GACHA.md#great-storm) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
-| 〇 決定済み | 風 | 広莫の凶風 | 専用魔法・Rank7・AP100・MP30・CT10t（新規登録待ち） ／ [窮奇](ALL_TASKS_UNIFIED_GACHA.md#qiongqi-wind) |
+| 〇 決定済み | 風 | 広莫の凶風 | 専用魔法・Rank7・AP100・MP30・CT10t（CS1097反映済み） ／ [窮奇](ALL_TASKS_UNIFIED_GACHA.md#qiongqi-wind) |
 
 <a id="checked-spells"></a>
 
