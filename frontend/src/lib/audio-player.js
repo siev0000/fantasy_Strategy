@@ -49,6 +49,9 @@ const defaultSounds = {
     shrine: "戦闘用/天地砲哮.mp3"
   },
   se: {
+    button: "se-confirm.mp3",
+    invalid: "se-cancel.mp3",
+    summonStart: "se-confirm.mp3",
     confirm: "se-confirm.mp3",
     cancel: "se-cancel.mp3",
     actionCancel: "se-cancel.mp3",
@@ -64,7 +67,11 @@ const defaultSounds = {
   }
 };
 
-const seLabels = {"se-confirm.mp3":"決定音","se-cancel.mp3":"戻る音","se-open.mp3":"開く音","se-change.mp3":"切り替え音","se-damage.wav":"ダメージ音","se-gacha-reveal.wav":"召喚通常音","se-gacha-rare.wav":"召喚大当たり音"};
+const seLabels = {
+  "se-confirm.mp3":"決定音","se-cancel.mp3":"戻る音","se-open.mp3":"開く音","se-change.mp3":"切り替え音",
+  "se-damage.wav":"ダメージ音","se-gacha-reveal.wav":"召喚通常音","se-gacha-rare.wav":"召喚大当たり音",
+  "se-invalid.wav":"操作不可音","se-summon-awaken.wav":"四神の覚醒"
+};
 function catalogEntries(kind,files) {
   return files.map(id => ({
     id, src:buildAudioPath(kind,id),
@@ -421,16 +428,20 @@ function getGameAudioController() {
 function getButtonSound(button) {
   const assigned = button.dataset.audioSe;
   if (assigned === "off") return null;
+  if (button.matches('[aria-disabled="true"]')) return "invalid";
   if (Object.hasOwn(audioAssetMap.se, assigned)) return assigned;
+  if (button.matches("summary")) return button.parentElement.open ? "cancel" : "open";
   const label = (button.getAttribute("aria-label") || button.textContent).trim();
   const action = button.dataset.v39ItemListAction;
   if (action === "cancel" || /^(?:キャンセル|取消|取り消し|取り消す)/.test(label)) return "actionCancel";
   if (button.matches(".close,[data-close],[data-summon-close]") ||
       /^(戻る|閉じる|一覧に戻る|[×✕]$)/.test(label) ||
       ["back", "close"].includes(action)) return "cancel";
-  if (button.hasAttribute("aria-haspopup") || action === "open" || /(?:を開く|を見る)$/.test(label)) return "open";
+  if (button.hasAttribute("aria-haspopup") || action === "open" ||
+      button.matches(".v39-gacha-base-actions > button,[data-v39-start-monster-catalog]") || /(?:を開く|を見る)$/.test(label)) return "open";
   if (button.matches('[role="tab"],[aria-pressed]') || /切り替え/.test(label)) return "change";
-  return "confirm";
+  if (button.matches('[type="submit"]') || /(?:確定|決定|開始|実行|合成する|召喚する|進化する|保存する|はい)$/.test(label)) return "confirm";
+  return "button";
 }
 
 function bindGameAudioInteractions() {
@@ -460,10 +471,15 @@ function bindGameAudioInteractions() {
     if (!event.isTrusted) return;
     void audio.startDefaultBgm();
     if (event.type !== "click") return;
-    const button = event.target?.closest?.('button, [role="button"], [role="tab"]');
-    if (!button || button.matches(":disabled") || button.closest('[aria-disabled="true"], [inert]')) return;
+    const button = event.target?.closest?.('button, [role="button"], [role="tab"], .summon-menu > summary');
+    if (!button || button.matches(":disabled") || button.closest("[inert]") || button.parentElement?.closest('[aria-disabled="true"]')) return;
     const sound = getButtonSound(button);
     if (!sound) return;
+    // Start the awakening on the first user gesture, in sync with the frame flash.
+    if (sound === "summonStart") {
+      audio.playSe(sound);
+      return;
+    }
     const explicitSeCount = audio.explicitSeCount;
     // Give existing action handlers time to play their own sound.
     const timer = window.setTimeout(() => {

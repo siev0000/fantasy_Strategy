@@ -1,9 +1,12 @@
 {
   "se": {
-    "open": "se-open.mp3",
-    "confirm": "se-change.mp3",
+    "button": "カーソル移動8.mp3",
+    "open": "トレイにディスクをセット.mp3",
+    "confirm": "決定、ボタン押下31.mp3",
     "cancel": "se-cancel.mp3",
-    "change": "ページをめくる1.mp3",
+    "change": "カーソル移動2.mp3",
+    "invalid": "se-invalid.wav",
+    "summonStart": "se-summon-awaken.wav",
     "namedWeapon": "決定ボタンを押す36.mp3",
     "damage": "se-damage.wav",
     "gachaReveal": "Chisper Magic Sound Effects/WAV/ice-spell-freeze.wav",

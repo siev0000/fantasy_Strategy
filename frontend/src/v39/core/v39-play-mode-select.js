@@ -210,12 +210,15 @@ function createModal() {
     const summon = event.target.closest?.("[data-v39-start-gacha],[data-v39-start-gacha-test],[data-v39-start-ticket-preview]");
     if (summon) {
       const testMode = !summon.hasAttribute("data-v39-start-gacha");
-      if (!testMode && summonTitle) await summonTitle.start();
-      const game = await prepareMode("gacha");
-      if (!game) return;
-      const tests = testMode ? await prepareMode("gachaTest") : null;
-      if (testMode && !tests) return;
-      if (game.openV39GachaScreen({testMode,tests,openTicketPreview:summon.hasAttribute("data-v39-start-ticket-preview")})) closePlayModeSelection();
+      const launch = async () => {
+        const game = await prepareMode("gacha");
+        if (!game) return;
+        const tests = testMode ? await prepareMode("gachaTest") : null;
+        if (testMode && !tests) return;
+        if (game.openV39GachaScreen({testMode,tests,openTicketPreview:summon.hasAttribute("data-v39-start-ticket-preview")})) closePlayModeSelection();
+      };
+      if (!testMode && summonTitle) await summonTitle.start(launch);
+      else await launch();
       return;
     }
     if (event.target instanceof Element && event.target.closest("[data-v39-test-tools]")) {

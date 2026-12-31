@@ -3,7 +3,6 @@ import field from "../../../../config/v39-gacha-field.json";
 import {resolveV39GachaFieldArtwork} from "../../lib/v39-gacha-field-artwork.js";
 import {renderV39CompactHeader} from "./v39-screen-layout.js";
 import {renderSummonAtmosphere} from "./v39-summon-theme.js";
-import {renderV39RitualSeal} from "./v39-ritual-seal.js";
 import "./v39-summon-title.css";
 
 // The four guardians share the second row of 妖怪_ユニット集2. Keep the
@@ -35,12 +34,11 @@ export function renderSummonTitle({title,updates,settings,tests}) {
     <div class="summon-stage" aria-hidden="true">
       <div class="summon-ground"></div>
       ${renderSummonAtmosphere()}
-      <div class="summon-sigil">${renderV39RitualSeal("summon")}</div>
       <div class="summon-guardian v39-gacha-idle"></div>
     </div>
     <div class="summon-actions">
       <div class="summon-legend"><span></span><b></b></div>
-      <button type="button" data-v39-start-gacha>ゲーム開始</button>
+      <button type="button" data-audio-se="summonStart" data-v39-start-gacha><span class="summon-pulse" aria-hidden="true"></span>ゲーム開始</button>
       <button type="button" data-v39-start-monster-catalog>モンスター図鑑</button>
       <details class="summon-menu"><summary>検証メニュー</summary>
         <div class="summon-sheet v39-play-mode-options">${tests}</div>
@@ -77,17 +75,22 @@ export function bindSummonTitle(root) {
       stage.querySelector(".summon-legend span").textContent = scene.name;
       stage.querySelector(".summon-legend b").textContent = scene.guardian;
     },
-    async start() {
-      const sigil = stage.querySelector(".summon-sigil > .v39-ritual-seal");
-      if (!sigil?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    async start(launch) {
+      if (root.inert) return;
       root.inert = true;
+      let fade;
       try {
-        await sigil.animate([
-          {opacity:0,transform:"scale(.62)"},
-          {opacity:1,transform:"scale(1)",offset:.6},
-          {opacity:0,transform:"scale(1.14)"}
-        ],{duration:420,easing:"ease-out"}).finished.catch(()=>{});
+        stage.classList.add("is-awakening");
+        if (stage.animate) {
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          fade = stage.animate([{opacity:1,offset:reduced ? 0 : .62},{opacity:0}],
+            {duration:reduced ? 140 : 600,fill:"forwards"});
+          await fade.finished.catch(()=>{});
+        }
+        await launch();
       } finally {
+        fade?.cancel();
+        stage.classList.remove("is-awakening");
         root.inert = false;
       }
     }

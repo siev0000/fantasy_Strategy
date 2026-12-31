@@ -27,14 +27,43 @@ try {
     assert.equal(menu.html.includes('data-v39-title-group="maps"'), menu !== summon);
   }
   assert(summon.html.includes('>ゲーム開始</button>'));
-  const seal = summon.html.match(/<div class="summon-sigil">([\s\S]*?)<\/div>/)?.[1];
-  assert(seal?.includes('data-seal="summon"'));
-  assert.equal(seal.match(/class="v39-seal-rotate"/g)?.length, 3);
-  assert.equal(seal.match(/<img src="[^"]+\.webp[^"]*"/g)?.length, 3);
+  assert(!summon.html.includes('data-seal='));
+  assert(summon.html.includes('class="summon-pulse"'));
+  assert(summon.html.includes('data-audio-se="summonStart"'));
+  assert(!common.html.includes('summonStart'));
   assert(summon.html.includes('>検証メニュー</summary>'));
   for (const menu of [common,strategy]) assert(!menu.html.includes('v39-summon-title'));
 
-  const {chooseSummonScene} = await vite.ssrLoadModule('/src/v39/ui/v39-summon-title.js');
+  const {chooseSummonScene,bindSummonTitle} = await vite.ssrLoadModule('/src/v39/ui/v39-summon-title.js');
+  const classes = new Set();
+  let finish, duration, launches = 0;
+  const stage = {
+    querySelectorAll:()=>[],addEventListener(){},
+    classList:{add:key=>classes.add(key),remove:key=>classes.delete(key)},
+    animate(_frames,options) {
+      duration = options.duration;
+      return {finished:new Promise(resolve=>{finish=resolve;}),cancel(){duration=0;}};
+    }
+  };
+  const root = {querySelector:()=>stage};
+  const title = bindSummonTitle(root);
+  const launch = ()=>{assert(root.inert && classes.has("is-awakening")); launches++;};
+  for (const reduced of [false,true]) {
+    globalThis.window = {matchMedia:()=>({matches:reduced})};
+    const before = launches;
+    const pending = title.start(launch);
+    await title.start(launch);
+    assert.equal(launches,before);
+    assert.equal(duration,reduced ? 140 : 600);
+    finish();
+    await pending;
+    assert.equal(launches,before+1);
+    assert(!root.inert && !classes.size && !duration);
+  }
+  delete globalThis.window;
+  delete stage.animate;
+  await assert.rejects(title.start(()=>{throw Error('load failed');}),/load failed/);
+  assert(!root.inert && !classes.size);
   const monsters = JSON.parse(readFileSync('data/source/export/json/出現敵.json','utf8'));
   const expected = new Map([['黄昏の樹','青龍'],['太陽の山','白虎'],['星の火口','朱雀'],['宇宙の海','玄武']]);
   const scenes = Array.from({length:4},(_,i)=>chooseSummonScene(null,()=>i/4));

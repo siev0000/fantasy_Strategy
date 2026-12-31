@@ -15,11 +15,24 @@ const runTest = async function(source,audioFiles,officialSeDefaults){
   }
   const check=(ok,label)=>{if(!ok)throw Error(label);};
   const code=source.replace(/^import .*;\r?$/gm,"").replace(/import\.meta\.env\?\.BASE_URL/g,'"/"').replace(/export\s*\{[\s\S]*?\};\s*$/,"");
-  const make=new Function("audioFiles","officialSeDefaults","Audio","globalThis","fetch",code+"\nreturn Object.assign(new GameAudioController(),{gachaBgmScene,gachaEncounterBgmScene});");
+  const make=new Function("audioFiles","officialSeDefaults","Audio","globalThis","fetch",code+"\nreturn Object.assign(new GameAudioController(),{gachaBgmScene,gachaEncounterBgmScene,getButtonSound});");
   const added="追加/サブフォルダ/テスト曲.MP3";
   const makeController=()=>make(audioFiles,officialSeDefaults,FakeAudio,{window:{localStorage:storage}},
     async()=>({ok:true,json:async()=>({bgm:[...audioFiles.bgm,added]})}));
   const ctrl=makeController();
+  const sound=(textContent,selector,audioSe)=>ctrl.getButtonSound({
+    dataset:{audioSe},textContent,matches:s=>selector && s.includes(selector),hasAttribute:()=>false,getAttribute:()=>null
+  });
+  check(sound("ゲーム開始",null,"summonStart")==="summonStart" && sound("試聴",null,"off")===null,"explicit sound");
+  check(sound("素材")==="button" && sound("変更確定")==="confirm" && sound("閉じる")==="cancel","operation sounds");
+  check(sound("編成",".v39-gacha-base-actions")==="open" && sound("能力",'[role="tab"]')==="change","navigation sounds");
+  check(sound("スキル",'[aria-disabled="true"]')==="invalid","unavailable action");
+  for (const key of ["summonStart","invalid","button","open","change","cancel","confirm"]) {
+    const id=ctrl.sounds.se[key];
+    check(id===officialSeDefaults.se[key] && audioFiles.se.includes(id),"registered "+key);
+    check(readFileSync(new URL("../assets/audio/se/"+id,import.meta.url)).length>0,"file "+key);
+    ctrl.playSe(key);
+  }
   const bgm=ctrl.sounds.bgm.battle,se=ctrl.sounds.se.confirm;
   check(!!bgm&&!!se,"default tracks exist");
   await ctrl.startDefaultBgm();ctrl.setBgmScene("field");ctrl.playSe("confirm");await ctrl.previewSound("bgm",bgm);await ctrl.previewSound("se",se);check(ctrl.getSeAudio("confirm")===null&&ctrl.ensureBgm()===null&&created.length===0,"saved mute blocks every media creation");
