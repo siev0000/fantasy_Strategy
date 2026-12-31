@@ -8,10 +8,11 @@
   padding-block:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom));
   --aura:#81d4ff; background:#070c19;
 }
-.v39-summon-title[data-shrine="seiryu"] { --aura:#94ffcc; }
-.v39-summon-title[data-shrine="byakko"] { --aura:#fff1cb; }
-.v39-summon-title[data-shrine="suzaku"] { --aura:#ff873f; }
-.v39-summon-title[data-shrine="genbu"] { --aura:#a7b9ff; }
+/* Eye centers within each 128px sprite in row 2 of 妖怪_ユニット集2. */
+.v39-summon-title[data-shrine="seiryu"] { --aura:#94ffcc; --eye-color:#20ffce; --eye-center:82% 33%; }
+.v39-summon-title[data-shrine="byakko"] { --aura:#fff1cb; --eye-color:#ffc137; --eye-center:81.25% 43.5%; }
+.v39-summon-title[data-shrine="suzaku"] { --aura:#ff873f; --eye-color:#ff501a; --eye-center:80% 26%; }
+.v39-summon-title[data-shrine="genbu"] { --aura:#a7b9ff; --eye-color:#927aff; --eye-center:89% 61.7%; }
 .summon-landscape {
   position:absolute; z-index:-2; inset:0 0 21%; background:center bottom/cover no-repeat;
 }
@@ -82,9 +83,28 @@
 }
 .summon-guardian {
   position:relative; z-index:1; height:min(92%,80vw,440px); aspect-ratio:1;
+}
+.summon-guardian::before {
+  content:""; position:absolute; inset:0;
   background:url("../../../../assets/images/units/1ファイルまとめ/妖怪_ユニット集2.webp") no-repeat;
-  background-size:400% 300%; clip-path:inset(.5%);
-  filter:drop-shadow(0 6px 3px #01040988);
+  background-size:400% 300%; background-position:inherit;
+  filter:brightness(0) drop-shadow(0 0 1px var(--aura)) drop-shadow(0 0 5px var(--eye-color));
+}
+.summon-guardian::after {
+  content:""; position:absolute; inset:0;
+  --eye-light:#fff 15%,var(--eye-color) 47%,transparent;
+  background:radial-gradient(ellipse 2.6% 1.4% at var(--eye-center),var(--eye-light)),var(--snake-eye,none);
+  filter:drop-shadow(0 0 3px var(--eye-color)) drop-shadow(0 0 6px var(--eye-color));
+}
+[data-shrine="genbu"] .summon-guardian::after {
+  --snake-eye:radial-gradient(ellipse 2% 1.2% at 78% 18.4%,var(--eye-light));
+}
+@media (prefers-reduced-motion:no-preference) {
+  .summon-guardian::after { animation:summon-eye-glow 3.6s ease-in-out infinite; }
+}
+@keyframes summon-eye-glow {
+  0%,100% { opacity:.62; }
+  50% { opacity:1; }
 }
 .summon-stage::before,.summon-stage::after {
   content:""; position:absolute; width:min(72vw,42dvh); pointer-events:none;
