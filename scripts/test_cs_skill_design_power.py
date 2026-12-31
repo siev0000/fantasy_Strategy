@@ -9,6 +9,35 @@ class DesignPowerTests(unittest.TestCase):
         result, rewritten, audit = calculate_design_power(parsed, detail, '', {})
         return result, rewritten, audit
 
+    def test_multiple_methods(self):
+        for method in ("魔法/声", "声/魔法", "魔法／声／魔法"):
+            normalized = "声/魔法" if method.startswith("声") else "魔法/声"
+            for name, rank, data in (
+                ("命", 2, "対象:味方単体 効果時間:3t 攻撃+50 命中+50"),
+                ("縛", 4, "攻撃タイプ:魔法 拘束+100 判定:精神"),
+                ("黙", 3, "攻撃タイプ:魔法 魔法+100 効果:沈黙 判定:精神"),
+                ("退", 5, "攻撃タイプ:魔法 体幹+100 効果:吹き飛ばし 判定:精神"),
+            ):
+                with self.subTest(name=name, method=method):
+                    # Synthetic Rank examples for checking conversion, independent of source edits.
+                    mp = {2: 8, 3: 10, 4: 13, 5: 15}[rank]
+                    def convert(value):
+                        row = {2: "言霊・" + name, 4: "言霊", 5: "A", 7: 60, 15: mp,
+                               8: f"Rank:{rank} 攻撃手段:{value} 射程:10 {data}"}
+                        return row_to_skill(1, row, {}, design_effects={}, active_buff_design_preview=True)[0]
+                    result = convert(method)
+                    self.assertEqual(result["MP消費"], mp)
+                    expected = convert("魔法")
+                    expected["攻撃手段"] = normalized
+                    expected["詳細"] = expected["詳細"].replace("攻撃手段:魔法", f"攻撃手段:{normalized}")
+                    self.assertEqual(result, expected)
+
+    def test_invalid_multiple_methods(self):
+        for spec in ("攻撃手段:魔法//声", "攻撃手段:魔法/", "攻撃手段:魔法 攻撃手段:声",
+                     "攻撃タイプ:魔法/独立", "攻撃タイプ:魔法 攻撃タイプ:独立"):
+            with self.subTest(spec=spec), self.assertRaisesRegex(ValueError, "攻撃タイプ|攻撃手段"):
+                row_to_skill(1, {2: "test", 5: "A", 8: spec}, {}, design_effects={})
+
     def test_confirmed_design_examples(self):
         cases = [
             ('攻撃タイプ:独立 Tier:3 打撃+100', '打撃', 70),

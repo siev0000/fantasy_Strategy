@@ -1,3 +1,4 @@
+import {hasAttackMethod} from "../../lib/v39-attack-methods.js";
 import {hasV39Curse,matchesV39CurseTarget,payBloodCost,resolveV39CombatPayment} from '../../lib/v39-undead-effects.js';
 import {resolveScaleStatValue} from '../../lib/skill-power.js';
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
@@ -860,7 +861,7 @@ function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0
 }
 
 function isAreaAttack(row,unit,state,map){
-  if(requiresV39Grapple(row)||['牙','ブレス','吐息'].includes(row?.攻撃手段)&&v39GrappleAttackTarget(unit,row,
+  if(requiresV39Grapple(row)||['牙','ブレス','吐息'].some(part=>hasAttackMethod(row,part))&&v39GrappleAttackTarget(unit,row,
     state??window.getV39GameState?.({includeWorlds:false}),map??activeRuntime()?.data))return false;
   return !!row&&(resolveAreaType(row)!=="single"||resolveSplashSpec(row).value>0||hasV39SkillEffect(row,"貫通"))
     &&!isV39SustainedTornado(row)&&!isV39DamagePlacement(row)&&!isV39SupportSkill(row,unit)
@@ -870,8 +871,7 @@ function isAreaAttack(row,unit,state,map){
 function attackEffectGeometry(data,attacker,row,area,aim,state) {
   if(area.grappleTargetId)return {aimedTile:area.impact,effectRangeEnd:area.impact};
   if(area.cells)return squareAttackEffectGeometry(area);
-  const method=text(row.攻撃手段);
-  if(isV39SupportSkill(row,attacker)||!isV39CastingMagic(row)&&!["ブレス","吐息"].includes(method))return {};
+  if(isV39SupportSkill(row,attacker)||!isV39CastingMagic(row)&&!hasAttackMethod(row,"ブレス")&&!hasAttackMethod(row,"吐息"))return {};
   const aimedTile={x:aim.x,y:aim.y};
   const type=resolveAreaType(row);
   if(type==="single"&&resolveSplashSpec(row).value<=0)return {aimedTile};
@@ -2594,7 +2594,7 @@ function performAttack(target, session = attackSession, options = {}) {
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
     const baseMaxHp=number(previousTransformation?.baseMaxHp,targetUnit?.maxHp);
     const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:resolveScaleStatValue(session.skillRow.判定 || "HP",adjustedAttacker),additionalPowerValue:resolveScaleStatValue(session.skillRow.追加威力,adjustedAttacker)}:{}) };
-    if(squadAction&&session.skillRow.攻撃手段==="武器"){
+    if(squadAction&&hasAttackMethod(session.skillRow,"武器")){
       nextEffect.skillRow=scaleV39SquadSupport(session.skillRow,adjustedAttacker);
     }
     if(transformation?.bodyType)nextEffect.bodyType=transformation.bodyType;

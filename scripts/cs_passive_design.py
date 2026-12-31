@@ -116,8 +116,19 @@ STATES = frozenset(("変身中", "変形中", "ガード時", "搭乗", "空中"
 BROAD_ATTACK_METHODS = frozenset("武器 肉体 遠距離攻撃 近接武器 射撃攻撃 射撃 魔法".split())
 SPECIFIC_ATTACK_METHODS = frozenset("剣 弓 槍 鈍器 銃 銃器 素手 牙 爪 角 尾 翼 糸 眼 毛皮 装甲".split())
 
+def attack_methods(value):
+    """Read one CS method field. Multiple methods are alternatives for matching."""
+    if not value:
+        return ()
+    parts = re.split(r"[/／]", str(value))
+    if not all(part.strip() for part in parts):
+        raise ValueError("攻撃手段の区切りの前後に手段が必要です")
+    return tuple(dict.fromkeys(part.strip() for part in parts))
+
+
 def attack_method_multiplier(method):
-    return Decimal(2) if method in SPECIFIC_ATTACK_METHODS else Decimal("1.5")
+    methods = attack_methods(method)
+    return Decimal(2) if methods and all(part in SPECIFIC_ATTACK_METHODS for part in methods) else Decimal("1.5")
 BONUS_PER_EXTRA = Decimal("0.20")
 MIN_COUNTED_ALLOCATION = 20
 MAX_COUNTED_FIELDS = 5
@@ -223,7 +234,7 @@ RANK_MAGIC_AREA_RATES = {10: Decimal("0.4"), 20: Decimal("0.3")}
 
 def magic_ally_buff_scope(parsed, action):
     """Explicit targeted magic buff, not a condition on the recipient's attack method."""
-    if (action != "A" or parsed.get("攻撃手段") != "魔法" or "攻撃タイプ" in parsed
+    if (action != "A" or "魔法" not in attack_methods(parsed.get("攻撃手段")) or "攻撃タイプ" in parsed
             or parsed.get("対象") not in ("味方単体", "味方")):
         return None
     distance = parsed.get("射程")
@@ -251,12 +262,12 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if ranked_magic:
         if "Tier" in parsed or type(parsed["Rank"]) is not int or not 1 <= parsed["Rank"] <= 7:
             raise ValueError("強化魔法AはTierなし・Rank1〜7")
-        if parsed.get("攻撃手段") != "魔法" or "攻撃タイプ" in parsed:
+        if "魔法" not in attack_methods(parsed.get("攻撃手段")) or "攻撃タイプ" in parsed:
             raise ValueError("Rank数値強化Aは攻撃手段:魔法・攻撃タイプなし")
         meta = meta | {"Rank"}
     elif "Rank" in parsed:
         raise ValueError("Rank数値強化は魔法Aのみ")
-    magic_cast = action == "A" and parsed.get("攻撃手段") == "魔法"
+    magic_cast = action == "A" and "魔法" in attack_methods(parsed.get("攻撃手段"))
     once = action == "A" and parsed.get("効果") == "戦闘中1回"
     if once:
         meta = meta | {"効果"}

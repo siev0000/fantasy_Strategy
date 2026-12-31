@@ -1,5 +1,5 @@
 import {DAMAGE_TYPE_FIELDS,SKILL_STATE_KEYS,SKILL_LEVEL_FIELDS} from "../constants/unitCommon.js";
-import {matchesAttackMethod,isV39Shot} from "./v39-attack-methods.js";
+import {hasAttackMethod,matchesAttackMethod,isV39Shot} from "./v39-attack-methods.js";
 import {collectAttackGrants} from "./v39-attack-grants.js";
 import {getV39UnitTestSkillRows} from "./v39-test-skill-rules.js";
 import {resolveV39AttackCountSpec,resolveV39SkillAttackCount} from "./v39-attack-count-rules.mjs";
@@ -100,7 +100,7 @@ export function matchingPreparations(unit,action,base,weapon){
   const originalArea=["","-","なし","無し"].includes(area)?"単体":area;
   return unit.attackPreparations.filter(q=>
     (q.効果!=="毒血付与"||action.装備元?.generated&&action.装備元.系統==="血")
-    &&(!q.攻撃手段||matchesAttackMethod(q.攻撃手段,action)||q.攻撃手段==="武器"&&weapon)
+    &&(!q.攻撃手段||matchesAttackMethod(q.攻撃手段,action)||hasAttackMethod(q,"武器")&&weapon)
     &&(!q.条件||q.条件===action.名前)
     &&(!q.条件系統||systems.includes(q.条件系統)||hasAttribute(q.条件系統)
       ||q.条件系統==="貫通"&&isV39Shot(action))

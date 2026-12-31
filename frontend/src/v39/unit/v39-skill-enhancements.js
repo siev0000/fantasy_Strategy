@@ -1,3 +1,4 @@
+import {hasAttackMethod} from "../../lib/v39-attack-methods.js";
 import {escapeHtml} from "../../lib/escape-html.js";
 import {grantValue} from "../../lib/v39-attack-grants.js";
 import {preparationEffects} from "../../lib/v39-attack-preparation.js";
@@ -24,7 +25,7 @@ function enhancementList(context,unit){
       effects.push(`${grant.key} ${base}${grantValue(grant.value)}${stack}${hit}`);
     }
     if(scaled)effects.push(...refs);
-    const scoped=row.攻撃手段||row.条件系統||row.条件&&[skill.名前,skill.攻撃手段].includes(row.条件);
+    const scoped=row.攻撃手段||row.条件系統||row.条件&&(skill.名前===row.条件||hasAttackMethod(skill,row.条件));
     const modifiers=skillModifiers(row,unit,{actionOnly:!scoped});
     if(skill.念動武装&&row.名前==="念動武装")effects.push("判定に精神の80%を使用");
     if(skill.無刀元&&row.名前==="無刀")effects.push("素手で攻撃");

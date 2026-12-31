@@ -1,3 +1,4 @@
+import {hasAttackMethod} from "./v39-attack-methods.js";
 import {hasV39SkillEffect} from './v39-combat-ray.js';
 
 export const V39_CAST_ATTACK_LOCK = '詠唱中攻撃不可';
@@ -42,7 +43,7 @@ export function settleV39EnemyCarryAp(state,turn){
 }
 export const hasCastAttackLock=row=>hasV39SkillEffect(row,V39_CAST_ATTACK_LOCK)
   || (row?.効果時間==='詠唱'&&hasV39SkillEffect(row,'攻撃不能'));
-export const isV39CastingMagic=row=>String(row?.攻撃手段||'').includes('魔法')||String(row?.判定||'').includes('魔')||hasCastAttackLock(row);
+export const isV39CastingMagic=row=>hasAttackMethod(row,'魔法')||String(row?.判定||'').includes('魔')||hasCastAttackLock(row);
 
 export function isV39CastAttackLocked(state,unitId,turn){
   const cast=getV39UnitCast(state,unitId);

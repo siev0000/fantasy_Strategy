@@ -1,3 +1,4 @@
+import {attackMethods} from "./v39-attack-methods.js";
 import { getGameDataRows, findGameDataRow } from "./game-data-registry.js";
 import { V39_BODY_WEAPON_BALANCE } from "./v39-gameplay-balance.js";
 import {resolveV39WeaponPhysicalPower} from "./v39-weapon-physical-power.js";
@@ -29,10 +30,15 @@ function bodyWeaponLevel(unit,method) {
   return Number((unit?.bodyWeaponLevels || unit?.derivedCharacter?.bodyWeaponLevels)?.[method]) || 0;
 }
 
+function bodyMethod(value) {
+  const methods=attackMethods(value);
+  return methods.find(part=>bodyWeaponsByName.has(part)) || methods[0] || "";
+}
+
 function offensiveMethod(row) {
   if (String(row?.行動 ?? "").trim().toUpperCase() !== "A"
     || ["自身", "自分", "味方"].includes(String(row?.対象 ?? "").trim())) return "";
-  return String(row?.攻撃手段 ?? "").trim();
+  return bodyMethod(row?.攻撃手段);
 }
 
 function attackBodyPart(row) {
@@ -63,7 +69,7 @@ export function bodyAttackTurnCooldown(row, turn) {
 }
 
 export function resolveV39BodyWeaponAccuracy(method) {
-  return bodyWeaponsByName.get(method)?.命中補正??0;
+  return bodyWeaponsByName.get(bodyMethod(method))?.命中補正??0;
 }
 
 function bodyWeaponBase(row,multiplier) {
@@ -74,7 +80,8 @@ function bodyWeaponBase(row,multiplier) {
   };
 }
 
-export function resolveV39BodyWeaponBase(unit,method) {
+export function resolveV39BodyWeaponBase(unit,value) {
+  const method=bodyMethod(value);
   const row = bodyWeaponsByName.get(method);
   const level = bodyWeaponLevel(unit,method);
   return row && level > 0 ? bodyWeaponBase(row,resolveV39BodyWeaponMultiplier(level)) : null;

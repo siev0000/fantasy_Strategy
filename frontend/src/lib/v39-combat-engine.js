@@ -9,7 +9,7 @@ import {applyV39RestraintPenalties,v39BiteTarget} from './v39-restraint.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
 import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
-import {equipmentAttackMethod,hasV39WeaponTrait,isV39ShootingMethod,isV39Shot} from './v39-attack-methods.js';
+import {attackMethods,hasAttackMethod,equipmentAttackMethod,hasV39WeaponTrait,isV39ShootingMethod,isV39Shot} from './v39-attack-methods.js';
 import {applyAttackGrants,scaledStateWithGrant,hitGrantAmounts} from './v39-attack-grants.js';
 import {applyPreparations,matchingPreparations,mergePreparationAction,preparationCommands} from './v39-attack-preparation.js';
 import {isV39SquadAction,scaleV39SquadSupport} from "./v39-squad-passive-context.js";
@@ -87,7 +87,7 @@ export function resolveActionSkillRows(unit,passives=getV39PassiveRows(unit)) {
     if(!muto||!canUseUnarmed(row))return hasV39SkillWeapon(unit,row)?[row]:[];
     const alternate=unarmedVariant(row);
     return equippedWeaponForMethod(unit,row.攻撃手段)?[row,alternate]:[alternate];
-  }).map(row => text(row.攻撃手段) === "蹴り" && !text(row.対象)
+  }).map(row => hasAttackMethod(row,"蹴り") && !text(row.対象)
     ? {...row, 対象:"敵"}
     : row);
 }
@@ -104,21 +104,28 @@ function weaponMatchesMethod(item, method) {
 
 const requiredWeaponMethods = new Set(["武器","弓","銃","銃器","射撃","剣","槍",...getGameDataRows("装備")
   .filter(row=>row.装備箇所==="武器"&&row.武器分類!=="盾").map(row=>text(row.装備名)).filter(Boolean)]);
-export const isV39WeaponAttackMethod = value => requiredWeaponMethods.has(text(value));
+function weaponMethod(value, unit) {
+  const methods=attackMethods(value).filter(method=>requiredWeaponMethods.has(method));
+  return methods.length>1 && unit
+    ? methods.find(method=>equippedWeaponForMethod(unit,method)) ?? methods[0]
+    : methods[0];
+}
+export const isV39WeaponAttackMethod = value => !!weaponMethod(value);
 
 const shootingMethods=new Set(getGameDataRows("装備").filter(row=>/射撃|射出/.test(row.武器分類)).map(row=>row.装備名));
 function canUseUnarmed(row){
-  const method=text(row?.攻撃手段);
+  const method=weaponMethod(row?.攻撃手段);
   return isV39WeaponAttackMethod(method)&&!isV39ShootingMethod(method)&&!shootingMethods.has(method)&&!RANGED_WEAPON_NAMES.test(method)
     &&!row.身体武器&&!row.装備攻撃&&!row.獲得元装備&&!number(row.射撃)
     &&!["自身","自分","味方"].includes(text(row.対象))&&!isV39TimedWeaponEnhancement(row)&&!isV39WeaponGeneration(row);
 }
 function unarmedVariant(row){
-  return {...row,名前:row.名前+"（無刀）",無刀元:row.名前,攻撃手段:"素手",判定:"攻撃",装備元:null};
+  const methods=attackMethods(row.攻撃手段).map(part=>requiredWeaponMethods.has(part)?"素手":part);
+  return {...row,名前:row.名前+"（無刀）",無刀元:row.名前,攻撃手段:[...new Set(methods)].join("/"),判定:"攻撃",装備元:null};
 }
 
 export function equippedWeaponForMethod(unit, method) {
-  return getV39EffectiveEquipment(unit).find(item => ["武器1","武器2"].includes(text(item?.slot)) && weaponMatchesMethod(item, method));
+  return getV39EffectiveEquipment(unit).find(item => ["武器1","武器2"].includes(text(item?.slot)) && attackMethods(method).some(part=>weaponMatchesMethod(item,part)));
 }
 
 export function resolveV39EquipmentActionRows(unit, learnedNames = new Set()) {
@@ -139,7 +146,7 @@ export function resolveV39EquipmentActionRows(unit, learnedNames = new Set()) {
 
 export function hasV39SkillWeapon(unit, row) {
   if(row?.無刀元)return getV39PassiveRows(unit).some(p=>p.名前==="無刀");
-  const method = text(row?.攻撃手段);
+  const method = weaponMethod(row?.攻撃手段,unit);
   if (row?.獲得元装備) {
     const origin = row.獲得元装備;
     const equipped = getV39EffectiveEquipment(unit).find(item => item.slot === origin.slot && item.name === origin.name
@@ -165,7 +172,7 @@ export function hasV39SkillWeapon(unit, row) {
 
 function skillWeaponRow(skillRow, unit) {
   if(skillRow?.無刀元)return innateAttackRow("素手");
-  const method=text(skillRow?.攻撃手段);
+  const method=weaponMethod(skillRow?.攻撃手段,unit);
   if (skillRow?.装備攻撃 && skillRow?.装備元) return buildWeaponAttackRow(skillRow.装備元);
   const legacyWeaponMethod=method==="武器"||isV39ShootingMethod(method);
   const additiveWeaponMethod=text(skillRow?.攻撃タイプ)==="加算"&&isV39WeaponAttackMethod(method);
@@ -253,7 +260,7 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
     for(const row of attacker.squadWeaponSupport||[])grants.set(row.名前,row);
     for(const effect of attacker.timedWeaponEnhancements||[]){
       const row=effect.skillRow;
-      if((isV39SquadAction(row)||row?.効果==='破滅の武装')&&row.攻撃手段==="武器")grants.set(row.名前,row);
+      if((isV39SquadAction(row)||row?.効果==='破滅の武装')&&hasAttackMethod(row,"武器"))grants.set(row.名前,row);
     }
     if(grants.size){
       action={...action,__squadWeaponApplied:true};
@@ -301,7 +308,7 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
   }else action=applyAttackGrants(action,result.grants);
   const fixedShot=isV39ShootingMethod(action.攻撃手段)&&hasV39WeaponTrait(actualWeapon,"火器");
   if(fixedShot)action={...action,__fixedFirearmPower:true};
-  const psychic=!fixedShot&&!action.身体武器&&!action.無刀元&&action.攻撃手段!=="素手"&&isV39WeaponAttackMethod(action.攻撃手段)
+  const psychic=!fixedShot&&!action.身体武器&&!action.無刀元&&!hasAttackMethod(action,"素手")&&isV39WeaponAttackMethod(action.攻撃手段)
     &&(!action.判定||action.判定==="攻撃")&&result.rows.some(p=>p.名前==="念動武装")
     &&(action.装備元||equippedWeaponForMethod(attacker,action.攻撃手段));
   return {attacker:enhanced.unit,skillRow:psychic?{...action,判定:number(enhanced.unit.status?.精神)*4/5,念動武装:true}:action,
@@ -394,7 +401,7 @@ export function resolveAttackRows(unit) {
 // 隣接していても射撃・魔法は柵を通す。武器指定の技は実際の武器も参照する。
 export function isV39FenceMelee(row,unit,map,state){
   const method=text(row?.攻撃手段);
-  if(method==="魔法"||row?.攻撃タイプ==="魔法"||isV39Shot(row)||shootingMethods.has(method)
+  if(hasAttackMethod(row,"魔法")||row?.攻撃タイプ==="魔法"||isV39Shot(row)||attackMethods(method).some(part=>shootingMethods.has(part))
     ||RANGED_WEAPON_NAMES.test(method)||hasV39SkillEffect(row,"曲射"))return false;
   const weapon=skillWeaponRow(row,unit);
   if(weapon&&(RANGED_WEAPON_NAMES.test(weapon.攻撃手段)||number(weapon.射撃)>0))return false;
@@ -405,13 +412,13 @@ function isMeleeCounterRow(row, unit, allowWeaponSkill = false) {
   if (!row || resolveAttackRange(row, unit) > 1) return false;
   if (resolveAreaType(row) !== "single" || resolveSplashSpec(row).value > 0) return false;
   const method = text(row?.攻撃手段);
-  if (method === "魔法" || isV39Shot(row)
-    || (method!=="武器"&&RANGED_WEAPON_NAMES.test(text(row?.名前)))) return false;
+  if (hasAttackMethod(row,"魔法") || isV39Shot(row)
+    || (!hasAttackMethod(row,"武器")&&RANGED_WEAPON_NAMES.test(text(row?.名前)))) return false;
   // 武器スキルを受けた場合も反撃対象にするが、反撃に使う技は基礎攻撃だけに限定する。
-  if (allowWeaponSkill && method === "武器" && row?.装備攻撃 !== true) {
+  if (allowWeaponSkill && hasAttackMethod(row,"武器") && row?.装備攻撃 !== true) {
     return isMeleeCounterRow(skillWeaponRow(row,unit), unit);
   }
-  return row?.装備攻撃 === true || NATURAL_COUNTER_METHODS.has(method) || NATURAL_COUNTER_METHODS.has(text(row?.名前));
+  return row?.装備攻撃 === true || attackMethods(method).some(part=>NATURAL_COUNTER_METHODS.has(part)) || NATURAL_COUNTER_METHODS.has(text(row?.名前));
 }
 
 export function resolveCounterAttackRow(unit) {
@@ -465,19 +472,17 @@ export function resolveAttackApCost(skillRow, attacker = null) {
   // 独立攻撃は攻撃手段に関係なく、武器・肉体武器・装備魔法APの補正を受けない。
   if (text(skillRow?.攻撃タイプ) === "独立") return skillAp;
   if (skillRow?.装備攻撃 === true || isV39WeaponGeneration(skillRow)) return skillAp;
-  const method = text(skillRow?.攻撃手段);
+  const magic = hasAttackMethod(skillRow,"魔法");
   if (skillRow?.無刀元||text(skillRow?.攻撃タイプ) === "加算") {
     const base = resolveAttackBase(skillRow, attacker);
     const baseAp = base.body ? resolveV39BodyAttackBaseAp(skillRow) : base.row?.AP消費 ?? 0;
-    const magicAp = method === "魔法" ? resolveEquipmentMagicApCost(attacker) : 0;
+    const magicAp = magic ? resolveEquipmentMagicApCost(attacker) : 0;
     return Math.max(0, skillAp + Math.max(0, Math.floor(number(baseAp))) + magicAp);
   }
-  if (method === "武器") {
+  if (magic) return Math.max(0, skillAp + resolveEquipmentMagicApCost(attacker));
+  if (hasAttackMethod(skillRow,"武器")) {
     const weaponAp = Math.max(0, Math.floor(number(primaryWeaponRow(attacker)?.AP消費, 0)));
     return skillAp + weaponAp;
-  }
-  if (method === "魔法") {
-    return Math.max(0, skillAp + resolveEquipmentMagicApCost(attacker));
   }
   return skillAp + resolveV39BodyAttackBaseAp(skillRow);
 }
@@ -526,8 +531,8 @@ export function resolveSkillTimedModifiers(skillRow,unit) {
 
 export function isV39TimedWeaponEnhancement(skillRow) {
   if(skillRow?.効果==='破滅の武装')return true;
-  if(isV39SquadAction(skillRow))return skillRow.攻撃手段==="武器";
-  return text(skillRow?.攻撃手段)==='武器' && (number(skillRow?.物理)>0
+  if(isV39SquadAction(skillRow))return hasAttackMethod(skillRow,"武器");
+  return hasAttackMethod(skillRow,'武器') && (number(skillRow?.物理)>0
     || ["add","fixed","multiply"].includes(resolveV39AttackCountSpec(skillRow).kind))
     && /\d+t/i.test(text(skillRow?.効果時間)) && ['自身','自分','味方'].includes(text(skillRow?.対象));
 }
@@ -859,7 +864,7 @@ function isAdditiveAttack(row,base={}){
   const type=text(row?.攻撃タイプ);
   // Legacy weapon/body A rows with a real base already added it; treat that same
   // path as additive, without reclassifying explicitly independent/magic rows.
-  return type==="加算"||!!row?.無刀元||(!type&&row?.Rank==null&&text(row?.攻撃手段)!=="魔法"&&text(row?.判定)!=="魔力"&&!!base.row);
+  return type==="加算"||!!row?.無刀元||(!type&&row?.Rank==null&&!hasAttackMethod(row,"魔法")&&text(row?.判定)!=="魔力"&&!!base.row);
 }
 
 function resolveAttackBase(row,attacker) {
@@ -871,7 +876,7 @@ function resolveAttackBase(row,attacker) {
   const body=resolveV39BodyWeaponBase(attacker,method);
   if(body&&resolveSkillBasePower(body)>0)return {row:body,body:true};
   if(text(row.攻撃タイプ)!=="加算"&&!(resolveSkillAllPowerMultiplier(row)!==null&&!text(row.攻撃タイプ)))return {};
-  const innateMethod=innateBaseMethods.get(method);
+  const innateMethod=attackMethods(method).map(part=>innateBaseMethods.get(part)).find(Boolean);
   const innate=innateMethod&&innateAttackRow(innateMethod);
   return innate?{row:{...innate,判定:row.判定||innate.判定}}:{};
 }
@@ -881,7 +886,7 @@ export function resolveV39SkillStatePower(row,attacker) {
   const adjusted=applyV39PassiveCombatSkills(attacker,row);
   const skill=adjusted.skillRow;
   const judgement=text(skill.判定)||(
-    hasV39SkillEffect(skill,'強化解除')&&(number(skill.魔法)>0||skill.攻撃手段==='魔法')?'魔力':undefined
+    hasV39SkillEffect(skill,'強化解除')&&(number(skill.魔法)>0||hasAttackMethod(skill,'魔法'))?'魔力':undefined
   );
   const scaled=computeSkillScaledTriplet({...skill,判定:judgement},adjusted.attacker);
   const fixed=skill.__attackGrants?.reduce((sum,g)=>sum+(!g.damage&&g.key!=="体幹"&&g.key!=="呪い"?g.power:0),0)??0;
@@ -903,7 +908,7 @@ export function resolveV39TerrainAttackPower(skillRow,attacker,options={}){
 
 // The effect selects defense; the attack classification selects exactly one resistance.
 export function resolveV39HarmfulEffectDefense(row,effectKey){
-  const magical=text(row?.判定)==='魔力'||text(row?.攻撃手段)==='魔法';
+  const magical=text(row?.判定)==='魔力'||hasAttackMethod(row,'魔法');
   return {defenseKey:['精神','精神攻撃','幻覚'].includes(effectKey)?'精神':'防御',
     resistanceKey:V39_ELEMENTAL_CONTROL_RESISTANCES[effectKey]??(magical?'魔法軽減':'物理軽減')};
 }
@@ -1064,7 +1069,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const attackCount = onlyDamageType || skillRow.生成武器追撃 === true || skillRow.__singleHit ? 1 : landedAttack?.hitResults.length ?? (Math.max(1, Math.floor(number(adjusted.skillRow?.攻撃回数, 1)))
     * Math.max(1,Math.floor(number(adjusted.attacker?.combatProfile?.attackCount,1)))
     + Math.max(0,Math.floor(number(adjusted.attacker?.status?.攻撃回数))));
-  const magicalAttack = text(adjusted.skillRow?.攻撃手段) === "魔法" || magicalJudge;
+  const magicalAttack = hasAttackMethod(adjusted.skillRow,"魔法") || magicalJudge;
   const weaponRow=skillWeaponRow(adjusted.skillRow,adjusted.attacker);
   const weapon=weaponRow?.装備元;
   // 射撃武器で殴る場合も命中補正は使用し、装備由来のCrだけを除く。
@@ -1090,7 +1095,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
     ?1-Math.max(0,Math.min(100,number(chargeDebuff.percent)))/100:1;
   const evasion = Math.max(1, (number(target?.status?.速度, 1)+number(target?.status?.回避)) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale*chargeEvasionMultiplier);
   const guaranteedHit=hasV39SkillEffect(skillRow,"必中")||
-    (['ブレス','吐息'].includes(skillRow.攻撃手段)&&v39BiteTarget(attacker,skillRow,state,fieldMap)?.id===target.id);
+    (['ブレス','吐息'].some(part=>hasAttackMethod(skillRow,part))&&v39BiteTarget(attacker,skillRow,state,fieldMap)?.id===target.id);
   const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75));
   const hits = [];
   const hitResults = [];

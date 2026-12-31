@@ -1,3 +1,4 @@
+import {attackMethods} from "./v39-attack-methods.js";
 import {addCombatEffect,applyUndeadHit,prepareUndeadAction,onHitCurse,undeadSupport,recordBlood} from './v39-undead-effects.js';
 import {v39ConsumedGuardPatch,v39DefenseDamagePatch} from './v39-defense-rules.js';
 import {V39_FORCED_MOVEMENT_DEFAULTS} from './v39-forced-movement.js';
@@ -651,7 +652,7 @@ export function advanceV39Grapples(state,turn,actors,{map,random=Math.random}={}
     }
     ctx.units.set(text(actor.id),{...actor,ap:ap-cost,currentAp:ap-cost,actionPoint:ap-cost});
     let target={...unit,restraint:{...hold,lastUpkeepTurn:turn}};
-    const bite=hold.grappleMethod==='牙'&&resolveV39BodyWeaponAttackRows(actor).find(row=>row.攻撃手段==='牙');
+    const bite=attackMethods(hold.grappleMethod).includes('牙')&&resolveV39BodyWeaponAttackRows(actor).find(row=>row.攻撃手段==='牙');
     if(bite){
       const attacker=resolveV39CurrentUnitAbilities(actor,{state,mapData:map});
       const receiver=resolveV39CurrentUnitAbilities(target,{state,mapData:map});

@@ -1,6 +1,6 @@
 import {resolveV39DamageStack} from './v39-skill-counters.js';
 import {collectAttackGrants} from './v39-attack-grants.js';
-import {matchesAttackMethod,isV39Shot} from './v39-attack-methods.js';
+import {hasAttackMethod,matchesAttackMethod,isV39Shot} from './v39-attack-methods.js';
 import {combineV39Resistance,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields} from './v39-reduction-keys.js';
 import { COMBAT_STATUS_FIELDS, SKILL_LEVEL_FIELDS, SKILL_FIELD_DEFS, RESISTANCE_FIELDS, DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
 import { getGameDataRows } from "./game-data-registry.js";
@@ -87,7 +87,7 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
     return {matches:matchesTerrainCondition(condition,currentTerrain)};
   }
   if (condition==="ガード時") return {matches:isCounter};
-  if (condition===text(action?.名前)||condition===text(action?.攻撃手段)) return {matches:true};
+  if (condition===text(action?.名前)||hasAttackMethod(action,condition)) return {matches:true};
   const hp=matchesV39HpThreshold(unit,condition);
   if (hp!==null) return {matches:hp};
   if (skillNames.has(condition)||bodyFields.has(condition)) return {matches:false};
@@ -197,7 +197,7 @@ export function resolveV39PassiveContext(unit,action,options={}) {
   let timedPhysical=0;
   for (const effect of unit?.timedWeaponEnhancements||[]) {
     const row=effect?.skillRow;
-    if (row?.攻撃手段!=='武器' || !(Number(row.物理)>0) || !matchV39PassiveCondition({...row,対象:'自身'},unit,action,options).matches) continue;
+    if (!hasAttackMethod(row,'武器') || !(Number(row.物理)>0) || !matchV39PassiveCondition({...row,対象:'自身'},unit,action,options).matches) continue;
     const scaled=Number(row.物理)*(1+(Number(effect.judgeValue)||0)/100);
     timedPhysical+=scaled;
   }

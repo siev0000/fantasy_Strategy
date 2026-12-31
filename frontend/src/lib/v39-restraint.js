@@ -1,3 +1,4 @@
+import {attackMethods,hasAttackMethod} from "./v39-attack-methods.js";
 import config from '../../../config/v39-restraint.json';
 import {getV39UnitFootprintDistance} from './v39-unit-footprint.js';
 import {resolveV39TransformedUnitSiz} from './v39-transformation.js';
@@ -30,9 +31,9 @@ export function v39GrappleTarget(actor,state,map){
   return units(state).find(target=>target.restraint?.grapplerId===actor.id&&linked(target,actor,state,map));
 }
 export function v39BiteTarget(actor,row,state,map){
-  if(!['牙','ブレス','吐息'].includes(row?.攻撃手段)||['自身','自分','味方'].includes(row.対象))return;
+  if(!['牙','ブレス','吐息'].some(part=>hasAttackMethod(row,part))||['自身','自分','味方'].includes(row.対象))return;
   const target=v39GrappleTarget(actor,state,map);
-  if(target?.restraint.grappleMethod==='牙')return target;
+  if(attackMethods(target?.restraint.grappleMethod).includes('牙'))return target;
 }
 export const requiresV39Grapple=row=>row?.条件==='組み付き中';
 // 対象の制限と牙ブレスの必中を分ける。派生攻撃は維持部位を問わない。

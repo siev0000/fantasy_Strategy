@@ -47,7 +47,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from cs_passive_design import (
-    BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES, PREPARATION_GRANTS,
+    attack_methods, BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES, PREPARATION_GRANTS,
     STAT_DAMAGE_EFFECTS, TIMED_STAT_DAMAGE_EFFECTS, ALL_STAT_DAMAGE_EFFECTS, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
     PREPARATION_LOSS_EFFECTS, preparation_attack_effect, validate_preparation_changes,
 )
@@ -708,7 +708,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         warn("six or more power components require review")
     # 魔法・独立・武器非依存の牽制は射程10につき威力を5減算する。
     independent_range = mode in ("独立", "魔法") or (
-        mode == "牽制" and out.get("攻撃手段") in ("吐息", "念動", "音波", "眼")
+        mode == "牽制" and bool(set(attack_methods(out.get("攻撃手段"))) & {"吐息", "念動", "音波", "眼"})
     )
     if mode == "牽制" and not out.get("攻撃手段"):
         warn("牽制 attack requires explicit attack method for range deduction")
@@ -741,7 +741,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         if not ct:
             raise ValueError(f"即時回復のCTはターン数で指定してください: {out['CT']}")
         factor("CT", Decimal(1) + Decimal("0.15") * max(0, min(int(ct[1]), 5) - 1))
-    elif out.get("攻撃手段") == "吐息" and str(out.get("CT", "")).lower() == "3t":
+    elif "吐息" in attack_methods(out.get("攻撃手段")) and str(out.get("CT", "")).lower() == "3t":
         breath = breath_forms.get((mode, tier, out.get("射程"), out.get("範囲"), ap))
         if breath is None:
             warn("breath CT3 form does not match an approved AP/range/area combination")
@@ -999,6 +999,15 @@ def row_to_skill(
 
     detail = normalize_power_detail(_clean_text(row.get(8)), name, info["warnings"])
     parsed, duplicate_fields, unparsed = parse_data_field(detail)
+    if any(item["field"] in ("攻撃タイプ", "攻撃手段") for item in duplicate_fields):
+        raise ValueError("攻撃タイプと攻撃手段は各1項目。複数の手段は / で区切ってください")
+    if re.search(r"[/／]", str(parsed.get("攻撃タイプ", ""))):
+        raise ValueError("攻撃タイプは1種類のみ指定できます")
+    raw_method = parsed.get("攻撃手段")
+    if raw_method and re.search(r"[/／]", str(raw_method)):
+        method = "/".join(attack_methods(raw_method))
+        parsed["攻撃手段"] = method
+        detail = detail.replace(f"攻撃手段:{raw_method}", f"攻撃手段:{method}")
     check_stat_effects(parsed)
     weather_only = check_weather(action, parsed)
     if action == "P" and parsed.get("条件") in WEATHER_CONDITIONS:
@@ -1441,7 +1450,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
              or "災厄の大顎" in effect_tokens
              # 石化の魔眼の石化は攻撃の主目的。未対応なら呪い攻撃として公開しない。
              or ("石化" in unsupported and (name == "石化の魔眼" or
-                 (row.get(4) == "変身" and parsed.get("攻撃手段") == "眼"))))):
+                 (row.get(4) == "変身" and "眼" in attack_methods(parsed.get("攻撃手段"))))))):
         held, info = partial_placeholder(row_no, row, "未対応効果: " + ",".join(sorted(unsupported)))
         try:
             _, checked = row_to_skill(row_no, row, effects, design_effects, power_table)

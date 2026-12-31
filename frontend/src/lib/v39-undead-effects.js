@@ -1,3 +1,4 @@
+import {attackMethods} from "./v39-attack-methods.js";
 import {toFiniteNumber} from './finite-number.js';
 import {getV39PassiveRows,resolveV39PassiveStatusCondition} from './v39-passive-rules.js';
 import {V39_BLOOD_HP,V39_BLOOD_CAP,v39BloodCount} from './v39-skill-counters.js';
@@ -99,11 +100,11 @@ export function undeadCombatEffects(unit,state,map,effects,limit=effects.find(ef
 // Queued skills are consumed by the matching attack, even if every hit misses.
 export function nextAttackEffects(unit,row){
   if(['自身','自分','味方'].includes(row.対象))return [];
-  const method=row.攻撃手段;
-  const body=row.身体武器||row.無刀元||['素手','蹴り','爪','牙'].includes(method)||Object.hasOwn(unit?.bodyWeaponLevels??unit?.derivedCharacter?.bodyWeaponLevels??{},method);
+  const methods=attackMethods(row.攻撃手段);
+  const body=row.身体武器||row.無刀元||methods.some(method=>['素手','蹴り','爪','牙'].includes(method)||Object.hasOwn(unit?.bodyWeaponLevels??unit?.derivedCharacter?.bodyWeaponLevels??{},method));
   const keys=[];
-  if(method==='素手')keys.push('凍える指先');
-  if(method==='爪')keys.push('壊死の傷痕');
+  if(methods.includes('素手'))keys.push('凍える指先');
+  if(methods.includes('爪'))keys.push('壊死の傷痕');
   if(body)keys.push('腐敗促進');
   if(n(row.毒)>0)keys.push('毒性強化');
   return keys.filter(key=>unit?.skillCounters?.[key]?.ready);

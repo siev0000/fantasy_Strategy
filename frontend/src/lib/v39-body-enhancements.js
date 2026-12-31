@@ -1,3 +1,4 @@
+import {attackMethods,hasAttackMethod} from "./v39-attack-methods.js";
 import {resolveV39SkillAttackCount,resolveV39AttackCountSpec} from './v39-attack-count-rules.mjs';
 import {DAMAGE_TYPE_FIELDS} from '../constants/unitCommon.js';
 import {isV39ExplicitSelfTarget} from './v39-unit-guarding.js';
@@ -8,7 +9,7 @@ const actionStats=['攻撃','命中','Cr率','Cr威力','耐性貫通'];
 const stateFields=['拘束','出血','体幹','怯み'];
 const bonuses=[...DAMAGE_TYPE_FIELDS,...stateFields];
 const keys=[...actionStats,...bonuses,'攻撃回数','射程補正','威力'];
-export const isBodyEnhancement=row=>isV39ExplicitSelfTarget(row)&&methods.has(row.攻撃手段)
+export const isBodyEnhancement=row=>isV39ExplicitSelfTarget(row)&&attackMethods(row.攻撃手段).some(part=>methods.has(part))
   &&!!row.効果時間&&keys.some(key=>row[key]!=null);
 export const isMethodStat=(row,key)=>actionStats.includes(key)&&isBodyEnhancement(row);
 export const percentChange=value=>typeof value==='string'&&/^[+-]?\d+(?:\.\d+)?%$/.test(value)?Number(value.slice(0,-1)):0;
@@ -19,11 +20,11 @@ export function bodyEnhancementEntries(row){
 
 // Only modify attacks using this body part. The stored skill, unit and AP costs stay unchanged.
 function matchingRows(unit,action,state){
-  if(!methods.has(action?.攻撃手段)||isV39ExplicitSelfTarget(action)||action.対象==='味方')return [];
+  if(!attackMethods(action?.攻撃手段).some(part=>methods.has(part))||isV39ExplicitSelfTarget(action)||action.対象==='味方')return [];
   const effects=unit?.timedWeaponEnhancements??state?.players?.find(p=>p.factionState?.combatRuntime?.activeEffectsByUnitId?.[unit?.id])
     ?.factionState.combatRuntime.activeEffectsByUnitId[unit.id]??[];
   return effects.filter(effect=>!effect.expiresAtTurn||!state||effect.expiresAtTurn>state.timeline?.turnNumber)
-    .map(effect=>effect.skillRow).filter(row=>row?.攻撃手段===action.攻撃手段&&isBodyEnhancement(row));
+    .map(effect=>effect.skillRow).filter(row=>isBodyEnhancement(row)&&attackMethods(row.攻撃手段).some(part=>methods.has(part)&&hasAttackMethod(action,part)));
 }
 
 export function bodyRangeBonus(unit,action,state){

@@ -1,3 +1,4 @@
+import {hasAttackMethod} from "./v39-attack-methods.js";
 import { toFiniteNumber as number } from "./finite-number.js";
 import {getV39ActionBlock,isV39Frenzied,standUpV39Unit} from './v39-control-status.js';
 import {resolveV39CombatPayment,matchesV39CurseTarget} from './v39-undead-effects.js';
@@ -131,7 +132,7 @@ function pursuitLimit(enemy, nest, mapData) {
 
 function castTurns(skillRow) {
   const wait = parseV39TurnCount(skillRow?.待機);
-  return text(skillRow?.攻撃手段) === "魔法" ? Math.max(DEFAULT_MAGIC_CAST_TURNS, wait) : wait;
+  return hasAttackMethod(skillRow,"魔法") ? Math.max(DEFAULT_MAGIC_CAST_TURNS, wait) : wait;
 }
 
 function nestsAreCompeting(state, attacker, target) {
