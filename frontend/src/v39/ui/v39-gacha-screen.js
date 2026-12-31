@@ -21,6 +21,7 @@ import goldReveal from "../../../../assets/effect/アニメーション追記/�
 import rainbowReveal from "../../../../assets/effect/アニメーション追記/ガチャ・虹色確定-v1.webp";
 import "../unit/v39-named-weapon-presentation.css";
 import "./v39-gacha-screen.css";
+import "./v39-gacha-idle.css";
 import {settleV39BattleSplits} from '../../lib/v39-slime-split.js';
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {renderV39IconButton,renderV39TicketWallet} from "./v39-screen-icons.js";

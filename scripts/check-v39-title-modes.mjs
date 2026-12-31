@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
 import {createServer} from 'vite';
 
 const vite = await createServer({configFile:false,root:'frontend',server:{middlewareMode:true,hmr:false},
@@ -25,7 +26,28 @@ try {
     }
     assert.equal(menu.html.includes('data-v39-title-group="maps"'), menu !== summon);
   }
-  console.log('Common, summon, strategy and fallback title menus passed');
+  assert(summon.html.includes('>ゲーム開始</button>'));
+  assert(summon.html.includes('>検証メニュー</summary>'));
+  for (const menu of [common,strategy]) assert(!menu.html.includes('v39-summon-title'));
+
+  const {chooseSummonScene} = await vite.ssrLoadModule('/src/v39/ui/v39-summon-title.js');
+  const monsters = JSON.parse(readFileSync('data/source/export/json/出現敵.json','utf8'));
+  const expected = new Map([['黄昏の樹','青龍'],['太陽の山','白虎'],['星の火口','朱雀'],['宇宙の海','玄武']]);
+  const scenes = Array.from({length:4},(_,i)=>chooseSummonScene(null,()=>i/4));
+  assert.deepEqual(new Map(scenes.map(s=>[s.name,s.guardian])),expected);
+  for (const scene of scenes) {
+    const guardian = monsters.find(row=>row.種族名===scene.guardian);
+    assert.equal(guardian.画像ファイル,'妖怪_ユニット集2.webp');
+    assert.equal(guardian.画像番号,5+scene.column);
+    for (const src of [...scene.layers,scene.ground]) {
+      const path = decodeURIComponent(src.slice(1));
+      assert(path.includes(scene.name) && existsSync(path),path);
+    }
+    const next = [0,.4,.9].map(n=>chooseSummonScene(scene.id,()=>n).id);
+    assert(!next.includes(scene.id));
+    assert.equal(new Set(next).size,3);
+  }
+  console.log('Title menus, shrine artwork, guardian slots and no-repeat rotation passed');
 } finally {
   await vite.close();
 }

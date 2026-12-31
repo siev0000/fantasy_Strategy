@@ -1,0 +1,174 @@
+/* Full-bleed shrine artwork belongs only to the summon launch URL. */
+#v39-play-mode-select:has(> .v39-summon-title) {
+  padding:0; grid-template: minmax(0,1fr) / minmax(0,1fr); background:#080d19; backdrop-filter:none;
+}
+.v39-summon-title {
+  position:relative; isolation:isolate; overflow:hidden; width:100%; height:100%;
+  display:grid; grid-template-rows:auto auto minmax(0,1fr) auto;
+  padding-block:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom));
+  --gold:#ffe3a4; --aura:#81d4ff; --serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;
+  color:#fff4d7; background:#070c19;
+}
+.v39-summon-title[data-shrine="seiryu"] { --aura:#94ffcc; }
+.v39-summon-title[data-shrine="byakko"] { --aura:#fff1cb; }
+.v39-summon-title[data-shrine="suzaku"] { --aura:#ff873f; }
+.v39-summon-title[data-shrine="genbu"] { --aura:#a7b9ff; }
+.summon-landscape {
+  position:absolute; z-index:-2; inset:0 0 21%; background:center bottom/cover no-repeat;
+}
+.summon-landscape::before {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(#04091ce0,#050a1a63 34%,transparent 62%),
+    radial-gradient(ellipse at center,transparent 36%,#03071470 100%);
+}
+.summon-toolbar {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right));
+}
+.summon-menu summary { display:flex; align-items:center; justify-content:center; cursor:pointer; list-style:none; }
+.summon-menu summary::-webkit-details-marker { display:none; }
+.summon-toolbar > button,.summon-toolbar summary {
+  color:#fff1d5; font:600 14px/1.2 var(--serif); letter-spacing:.08em;
+  background:#071020bf; border:1px solid #d4b17394; border-radius:5px; padding:0 14px; min-height:40px;
+}
+.summon-menu summary::after {
+  content:""; width:6px; height:6px; margin:-3px 0 0 10px; transform:rotate(45deg);
+  border:solid var(--gold); border-width:0 1px 1px 0;
+}
+.summon-menu[open] summary::after,.summon-actions .summon-menu:not([open]) summary::after {
+  transform:rotate(225deg); margin-top:3px;
+}
+.summon-actions .summon-menu[open] summary::after { transform:rotate(45deg); margin-top:-3px; }
+.summon-sheet {
+  position:absolute; z-index:5; width:min(364px,calc(100% - 28px)); max-height:65dvh; overflow:auto;
+  border:1px solid #bb995f; border-radius:10px; box-shadow:0 12px 40px #000b; background:#091627;
+}
+.summon-toolbar .summon-sheet { top:calc(max(12px,env(safe-area-inset-top)) + 48px); right:max(14px,env(safe-area-inset-right)); }
+.summon-actions .summon-sheet { bottom:calc(max(10px,env(safe-area-inset-bottom)) + 48px); left:50%; transform:translateX(-50%); }
+.v39-summon-title .summon-sheet button { min-height:44px; }
+.v39-summon-title :is(button,summary):focus-visible { outline:3px solid white; outline-offset:3px; }
+.v39-summon-title :is(button,summary):hover { filter:brightness(1.18); }
+.v39-summon-title :is(button,summary):active { filter:brightness(.88); }
+
+.summon-logo {
+  position:relative; text-align:center; margin:clamp(12px,5dvh,66px) auto 0;
+  filter:drop-shadow(0 3px 1px #26140f) drop-shadow(0 3px 10px #080a1cd9);
+}
+.summon-logo > div {
+  display:flex; align-items:center; justify-content:center; gap:1em;
+  color:var(--gold); font:600 clamp(11px,1.7dvh,16px) Georgia,serif; letter-spacing:.32em;
+}
+.summon-logo > div::before,.summon-logo > div::after {
+  content:""; width:min(13vw,85px); height:1px; background:linear-gradient(to right,transparent,#edc886);
+}
+.summon-logo > div::after { transform:scaleX(-1); }
+.summon-logo .v39-compact-header { min-height:0; padding:0; background:none; }
+.summon-logo .v39-compact-header h2 {
+  font:900 min(14vw,9dvh,94px)/1.35 var(--serif); letter-spacing:.055em;
+  color:var(--gold); background:linear-gradient(#fff8cb 15%,#fff9db 37%,#efbd62 70%,#fff2b4 85%);
+  background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+}
+.summon-logo > span {
+  display:block; width:10px; height:10px; margin:3px auto 0; transform:rotate(45deg);
+  background:#ffe3a4; border:2px solid #573c24; outline:1px solid #ffd588;
+}
+.summon-stage { position:relative; display:flex; justify-content:center; align-items:end; pointer-events:none; }
+.summon-ground {
+  position:absolute; inset:100% 0 auto; transform:translateY(-48%); height:max(55dvh,350px);
+  background:center/cover no-repeat;
+}
+.summon-ground::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(transparent 33%,#04081944 44%,#040914e8 67%,#040914 85%);
+}
+.summon-guardian {
+  position:relative; z-index:1; height:min(92%,80vw,440px); aspect-ratio:1;
+  background:url("../../../../assets/images/units/1ファイルまとめ/妖怪_ユニット集2.webp") no-repeat;
+  background-size:400% 300%; clip-path:inset(.5%);
+  filter:drop-shadow(0 6px 3px #01040988);
+}
+.summon-stage::before,.summon-stage::after {
+  content:""; position:absolute; width:min(72vw,42dvh); pointer-events:none;
+}
+.summon-stage::before {
+  bottom:0; height:94%; border-radius:50%; opacity:.38;
+  background:radial-gradient(ellipse,var(--aura),transparent 69%);
+}
+.summon-stage::after {
+  bottom:-1%; height:9%; background:radial-gradient(ellipse,#02030a9c,transparent 68%); z-index:0;
+}
+.summon-guardian.v39-gacha-flying { bottom:5%; }
+.summon-sigil {
+  position:absolute; z-index:2; bottom:-22%; height:90%; aspect-ratio:1;
+  background:url("../../../../assets/images/スキルカード/召喚陣.webp") center/100% 100% no-repeat;
+  mix-blend-mode:screen; opacity:0;
+}
+.summon-atmosphere { position:absolute; inset:-50% 0 0; }
+.summon-atmosphere i {
+  position:absolute; left:var(--x); top:90%; width:4px; height:4px; border-radius:50%;
+  color:var(--aura); background:currentColor; box-shadow:0 0 8px 2px currentColor;
+  animation:summon-float var(--duration) linear var(--delay) infinite;
+}
+[data-shrine="seiryu"] .summon-atmosphere i:nth-child(odd) {
+  width:7px; height:13px; background:#abd765; border-radius:100% 0;
+  box-shadow:none; animation-name:summon-leaf;
+}
+[data-shrine="byakko"] .summon-atmosphere i {
+  height:6px; width:20vw; top:calc(25% + var(--x) * .62); box-shadow:0 0 18px 10px #fff9;
+  filter:blur(5px); animation-name:summon-wind;
+}
+[data-shrine="suzaku"] .summon-atmosphere i { width:3px; height:8px; background:#ffcf5b; }
+[data-shrine="genbu"] .summon-atmosphere i:nth-child(even) {
+  width:7vw; height:1.6vw; top:94%; background:none; border:1px solid #9ce4ff;
+  box-shadow:none; animation-name:summon-ripple;
+}
+@keyframes summon-float {
+  0%,100% { opacity:0; } 25%,65% { opacity:.9; }
+  to { transform:translate(26px,-55dvh) rotate(27deg); }
+}
+@keyframes summon-leaf {
+  0% { transform:translate(-8vw,-53dvh) rotate(0deg); opacity:0; }
+  30%,70% { opacity:.9; } 100% { transform:translate(12vw,0) rotate(380deg); opacity:0; }
+}
+@keyframes summon-wind {
+  0%,100% { opacity:0; } 50% { opacity:.35; }
+  from { transform:translateX(-45vw); } to { transform:translateX(45vw); }
+}
+@keyframes summon-ripple {
+  0% { opacity:0; transform:scale(.3); } 25% { opacity:.9; } to { opacity:0; transform:scale(3.5); }
+}
+@media (prefers-reduced-motion:reduce) { .summon-atmosphere { display:none; } }
+
+.summon-actions {
+  display:grid; justify-items:center; gap:clamp(7px,1.35dvh,15px); padding:0 12px;
+  z-index:3; background:linear-gradient(transparent,#050914a8 45%,#050a14 95%);
+}
+.summon-legend {
+  display:flex; align-items:center; gap:12px; padding:6px 30px;
+  font:600 clamp(14px,2dvh,19px)/1.4 var(--serif); letter-spacing:.12em;
+  background:linear-gradient(90deg,transparent,#060a1acf 20% 80%,transparent); text-shadow:0 2px 3px black;
+}
+.summon-legend b { color:var(--gold); }
+.summon-legend b::before { content:"◆"; font-size:.62em; vertical-align:middle; margin-right:12px; }
+.summon-actions > button { font-family:var(--serif); font-weight:800; letter-spacing:.1em; }
+.summon-actions > [data-v39-start-gacha] {
+  display:flex; justify-content:space-around; align-items:center; width:min(84vw,350px); height:clamp(52px,8dvh,70px);
+  font-size:clamp(21px,3.1dvh,27px); color:#34200c; text-shadow:0 1px #fff3c5;
+  background:linear-gradient(#fff1ba,#f2c56b 72%,#d7a14a); border:3px double #82551f; border-radius:8px;
+  box-shadow:0 0 0 1px #ffe090,0 6px 20px #0b060299,inset 0 0 0 2px #fff2bc;
+}
+.summon-actions > [data-v39-start-gacha]::before,.summon-actions > [data-v39-start-gacha]::after {
+  content:""; width:7px; height:7px; transform:rotate(45deg); border:1px solid #986628; outline:1px solid #986628; outline-offset:3px;
+}
+.summon-actions > [data-v39-start-monster-catalog] {
+  width:min(74vw,300px); min-height:46px; background:linear-gradient(#172939eb,#0b1628eb); border:1px solid #ac9265; font-size:17px;
+}
+.summon-actions summary { min-height:42px; padding:0 18px; font-size:14px; color:#d8dfef; }
+@media (max-height:540px) {
+  .summon-logo { margin-top:0; }
+  .summon-actions { grid-template-columns:1fr 1fr; width:min(100%,620px); margin:auto; gap:6px 10px; }
+  .summon-actions > button { width:100%; min-height:42px; height:44px; font-size:16px; }
+  .summon-legend,.summon-actions .summon-menu { grid-column:1/-1; }
+  .summon-legend { padding-block:2px; }
+  .summon-actions summary { min-height:34px; }
+}

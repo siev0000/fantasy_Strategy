@@ -553,15 +553,6 @@
   position:absolute; inset:0; display:block; pointer-events:none;
   background-position:center; background-size:contain; background-repeat:no-repeat;
 }
-.v39-gacha-battle-image.v39-gacha-idle {
-  transform-origin:center bottom;
-  animation:v39-gacha-idle-bob 1.8s ease-in-out infinite;
-}
-.v39-gacha-idle.v39-gacha-flying { animation-name:v39-gacha-hover-bob; animation-duration:2.4s; }
-@keyframes v39-gacha-hover-bob {
-  0%,100% { transform:translateY(3%); }
-  50% { transform:translateY(-3%); }
-}
 .v39-gacha-battle-unit[data-cast-phase] { overflow:visible; }
 .v39-battle-cast-ring,.v39-battle-cast-bubble {
   position:absolute; pointer-events:none; aspect-ratio:1;
@@ -579,12 +570,8 @@
 @keyframes v39-cast-spin { to { transform:rotate(1turn); } }
 [data-v39-battle-sprite="1"] .v39-gacha-idle { animation-delay:-.9s; }
 .v39-gacha-effect-playing .v39-gacha-idle { animation-play-state:paused; }
-@keyframes v39-gacha-idle-bob {
-  0%, 100% { transform:scaleY(1); }
-  50% { transform:scaleY(1.015); }
-}
 @media (prefers-reduced-motion:reduce) {
-  .v39-gacha-battle-image.v39-gacha-idle,[data-cast-phase="casting"] .v39-battle-cast-ring > svg { animation:none; }
+  [data-cast-phase="casting"] .v39-battle-cast-ring > svg { animation:none; }
 }
 .v39-gacha-battle-stage .v39-gacha-battle-unit:is([data-v39-battle-sprite="1"],[data-preview-side="1"]) { transform:translateX(-50%) scaleX(-1); }
 .v39-gacha-move-preview { opacity:.4; pointer-events:none; }
