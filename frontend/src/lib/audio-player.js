@@ -127,6 +127,7 @@ class GameAudioController {
   }
 
   applyAudioVolumes() {
+    for (const se of this.activeSe) se.volume = this.masterVolume * this.seVolume;
     if (this.bgmAudio) {
       this.bgmAudio.volume = this.masterVolume * this.bgmVolume;
       this.bgmAudio.muted = this.muted;

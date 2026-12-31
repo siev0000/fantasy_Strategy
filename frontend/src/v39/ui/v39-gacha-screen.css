@@ -144,6 +144,9 @@
 .v39-gacha-rare-reveal strong { font-size:var(--font-heading,18px); }
 .v39-gacha-rare-details { margin:0; }
 .v39-gacha-rare-reveal button { min-height:44px; max-width:100%; padding:6px 16px; }
+.v39-gacha-rare-reveal button[data-v39-quick-settings] { position:absolute; top:6px; right:6px; padding:2px; z-index:2; }
+.v39-gacha-reward-choice .v39-settings-heading { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.v39-gacha-reward-choice .v39-settings-heading button[data-v39-quick-settings] { min-height:36px; }
 .v39-gacha-reward-choice[open] {
   box-sizing:border-box; display:grid; gap:8px; width:min(24rem,calc(100% - 24px)); max-height:calc(100dvh - 24px);
   padding:16px; overflow:auto; border:1px solid #435158; border-radius:10px;
@@ -660,7 +663,7 @@
   display:flex; align-items:center; justify-content:space-between;
   gap:8px; padding-bottom:5px; border-bottom:1px solid #6a848e;
 }
-.v39-gacha-battle-history h3 { margin:0; }
+.v39-gacha-battle-history h3 { margin:0 auto 0 0; }
 .v39-gacha-battle-history p { margin:0; padding:8px; }
 .v39-gacha-battle-history ol {
   flex:1; min-height:0; margin:0; padding:0; overflow:auto; overscroll-behavior:contain;

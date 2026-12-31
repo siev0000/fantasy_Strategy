@@ -27,6 +27,8 @@
 }
 .summon-menu summary { display:flex; align-items:center; justify-content:center; cursor:pointer; list-style:none; }
 .summon-menu summary::-webkit-details-marker { display:none; }
+.summon-toolbar summary[data-v39-quick-settings] { min-width:40px; padding:0; font-size:21px; }
+.summon-toolbar summary[data-v39-quick-settings]::after { display:none; }
 .summon-toolbar > button,.summon-toolbar summary {
   color:#fff1d5; font:600 14px/1.2 var(--serif); letter-spacing:.08em;
   background:#071020bf; border:1px solid #d4b17394; border-radius:5px; padding:0 14px; min-height:40px;

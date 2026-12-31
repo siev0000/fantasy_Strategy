@@ -17,6 +17,71 @@ const soundFields = [
     ["fusionGather","合体・吸い込み"],["fusionSuccess","合体・成立"]]]
 ];
 
+function volumeControls(prefix){
+  return `<fieldset><legend>音量</legend>
+    ${volumeFields.map(([key,label])=>`<div class="v39-audio-volume">
+      <label for="${prefix}-${key}">${label}</label>
+      <input id="${prefix}-${key}" type="range" min="0" max="100">
+      <output for="${prefix}-${key}"></output>
+    </div>`).join("")}
+    <label class="v39-audio-mute"><input type="checkbox" data-audio-mute> 全ミュート</label>
+  </fieldset>`;
+}
+
+function bindVolumes(dialog,audio,prefix){
+  const mute=dialog.querySelector("[data-audio-mute]");
+  mute.addEventListener("change",()=>audio.setMuted(mute.checked));
+  const sliders=volumeFields.map(([key,,setter])=>{
+    const input=dialog.querySelector(`#${prefix}-${key}`);
+    const update=()=>{input.nextElementSibling.textContent=`${input.value}%`;};
+    input.addEventListener("input",()=>{
+      update();
+      audio[setter](Number(input.value)/100);
+    });
+    return volumes=>{input.value=Math.round(volumes[key]*100);update();};
+  });
+  const refresh=()=>{
+    const volumes=audio.getVolumeSettings();
+    mute.checked=volumes.muted;
+    for(const sync of sliders)sync(volumes);
+  };
+  refresh();
+  return {mute,refresh};
+}
+
+export function openV39QuickSettings({openBattle,openGame,locked=()=>false}={}){
+  const dialog=document.createElement("dialog");
+  dialog.id="v39-quick-settings";
+  dialog.setAttribute("aria-labelledby","v39-quick-title");
+  dialog.innerHTML=`<header><h2 id="v39-quick-title">設定</h2>
+    <button type="button" data-audio-close autofocus>閉じる</button></header>
+    <div class="v39-audio-settings-body">
+      ${volumeControls("v39-quick-volume")}
+      <button type="button" data-audio-more>音源・割り当て設定</button>
+      ${openBattle?'<button type="button" data-settings-action>戦場設定</button>':""}
+      ${openGame?'<button type="button" data-settings-action>ゲーム設定</button>':""}
+    </div>`;
+  const {refresh:syncVolumes}=bindVolumes(dialog,getGameAudioController(),"v39-quick-volume");
+  const buttons=dialog.querySelectorAll("[data-settings-action]");
+  const refresh=()=>{for(const button of buttons)button.disabled=locked();};
+  const handlers=[openBattle,openGame].filter(Boolean);
+  buttons.forEach((button,index)=>button.addEventListener("click",()=>{
+    if(locked()){refresh();return;}
+    dialog.close();
+    handlers[index]();
+  }));
+  dialog.querySelector("[data-audio-more]").addEventListener("click",()=>{
+    openV39AudioSettings()?.addEventListener("close",syncVolumes,{once:true});
+  });
+  dialog.querySelector("[data-audio-close]").addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("keydown",event=>event.stopPropagation());
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  refresh();
+  document.body.append(dialog);
+  dialog.showModal();
+  return {dialog,refresh};
+}
+
 export function openV39AudioSettings() {
   if (document.getElementById("v39-audio-settings")) return;
   const audio = getGameAudioController();
@@ -33,14 +98,7 @@ export function openV39AudioSettings() {
       <button type="button" data-audio-tab="library" aria-pressed="false">音源一覧</button>
     </nav>
     <div class="v39-audio-settings-body" data-audio-panel="settings">
-      <fieldset><legend>音量</legend>
-        <label class="v39-audio-mute"><input type="checkbox" data-audio-mute> 全ミュート</label>
-        ${volumeFields.map(([key,label])=>`<div class="v39-audio-volume">
-          <label for="v39-audio-volume-${key}">${label}</label>
-          <input id="v39-audio-volume-${key}" type="range" min="0" max="100">
-          <output for="v39-audio-volume-${key}"></output>
-        </div>`).join("")}
-      </fieldset>
+      ${volumeControls("v39-audio-volume")}
       ${soundFields.map(([legend,kind,entries])=>`<fieldset><legend>${legend}</legend>
         ${entries.map(([key,label])=>`<div class="v39-audio-selection">
           <label for="v39-audio-${kind}-${key}">${label}</label>
@@ -74,9 +132,8 @@ export function openV39AudioSettings() {
       <button type="button" data-audio-stop data-audio-se="off">試聴停止</button>
     </footer>`;
 
-  const volumes = audio.getVolumeSettings();
   const status = dialog.querySelector("[data-audio-status]");
-  const mute = dialog.querySelector("[data-audio-mute]");
+  const {mute}=bindVolumes(dialog,audio,"v39-audio-volume");
   let previewRequest = 0;
   async function previewSound(kind,id) {
     const request = ++previewRequest;
@@ -86,21 +143,9 @@ export function openV39AudioSettings() {
     }
   }
 
-  mute.checked = volumes.muted;
   mute.addEventListener("change",()=>{
-    audio.setMuted(mute.checked);
     status.textContent = "";
   });
-  for (const [key,,setter] of volumeFields) {
-    const input = dialog.querySelector(`#v39-audio-volume-${key}`);
-    const output = input.nextElementSibling;
-    input.value = Math.round(volumes[key]*100);
-    output.textContent = `${input.value}%`;
-    input.addEventListener("input",()=>{
-      output.textContent = `${input.value}%`;
-      audio[setter](Number(input.value)/100);
-    });
-  }
 
   const updateBgmOptions=[];
   const settingsSelections = {bgm:new Map(),se:new Map()};
@@ -169,6 +214,7 @@ export function openV39AudioSettings() {
   },{once:true});
   document.body.append(dialog);
   dialog.showModal();
+  return dialog;
 }
 
 function bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound) {

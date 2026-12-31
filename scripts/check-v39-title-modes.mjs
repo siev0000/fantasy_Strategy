@@ -17,6 +17,7 @@ try {
     assert(menu.html.includes('>'+menu.title+'</h2>'));
     assert(menu.html.includes('data-v39-update-history-open'));
     assert(menu.html.includes('id="v39-start-settings"'));
+    assert.equal(menu.html.match(/data-v39-quick-settings/g)?.length,1,"one settings trigger per title");
     for (const key of ['start-gacha','start-monster-catalog','start-gacha-test','start-ticket-preview']) {
       assert.equal(menu.html.includes('data-v39-'+key+'>'), menu !== strategy, key);
     }

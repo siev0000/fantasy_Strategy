@@ -29,6 +29,7 @@ import { focusV39MapTile } from '../map/v39-map-focus.js';
 import { advanceV39AutomaticTransport } from "../../lib/v39-transport-rules.js";
 import {advanceV39TradeLogistics} from '../../lib/v39-trade-logistics.js';
 import { showV39TurnLoading, paintV39TurnLoading } from "../ui/v39-turn-loading.js";
+import {bindV39Settings,refreshV39Settings,renderV39SettingsButton} from "../ui/v39-quick-settings.js";
 import { showV39SideNotice } from "../ui/v39-notification-rail.js";
 import {advanceV39GolemOrders} from "../../lib/v39-golem-workshop.js";
 import { withV39WorldContext, v39TurnWorldIds } from "./v39-world-context.js";
@@ -238,12 +239,13 @@ function installUi() {
   style.textContent = `
     .topbar{
       position:relative!important;
-      padding-right:56px!important;
+      padding-right:96px!important;
     }
     #v39-turn-controls{
       position:absolute;right:6px;top:5px;z-index:34;
       width:42px;height:42px;overflow:visible
     }
+    #v39-turn-controls [data-v39-quick-settings]{position:absolute;right:calc(100% + 4px);top:50%;transform:translateY(-50%)}
     #v39-turn-toggle{
       position:relative;width:42px;height:42px;min-width:42px;min-height:42px;padding:0;
       display:grid;place-items:center;border:1px solid rgba(118,151,159,.9);border-radius:50%;
@@ -274,7 +276,7 @@ function installUi() {
     @media(prefers-reduced-motion:reduce){#v39-operation-phase-banner.is-entering{animation:none}}
     #v39-turn-toggle[aria-expanded="true"]{border-color:#d9c879;box-shadow:0 0 0 2px rgba(217,200,121,.16),0 3px 12px rgba(0,0,0,.3)}
     #v39-turn-menu{
-      position:absolute;right:48px;top:0;width:154px;min-height:42px;
+      position:absolute;right:88px;top:0;width:154px;min-height:42px;
       display:none;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:4px;padding:4px;
       border:1px solid rgba(82,100,107,.78);border-radius:8px;
       background:rgba(8,17,21,.76);box-shadow:0 5px 16px rgba(0,0,0,.26);backdrop-filter:blur(4px)
@@ -291,11 +293,11 @@ function installUi() {
     #v39-turn-test-next[hidden]{display:none!important}
     #v39-turn-test-next:disabled{opacity:.5;cursor:wait}
     @media(max-width:700px){
-      .topbar{padding-right:50px!important}
+      .topbar{padding-right:90px!important}
       #v39-turn-controls{right:5px;top:4px;width:38px;height:38px}
       #v39-turn-toggle{width:38px;height:38px;min-width:38px;min-height:38px}
       #v39-turn-label{font-size:var(--font-size-10)}
-      #v39-turn-menu{right:44px;width:140px;min-height:38px;padding:3px}
+      #v39-turn-menu{right:84px;width:140px;min-height:38px;padding:3px}
       #v39-turn-menu button{min-height:30px;padding:3px 5px;font-size:var(--font-size-10)}
     }
   `;
@@ -304,6 +306,23 @@ function installUi() {
   controls.id = "v39-turn-controls";
   controls.innerHTML = `<button type="button" id="v39-turn-toggle" aria-label="ターン操作" aria-expanded="false"><span id="v39-turn-label">T1</span><span id="v39-turn-phase-count" hidden></span></button><div id="v39-turn-menu" aria-hidden="true"><button type="button" id="v39-time-pause">停止</button><button type="button" id="v39-turn-next">ターン終了</button><button type="button" id="v39-turn-test-next" title="未行動確認を省略して1ターン経過（テスト用）" hidden>1T経過</button></div>`;
   header.appendChild(controls);
+  controls.insertAdjacentHTML("beforeend",renderV39SettingsButton());
+  const settingsButton=controls.querySelector("[data-v39-quick-settings]");
+  const attacks=new Set();
+  const refreshSettings=()=>refreshV39Settings(settingsButton);
+  window.addEventListener("v39:attack-effect-started",event=>{attacks.add(event.detail.key);refreshSettings();});
+  window.addEventListener("v39:attack-effect-finished",event=>{attacks.delete(event.detail.key);refreshSettings();});
+  bindV39Settings(settingsButton,{
+    locked:()=>attacks.size>0||window.isV39MapInputLocked?.()||window.getV39TimelineState?.()?.phase!==V39_TURN_PHASE.PLAYER
+      ||document.querySelector(".app")?.getAttribute("aria-busy")==="true",
+    openGame(){
+      setMenuOpen(false);
+      document.getElementById("settingsModal").classList.add("open");
+    }
+  });
+  for(const type of ["v39:map-input-lock-changed","v39:game-state-changed"]){
+    window.addEventListener(type,refreshSettings);
+  }
   const phaseBanner=document.createElement('div');phaseBanner.id='v39-operation-phase-banner';phaseBanner.setAttribute('role','status');
   phaseBanner.hidden=true;
   playfield.appendChild(phaseBanner);

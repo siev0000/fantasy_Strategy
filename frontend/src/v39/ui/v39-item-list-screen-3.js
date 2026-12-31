@@ -1,6 +1,7 @@
 import { escapeHtml } from "../../lib/escape-html.js";
 import "../unit/v39-fusion-modal.css";
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
+import {renderV39SettingsButton} from "./v39-quick-settings.js";
 import {renderV39IconButton} from "./v39-screen-icons.js";
 import {renderV39CatalogCard} from "./v39-catalog-card.js";
 import {createV39TitleDialog,showV39TitleDialog} from "./v39-title-dialog.js";
@@ -33,7 +34,7 @@ function recipeCard(recipe,attribute,index) {
 export function showV39RecipeDetail(trigger,select) {
   const dialog=createV39TitleDialog("v39-recipe-detail","recipe-detail-title");
   if(!dialog)return;
-  dialog.innerHTML=`<header><h2 id="recipe-detail-title">合体条件</h2><button type="button" autofocus>一覧に戻る</button></header>
+  dialog.innerHTML=`<header><h2 id="recipe-detail-title">合体条件</h2>${renderV39SettingsButton()}<button type="button" autofocus>一覧に戻る</button></header>
     <div class="catalog-detail-body"><section class="catalog-summary">${trigger.innerHTML}</section>
     <section class="fusion-conditions">${trigger.nextElementSibling.innerHTML}</section></div>
     ${select?'<button type="button" data-select>この内容で次へ</button>':""}`;
@@ -41,7 +42,7 @@ export function showV39RecipeDetail(trigger,select) {
     dialog.close();
     if(trigger.isConnected)select();
   });
-  showV39TitleDialog(dialog,dialog.querySelector("header button"),trigger);
+  showV39TitleDialog(dialog,dialog.querySelector("header [autofocus]"),trigger);
 }
 
 function dataAttribute(name, value = "") {
@@ -94,7 +95,7 @@ export function renderV39ItemListScreen3({
     </section>`;
   }
   return `<section class="v39-item-list-screen-3" role="dialog" aria-modal="true" aria-labelledby="${headingId}">
-    <header><h3 id="${headingId}">${escapeHtml(title)}</h3><span>${escapeHtml(caption)}</span>${headerAction ? actionButton(headerAction) : ""}${actionButton(closeAction)}</header>
+    <header><h3 id="${headingId}">${escapeHtml(title)}</h3><span>${escapeHtml(caption)}</span>${headerAction ? actionButton(headerAction) : ""}${renderV39SettingsButton()}${actionButton(closeAction)}</header>
     ${preview}<div class="fusion-workspace">${controls}${slotBar}
       <div class="fusion-panes${showCandidates ? "" : " fusion-panes-result"}">${showCandidates ? `<div class="fusion-material-pane">
         <div class="fusion-list-heading">${escapeHtml(candidateHeading)}<small>${escapeHtml(candidateScope)}</small></div>

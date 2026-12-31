@@ -16,6 +16,7 @@ import {renderV39GachaUnitDetail} from "../unit/v39-gacha-unit-detail.js";
 import {resolveV39UnitBaseBodyType,resolveV39UnitBodyShape} from "../../lib/v39-body-types.js";
 import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
 import {renderV39TwoPanes} from "./v39-screen-layout.js";
+import {renderV39SettingsButton} from "./v39-quick-settings.js";
 import {createV39TitleDialog, showV39TitleDialog} from "./v39-title-dialog.js";
 import {renderV39CatalogCard} from "./v39-catalog-card.js";
 import {renderV39CatalogRadar} from "./v39-catalog-radar.js";
@@ -146,7 +147,7 @@ function openDetail(matches, position, onReturn) {
   dialog.innerHTML = `<header><div class="catalog-heading-info" aria-live="polite">
     <h2 id="catalog-detail-name"></h2><div class="catalog-meta"></div>
     </div>
-    <button type="button" data-back autofocus>一覧に戻る</button></header>
+    ${renderV39SettingsButton()}<button type="button" data-back autofocus>一覧に戻る</button></header>
     ${renderV39TwoPanes(picture,stats,{className:"catalog-monster-panes"})}`;
   const pane = dialog.querySelector(".v39-party-detail");
   const levels=dialog.querySelector("[data-catalog-levels]");
@@ -260,7 +261,7 @@ export function openV39MonsterCatalog() {
   const entries = buildV39MonsterCatalog();
   const families = [...new Set(entries.map(entry=>entry.family))].sort((a,b)=>a.localeCompare(b,"ja"));
   dialog.innerHTML = `
-    <header><h2 id="v39-monster-catalog-title">モンスター図鑑</h2><button type="button" data-catalog-close autofocus>タイトルに戻る</button></header>
+    <header><h2 id="v39-monster-catalog-title">モンスター図鑑</h2>${renderV39SettingsButton()}<button type="button" data-catalog-close autofocus>タイトルに戻る</button></header>
     <div class="v39-catalog-controls">
       <input type="search" aria-label="名前で検索" placeholder="名前で検索">
       <select aria-label="分類"><option value="">すべての分類</option>

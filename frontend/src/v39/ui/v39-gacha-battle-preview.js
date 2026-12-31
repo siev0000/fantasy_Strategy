@@ -45,6 +45,7 @@ import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
 import {pathTo} from "../unit/v39-unit-movement.js";
 import {renderV39BasicActionOption} from "../unit/v39-basic-action-navigation.js";
 import {renderV39CompactHeader} from "./v39-screen-layout.js";
+import {bindV39Settings,refreshV39Settings,renderV39SettingsButton} from "./v39-quick-settings.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
 import {renderV39IconButton,renderV39ScreenIcon} from "./v39-screen-icons.js";
 import {battleWeatherNames} from "./v39-gacha-weather.js";
@@ -165,9 +166,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         title:(multiBattle?"複数戦 ":"")+(round?`第${round}戦 / ${totalRounds}`:multiBattle?"":"バトル"),
         trailing:`<div class="v39-gacha-battle-header-controls">
           <button type="button" data-v39-battle-log-open aria-controls="v39-gacha-battle-history" aria-expanded="false">ログ</button>
-          ${renderV39IconButton({icon:"設定",label:"戦場設定",fallback:"⚙",attributes:'data-v39-battle-settings-open aria-haspopup="dialog"'})}
+          ${renderV39IconButton({icon:"設定",label:"設定",fallback:"⚙",attributes:'data-v39-quick-settings data-v39-battle-settings-open aria-haspopup="dialog"'})}
         </div>`,
-        helpTitle:"バトル",help:V39_SCREEN_HELP_COPY.gachaBattle
+        settings:false,helpTitle:"バトル",help:V39_SCREEN_HELP_COPY.gachaBattle
       })}
       <div class="v39-gacha-battle-hud">
         ${["味方","敵"].map((label,side)=>`${side?'<span class="v39-gacha-battle-vs">VS</span>':''}
@@ -218,7 +219,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       ${allowGroundEditing?groundEditorMarkup:""}
     </section>
     <section id="v39-gacha-battle-history" class="v39-gacha-battle-history" role="dialog" aria-modal="true" aria-label="戦闘ログ" hidden>
-      <header><h3>戦闘ログ</h3><button type="button" data-v39-battle-log-close>閉じる</button></header>
+      <header><h3>戦闘ログ</h3>${renderV39SettingsButton()}<button type="button" data-v39-battle-log-close>閉じる</button></header>
       <p data-v39-battle-history-empty>戦闘ログはまだありません。</p>
       <ol data-v39-battle-history aria-label="戦闘履歴" tabindex="0"></ol>
     </section>
@@ -343,7 +344,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     fieldSelect.disabled=true;
     counterSelect.disabled=true;
   }
-  openSettings.addEventListener("click",()=>settings.showModal());
+  const battleSettingsLocked=()=>closed||!panel.isConnected||opponentActing||isPresenting();
+  bindV39Settings(openSettings,{openBattle:()=>settings.showModal(),locked:battleSettingsLocked});
   const report=message=>{
     if(log.textContent===message)return;
     log.textContent=message;
@@ -397,7 +399,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     endTurn.disabled=busy||finished()||!myTurn()||(enemyAi||duel)&&!living(match.active(own));
     nextBattle.disabled=busy;
     back.disabled=busy;
-    openSettings.disabled=opponentActing||isPresenting();
+    refreshV39Settings(openSettings);
+    if(settings.open&&battleSettingsLocked())settings.close();
     if(onVictory&&!victoryShown&&!busy&&finished())queueMicrotask(openVictoryWhenReady);
     if(apOrder){
       actorButton.disabled=busy||finished();
@@ -1923,6 +1926,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   function dispose(){
     if(closed)return;
     closed=true;
+    refreshV39Settings(openSettings);
     connectionObserver.disconnect();
     releaseBattleBgm?.();
     observer.disconnect();

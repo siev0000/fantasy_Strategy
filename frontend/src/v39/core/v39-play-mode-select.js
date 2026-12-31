@@ -1,5 +1,6 @@
 // 初回の開始導線だけを担当する。ゲーム状態・通信状態はここでは変更しない。
 import {renderV39CompactHeader} from "../ui/v39-screen-layout.js";
+import {bindV39Settings,renderV39SettingsButton} from "../ui/v39-quick-settings.js";
 import {bindSummonTitle,renderSummonTitle} from "../ui/v39-summon-title.js";
 const PLAY_MODE_OPTIONS = Object.freeze({
   "single-normal":{ label:"通常プレイ", description:"テストデータを使わず、新規ゲームとして開始します。" },
@@ -132,6 +133,13 @@ function createModal() {
   modal.setAttribute("aria-hidden", "true");
   modal.innerHTML = html;
   if (mode === "summon") summonTitle = bindSummonTitle(modal);
+  const titleSettings=modal.querySelector("#v39-start-settings").closest("details");
+  bindV39Settings(modal.querySelector("[data-v39-quick-settings]"),{
+    openGame(){
+      titleSettings.open=true;
+      titleSettings.querySelector("button").focus();
+    }
+  });
   modal.querySelector("[data-v39-update-history-open]").addEventListener("click", async event => {
     if (loadingSave || loadingFixedMap) return;
     const trigger = event.currentTarget;
@@ -450,6 +458,11 @@ export function installV39PlayModeSelection(loadMode) {
   prepareMode = loadMode;
   createStyles();
   createModal();
+  for(const close of document.querySelectorAll(".modal-backdrop:not(#settingsModal) .modal-head [data-close]")){
+    if(!close.parentElement.querySelector("[data-v39-quick-settings]")){
+      close.insertAdjacentHTML("beforebegin",renderV39SettingsButton());
+    }
+  }
   window.openV39PlayModeSelection = openPlayModeSelection;
   window.closeV39PlayModeSelection = closePlayModeSelection;
   window.getV39PlayMode = () => selectedPlayMode;

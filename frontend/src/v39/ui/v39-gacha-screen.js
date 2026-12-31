@@ -3,7 +3,7 @@ import {normalizeV39EquipmentInventory,getV39EquipmentEnhancementDisplay} from "
 import {renderV39EquipmentIcon,renderV39EquipmentRarityBadge} from "./v39-equipment-display.js";
 import { escapeHtml } from "../../lib/escape-html.js";
 import {formatGachaBodySize} from "../../lib/v39-gacha-field-rules.js";
-import {openV39AudioSettings} from "./v39-audio-settings.js";
+import {bindV39Settings,refreshV39Settings,renderV39SettingsButton} from "./v39-quick-settings.js";
 import {getGameAudioController,gachaBgmScene,gachaEncounterBgmScene} from "../../lib/audio-player.js";
 import {buildV39GachaBattleRounds,buildV39GachaClearReward,buildV39GachaClearRewardChoice,
   carryV39GachaRoster,collectV39GachaMixedFusionSpecies,getV39GachaClearRewardChoices,
@@ -255,7 +255,7 @@ function setRevealControls(revealing) {
   screen.querySelector("[data-v39-gacha-abandon]").hidden=!battle||!!pendingReward||battle.kind==="exploration";
   screen.querySelector("[data-v39-gacha-reward]").hidden=!pendingReward||!!battle;
   const saveButton=screen.querySelector("[data-v39-gacha-save]");
-  screen.querySelector("[data-v39-gacha-settings-open]").disabled=revealing;
+  refreshV39Settings(screen.querySelector("[data-v39-gacha-settings-open]"));
   screen.querySelector("[data-v39-gacha-save-reason]").hidden=!!testReturnState||!!units.length;
   saveButton.hidden=!!testReturnState;
   saveButton.disabled=revealing||!units.length;
@@ -327,7 +327,8 @@ async function revealRareUnit(host, unit, signal, skip) {
     </div>
     <strong id="v39-gacha-rare-name"></strong>
     <p class="v39-gacha-rare-details"></p>
-    <button type="button" autofocus>タップで次へ</button><button type="button" data-skip-all>全スキップ</button>`;
+    <button type="button" autofocus>タップで次へ</button><button type="button" data-skip-all>全スキップ</button>
+    ${renderV39SettingsButton()}`;
   dialog.querySelector("[data-skip-all]").onclick=e=>{e.stopPropagation();skip();};
   dialog.querySelector("strong").textContent=unit.name;
   dialog.querySelector("p").textContent=[
@@ -387,6 +388,10 @@ function lootSummary(loot,title){
     ${loot?.defeatTickets?`<li>撃破チケット ${escapeHtml(loot.defeatTickets)}枚</li>`:""}${items.join("")}${recipes.join("")}</ul>`;
 }
 
+function settingsHeading(title,attributes=""){
+  return `<div class="v39-settings-heading"><h2 ${attributes}>${escapeHtml(title)}</h2>${renderV39SettingsButton()}</div>`;
+}
+
 function showBankedResult(host,expedition,roster,previous,lostExp,battleEnd=[]){
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-reward-choice v39-bank-result";
@@ -394,7 +399,7 @@ function showBankedResult(host,expedition,roster,previous,lostExp,battleEnd=[]){
   const defeat=lostExp!==undefined;
   const label=defeat?"敗北 · 部隊が全滅しました":"帰還完了";
   dialog.setAttribute("aria-label",label);
-  dialog.innerHTML=`<h2>${escapeHtml(v39ExplorationLocation(expedition))}　${label}</h2>
+  dialog.innerHTML=`${settingsHeading(v39ExplorationLocation(expedition)+"　"+label)}
     ${renderV39TwoPanes(`<section><h3>生存 ${members.filter(u=>u.hp>0).length} / ${members.length}体</h3>${members.map(u=>{
       const before=previous.find(v=>v.id===u.id);
       const state=u.hp<=0?"戦闘不能":before?.hp<=0?"自動復活":defeat?"生存":"回復";
@@ -416,7 +421,7 @@ function chooseClearReward(host,claim) {
   dialog.setAttribute("aria-labelledby","v39-gacha-reward-choice-title");
   const reward=pendingReward;
   const difficulty=V39_GACHA_BATTLE_DIFFICULTIES.find(row=>row.id===reward?.difficultyId);
-  dialog.innerHTML='<h2 id="v39-gacha-reward-choice-title">勝ち抜き報酬を選ぶ</h2>';
+  dialog.innerHTML=settingsHeading("勝ち抜き報酬を選ぶ",'id="v39-gacha-reward-choice-title"');
   const choices=getV39GachaClearRewardChoices(mixedFusionSpecies.size,reward);
   let selected=null, claimed=false;
   const earned=document.createElement("p");
@@ -571,13 +576,12 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
       titleAttributes:"data-v39-gacha-heading",
       leading:renderV39IconButton({icon:"戻る",label:"戻る",attributes:"data-v39-gacha-up hidden"}),
       wallet:renderV39TicketWallet(exploration.tickets,"data-v39-gacha-wallet"),
-      trailing:renderV39IconButton({icon:"設定",label:"設定",fallback:"⚙",attributes:'data-v39-gacha-settings-open aria-haspopup="dialog"'}),
+      settings:false,trailing:renderV39IconButton({icon:"設定",label:"設定",fallback:"⚙",attributes:'data-v39-quick-settings data-v39-gacha-settings-open aria-haspopup="dialog"'}),
       helpTitle:"召喚バトル",help:V39_SCREEN_HELP_COPY.gacha
     })}
     <dialog class="v39-gacha-reward-choice v39-gacha-menu" aria-labelledby="v39-gacha-settings-title" data-v39-gacha-settings>
-      <h2 id="v39-gacha-settings-title">設定</h2>
+      <h2 id="v39-gacha-settings-title">ゲーム設定</h2>
       ${renderBattleMode()}
-      <button type="button" data-gacha-audio>音量設定</button>
       <div data-v39-gacha-page="base" hidden>
         <label class="v39-gacha-menu-toggle"><input type="checkbox" data-v39-gacha-revival>帰還時自動復活</label>
         <small data-v39-gacha-revival-lock hidden>探索や戦闘が進行中は変更できません。</small>
@@ -660,12 +664,12 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
       <output data-v39-gacha-status role="status"></output>
     </section>
     <dialog class="v39-gacha-reward-choice v39-gacha-pool-dialog" aria-labelledby="v39-gacha-pool-title" data-v39-gacha-pool-dialog>
-      <h2 id="v39-gacha-pool-title" data-v39-gacha-pool-title></h2>
+      ${settingsHeading("",'id="v39-gacha-pool-title" data-v39-gacha-pool-title')}
       <ul data-v39-gacha-pool-list></ul>
       <form method="dialog"><button type="submit" autofocus>閉じる</button></form>
     </dialog>
     <dialog class="v39-gacha-reward-choice v39-gacha-batch-dialog" aria-labelledby="v39-gacha-batch-title" data-v39-gacha-batch-dialog>
-      <h2 id="v39-gacha-batch-title">まとめて召喚</h2>
+      ${settingsHeading("まとめて召喚",'id="v39-gacha-batch-title"')}
       <div class="v39-gacha-batch-count">
         <label>召喚回数 <input type="number" min="2" step="1" inputmode="numeric" data-v39-gacha-batch-count aria-describedby="v39-gacha-batch-cost"></label>
         <button type="button" class="v39-icon-button" data-v39-gacha-batch-next aria-label="次の回数に切り替える" title="次の回数に切り替える"><span aria-hidden="true">➤</span></button>
@@ -1087,12 +1091,10 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     streakCatalogSetting.checked=exploration.streakUseSummonCatalog;
     streakCatalogSetting.disabled=readingFile;
   }
-  setup.querySelector("[data-v39-gacha-settings-open]").addEventListener("click",()=>{
-    if(reveal)return;
-    updateGachaSettings();
-    settings.showModal();
+  bindV39Settings(setup.querySelector("[data-v39-gacha-settings-open]"),{
+    locked:()=>!!reveal||readingFile||!setup.isConnected||setup.hidden,
+    openGame(){updateGachaSettings();settings.showModal();}
   });
-  settings.querySelector("[data-gacha-audio]").addEventListener("click",openV39AudioSettings);
   battleMode.addEventListener("change",()=>{
     if(battleMode.disabled)return;
     exploration.multiBattle=battleMode.value==="multi";
@@ -1243,7 +1245,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     dialog.className="v39-gacha-reward-choice";
     dialog.dataset.v39StreakDifficulty="";
     dialog.setAttribute("aria-labelledby","v39-streak-difficulty-title");
-    dialog.innerHTML=`<h2 id="v39-streak-difficulty-title">勝ち抜きの難易度</h2>
+    dialog.innerHTML=`${settingsHeading("勝ち抜きの難易度",'id="v39-streak-difficulty-title"')}
       ${V39_GACHA_BATTLE_DIFFICULTIES.map(row=>`<button type="button" value="${row.id}">${row.label} · 初戦 Lv${row.minLevel}〜${row.maxLevel} · 完走報酬 ★${row.rewardRarity}</button>`).join("")}
       <form method="dialog"><button>戻る</button></form>`;
     dialog.addEventListener("close",()=>dialog.remove(),{once:true});
@@ -1305,7 +1307,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
         const dialog=document.createElement("dialog");
         dialog.className="v39-gacha-reward-choice";
         dialog.setAttribute("aria-labelledby","v39-expedition-next-enemies");
-        dialog.innerHTML=`<h2 id="v39-expedition-next-enemies">${encounter.shrineId?escapeHtml(v39ExplorationLocation(encounter)):"次の敵"} · ${escapeHtml(encounter.label)}</h2>
+        dialog.innerHTML=`${settingsHeading((encounter.shrineId?v39ExplorationLocation(encounter):"次の敵")+" · "+encounter.label,'id="v39-expedition-next-enemies"')}
           ${encounter.enemies.map((enemy,index)=>renderV39UnitCard(enemy,{portrait:true,snapshot:true,
             interactive:false,showVitals:false,position:index===0?"先発":"控え"})).join("")}
           <button type="button" data-edit-party>編成変更</button>
@@ -1380,7 +1382,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
             victoryDialog=dialog;
             dialog.className="v39-gacha-reward-choice";
             dialog.setAttribute("aria-labelledby","v39-expedition-victory-title");
-            dialog.innerHTML=`<h2 id="v39-expedition-victory-title">${escapeHtml(v39ExplorationLocation(expedition))}　勝利</h2>
+            dialog.innerHTML=`${settingsHeading(v39ExplorationLocation(expedition)+"　勝利",'id="v39-expedition-victory-title"')}
               ${lootSummary({tickets:total.tickets-(prior?.tickets??0),
                 defeatTickets:(total.defeatTickets??0)-(prior?.defeatTickets??0),items:total.items.slice(prior?.items?.length??0),
                 recipes:total.recipes.filter(name=>!prior?.recipes?.includes(name))},"今回獲得 · 帰還時に入庫")}

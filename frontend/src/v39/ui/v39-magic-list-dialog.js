@@ -1,6 +1,7 @@
 import {getV39MagicSkillRows,magicFilterValue} from "../../lib/v39-magic-skill-list.js";
 import {getV39UnitCast} from "../../lib/v39-casting-rules.js";
 import {renderV39UnitSkills} from "../unit/v39-unit-skills.js";
+import {renderV39SettingsButton} from "./v39-quick-settings.js";
 
 // 召喚テストの範囲確認用。確認後は空配列にすると通常の並び順に戻る。
 const prioritySpells=[
@@ -19,7 +20,7 @@ export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,sel
   dialog.setAttribute("aria-label",title);
   dialog.innerHTML=`
     <form method="dialog">
-      <header><h3>${title} <output aria-live="polite"></output></h3><button type="button">閉じる</button></header>
+      <header><h3>${title} <output aria-live="polite"></output></h3>${renderV39SettingsButton()}<button type="button" data-magic-close>閉じる</button></header>
       ${areaTest?"":`<input type="search" placeholder="名前で検索" aria-label="魔法の名前" autofocus>
       <div class="v39-magic-filters">
         <select aria-label="Rank"><option value="">すべてのRank</option></select>
@@ -84,7 +85,7 @@ export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,sel
     list.parentElement.scrollTop=0;
   }
   dialog.querySelector("form").onsubmit=event=>event.preventDefault();
-  dialog.querySelector("button").onclick=()=>dialog.close();
+  dialog.querySelector("[data-magic-close]").onclick=()=>dialog.close();
   dialog.querySelector("form").oninput=filter;
   list.onclick=event=>{
     event.stopPropagation();

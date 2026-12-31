@@ -1,9 +1,10 @@
 import {escapeHtml} from "../../lib/escape-html.js";
 import {renderV39ScreenHelp} from "./v39-screen-help.js";
+import {renderV39SettingsButton} from "./v39-quick-settings.js";
 import "./v39-screen-layout.css";
 // Slots and attributes are trusted markup from the caller; escape dynamic values at their source.
-export function renderV39CompactHeader({title="",titleId="",titleAttributes="",leading="",navigation="",wallet="",trailing="",helpTitle="",help=[]}={}){
-  return `<header class="v39-gacha-base-header v39-compact-header">${leading}<h2${titleId?` id="${escapeHtml(titleId)}"`:""} ${titleAttributes}>${escapeHtml(title)}</h2>${navigation}${wallet}${trailing}${helpTitle?renderV39ScreenHelp(helpTitle,help):""}</header>`;
+export function renderV39CompactHeader({title="",titleId="",titleAttributes="",leading="",navigation="",wallet="",trailing="",helpTitle="",help=[],settings=true}={}){
+  return `<header class="v39-gacha-base-header v39-compact-header">${leading}<h2${titleId?` id="${escapeHtml(titleId)}"`:""} ${titleAttributes}>${escapeHtml(title)}</h2>${navigation}${wallet}${trailing}${settings?renderV39SettingsButton():""}${helpTitle?renderV39ScreenHelp(helpTitle,help):""}</header>`;
 }
 export function renderV39TwoPanes(first,second,{className=""}={}){
   return `<div class="v39-two-panes ${escapeHtml(className)}">${first}${second}</div>`;

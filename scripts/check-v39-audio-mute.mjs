@@ -39,6 +39,8 @@ const runTest = async function(source,audioFiles,officialSeDefaults){
   const endOverride=ctrl.overrideBgmScene("battle");endOverride();check(created.length===0,"muted scene overrides");
   ctrl.setMuted(false);check(created.length===1&&ctrl.bgmAudio.src.includes(encodeURIComponent(ctrl.sounds.bgm.field)),"unmute starts only current BGM");
   ctrl.playSe("confirm");await ctrl.previewSound("bgm",bgm);const count=created.length;check(count===4,"BGM, SE base/clone and preview created");
+  ctrl.setMasterVolume(.5);ctrl.setSeVolume(.6);ctrl.setBgmVolume(.3);
+  check(ctrl.bgmAudio.volume===.15&&ctrl.preview.audio.volume===.15&&[...ctrl.activeSe][0].volume===.3,"active audio follows sliders without restarting");
   ctrl.setMuted(true);check(created.every(a=>a.released&&a.paused)&&!ctrl.preview&&!ctrl.bgmAudio&&ctrl.seCache.size===0&&ctrl.activeSe.size===0,"mute releases all active and preloaded media");
   ctrl.setBgmScene("battle");ctrl.playSe("confirm");await ctrl.startDefaultBgm();check(created.length===count,"no new media while muted");
   ctrl.setMuted(false);check(created.length===count+1&&ctrl.bgmAudio.src.includes(encodeURIComponent(bgm.split("/").at(-1))),"unmute uses updated scene");
@@ -49,6 +51,7 @@ const runTest = async function(source,audioFiles,officialSeDefaults){
   ctrl.setSoundSelection("bgm","boss",added);
   check(ctrl.getSoundSelection("bgm","boss")===added,"new BGM available without rebuild");
   const restored=makeController();
+  check(restored.masterVolume===.5&&restored.seVolume===.6&&restored.bgmVolume===.3,"slider values persisted");
   await restored.refreshBgmCatalog();
   check(restored.getSoundSelection("bgm","boss")===added,"runtime BGM selection restored");
   const scene=ctrl.gachaBgmScene;

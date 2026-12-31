@@ -24,11 +24,11 @@ export function renderSummonTitle({title,updates,settings,tests}) {
     <div class="summon-landscape" aria-hidden="true"></div>
     <div class="summon-toolbar">
       ${updates}
-      <details class="summon-menu"><summary>設定</summary><div class="summon-sheet">${settings}</div></details>
+      <details class="summon-menu"><summary data-v39-quick-settings aria-label="設定" aria-haspopup="dialog">⚙</summary><div class="summon-sheet">${settings}</div></details>
     </div>
     <div class="summon-logo">
       <div aria-hidden="true">SUMMON BATTLE</div>
-      ${renderV39CompactHeader({title,titleId:"v39-play-mode-title"})}
+      ${renderV39CompactHeader({title,titleId:"v39-play-mode-title",settings:false})}
       <span aria-hidden="true"></span>
     </div>
     <div class="summon-stage" aria-hidden="true">
