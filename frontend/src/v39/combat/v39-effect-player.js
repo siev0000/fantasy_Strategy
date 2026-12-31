@@ -1,3 +1,4 @@
+import "./v39-effect-frame-timing.js";
 import { tileCenter } from "./v39-combat-tile-center.js";
 import { firstFieldScene as activeScene } from "../map/v39-field-scene.js";
 import { resolveV39AttackEffectCount,resolveV39HitTargets } from '../../lib/v39-effect-hit.js';
@@ -306,8 +307,8 @@ export async function playV39MapEffect(request = {}, context) {
     attackPlayback(request,x,y,context?.sheet);
   if(!sequence.length)return false;
   const authoredMs=sheet?.fps?1000*sheet.frames/sheet.fps:EFFECT_TOTAL_DURATION_MS;
-  const effectDurationMs=Math.max(16,Math.round(number(request.totalDurationMs,
-    authoredMs*100/number(request.previewPlaybackSpeedPercent ?? playbackSettings.playbackSpeedPercent,100))));
+  const speedPercent=number(request.previewPlaybackSpeedPercent ?? playbackSettings.playbackSpeedPercent,100);
+  const effectDurationMs=Math.max(16,Math.round(number(request.totalDurationMs,authoredMs*100/speedPercent)));
   const impactDurationMs=combatEffect?.defaultSpeedPercent == null ? effectDurationMs : Math.max(16,Math.round(number(
     request.totalDurationMs,authoredMs*100/combatEffect.defaultSpeedPercent)));
   const fighter=context?.fighterGeometry;
@@ -600,13 +601,14 @@ export async function playV39MapEffect(request = {}, context) {
   };
   let impactStarted=false;
   let attackReleased=false;
-  const releaseAttack=()=>{
+  const releaseAttack=(flightMs=flight?.durationMs)=>{
     if(attackReleased)return;
     attackReleased=true;
-    context?.onAttackRelease?.(flight?.durationMs);
+    context?.onAttackRelease?.(flightMs);
     playPhase("release");
   };
   const impactEffects=[];
+  let hitIntervalMs=impactDurationMs/attackCount;
   const hasHitSetting=["common","specified"].includes(playbackSettings.hitEffectMode);
   function playPhysicalHits(){
     if(hasHitSetting||support||magic||breathAttack||!request.skillRow)return;
@@ -623,7 +625,7 @@ export async function playV39MapEffect(request = {}, context) {
         groups.get(key).entries.push(entry);
       });
     }
-    const interval=impactDurationMs/attackCount;
+    const interval=hitIntervalMs;
     for(const {name,index,entries} of groups.values()){
       const source=resolveV39EffectCatalogName(name);
       if(!source||!sources.has(source))continue;
@@ -680,7 +682,7 @@ export async function playV39MapEffect(request = {}, context) {
         return {...resolveV39EffectTransform(descriptor,point,angle,angle+transform.rotationDeg),
           scalePercent:scale*.65*(point.scale??1)};
       });
-      await hitPlayer.play({...descriptor,instances,
+      await hitPlayer.play({...descriptor,instances,shortEffectSpeedPercent:100,
         createTimeline:effectTiming?((range,length,start)=>effectTiming.timeline.follow(
           start-effectTiming.playbackStartedAt,length,range.count)):undefined,
         scalePercent:scale*(grant ? 0.55*(fighter?.scale??1) : 1),
@@ -771,6 +773,7 @@ export async function playV39MapEffect(request = {}, context) {
       renderStyle:text(request.renderStyle, "soft"),
       showPreviousFrameGhost:!flight&&!travel&&request.showPreviousFrameGhost !== false,
       totalDurationMs:hitDurationMs,
+      shortEffectSpeedPercent:speedPercent,
       sequenceGapMs:number(request.sequenceGapMs,attackSequence?0:10),
       depth:number(request.depth, 1000000),
       displayName:"v39-effect-image",
@@ -779,17 +782,23 @@ export async function playV39MapEffect(request = {}, context) {
         if(!impactStarted){
           impactStarted=true;
           impactRequestId=targetPlayer.requestId;
+          // 連撃シートは1本に複数Hit、通常の繰り返しは1本で1Hit。
+          if(frame?.shortClipMs!=null){
+            const share=playbackSequence[0].source.durationShare??1/repeatCount;
+            hitIntervalMs=frame.shortClipMs/Math.max(1,Math.round(attackCount*share));
+            if(pose?.advance)attackMotion.duration=hitIntervalMs*attackCount+120;
+          }
           startPortrait();
           if(presentationKey){
             emit('v39:attack-effect-started',{key:presentationKey});
-            const configuredDelay=Math.round(impactDurationMs/attackCount*number(playbackSettings.damageMomentPercent,75)/100);
-            const delay=flight&&!areaFlight?flight.durationMs
+            const configuredDelay=Math.round(hitIntervalMs*number(playbackSettings.damageMomentPercent,75)/100);
+            const delay=flight&&!areaFlight?(frame?.flightMs??flight.durationMs)
               :request.motionTravel&&!request.motionAfterCharge?0:attackAction==="charge"&&attackMotion?.phase==="release"&&attackMotion.preset==="charge"
                 ?Math.round(attackMotion.duration*.66):configuredDelay;
             const impactDelay=frame?.timeline?.realAt(delay)??delay;
             impactDueAt=Date.now()+impactDelay;
             impactTimer=setTimeout(markImpactLate,impactDelay);
-            releaseAttack();
+            releaseAttack(frame?.flightMs);
           }
           if(request.skillRow&&!support&&power>=500){
             const camera=getScene()?.cameras?.main;
@@ -797,8 +806,9 @@ export async function playV39MapEffect(request = {}, context) {
             const shakeStart=Math.max(0,number(playbackSettings.shakeStartPercent,0));
             const shakeEnd=Math.max(shakeStart,number(playbackSettings.shakeEndPercent,15));
             if(shakeEnd>shakeStart){
-              const shake=()=>camera?.shake?.(Math.round(effectDurationMs*(shakeEnd-shakeStart)/100),power>=1000?0.012:0.004);
-              if(shakeStart)shakeTimer=setTimeout(shake,Math.round(effectDurationMs*shakeStart/100));
+              const shakeDurationMs=frame?.shortClipMs!=null?hitIntervalMs*attackCount:effectDurationMs;
+              const shake=()=>camera?.shake?.(Math.round(shakeDurationMs*(shakeEnd-shakeStart)/100),power>=1000?0.012:0.004);
+              if(shakeStart)shakeTimer=setTimeout(shake,Math.round(shakeDurationMs*shakeStart/100));
               else shake();
             }
           }

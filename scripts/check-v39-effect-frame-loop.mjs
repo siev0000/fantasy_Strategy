@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {PhaserEffectPlayer,resolveEffectSheetLayout,resolveEffectFrameRange} from '../配布用/アニメーション再生機能/phaser-effect-player.mjs';
 const intervals=new Map();let serial=0;
 const originalSet=globalThis.setInterval,originalClear=globalThis.clearInterval;
@@ -34,5 +35,32 @@ try{
   }finally{globalThis.performance=perf}
   const loop=player.play({...request,loop:true});await flush();player.destroy();await loop;assert.equal(intervals.size,0);
   let resolveLoad;const pending=new PhaserEffectPlayer(scene,{textureLoader:()=>new Promise(resolve=>{resolveLoad=resolve;})});const cancelled=pending.play(request);pending.destroy();resolveLoad('shared');assert.equal(await cancelled,false);assert.equal(intervals.size,0);
-  console.log('PASS: existing effect player loops frames 4/5/6, finite/default playback unchanged, timer period, stop/destroy and async-load cancellation. No browser.');
+  // Load the game patch after testing the portable player on its own.
+  const timingUrl=new URL('../frontend/src/v39/combat/v39-effect-frame-timing.js',import.meta.url);
+  const timingSource=readFileSync(timingUrl,'utf8').replace(/from "([^"]+\.mjs)"/,(_,path)=>'from "'+new URL(path,timingUrl).href+'"');
+  const {shortEffectDurationMs,enableV39LegacyFrameLimits}=await import('data:text/javascript;base64,'+Buffer.from(timingSource).toString('base64'));
+  assert.deepEqual(Array.from({length:10},(_,i)=>shortEffectDurationMs(i+1,100,1500)),
+    [null,120,195,280,375,480,595,720,855,null]);
+  assert.equal(shortEffectDurationMs(4,50,1500),560);
+  assert.equal(shortEffectDurationMs(6,100,260),260);
+  const battle=new PhaserEffectPlayer(scene,{textureLoader:async()=> 'shared'});
+  for(const legacy of [false,true]){
+    if(legacy)enableV39LegacyFrameLimits();
+    for(const [options,step,clip] of [
+      [{},90,720],[{shortEffectSpeedPercent:200},45,360],
+      [{frameStart:3,frameEnd:5},65,195],[{loop:true},legacy?100:187,undefined],
+      [{shortEffectSpeedPercent:undefined},legacy?100:187,undefined]
+    ]){
+      let first;
+      const playback=battle.play({x:0,y:0,src:'wind',renderStyle:'none',showPreviousFrameGhost:false,
+        shortEffectSpeedPercent:100,...options,onFrame:frame=>{first??=frame;}});
+      await flush();
+      assert.equal(first.shortClipMs,clip);
+      assert.equal([...intervals.values()][0].ms,step);
+      battle.stop();await playback;
+      assert.equal(intervals.size,0);
+    }
+  }
+  battle.destroy();
+  console.log('PASS: short clip intervals, custom speed, frame ranges, loops, timeline, stop and cancellation.');
 }finally{globalThis.setInterval=originalSet;globalThis.clearInterval=originalClear;}

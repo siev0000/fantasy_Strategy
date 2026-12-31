@@ -82,6 +82,22 @@ try {
  {
    const {getGameDataRows}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
    const {resolveV39AttackPreview,playV39MapEffect}=await vite.ssrLoadModule('/src/v39/combat/v39-effect-player.js');
+   // The first frame reports the real duration after the texture is loaded.
+   {
+     const scene={},delays=[];
+     const player={play(request){
+       assert.equal(request.shortEffectSpeedPercent,200);
+       const schedule=globalThis.setTimeout;
+       try{
+         globalThis.setTimeout=(_,ms)=>{delays.push(ms);return 0;};
+         request.onFrame({shortClipMs:140});
+       }finally{globalThis.setTimeout=schedule;}
+       return false;
+     }};
+     await playV39MapEffect({skillRow:{名前:'斬撃',行動:'A',攻撃手段:'剣'},attacker:{id:'test'},
+       tileX:2,tileY:0,previewPlaybackSpeedPercent:200,power:1},{getScene:()=>scene,player});
+     assert.deepEqual(delays,[105],'short clip damage uses 75% of 140 ms');
+   }
    const {resolveV39EffectBeam,resolveV39BreathOrigin}=await vite.ssrLoadModule('/src/lib/v39-effect-transform.js');
    const origin={x:20,y:24}, breathTarget={x:180,y:24};
    assert.deepEqual(resolveV39BreathOrigin(origin,breathTarget,40),{x:40,y:24});

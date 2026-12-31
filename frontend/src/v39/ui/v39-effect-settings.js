@@ -636,6 +636,7 @@ function playPanelPreview() {
       renderStyle:"soft",
       showPreviousFrameGhost:true,
       totalDurationMs,
+      shortEffectSpeedPercent:previewSpeedPercent,
       sequenceGapMs:attackPreview?.effect.attackClips?0:10,
       depth:10,
       displayName:"v39-effect-settings-preview",
