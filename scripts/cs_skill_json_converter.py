@@ -49,7 +49,7 @@ from zipfile import ZipFile
 from cs_passive_design import (
     attack_methods, BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES, PREPARATION_GRANTS,
     STAT_DAMAGE_EFFECTS, TIMED_STAT_DAMAGE_EFFECTS, ALL_STAT_DAMAGE_EFFECTS, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
-    PREPARATION_LOSS_EFFECTS, preparation_attack_effect, validate_preparation_changes,
+    PREPARATION_LOSS_EFFECTS, duration_multiplier, preparation_attack_effect, validate_preparation_changes,
 )
 
 VERSION = "1.16"
@@ -649,7 +649,12 @@ def is_immediate_heal_allocation(action, parsed):
             and ("Tier" in parsed or "Rank" in parsed))
 
 
-def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost=0, ap=None, power_table=None):
+# 効果時間だけでは、攻撃自体の持続と付随する状態・天候の持続を区別できない。
+BUFF_DURATION_ATTACKS = frozenset({"白銀の嵐"})
+
+
+def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost=0, ap=None,
+                           power_table=None, skill_name=""):
     """Return staging fields and calculation audit. Never infer a missing Tier or Rank."""
     from decimal import Decimal, ROUND_HALF_UP
     check_stat_effects(parsed)
@@ -751,6 +756,9 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
             factor("吐息AP", breath[1])
     elif out.get("CT"):
         warn("CT design multiplier requires individual review")
+    if mode == "魔法" and skill_name in BUFF_DURATION_ATTACKS and "効果時間" in out:
+        # 攻撃は1ターンを等倍とする。発動回数は多段に含めず、各属性の丸め前に一度だけ補正。
+        factor("持続攻撃", duration_multiplier(out["効果時間"]) / duration_multiplier("1t"))
     factor("複合", Decimal(1) + Decimal("0.1") * (len(parts) - 1))
     if out.get("追加威力"):
         factor("追加威力", Decimal(1) - Decimal("0.08") * tier)
@@ -1217,7 +1225,11 @@ def row_to_skill(
         if design_effects is None:
             raise ValueError(f"CS row {row_no}: design allocation requires --design-preview or --publish-design")
         try:
-            parsed, detail, audit = calculate_design_power(parsed, detail, _clean_text(row.get(9)), design_effects, hp_cost=_json_scalar(row.get(6)) if _clean_text(row.get(4)) == "破滅" else 0, ap=_json_scalar(row.get(7)), power_table=power_table)
+            parsed, detail, audit = calculate_design_power(
+                parsed, detail, _clean_text(row.get(9)), design_effects,
+                hp_cost=_json_scalar(row.get(6)) if _clean_text(row.get(4)) == "破滅" else 0,
+                ap=_json_scalar(row.get(7)), power_table=power_table, skill_name=name if action == "A" else "",
+            )
         except ValueError as exc:
             raise ValueError(f"CS row {row_no} ({name}): {exc}") from exc
         if action != "A":

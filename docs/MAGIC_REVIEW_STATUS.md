@@ -282,7 +282,7 @@
 | 〇 決定済み | 重力 | 黒穴 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
 | 〇 決定済み | 重力 | 万物呑喰 | 専用魔法・Rank7・AP100・MP30・CT10t（CS1096反映済み） ／ [饕餮](ALL_TASKS_UNIFIED_GACHA.md#taotie-devour) |
 | 〇 決定済み | 重力 | 重力レンズ | 射程40・指定地点・炸裂20 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
-| 〇 決定済み | 金属・光 | 白銀の嵐 | 専用魔法・Rank7・AP100・MP30・CT10t・持続3ターン（CS1098反映済み） ／ [白虎](ALL_TASKS_UNIFIED_GACHA.md#silver-storm) |
+| 〇 決定済み | 金属・光 | 白銀の嵐 | 専用魔法・Rank7・AP100・MP30・CT10t・持続3ターン・各回60％（CS1098反映済み） ／ [白虎](ALL_TASKS_UNIFIED_GACHA.md#silver-storm) |
 | 〇 決定済み | 錬金 | 爆薬 | [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
 | 〇 決定済み | 闇 | 深い闇 | [Rank・MP](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-mp-15) |
 | 〇 決定済み | 闇 | 無月の闇 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |

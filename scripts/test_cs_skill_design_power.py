@@ -9,6 +9,31 @@ class DesignPowerTests(unittest.TestCase):
         result, rewritten, audit = calculate_design_power(parsed, detail, '', {})
         return result, rewritten, audit
 
+    def test_silver_storm_duration_uses_active_buff_ratio(self):
+        from cs_passive_design import duration_multiplier
+
+        table = {"魔法": (90, 120, 140, 165, 185, 210, 230), "対応Tier": (1, 2, 2, 3, 3, 4, 4)}
+        for duration, expected in (("1t", (98, 74, 74)), ("2T", (79, 59, 59)),
+                                   ("3t", (59, 44, 44)), ("4t", (49, 37, 37)),
+                                   ("6t", (39, 30, 30))):
+            with self.subTest(duration=duration):
+                detail = ("攻撃タイプ:魔法 Rank:7 攻撃手段:魔法 貫通+40 切断+30 光+30 "
+                          f"射程:50 炸裂:50 範囲:柱 高さ:5 方向:上昇 対象:地点 効果時間:{duration} CT:10t 判定:魔力")
+                record, info = row_to_skill(1098, {2: "白銀の嵐", 5: "A", 7: 100, 8: detail}, {}, {}, table)
+                self.assertEqual(tuple(record[k] for k in ("貫通", "切断", "光")), expected)
+                self.assertNotIn("攻撃回数", record)
+                self.assertEqual(record["CT"], "10t")
+                self.assertIn(f"貫通+{expected[0]}", record["詳細"])
+                factors = dict(info["design_power"]["factors"])
+                self.assertNotIn("多段", factors)
+                self.assertEqual(Decimal(factors["持続攻撃"]), duration_multiplier(duration) / duration_multiplier("1t"))
+
+    def test_duration_of_secondary_effect_does_not_scale_attack(self):
+        detail = "攻撃タイプ:魔法 Rank:3 攻撃手段:魔法 炎+100 効果:燃焼 効果時間:3t"
+        rec, info = row_to_skill(10, {2: "単発", 5: "A", 8: detail}, {}, {})
+        self.assertEqual(rec["炎"], 85)
+        self.assertNotIn("持続攻撃", dict(info["design_power"]["factors"]))
+
     def test_multiple_methods(self):
         for method in ("魔法/声", "声/魔法", "魔法／声／魔法"):
             normalized = "声/魔法" if method.startswith("声") else "魔法/声"
