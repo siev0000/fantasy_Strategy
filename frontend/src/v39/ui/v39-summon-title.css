@@ -98,9 +98,17 @@
 }
 .summon-guardian.v39-gacha-flying { bottom:5%; }
 .summon-sigil {
-  position:absolute; z-index:2; bottom:-22%; height:90%; aspect-ratio:1;
-  background:url("../../../../assets/images/スキルカード/召喚陣.webp") center/100% 100% no-repeat;
-  mix-blend-mode:screen; opacity:0;
+  position:absolute; z-index:2; inset:0; container-type:size; mix-blend-mode:screen;
+}
+/* At peak scale (1.14), the ring spans at most 95.76% of the stage width. */
+.summon-sigil > .v39-ritual-seal {
+  --seal-depth:.32; width:min(84%,150cqh,520px);
+  top:auto; bottom:5%; translate:-50% 0; opacity:0;
+}
+/* Keep the faint outer glow (650px diameter in 1024px) inside the rotating crop. */
+.summon-sigil .v39-seal-plane { max-width:154%; }
+#v39-play-mode-select:not([inert]) .summon-sigil .v39-seal-rotate {
+  animation-play-state:paused;
 }
 [data-shrine="seiryu"] .summon-atmosphere i:nth-child(odd) {
   width:7px; height:13px; background:#abd765; border-radius:100% 0;

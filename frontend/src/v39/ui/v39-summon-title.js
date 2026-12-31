@@ -3,6 +3,7 @@ import field from "../../../../config/v39-gacha-field.json";
 import {resolveV39GachaFieldArtwork} from "../../lib/v39-gacha-field-artwork.js";
 import {renderV39CompactHeader} from "./v39-screen-layout.js";
 import {renderSummonAtmosphere} from "./v39-summon-theme.js";
+import {renderV39RitualSeal} from "./v39-ritual-seal.js";
 import "./v39-summon-title.css";
 
 // The four guardians share the second row of 妖怪_ユニット集2. Keep the
@@ -34,7 +35,7 @@ export function renderSummonTitle({title,updates,settings,tests}) {
     <div class="summon-stage" aria-hidden="true">
       <div class="summon-ground"></div>
       ${renderSummonAtmosphere()}
-      <div class="summon-sigil"></div>
+      <div class="summon-sigil">${renderV39RitualSeal("summon")}</div>
       <div class="summon-guardian v39-gacha-idle"></div>
     </div>
     <div class="summon-actions">
@@ -77,8 +78,8 @@ export function bindSummonTitle(root) {
       stage.querySelector(".summon-legend b").textContent = scene.guardian;
     },
     async start() {
-      const sigil = stage.querySelector(".summon-sigil");
-      if (!sigil.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const sigil = stage.querySelector(".summon-sigil > .v39-ritual-seal");
+      if (!sigil?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       root.inert = true;
       try {
         await sigil.animate([
