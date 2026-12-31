@@ -14,9 +14,9 @@
 
 | 状態 | 件数 |
 |---|---:|
-| [〇 決定済み](#decided-spells) | 283 |
+| [〇 決定済み](#decided-spells) | 285 |
 | [〇 問題なし](#checked-spells) | 85 |
-| [未確認](#open-spells) | 2 |
+| [未確認](#open-spells) | 0 |
 | [照合](#check-spells) | 3 |
 | [保留](#deferred-spells) | 15 |
 | 合計 | 388 |
@@ -27,12 +27,7 @@
 
 ## 未確認
 
-前回の17件案は未承認。下の2件は範囲省略時に単体扱いとなるが、対象の指定も省略できるかを照合し、指定のある15件は保留。単体省略が有効なら〇に移す。
-
-| 状態 | 系統 | 魔法名 | 確認内容・根拠 |
-|---|---|---|---|
-| 未確認 | 未記載 | 謎掛けの呪縛 | 射程20。対象・範囲がともに空欄。対象の省略可否を先に照合 |
-| 未確認 | 植物 | 緑の鎖 | 射程20。対象・範囲がともに空欄。対象の省略可否を先に照合 ／ [Rank維持](MAGIC_RANK_REVIEW.md) |
+該当なし。前回の17件案のうち2件は決定済みに移動し、残る15件は保留。
 
 <a id="check-spells"></a>
 
@@ -40,9 +35,9 @@
 
 | 状態 | 系統 | 魔法名 | 確認内容・根拠 |
 |---|---|---|---|
-| 照合 | 地 | 石壁 | 射程20・地点。効果欄が空で、魔法威力の用途を確認 ／ [効果の用途](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
-| 照合 | 地 | 溶岩の壁 | 射程30・地点。効果欄が空で、魔法威力の用途を確認 ／ [効果の用途](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
-| 照合 | 重力 | 超重力 | 射程20・敵単体。効果欄が空で、魔法威力の用途を確認 ／ [効果の用途](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
+| 照合 | 地 | 石壁 | 射程20・地点。壁指定とガードが欠落 ／ [照合結果](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
+| 照合 | 地 | 溶岩の壁 | 射程30・地点。壁指定とガードが欠落 ／ [照合結果](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
+| 照合 | 重力 | 超重力 | 射程20・敵単体。魔法威力の適用先が未指定 ／ [照合結果](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
 
 <a id="deferred-spells"></a>
 
@@ -168,6 +163,7 @@
 | 〇 決定済み | 月 | 月の道 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 月 | 月光爆発 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
 | 〇 決定済み | 月 | 月焔 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
+| 〇 決定済み | 未記載 | 謎掛けの呪縛 | 射程20・敵単体。固有の抵抗判定は別途検討 ／ [対象](ALL_TASKS_UNIFIED_GACHA.md#riddle-green-chain) |
 | 〇 決定済み | 未記載 | 平地化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 森化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 山岳化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
@@ -209,6 +205,7 @@
 | 〇 決定済み | 未記載 | 高励起光粒 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 刺殺の槍 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 沈黙 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
+| 〇 決定済み | 植物 | 緑の鎖 | 射程20・炸裂15・拘束 ／ [範囲](ALL_TASKS_UNIFIED_GACHA.md#riddle-green-chain) ／ [Rank維持](MAGIC_RANK_REVIEW.md) |
 | 〇 決定済み | 植物 | 蕁麻の爆発 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 植物 | 広がる茨 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
 | 〇 決定済み | 植物 | 木々渡り | [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
