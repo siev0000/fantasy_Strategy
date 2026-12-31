@@ -14,11 +14,11 @@
 
 | 状態 | 件数 |
 |---|---:|
-| [〇 決定済み](#decided-spells) | 288 |
+| [〇 決定済み](#decided-spells) | 303 |
 | [〇 問題なし](#checked-spells) | 85 |
 | [未確認](#open-spells) | 0 |
 | [照合](#check-spells) | 0 |
-| [保留](#deferred-spells) | 15 |
+| [保留](#deferred-spells) | 0 |
 | 合計 | 388 |
 
 2027-01-01の[本体スキル一覧](../data/source/export/json/スキル一覧.json)で行動A・攻撃手段に魔法を含む本体一覧363件に、手段の補完待ち15件、雷の未完成欄で決定済みの3件、範囲表の強化破り・全体と沈黙、新規専用魔法5件を加えた。系統は本体の表記を優先し、新規は決定内容に従う。[本文未完成の候補83件](#draft-spells)は別集計。
@@ -27,7 +27,7 @@
 
 ## 未確認
 
-該当なし。前回の17件案のうち2件は決定済みに移動し、残る15件は保留。
+該当なし。
 
 <a id="check-spells"></a>
 
@@ -39,23 +39,7 @@
 
 ## 保留
 
-| 状態 | 系統 | 魔法名 | 確認内容・根拠 |
-|---|---|---|---|
-| 保留 | 光 | 虹の幻影 | 射程20・敵・周囲。変更案は未承認 |
-| 保留 | 悪 | 混沌槌 | 射程30・敵・単体・炸裂10。変更案は未承認 |
-| 保留 | 悪 | 不浄災禍 | 射程30・敵・単体・炸裂10。変更案は未承認 |
-| 保留 | 悪 | 混沌言霊 | 射程40・敵・単体・炸裂20。変更案は未承認 |
-| 保留 | 悪 | 冒涜 | 射程40・敵・単体・炸裂20。変更案は未承認 |
-| 保留 | 未記載 | 九尾幻界 | 射程30・周囲。変更案は未承認 |
-| 保留 | 未記載 | 植物の絡み | 射程20・敵。変更案は未承認 |
-| 保留 | 死霊 | 集団衰弱 | 射程30・敵・単体・炸裂20。変更案は未承認 |
-| 保留 | 重力 | 重力レンズ | 射程40・敵・単体・炸裂20。変更案は未承認 ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
-| 保留 | 闇 | 暗闇 | 射程10・敵。変更案は未承認 |
-| 保留 | 闇 | 闇線 | 射程20・敵。変更案は未承認 |
-| 保留 | 闇 | 闇減光 | 射程20・地点・単体・炸裂10。変更案は未承認 |
-| 保留 | 闇 | 虚無の渦 | 射程10・敵。変更案は未承認 |
-| 保留 | 闇 | 暗黒星雲 | 射程30・敵・単体・炸裂20。変更案は未承認 |
-| 保留 | 闇 | 虚無球 | 射程10・敵。変更案は未承認 |
+射程・対象・範囲の保留はなし。[Rank6・7の変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold)は別管理。
 
 <a id="decided-spells"></a>
 
@@ -86,6 +70,7 @@
 | 〇 決定済み | 光 | 輝く虹 | [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) |
 | 〇 決定済み | 光 | 光粒 | [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
 | 〇 決定済み | 光 | 天使の祝福 | 対象・範囲の省略は反映時に照合 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
+| 〇 決定済み | 光 | 虹の幻影 | 射程20・指定地点・炸裂15 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
 | 〇 決定済み | 力場 | 力場弾 | [防御・力場・治癒](ALL_TASKS_UNIFIED_GACHA.md#defense-force-heal-16) |
 | 〇 決定済み | 力場 | 衝圧波 | [防御・力場・治癒](ALL_TASKS_UNIFIED_GACHA.md#defense-force-heal-16) |
 | 〇 決定済み | 力場 | 偏向膜 | [味方単体](ALL_TASKS_UNIFIED_GACHA.md#support-single-20) ／ [盾・障壁](ALL_TASKS_UNIFIED_GACHA.md#defense-magic-11) |
@@ -154,6 +139,10 @@
 | 〇 決定済み | 太陽 | 太陽光線 | 縦を直線に統一 ／ [直線・個別指定](ALL_TASKS_UNIFIED_GACHA.md#magic-lines) |
 | 〇 決定済み | 太陽 | 太陽爆発 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) ／ [Rank維持](MAGIC_RANK_REVIEW.md) |
 | 〇 決定済み | 太陽 | 太陽は昇る | [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) |
+| 〇 決定済み | 悪 | 混沌槌 | 射程30・指定した敵中心・炸裂10・下降 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 悪 | 不浄災禍 | 射程30・指定地点・炸裂20 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 悪 | 混沌言霊 | 射程40・放射・魔法/声 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 悪 | 冒涜 | 射程40・周囲 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
 | 〇 決定済み | 月 | 月光柱 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 月 | 月光線 | 縦を直線に統一 ／ [直線・個別指定](ALL_TASKS_UNIFIED_GACHA.md#magic-lines) |
 | 〇 決定済み | 月 | 月撃 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
@@ -203,6 +192,8 @@
 | 〇 決定済み | 未記載 | 高励起光粒 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 刺殺の槍 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 沈黙 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
+| 〇 決定済み | 未記載 | 植物の絡み | 射程20・敵単体・地上限定 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 未記載 | 九尾幻界 | 射程30・周囲を維持。固有効果は別途検討 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
 | 〇 決定済み | 植物 | 緑の鎖 | 射程20・炸裂15・拘束 ／ [範囲](ALL_TASKS_UNIFIED_GACHA.md#riddle-green-chain) ／ [Rank維持](MAGIC_RANK_REVIEW.md) |
 | 〇 決定済み | 植物 | 蕁麻の爆発 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 植物 | 広がる茨 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
@@ -210,6 +201,7 @@
 | 〇 決定済み | 植物 | 広大な森 | Rank6・MP18・AP60。森生成15ターン。射程の数値は記録なし ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 死霊 | 屍骨隆起 | [上下方向](ALL_TASKS_UNIFIED_GACHA.md#spell-direction-19) |
 | 〇 決定済み | 死霊 | 魂回収 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
+| 〇 決定済み | 死霊 | 集団衰弱 | 射程30・指定地点・炸裂20 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
 | 〇 決定済み | 毒 | 腐蝕の手 | [Rank・MP](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-mp-15) |
 | 〇 決定済み | 毒 | 酸滴 | [Rank・MP](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-mp-15) |
 | 〇 決定済み | 毒 | 毒霧 | [射程・範囲](ALL_TASKS_UNIFIED_GACHA.md#legacy-magic-range) ／ [Rank維持](MAGIC_RANK_REVIEW.md) |
@@ -287,6 +279,7 @@
 | 〇 決定済み | 重力 | 重力波 | [横・列の変更](ALL_TASKS_UNIFIED_GACHA.md#spell-range-13) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
 | 〇 決定済み | 重力 | 黒穴 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
 | 〇 決定済み | 重力 | 万物呑喰 | 専用魔法・Rank7・AP100・MP30・CT10t（新規登録待ち） ／ [饕餮](ALL_TASKS_UNIFIED_GACHA.md#taotie-devour) |
+| 〇 決定済み | 重力 | 重力レンズ | 射程40・指定地点・炸裂20 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
 | 〇 決定済み | 金属・光 | 白銀の嵐 | 専用魔法・Rank7・AP100・MP30・CT10t ／ [白虎](ALL_TASKS_UNIFIED_GACHA.md#silver-storm) |
 | 〇 決定済み | 錬金 | 爆薬 | [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
 | 〇 決定済み | 闇 | 深い闇 | [Rank・MP](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-mp-15) |
@@ -297,6 +290,12 @@
 | 〇 決定済み | 闇 | 影の膜 | 自己強化の指定省略は反映時に照合 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 闇 | 夜の衣 | [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 闇 | 天地混沌 | 専用魔法・Rank7・AP100・MP30・CT10t（新規登録待ち） ／ [混沌](ALL_TASKS_UNIFIED_GACHA.md#hundun-chaos) |
+| 〇 決定済み | 闇 | 闇減光 | 射程20・指定地点・炸裂10・霧3ターン ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 闇 | 暗黒星雲 | 射程30・指定地点・炸裂20・盲目と霧3ターン ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 闇 | 暗闇 | 射程10・敵単体 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 闇 | 闇線 | 射程20・直線・貫通維持 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 闇 | 虚無の渦 | 射程20・炸裂15・引き寄せ ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
+| 〇 決定済み | 闇 | 虚無球 | 射程40・炸裂20 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
 | 〇 決定済み | 防御 | 盾 | [防御・力場・治癒](ALL_TASKS_UNIFIED_GACHA.md#defense-force-heal-16) ／ [盾・障壁](ALL_TASKS_UNIFIED_GACHA.md#defense-magic-11) |
 | 〇 決定済み | 防御 | 硬盾 | [味方単体](ALL_TASKS_UNIFIED_GACHA.md#support-single-20) ／ [盾・障壁](ALL_TASKS_UNIFIED_GACHA.md#defense-magic-11) |
 | 〇 決定済み | 防御 | 吸収の帯 | [味方単体](ALL_TASKS_UNIFIED_GACHA.md#support-single-20) ／ [盾・障壁](ALL_TASKS_UNIFIED_GACHA.md#defense-magic-11) |
