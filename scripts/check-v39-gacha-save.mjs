@@ -12,6 +12,12 @@ const originalRandom=Math.random;
 let randomSeed=20261205;
 Math.random=()=>{randomSeed=(Math.imul(1664525,randomSeed)+1013904223)>>>0;return randomSeed/4294967296;};
 try {
+ // A deployment can remove old hashed files while the player is in the arena.
+ // The battle entry must already be available when the summon screen opens.
+ const screen=await vite.transformRequest('/src/v39/ui/v39-gacha-screen.js',{ssr:true});
+ const battleEntry='/src/v39/ui/v39-gacha-battle-preview.js';
+ assert(screen.deps.includes(battleEntry),'Load battle entry with the summon screen');
+ assert(!screen.dynamicDeps.includes(battleEntry),'Do not fetch battle entry on difficulty selection');
  const [matchModule,rules,save,unit,exploration]=await Promise.all(['/src/v39/combat/v39-gacha-match.js','/src/lib/v39-gacha-rules.js','/src/lib/v39-gacha-save.js','/src/lib/v39-unit-creation-rules.js','/src/lib/v39-gacha-exploration.js'].map(path=>vite.ssrLoadModule(path)));
  {
    const summon=await vite.ssrLoadModule('/src/lib/v39-summon-rules.js');

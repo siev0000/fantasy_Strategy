@@ -15,6 +15,8 @@ import {serializeV39GachaSave,parseV39GachaSave,downloadV39GachaSave,clearV39Gac
 import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,normalizeV39GachaExploration,prepareV39GachaStarterExploration,returnV39GachaExploration,
   scoutV39GachaEncounter,settleV39GachaExplorationBattle,recordV39GachaFusionSkillLog,v39ExplorationLocation,V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
+// Keep the battle entry with this session even if a new build replaces the files on the server.
+import {createV39GachaBattlePreview} from "./v39-gacha-battle-preview.js";
 import {resolveV39UnitFlightValue} from "../../lib/v39-terrain-traversal.js";
 import {renderSummonAtmosphere} from "./v39-summon-theme.js";
 import {renderV39RitualSeal} from "./v39-ritual-seal.js";
@@ -1254,19 +1256,18 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     dialog.showModal();
   });
   function startBattle(difficultyId,preset){
+    if(entry.pending||setup.hidden||reveal||setup.querySelector("dialog[open]"))return;
+    if(setup.dataset.page==="battleTest"){
+      if(startTest.disabled)return;
+    }else if(battle){
+      if(battleButton.hidden)return;
+    }else if(setup.dataset.page!=="arena"||streakButton.disabled)return;
     const roster=units;
     const apOrder=testMode&&setup.dataset.page==="battleTest"&&screen.querySelector("[data-test-turn-order]")?.value==="ap";
     const testField=screen.querySelector("[data-v39-gacha-test-field]")?.value;
     const terrain=terrainSetup?tests.testTerrain.create(terrainSetup):null;
     const testFighter=screen.querySelector("[data-v39-gacha-test-fighter]")?.value;
-    function canStart(){
-      if(setup.querySelector("dialog[open]"))return false;
-      if(setup.dataset.page==="battleTest")return !startTest.disabled;
-      if(battle)return !battleButton.hidden;
-      return setup.dataset.page==="arena"&&!streakButton.disabled;
-    }
-    void runEntry(()=>import('./v39-gacha-battle-preview.js'),canStart,
-      ({createV39GachaBattlePreview})=>{
+    try{
       if(testMode&&preset){
         const {allies,opponents}=buildV39GachaBattleTest(preset.kind,preset.multiBattle,preset.formationIndex);
         const preview=createV39GachaBattlePreview(allies,allies[0].id,opponents,()=>{
@@ -1488,13 +1489,13 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
         preview.querySelector("[data-v39-gacha-back]").focus({preventScroll:true});
       }
       openRound();
-    },error=>{
+    }catch(error){
       homeMusic();
       console.error('[v39 gacha] battle setup failed',error);
       status.textContent='バトル画面を開けませんでした。';
       if(battle&&setup.dataset.page==="arena")setup.dataset.page="base";
       setRevealControls(!!reveal);
-    });
+    }
   }
   screen.querySelector("[data-v39-gacha-fusion]").addEventListener("click",()=>{
     void runEntry(()=>import('../unit/v39-fusion-modal.js'),
