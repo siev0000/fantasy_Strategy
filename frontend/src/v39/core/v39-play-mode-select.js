@@ -1,5 +1,6 @@
 // 初回の開始導線だけを担当する。ゲーム状態・通信状態はここでは変更しない。
 import {renderV39CompactHeader} from "../ui/v39-screen-layout.js";
+import {bindSummonTitle,renderSummonTitle} from "../ui/v39-summon-title.js";
 const PLAY_MODE_OPTIONS = Object.freeze({
   "single-normal":{ label:"通常プレイ", description:"テストデータを使わず、新規ゲームとして開始します。" },
   "single-test":{ label:"テストプレイ", description:"通常プレイと同じ流れ・ルールで開始し、テストデータとテスト操作を追加します。" },
@@ -8,6 +9,7 @@ const PLAY_MODE_OPTIONS = Object.freeze({
 const TITLE_GROUP_STORAGE_KEY = "v39-title-menu-groups-v1";
 
 let modal = null;
+let summonTitle;
 let prepareMode;
 let historyViewer;
 let selectedPlayMode = "";
@@ -62,32 +64,40 @@ function restoreTitleGroups(root, mode) {
 export function createV39TitleMenu(search) {
   const requested = new URLSearchParams(search).get("mode");
   const mode = requested === "summon" || requested === "strategy" ? requested : null;
-  const strategy = mode !== "summon";
   const summon = mode !== "strategy";
   const title = mode === "summon" ? "召喚バトル" : mode === "strategy" ? "ストラテジー" : "プレイ形式を選択";
+  const updates = '<button type="button" data-v39-update-history-open aria-haspopup="dialog">更新情報</button>';
+  const tests = summon ? `
+          <button type="button" data-v39-start-gacha-test><strong>召喚バトル検証</strong><small>召喚・合体・戦闘・編成を試せます。</small></button>
+          <button type="button" data-v39-start-ticket-preview><strong>新しい券ガチャを試す</strong><small>チケット消費・セーブへの反映なしで、新しい召喚と提供割合を確認します。</small></button>` : "";
+  const settings = `
+        <div id="v39-start-settings" class="v39-play-mode-options v39-play-mode-settings">
+          <button type="button" data-v39-equipment-icon-reference>アイコン設定</button>
+          <button type="button" data-v39-start-enchantment-colors>付与カラー設定</button>
+          <button type="button" data-v39-start-audio data-audio-se="open">音量設定</button>
+          <button type="button" data-v39-start-name-generator>名前作成</button>
+        </div>
+        <output class="v39-play-mode-reference-status" data-v39-start-name-generator-status role="status"></output>
+        <output class="v39-play-mode-reference-status" data-v39-equipment-icon-reference-status role="status"></output>`;
+  if (mode === "summon") return {mode,title,html:renderSummonTitle({title,updates,settings,tests})};
   const html = `
     <section class="v39-play-mode-dialog" role="dialog" aria-modal="true" aria-labelledby="v39-play-mode-title">
-      ${renderV39CompactHeader({title,titleId:"v39-play-mode-title",titleAttributes:`title="${title}"`,trailing:'<button type="button" data-v39-update-history-open aria-haspopup="dialog">更新情報</button>'})}
+      ${renderV39CompactHeader({title,titleId:"v39-play-mode-title",titleAttributes:`title="${title}"`,trailing:updates})}
       <details class="v39-play-mode-group" data-v39-title-group="play" open>
         <summary>ゲーム開始</summary>
         <div class="v39-play-mode-options">
-          ${strategy ? `
           <button type="button" data-v39-start-load><strong>セーブデータから再開</strong><small>保存したゲームを読み込みます。</small></button>
           <button type="button" data-v39-play-mode="multiplayer"><strong>${PLAY_MODE_OPTIONS.multiplayer.label}</strong><small>${PLAY_MODE_OPTIONS.multiplayer.description}</small></button>
           <button type="button" data-v39-play-mode="single-normal"><strong>${PLAY_MODE_OPTIONS["single-normal"].label}</strong><small>${PLAY_MODE_OPTIONS["single-normal"].description}</small></button>
           <button type="button" data-v39-play-mode="single-test"><strong>${PLAY_MODE_OPTIONS["single-test"].label}</strong><small>${PLAY_MODE_OPTIONS["single-test"].description}</small></button>
-          ` : ""}
           ${summon ? `
           <button type="button" data-v39-start-gacha><strong>召喚バトル</strong><small>ユニットを召喚し、編成して戦います。</small></button>
           <button type="button" data-v39-start-monster-catalog><strong>モンスター図鑑</strong><small>出現地形や能力、スキルを確認します。</small></button>
           ` : ""}
         </div>
-        ${strategy ? `
         <input id="v39-start-save-file" type="file" accept="application/json,.json" hidden>
         <output id="v39-start-save-status" class="v39-play-mode-reference-status" role="status"></output>
-        ` : ""}
       </details>
-      ${strategy ? `
       <details class="v39-play-mode-group" data-v39-title-group="maps" open>
         <summary>固定マップ</summary>
         <div class="v39-play-mode-options">
@@ -97,28 +107,17 @@ export function createV39TitleMenu(search) {
         <input id="v39-start-fixed-map-file" type="file" accept="application/json,.json" hidden>
         <output class="v39-play-mode-reference-status" data-v39-fixed-map-status role="status"></output>
       </details>
-      ` : ""}
       <details class="v39-play-mode-group" data-v39-title-group="tests" open>
         <summary>テスト</summary>
         <div class="v39-play-mode-options">
-          ${strategy ? '<button type="button" data-v39-test-tools><strong>テスト操作</strong><small>召喚・輸送などの専用テストを選択します。</small></button>' : ""}
-          ${summon ? `
-          <button type="button" data-v39-start-gacha-test><strong>召喚バトル検証</strong><small>召喚・合体・戦闘・編成を試せます。</small></button>
-          <button type="button" data-v39-start-ticket-preview><strong>新しい券ガチャを試す</strong><small>チケット消費・セーブへの反映なしで、新しい召喚と提供割合を確認します。</small></button>
-          ` : ""}
-          ${strategy ? '<button type="button" data-v39-cave-test><strong>洞窟生成テスト</strong><small>洞窟の形状・出入口・モンスター配置を確認します。</small></button>' : ""}
+          <button type="button" data-v39-test-tools><strong>テスト操作</strong><small>召喚・輸送などの専用テストを選択します。</small></button>
+          ${tests}
+          <button type="button" data-v39-cave-test><strong>洞窟生成テスト</strong><small>洞窟の形状・出入口・モンスター配置を確認します。</small></button>
         </div>
       </details>
       <details class="v39-play-mode-group" data-v39-title-group="settings">
         <summary>設定</summary>
-        <div id="v39-start-settings" class="v39-play-mode-options v39-play-mode-settings">
-          <button type="button" data-v39-equipment-icon-reference>アイコン設定</button>
-          <button type="button" data-v39-start-enchantment-colors>付与カラー設定</button>
-          <button type="button" data-v39-start-audio data-audio-se="open">音量設定</button>
-          <button type="button" data-v39-start-name-generator>名前作成</button>
-        </div>
-        <output class="v39-play-mode-reference-status" data-v39-start-name-generator-status role="status"></output>
-        <output class="v39-play-mode-reference-status" data-v39-equipment-icon-reference-status role="status"></output>
+        ${settings}
       </details>
     </section>`;
   return {mode,title,html};
@@ -132,13 +131,14 @@ function createModal() {
   modal.id = "v39-play-mode-select";
   modal.setAttribute("aria-hidden", "true");
   modal.innerHTML = html;
+  if (mode === "summon") summonTitle = bindSummonTitle(modal);
   modal.querySelector("[data-v39-update-history-open]").addEventListener("click", async event => {
     if (loadingSave || loadingFixedMap) return;
     const trigger = event.currentTarget;
     historyViewer = await prepareMode("history");
     if (modal.classList.contains("open")) historyViewer?.openV39UpdateHistory(trigger);
   });
-  restoreTitleGroups(modal, mode);
+  if (!summonTitle) restoreTitleGroups(modal, mode);
   document.body.appendChild(modal);
   const saveInput = modal.querySelector("#v39-start-save-file");
   saveInput?.addEventListener("change", async () => {
@@ -171,7 +171,10 @@ function createModal() {
   });
   modal.querySelector("[data-v39-start-monster-catalog]")?.addEventListener("click", async () => {
     const catalog = await prepareMode("catalog");
-    if (modal?.classList.contains("open")) catalog?.openV39MonsterCatalog();
+    if (modal?.classList.contains("open") && catalog) {
+      catalog.openV39MonsterCatalog();
+      if (summonTitle) document.getElementById("v39-monster-catalog")?.addEventListener("close", summonTitle.refresh, {once:true});
+    }
   });
   const nameGeneratorButton = modal.querySelector("[data-v39-start-name-generator]");
   nameGeneratorButton.addEventListener("click", () => { void openNameGeneratorFromStart(nameGeneratorButton); });
@@ -207,6 +210,7 @@ function createModal() {
     const summon = event.target.closest?.("[data-v39-start-gacha],[data-v39-start-gacha-test],[data-v39-start-ticket-preview]");
     if (summon) {
       const testMode = !summon.hasAttribute("data-v39-start-gacha");
+      if (!testMode && summonTitle) await summonTitle.start();
       const game = await prepareMode("gacha");
       if (!game) return;
       const tests = testMode ? await prepareMode("gachaTest") : null;
@@ -329,6 +333,7 @@ function normalizePlayMode(value) {
 function openPlayModeSelection() {
   createStyles();
   createModal();
+  if (!modal.classList.contains("open")) summonTitle?.refresh();
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   window.dispatchEvent(new CustomEvent("v39:play-mode-opened"));

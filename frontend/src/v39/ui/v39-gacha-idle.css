@@ -1,0 +1,16 @@
+.v39-gacha-idle {
+  transform-origin:center bottom;
+  animation:v39-gacha-idle-bob 1.8s ease-in-out infinite;
+}
+.v39-gacha-idle.v39-gacha-flying { animation-name:v39-gacha-hover-bob; animation-duration:2.4s; }
+@keyframes v39-gacha-hover-bob {
+  0%,100% { transform:translateY(3%); }
+  50% { transform:translateY(-3%); }
+}
+@keyframes v39-gacha-idle-bob {
+  0%, 100% { transform:scaleY(1); }
+  50% { transform:scaleY(1.015); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .v39-gacha-idle.v39-gacha-flying, .v39-gacha-idle { animation:none; }
+}
