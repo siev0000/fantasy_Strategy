@@ -235,8 +235,8 @@ function setRevealControls(revealing) {
     }
     resume.hidden=!priority;
     const portrait=screen.querySelector("[data-v39-gacha-leader]");
-    portrait.innerHTML=leader?renderUnitPortrait(leader):"";
-    const sprite=portrait.firstElementChild;
+    portrait.innerHTML=leader?renderV39RitualSeal("summon")+renderUnitPortrait(leader):"";
+    const sprite=portrait.querySelector(".v39-gacha-result-art");
     if(sprite){
       sprite.classList.add("v39-gacha-idle");
       sprite.classList.toggle("v39-gacha-flying",resolveV39UnitFlightValue(leader)>0);

@@ -16,13 +16,13 @@
 .v39-gacha-view[data-v39-gacha-setup][data-page="base"] {
   position:relative; isolation:isolate; background:#060d1c;
   grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);
-  --aura:#ffd788;
+  --aura:#75ffde;
 }
-/* Span the header and scene without changing the two scrollable panes. */
+/* Keep the culture tank centered behind the leader, including in the split view. */
 [data-v39-gacha-setup][data-page="base"]::before {
-  content:""; position:absolute; grid-area:1/1/3/-1; inset:0 0 -8%; z-index:-1; pointer-events:none;
-  background:linear-gradient(#030b1ab3,transparent 27% 70%,#060d1c 100%),
-    url("../../../../assets/images/background/scenery/settlement/village/召喚拠点_夕暮れの広場.webp") center 79%/cover no-repeat;
+  content:""; position:absolute; grid-area:1/1/3/2; inset:0 0 -8%; z-index:-1; pointer-events:none;
+  background:linear-gradient(#030b1ac9,#030b1a22 27% 70%,#060d1c 100%),
+    url("../../../../assets/images/background/scenery/interior/laboratory/central-lab.webp") center 75%/cover no-repeat;
 }
 [data-v39-gacha-setup]:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header {
   padding:5px 10px; background:linear-gradient(#030a18a8,transparent);
@@ -72,7 +72,7 @@
     background:linear-gradient(90deg,transparent,#060d1cbf 20%,#060d1ceb);
   }
   [data-v39-gacha-setup][data-page="base"]::before {
-    inset:0; background-position:center,center 84%;
+    inset:0; mask-image:linear-gradient(90deg,black 84%,transparent);
   }
 }
 .v39-gacha-results {
@@ -183,9 +183,12 @@
 }
 .v39-gacha-base-leader:empty { visibility:hidden; }
 .v39-gacha-base-leader::before {
-  content:""; position:absolute; bottom:-2%; left:50%; transform:translateX(-50%);
-  width:var(--leader-size); aspect-ratio:7;
-  background:radial-gradient(ellipse,#010416ba,transparent 70%);
+  content:""; position:absolute; top:96%; left:50%; translate:-50% -50%;
+  width:var(--leader-size); aspect-ratio:4;
+  background:radial-gradient(ellipse,#010416cc 8%,#36edcc55 48%,transparent 72%);
+}
+.v39-gacha-base-leader > .v39-ritual-seal {
+  top:96%; width:min(94%,110cqh,510px); --seal-depth:.21; opacity:.85;
 }
 .v39-gacha-base-leader .v39-gacha-result-art {
   position:relative; width:var(--leader-size); filter:drop-shadow(0 5px 4px #03061699);
