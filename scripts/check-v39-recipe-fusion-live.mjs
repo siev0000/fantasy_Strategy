@@ -39,5 +39,38 @@ try{
   const denied=fusion.executeV39MonsterFusion(state,{...request,materialIds:['lion','lion']});
   assert(!denied.ok&&denied.state===state);
   assert(!fusion.getV39FusionRecipes({...state,gachaTestMode:false}).some(row=>row.合成結果==='グリフォン'),'candidate remains disabled in normal preparation');
+  const {getV39GachaEvolutionGuides}=await vite.ssrLoadModule('/src/lib/v39-gacha-fusion-recipes.js');
+  const summon={...state,gachaTestMode:false,gachaExploration:true};
+  const player=summon.players[0];
+  const owned=(race,index,level=10)=>({...unit(String(index),race,level,{[race]:level},index),raceOnly:true});
+  const additional=()=>fusion.withV39FusionPickerData(summon,()=>
+    fusion.getV39GachaFusionRecipeList(summon,player.id,[],{additional:true}));
+  const fire='フレイムエレメンタル';
+  player.factionState.units=[owned(fire,1),owned(fire,2,9)];
+  const blocked=additional().find(row=>row.合成結果==='アーク'+fire);
+  assert.equal(blocked.requirements[0].minClassLevel,10);
+  assert(blocked.materialFailure);
+  player.factionState.units[1]=owned(fire,2);
+  const catalog=additional();
+  const arc=catalog.find(row=>row.id===blocked.id);
+  assert(!arc.materialFailure&&!arc.levelFailure);
+  const result=fusion.executeV39MonsterFusion(summon,{...request,recipeId:arc.id,materialIds:['1','2']});
+  assert(result.ok,result.reason);
+  assert.equal(result.created.name,'アーク'+fire);
+  assert.equal(catalog.filter(row=>row.合成結果==='ドレイク').length,1);
+  assert(catalog.find(row=>row.合成結果==='白沢').requirements[0].name.includes('ソルアニマル'));
+  const guides=getV39GachaEvolutionGuides(catalog);
+  for(const name of ['アークデヴィル','アークデーモン','フレイムデヴィル','フロストデヴィル','エレクトロデヴィル','ブラッドデヴィル']){
+    assert(!catalog.some(row=>row.合成結果===name)&&!guides.some(row=>row.result.name===name),name);
+  }
+  assert(guides.some(row=>row.result.name==='ワイバーン'));
+  player.factionState.units=['タイガー','スネーク','ウルフ',fire,'エアエレメンタル','エンジェル','スコーピオン','フロストエレメンタル'].map((race,i)=>owned(race,i+1));
+  const targets=fusion.getV39AvailableGachaMutationTargets(summon,player.id);
+  for(const [race,form] of [['タイガー','スパーク'],['タイガー','ソル'],['ウルフ','ムーン'],['スネーク','ポイズン']]){
+    const name=form+'アニマル';
+    assert(guides.find(row=>row.result.name===name).species.includes(race));
+    assert(targets.find(row=>row.main.race===race)?.outcomes.some(row=>row.className===name),name);
+  }
+  console.log('Additional recipes, live material checks and animal evolution routes passed.');
   console.log('Recipe fusion trial: existing data, inheritance, allocation, preview, commit, material consumption, serialized growth and normal-mode candidate protection passed.');
 }finally{await vite.close();}

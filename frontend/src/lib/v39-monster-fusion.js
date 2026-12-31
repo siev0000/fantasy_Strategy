@@ -23,7 +23,7 @@ import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import {getV39SummonEquipmentGroups} from './v39-summon-rules.js';
 import {applyV39GachaEquipment,resolveV39GachaFusionLoadout,retainV39GachaAccessories,getV39GachaAccessories} from './v39-gacha-equipment.js';
 import {getV39GachaDisallowedJobs} from './v39-gacha-job-rules.js';
-import {gachaAdaptiveSlimeRecipe,gachaClassReplacementRecipes,getV39GachaBaseClassOutcomes,getV39GachaDedicatedRecipes,getV39SlimeEvolutionOutcomes,hasV39GachaFusionReplacement} from './v39-gacha-fusion-recipes.js';
+import {gachaAdaptiveSlimeRecipe,gachaAdditionalResultNames,gachaClassReplacementRecipes,getV39GachaBaseClassOutcomes,getV39GachaDedicatedRecipes,getV39SlimeEvolutionOutcomes,hasV39GachaFusionReplacement} from './v39-gacha-fusion-recipes.js';
 import {findV39FusionMaterialAssignment,findV39PartialFusionMaterialAssignment,getV39FusionLevelFailure,getV39FusionLevelRequirement} from './v39-fusion-level-requirements.js';
 
 export const V39_GACHA_EXP_FUSION_ID = 'gacha-exp-fusion';
@@ -592,14 +592,14 @@ function inspectEvolutionFusion(state,{playerId,actorId,mode,skillName,materialI
     available:!access.reasons.length&&!reasons.length};
 }
 
-export function getV39AvailableGachaFusionRecipes(state,playerId,roster,{includeLevelBlocked=false}={}){
+export function getV39AvailableGachaFusionRecipes(state,playerId,roster,{includeLevelBlocked=false,recipes}={}){
   if(state.gachaPreparation!==true||state.activePlayerId!==playerId)return [];
   const access=inspectV39FusionAccess(state,playerId,undefined,'prebattle');
   const pool=roster??access.faction?.units??[];
   const regularUnits=pool.filter(unit=>
     !inspectV39FusionMaterial(state,playerId,access.actor,unit,defaults,'prebattle').length);
   const conditions=pickerData.get(state)?.conditions;
-  return getV39FusionRecipes(state).flatMap(recipe=>{
+  return (recipes??getV39FusionRecipes(state)).flatMap(recipe=>{
     if(recipe.requirements.some(row=>!row))return [];
     const units=isV39CorpseRecipe(recipe)?pool.filter(unit=>corpseMaterial(unit)
       &&!inspectV39FusionMaterial(state,playerId,access.actor,unit,defaults,'prebattle',{corpse:true}).length):regularUnits;
@@ -650,14 +650,17 @@ export function getV39AvailableGachaFusionRecipes(state,playerId,roster,{include
   });
 }
 
-export function getV39GachaFusionRecipeList(state,playerId,knownRecipes=[]){
-  const available=getV39AvailableGachaFusionRecipes(state,playerId,undefined,{includeLevelBlocked:true});
-  if(!knownRecipes.length)return available;
+export function getV39GachaFusionRecipeList(state,playerId,knownRecipes=[],{additional=false}={}){
+  const all=getV39FusionRecipes(state);
+  const recipes=additional?all.filter(row=>gachaAdditionalResultNames.has(row.合成結果)
+    &&!getV39RecipeFusionLevelRequirement(row).issue):all;
+  const available=getV39AvailableGachaFusionRecipes(state,playerId,undefined,{includeLevelBlocked:true,recipes});
+  if(!additional&&!knownRecipes.length)return available;
   const listed=new Set(available.map(recipe=>recipe.id));
   const owned=new Set(knownRecipes);
   const roster=state.players.find(player=>player.id===playerId)?.factionState?.units??[];
   const materials=roster.filter(unit=>!inspectV39FusionMaterial(state,playerId,undefined,unit,defaults,'prebattle').length);
-  const known=getV39FusionRecipes(state).filter(recipe=>owned.has(recipe.合成結果)&&!listed.has(recipe.id));
+  const known=recipes.filter(recipe=>(additional||owned.has(recipe.合成結果))&&!listed.has(recipe.id));
   return [...available,...known.map(recipe=>({...recipe,materialFailure:describeGachaMissingMaterials(recipe,isV39CorpseRecipe(recipe)?roster.filter(corpseMaterial):materials)}))];
 }
 
