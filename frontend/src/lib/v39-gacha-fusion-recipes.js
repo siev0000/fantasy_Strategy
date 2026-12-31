@@ -2,7 +2,7 @@ import aptitudeConfig from '../../../config/v39-gacha-fusion-aptitudes.json';
 import targetConfig from '../../../config/v39-gacha-fusion-targets.json';
 import {getV39GachaDisallowedJobs} from './v39-gacha-job-rules.js';
 import {resolveV39SummonCatalogComposition} from './v39-summon-rules.js';
-import {collectV39FusionClassLevels,getV39AnimalFusionVariants} from './v39-monster-fusion-growth.js';
+import {collectV39FusionClassLevels} from './v39-monster-fusion-growth.js';
 import {resolveV39RaceDefinition} from './v39-race-definitions.js';
 import config from '../../../config/v39-gacha-fusion-recipes.json';
 import {getGameDataRows} from './game-data-registry.js';
@@ -11,8 +11,7 @@ import {collectV39FusionAptitudes} from './v39-fusion-aptitudes.js';
 const normalSlimeRecipeIds=new Set(targetConfig.normalSlimeEvolutionRecipeIds);
 const classRowsByName=new Map(getGameDataRows('クラス').map(row=>[row.名前,row]));
 
-function materialLabel({type,name,operator,value,count,attribute}){
-  if(type==='animalArtworkVariant')return `${attribute}の派生画像がある動物 ×${count}`;
+function materialLabel({type,name,operator,value,count}){
   if(type==='baseStat')return `基礎${name} ${operator} ${value} ×${count}`;
   return `${name} ×${count}`;
 }
@@ -60,16 +59,17 @@ export function getV39GachaDedicatedRecipes(sheetRows){
   });
 }
 
-// The two additional catalogs select results only. Actual recipes supply the
-// material slots, level limits and availability, including sheet migrations.
+// Only the encounter's display name identifies a monster. Its race and
+// subclasses can also name upgrades that are not standalone monsters.
+const encounterNames=new Set(getGameDataRows('出現敵').map(row=>row.種族名).filter(Boolean));
 export const gachaAdditionalResultNames=new Set([...targetConfig.recipes,...config.recipes]
-  .filter(row=>row.status==='confirmed').map(row=>row.result.name));
+  .filter(row=>row.status==='confirmed'&&encounterNames.has(row.result.name)).map(row=>row.result.name));
 
 export function getV39GachaEvolutionGuides(recipes){
   const direct=new Set(recipes.map(row=>row.合成結果));
-  return [...gachaClassReplacementRecipes,...getV39AnimalFusionVariants()].flatMap(recipe=>{
+  return gachaClassReplacementRecipes.flatMap(recipe=>{
     const name=recipe.result.name;
-    if(direct.has(name)||!classRowsByName.has(name))return [];
+    if(!gachaAdditionalResultNames.has(name)||direct.has(name)||!classRowsByName.has(name))return [];
     return [{...recipe,materialLabels:recipe.materials.map(materialLabel)}];
   });
 }

@@ -140,15 +140,6 @@ export const threeMaterialAnimalRecipes=gachaRecipes.recipes.filter(({group,stat
   &&materials[0].attribute===result.attribute&&materials[0].count===1
   &&materials.slice(1).every(row=>row.type==='class'&&row.count===1));
 
-export function getV39AnimalFusionVariants(){
-  const classes=getGameDataRows('クラス');
-  const recipes=poisonMaterial?[...threeMaterialAnimalRecipes,poisonRecipe]:threeMaterialAnimalRecipes;
-  return recipes.flatMap(recipe=>{
-    const species=classes.map(row=>row.名前).filter(name=>canShowFusionVariant(name,recipe.result.name));
-    return species.length?[{...recipe,species}]:[];
-  });
-}
-
 export function getV39GachaThreeMaterialOutcomes(main,recipe) {
   const race=speciesClass(main),incoming=recipe.result.name;
   const levels=collectV39FusionClassLevels(main);

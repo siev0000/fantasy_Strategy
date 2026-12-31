@@ -367,16 +367,12 @@ function renderEvolutionPicker(host,state,check){
 }
 
 function evolutionGuideRows(recipes,history){
-  return getV39GachaEvolutionGuides(recipes).map(({result,materialLabels,species})=>{
+  return getV39GachaEvolutionGuides(recipes).map(({result,materialLabels})=>{
     const name=result.name;
-    const preview=species?{race:species[0],className:name,fusionGrowth:{gachaAppearance:name}}:result;
     return {
-      id:'gacha-evolution-guide',label:name,preview:portrait(preview),band:'派生進化へ',rank:1,
-      created:species?species.some(race=>history.has(gachaEvolutionKey({race},{className:name})))
-        :history.has(v39FusionResultKey(name)),
-      searchNames:[...materialLabels,...(species||[])],
-      notes:[`派生進化でメインを選び、強化先「${name}」を選択`,...materialLabels,
-        ...(species?[`対応種族　${species.join('、')}`]:[])]
+      id:'gacha-evolution-guide',label:name,preview:portrait(result),band:'派生進化へ',rank:1,
+      created:history.has(v39FusionResultKey(name)),searchNames:materialLabels,
+      notes:[`派生進化でメインを選び、強化先「${name}」を選択`,...materialLabels]
     };
   });
 }

@@ -60,15 +60,19 @@ try{
   assert.equal(catalog.filter(row=>row.合成結果==='ドレイク').length,1);
   assert(catalog.find(row=>row.合成結果==='白沢').requirements[0].name.includes('ソルアニマル'));
   const guides=getV39GachaEvolutionGuides(catalog);
+  const {getGameDataRows}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
+  const monsters=new Set(getGameDataRows('出現敵').map(row=>row.種族名));
+  const listed=new Set([...catalog.map(row=>row.合成結果),...guides.map(row=>row.result.name)]);
+  for(const name of listed)assert(monsters.has(name),name);
   for(const name of ['アークデヴィル','アークデーモン','フレイムデヴィル','フロストデヴィル','エレクトロデヴィル','ブラッドデヴィル']){
-    assert(!catalog.some(row=>row.合成結果===name)&&!guides.some(row=>row.result.name===name),name);
+    assert(!listed.has(name),name);
   }
   assert(guides.some(row=>row.result.name==='ワイバーン'));
   player.factionState.units=['タイガー','スネーク','ウルフ',fire,'エアエレメンタル','エンジェル','スコーピオン','フロストエレメンタル'].map((race,i)=>owned(race,i+1));
   const targets=fusion.getV39AvailableGachaMutationTargets(summon,player.id);
   for(const [race,form] of [['タイガー','スパーク'],['タイガー','ソル'],['ウルフ','ムーン'],['スネーク','ポイズン']]){
     const name=form+'アニマル';
-    assert(guides.find(row=>row.result.name===name).species.includes(race));
+    assert(!listed.has(name),name);
     assert(targets.find(row=>row.main.race===race)?.outcomes.some(row=>row.className===name),name);
   }
   console.log('Additional recipes, live material checks and animal evolution routes passed.');
