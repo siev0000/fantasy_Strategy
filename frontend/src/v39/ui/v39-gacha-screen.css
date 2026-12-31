@@ -721,8 +721,10 @@
 .v39-gacha-basic-actions .v39-basic-action-details>span { white-space:nowrap; }
 .v39-gacha-basic-actions .v39-basic-action-option:disabled { opacity:.5; cursor:default; }
 .v39-gacha-reserves { display:grid; gap:4px; }
-.v39-gacha-battle-panes {
-  display:grid; grid-template-columns:minmax(0,4fr) minmax(0,6fr); gap:6px; min-height:0; height:100%;
+.v39-gacha-battle-panes.squad-content-split {
+  display:grid; gap:6px; min-height:0; height:100%;
+  /* Override the shared squad split in both summon-only and combined modes. */
+  grid-template-columns:minmax(0,7fr) minmax(0,13fr)!important;
 }
 .v39-gacha-battle-panes > .squad-list-pane { display:flex; flex-direction:column; flex-wrap:nowrap; gap:5px; min-width:0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; align-items:stretch; align-content:start; }
 .v39-gacha-battle-panes > .squad-list-pane > .squad-card { flex:0 0 auto; min-width:0; }
