@@ -59,15 +59,10 @@ dialog:is(#v39-audio-settings,#v39-quick-settings) {
 :is(#v39-audio-settings,#v39-quick-settings) button:disabled { background: #273238; color: #bac7cb; }
 :is(#v39-audio-settings,#v39-quick-settings) :is(button,select,input,textarea):focus-visible { outline: 2px solid #91e0ec; outline-offset: 1px; }
 #v39-quick-settings[open] {
-  width:min(380px,calc(100% - 24px));
-  height:fit-content;
-  max-height:calc(100dvh - 24px);
+  width:min(440px,calc(100% - 24px));
+  height:min(480px,calc(100dvh - 24px));
   margin:auto;
   overflow:hidden;
-}
-#v39-quick-settings:has(> #v39-audio-settings:not([hidden])) {
-  width:min(560px,calc(100% - 24px));
-  height:min(660px,calc(100dvh - 24px));
 }
 #v39-quick-settings .v39-settings-tabs {
   flex:none;
