@@ -223,9 +223,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       <p data-v39-battle-history-empty>戦闘ログはまだありません。</p>
       <ol data-v39-battle-history aria-label="戦闘履歴" tabindex="0"></ol>
     </section>
-    <dialog class="v39-gacha-battle-settings" aria-label="戦場設定">
-      <form method="dialog">
-        <header><h3>戦場設定</h3><button type="submit">閉じる</button></header>
+    <dialog data-v39-battle-settings>
+      <div class="v39-gacha-battle-settings" data-settings-context hidden>
         <label>マス目表示<select data-v39-battle-grid><option value="off">OFF</option><option value="on">ON</option></select></label>
         <label>地形<select data-v39-battle-field></select></label>
         ${terrain?.controls??""}
@@ -234,7 +233,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         ${allowShrineFields?skyControls:""}
         <label>通常反撃<select data-v39-battle-counter><option value="off">OFF</option><option value="on">ON</option></select></label>
         ${allowGroundEditing?'<label>接地位置の調整 <input type="checkbox" role="switch" data-v39-ground-toggle></label>':""}
-      </form>
+      </div>
     </dialog>`;
 
   const stage=panel.querySelector(".v39-gacha-battle-stage");
@@ -337,7 +336,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const periodSelect=panel.querySelector("[data-v39-battle-period]");
   const weatherSelect=panel.querySelector("[data-v39-battle-weather]");
   const counterSelect=panel.querySelector("[data-v39-battle-counter]");
-  const settings=panel.querySelector(".v39-gacha-battle-settings");
+  const settings=panel.querySelector("[data-v39-battle-settings]");
   const sky=createV39GachaSky(stage,settings,motionPreference);
   const openSettings=panel.querySelector("[data-v39-battle-settings-open]");
   if(duel){
@@ -345,7 +344,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     counterSelect.disabled=true;
   }
   const battleSettingsLocked=()=>closed||!panel.isConnected||opponentActing||isPresenting();
-  bindV39Settings(openSettings,{openBattle:()=>settings.showModal(),locked:battleSettingsLocked});
+  bindV39Settings(openSettings,{contextDialog:settings,contextLabel:"戦場",locked:battleSettingsLocked});
   const report=message=>{
     if(log.textContent===message)return;
     log.textContent=message;
@@ -400,7 +399,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     nextBattle.disabled=busy;
     back.disabled=busy;
     refreshV39Settings(openSettings);
-    if(settings.open&&battleSettingsLocked())settings.close();
+    if(settings.open&&battleSettingsLocked()&&!settings.querySelector("[data-settings-context]").hidden)settings.close();
     if(onVictory&&!victoryShown&&!busy&&finished())queueMicrotask(openVictoryWhenReady);
     if(apOrder){
       actorButton.disabled=busy||finished();
@@ -1926,6 +1925,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   function dispose(){
     if(closed)return;
     closed=true;
+    if(settings.open)settings.close();
     refreshV39Settings(openSettings);
     connectionObserver.disconnect();
     releaseBattleBgm?.();

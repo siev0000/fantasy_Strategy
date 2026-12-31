@@ -579,8 +579,8 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
       settings:false,trailing:renderV39IconButton({icon:"設定",label:"設定",fallback:"⚙",attributes:'data-v39-quick-settings data-v39-gacha-settings-open aria-haspopup="dialog"'}),
       helpTitle:"召喚バトル",help:V39_SCREEN_HELP_COPY.gacha
     })}
-    <dialog class="v39-gacha-reward-choice v39-gacha-menu" aria-labelledby="v39-gacha-settings-title" data-v39-gacha-settings>
-      <h2 id="v39-gacha-settings-title">ゲーム設定</h2>
+    <dialog data-v39-gacha-settings>
+      <div class="v39-gacha-reward-choice v39-gacha-menu" data-settings-context hidden>
       ${renderBattleMode()}
       <div data-v39-gacha-page="base" hidden>
         <label class="v39-gacha-menu-toggle"><input type="checkbox" data-v39-gacha-revival>帰還時自動復活</label>
@@ -595,7 +595,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
       <small data-v39-gacha-autosave-info>このブラウザに自動保存します。端末を移る前にJSON保存してください。</small>
       <small data-v39-gacha-file-status role="status"></small>
       ${renderV39IconButton({icon:"タイトルへ",label:"タイトルへ",showLabel:true,attributes:"data-v39-gacha-back"})}
-      <form method="dialog"><button autofocus data-v39-gacha-settings-close>閉じる</button></form>
+      </div>
     </dialog>
     <section class="v39-gacha-field" aria-label="召喚バトルの表示">
       ${testMode?renderBattleTests(tests):""}
@@ -1093,7 +1093,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
   }
   bindV39Settings(setup.querySelector("[data-v39-gacha-settings-open]"),{
     locked:()=>!!reveal||readingFile||!setup.isConnected||setup.hidden,
-    openGame(){updateGachaSettings();settings.showModal();}
+    contextDialog:settings,openGame:updateGachaSettings
   });
   battleMode.addEventListener("change",()=>{
     if(battleMode.disabled)return;
@@ -1115,10 +1115,10 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
   const fileStatus=settings.querySelector("[data-v39-gacha-file-status]");
   const loadButton=settings.querySelector("[data-v39-gacha-load]");
   const resetButton=settings.querySelector("[data-v39-gacha-reset]");
-  const closeSettingsButton=settings.querySelector("[data-v39-gacha-settings-close]");
   function lockSettings(locked){
     readingFile=locked;
-    loadButton.disabled=resetButton.disabled=closeSettingsButton.disabled=locked;
+    loadButton.disabled=resetButton.disabled=locked;
+    for(const button of settings.querySelectorAll(".v39-settings-tabs button"))button.disabled=locked;
     settings.querySelector("[data-v39-gacha-save]").disabled=locked||!units.length;
     settings.querySelector("[data-v39-gacha-back]").disabled=locked;
     updateGachaSettings();

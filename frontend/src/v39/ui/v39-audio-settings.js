@@ -49,35 +49,61 @@ function bindVolumes(dialog,audio,prefix){
   return {mute,refresh};
 }
 
-export function openV39QuickSettings({openBattle,openGame,locked=()=>false}={}){
-  const dialog=document.createElement("dialog");
+export function openV39QuickSettings({contextDialog,contextLabel="ゲーム",openGame,locked=()=>false}={}){
+  const dialog=contextDialog??document.createElement("dialog");
+  const context=contextDialog?.querySelector("[data-settings-context]");
+  const audio=getGameAudioController();
   dialog.id="v39-quick-settings";
-  dialog.setAttribute("aria-labelledby","v39-quick-title");
-  dialog.innerHTML=`<header><h2 id="v39-quick-title">設定</h2>
-    <button type="button" data-audio-close autofocus>閉じる</button></header>
-    <div class="v39-audio-settings-body">
-      ${volumeControls("v39-quick-volume")}
-      <button type="button" data-audio-more>音源・割り当て設定</button>
-      ${openBattle?'<button type="button" data-settings-action>戦場設定</button>':""}
-      ${openGame?'<button type="button" data-settings-action>ゲーム設定</button>':""}
-    </div>`;
-  const {refresh:syncVolumes}=bindVolumes(dialog,getGameAudioController(),"v39-quick-volume");
-  const buttons=dialog.querySelectorAll("[data-settings-action]");
-  const refresh=()=>{for(const button of buttons)button.disabled=locked();};
-  const handlers=[openBattle,openGame].filter(Boolean);
-  buttons.forEach((button,index)=>button.addEventListener("click",()=>{
-    if(locked()){refresh();return;}
-    dialog.close();
-    handlers[index]();
-  }));
-  dialog.querySelector("[data-audio-more]").addEventListener("click",()=>{
-    openV39AudioSettings()?.addEventListener("close",syncVolumes,{once:true});
-  });
-  dialog.querySelector("[data-audio-close]").addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("keydown",event=>event.stopPropagation());
-  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  dialog.setAttribute("aria-label","設定");
+  dialog.insertAdjacentHTML("afterbegin",`
+    <header class="v39-settings-tabs">
+      <button type="button" data-settings-tab="volume" aria-pressed="true" autofocus>音量</button>
+      <button type="button" data-settings-tab="audio" aria-pressed="false">音源</button>
+      ${context||openGame?`<button type="button" data-settings-tab="context" aria-pressed="false">${contextLabel}</button>`:""}
+      <button type="button" data-audio-close aria-label="閉じる">×</button>
+    </header>
+    <div class="v39-audio-settings-body" data-settings-volume>${volumeControls("v39-quick-volume")}</div>
+    <section id="v39-audio-settings" hidden></section>`);
+  const header=dialog.querySelector(".v39-settings-tabs");
+  const volume=dialog.querySelector("[data-settings-volume]");
+  const sources=dialog.querySelector("#v39-audio-settings");
+  const {mute}=bindVolumes(dialog,audio,"v39-quick-volume");
+  const tabs=header.querySelectorAll("[data-settings-tab]");
+  const action=[...tabs].find(tab=>tab.dataset.settingsTab==="context");
+  const refresh=()=>{if(action)action.disabled=locked();};
+  const select=tab=>{
+    const page=tab.dataset.settingsTab;
+    if(page==="context"){
+      if(locked()){refresh();return;}
+      if(!context){dialog.close();openGame();return;}
+      openGame?.();
+    }
+    if(!sources.hidden&&page!=="audio")audio.stopPreview();
+    if(page==="audio"&&!sources.hasChildNodes()){
+      sources.innerHTML=audioPanels(false);
+      bindAudioPanels(dialog,audio,mute);
+    }
+    volume.hidden=page!=="volume";
+    sources.hidden=page!=="audio";
+    if(context)context.hidden=page!=="context";
+    for(const item of tabs)item.setAttribute("aria-pressed",String(item===tab));
+  };
+  for(const tab of tabs)tab.addEventListener("click",()=>select(tab));
+  header.querySelector("[data-audio-close]").addEventListener("click",()=>dialog.close());
+  const stopKeys=event=>event.stopPropagation();
+  dialog.addEventListener("keydown",stopKeys);
+  dialog.addEventListener("close",()=>{
+    dialog.removeEventListener("keydown",stopKeys);
+    if(sources.hasChildNodes())audio.stopPreview();
+    if(!contextDialog){dialog.remove();return;}
+    context.hidden=true;
+    header.remove();
+    volume.remove();
+    sources.remove();
+    dialog.removeAttribute("id");
+  },{once:true});
   refresh();
-  document.body.append(dialog);
+  if(!contextDialog)document.body.append(dialog);
   dialog.showModal();
   return {dialog,refresh};
 }
@@ -93,12 +119,28 @@ export function openV39AudioSettings() {
       <h2 id="v39-audio-settings-title">音量設定</h2>
       <button type="button" data-audio-close>閉じる</button>
     </header>
+    ${audioPanels(true)}`;
+  const {mute}=bindVolumes(dialog,audio,"v39-audio-volume");
+  bindAudioPanels(dialog,audio,mute);
+  dialog.querySelector("[data-audio-close]").addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("keydown",event=>{ if (event.key === "Escape") event.stopPropagation(); });
+  dialog.addEventListener("close",()=>{
+    audio.stopPreview();
+    dialog.remove();
+  },{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
+function audioPanels(standalone){
+  return `
     <nav class="v39-audio-tabs" aria-label="音量設定の表示">
-      <button type="button" data-audio-tab="settings" aria-pressed="true">音量・割り当て</button>
+      <button type="button" data-audio-tab="settings" aria-pressed="true">${standalone?"音量・割り当て":"割り当て"}</button>
       <button type="button" data-audio-tab="library" aria-pressed="false">音源一覧</button>
     </nav>
     <div class="v39-audio-settings-body" data-audio-panel="settings">
-      ${volumeControls("v39-audio-volume")}
+      ${standalone?volumeControls("v39-audio-volume"):""}
       ${soundFields.map(([legend,kind,entries])=>`<fieldset><legend>${legend}</legend>
         ${entries.map(([key,label])=>`<div class="v39-audio-selection">
           <label for="v39-audio-${kind}-${key}">${label}</label>
@@ -131,9 +173,10 @@ export function openV39AudioSettings() {
       <output data-audio-status role="status"></output>
       <button type="button" data-audio-stop data-audio-se="off">試聴停止</button>
     </footer>`;
+}
 
+function bindAudioPanels(dialog,audio,mute){
   const status = dialog.querySelector("[data-audio-status]");
-  const {mute}=bindVolumes(dialog,audio,"v39-audio-volume");
   let previewRequest = 0;
   async function previewSound(kind,id) {
     const request = ++previewRequest;
@@ -143,11 +186,12 @@ export function openV39AudioSettings() {
     }
   }
 
+  const updateBgmOptions=[];
+  const previewControls=[];
   mute.addEventListener("change",()=>{
     status.textContent = "";
+    for(const sync of previewControls)sync();
   });
-
-  const updateBgmOptions=[];
   const settingsSelections = {bgm:new Map(),se:new Map()};
   for (const [,kind,entries] of soundFields) {
     for (const [key] of entries) {
@@ -166,7 +210,7 @@ export function openV39AudioSettings() {
         select.value = audio.getSoundSelection(kind,key);
         syncPreview();
       });
-      mute.addEventListener("change",syncPreview);
+      previewControls.push(syncPreview);
       select.addEventListener("change",()=>{
         audio.setSoundSelection(kind,key,select.value);
         syncPreview();
@@ -179,7 +223,7 @@ export function openV39AudioSettings() {
   }
   const refreshLibrary=bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound);
   void audio.refreshBgmCatalog().then(()=>{
-    if(!dialog.open)return;
+    if(!dialog.open||!dialog.contains(status))return;
     for(const fill of updateBgmOptions)fill();
     for(const sync of settingsSelections.bgm.values())sync();
     refreshLibrary();
@@ -206,15 +250,6 @@ export function openV39AudioSettings() {
     audio.stopPreview();
     status.textContent = "";
   });
-  dialog.querySelector("[data-audio-close]").addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("keydown",event=>{ if (event.key === "Escape") event.stopPropagation(); });
-  dialog.addEventListener("close",()=>{
-    audio.stopPreview();
-    dialog.remove();
-  },{once:true});
-  document.body.append(dialog);
-  dialog.showModal();
-  return dialog;
 }
 
 function bindAudioLibrary(dialog,audio,mute,settingsSelections,previewSound) {
