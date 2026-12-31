@@ -301,10 +301,10 @@
   line-height:1; text-shadow:0 2px 5px #000;
 }
 .v39-gacha-battle-hud-unit {
-  display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; gap:5px; min-width:0;
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:5px; min-width:0;
 }
 .v39-gacha-battle-hud-unit[data-v39-gacha-hud-side="1"] {
-  grid-template-columns:minmax(0,1fr) 34px; text-align:right;
+  grid-template-columns:minmax(0,1fr) auto; text-align:right;
 }
 .v39-gacha-battle-hud-unit[data-v39-gacha-hud-side="1"] .v39-gacha-battle-hud-icon { grid-area:1 / 2; border-color:#b7626b; }
 .v39-gacha-battle-hud-unit[data-v39-gacha-hud-side="1"] .v39-gacha-battle-hud-vitals { grid-area:1 / 1; }
@@ -313,7 +313,7 @@
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--font-secondary);
 }
 .v39-gacha-battle-hud-icon {
-  position:relative; overflow:hidden;
+  position:relative; overflow:hidden; box-sizing:border-box; width:48px;
   display:grid; place-items:center; aspect-ratio:1; border:1px solid #4e8999; border-radius:5px;
   background:#142630 center/contain no-repeat;
 }
