@@ -22,7 +22,7 @@ import {DAMAGE_TYPE_FIELDS} from '../constants/unitCommon.js';
 import {getV39UnitTestTechniques} from './v39-test-skill-rules.js';
 import config from '../../../config/v39-skill-triggers.json';
 import { addV39Bleeding, reduceV39Bleeding, tickV39Bleeding } from './v39-bleeding.js';
-import { applyV39PassiveCombatSkills, computeAttackDamage, resolveV39HarmfulEffectPower, resolveV39StateInfliction, resolveV39StaggerDamage, resolvesV39Knockdown, resolveAttackPower, resolveAttackRange, resolveSkillHealing, isV39FireSkill, isV39SupportSkill } from './v39-combat-engine.js';
+import { applyV39PassiveCombatSkills, computeAttackDamage, isV39Riddle, resolveV39HarmfulEffectPower, resolveV39StateInfliction, resolveV39StaggerDamage, resolvesV39Knockdown, resolveAttackPower, resolveAttackRange, resolveSkillHealing, isV39FireSkill, isV39SupportSkill } from './v39-combat-engine.js';
 import { resolveSkillBasePower, resolveSkillBurnPower } from './skill-power.js';
 import {getV39UnitFootprintDistance,getV39AttackFootprint,v39MapHexDistance} from './v39-unit-footprint.js';
 import {isV39FenceMelee,isV39MovementDebuff} from './v39-combat-engine.js';
@@ -73,6 +73,7 @@ export function resolveV39TriggeredAttack(row,event){
 }
 
 export function formatV39SkillTriggerLog(log){
+  if(log.kind==='riddle-solved')return log.status+'：'+log.popupLabel;
   if(log.kind==='status-resisted')return log.status+'：0（耐性軽減）';
   if(log.kind==='grapple-upkeep')return log.cost?'組み付き維持：AP -'+log.cost:'組み付き解除：AP不足';
   if(log.kind==='passive-stack')return log.skill+'：'+log.count+'/'+log.limit;
@@ -315,6 +316,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
   const controlPowers=Object.keys(V39_CONTROL_STATUS_FIELDS)
     .map(kind=>[kind,resolveV39ControlStatusPower(row,effects,kind)])
     .filter(([,power])=>power>0);
+  const riddle=isV39Riddle(row);
   const numericPowers=V39_NUMERIC_STATUSES
     .map(kind=>[kind,resolveV39NumericStatusPower(row,effects,kind)]).filter(([,power])=>power>0);
   const dispelRow={
@@ -424,12 +426,17 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
       addCombatEffect(ctx,id,text(row.名前),slowTurns,{移動:Number(row.移動)},{stackGroup:slowTurns===1?'oneTurn':'persistent'});
     }
     if(frenzyTargets&&!entry.forcedMovementCollision&&!['自身','自分','味方'].includes(text(row.対象)))frenzyTargets.add(id);
+    let restraintPower=0;
     for(const [status,base] of entry.forcedMovementCollision?[]:numericPowers){
       const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
       const stat=key=>Number(receiver.skillLevels?.[key]??receiver.status?.[key])||0;
       const defense=status==='盲目'?stat('反応'):status==='幻覚'?stat('精神')+stat('看破'):undefined;
-      const amount=harmfulPower(receiver,base,status,{defense});
+      const amount=harmfulPower(receiver,base,status,{defense,onRiddleSolved:skill=>{
+        ctx.logs.push({kind:'riddle-solved',status:skill,targetId:id,hitIndex:entry.hitIndex,
+          hitPopupType:'riddleSolved',popupLabel:skill==='知識'?'謎を解いた！':'仕掛けを見破った！',amount:0});
+      }});
       if(amount<=0)continue;
+      if(riddle&&status==='幻覚')restraintPower=amount;
       const previous=target;
       target=addV39NumericStatus(target,status,amount);
       storeTarget(target);
@@ -540,16 +547,18 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
         if(effects.includes('吸血'))bloodRecovery+=statePower;
       }
     }
-    const grapple=effects.includes('組み付き');
+    const grapple=!riddle&&effects.includes('組み付き');
     const otherHold=[...ctx.units.values()].some(unit=>unit.id!==id&&unit.restraint?.grapplerId===attacker.id&&inspectV39Restraint(unit).stage);
     const occupied=target.restraint?.grapplerId&&target.restraint.grapplerId!==attacker.id;
-    if(Number(row.拘束)>0&&(!grapple||(!otherHold&&!occupied&&getV39UnitFootprintDistance(attacker,target,map,after)===1))){
+    if(!riddle&&Number(row.拘束)>0&&(!grapple||(!otherHold&&!occupied&&getV39UnitFootprintDistance(attacker,target,map,after)===1))){
       const source=row.__resolvedTriggerContext?attacker:resolveV39CurrentUnitAbilities(attacker,{state:after,mapData:ctx.map});
       const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
       const resistance={...receiver,status:{...receiver.status,防御:Math.max(Number(receiver.status?.攻撃)||0,Number(receiver.status?.防御)||0)}};
-      const power=resolveV39StateInfliction(source,resistance,row,'拘束',{judgement:'最大_攻撃_防御',onResisted});
+      restraintPower=resolveV39StateInfliction(source,resistance,row,'拘束',{judgement:'最大_攻撃_防御',onResisted});
+    }
+    if(restraintPower>0){
       const prior=inspectV39Restraint(target).value;
-      target=addV39Restraint(target,power,ctx.turn,grapple?attacker.id:null,row.攻撃手段,after);storeTarget(target);
+      target=addV39Restraint(target,restraintPower,ctx.turn,grapple?attacker.id:null,row.攻撃手段,after);storeTarget(target);
       const info=inspectV39Restraint(target),amount=info.value-prior;
       if(amount>0){
         ctx.logs.push({kind:'periodic-state',status:grapple&&info.stage?'組み付き':'拘束',targetId:id,amount,hitPopupType:'state',hitIndex:entry.hitIndex});

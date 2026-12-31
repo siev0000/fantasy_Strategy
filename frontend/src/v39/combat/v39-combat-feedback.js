@@ -245,7 +245,7 @@ export function showV39CombatEntryPopups(scene,entry,center,waitUntil,react=show
   }
   const addEffect=popup=>{
     const {popupType,amount,popupLabel,hitIndex}=popup;
-    if(popupType!=='resisted'&&!(number(amount)>0))return;
+    if(popupType!=='resisted'&&popupType!=='riddleSolved'&&!(number(amount)>0))return;
     const display=resolveV39CombatPopup(popupType,amount,popupLabel);
     if(display)items.push({display,popupType,hitIndex:number(hitIndex)});
   };

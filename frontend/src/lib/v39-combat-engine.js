@@ -912,6 +912,11 @@ export function resolveV39HarmfulEffectDefense(row,effectKey){
   return {defenseKey:['精神','精神攻撃','幻覚'].includes(effectKey)?'精神':'防御',
     resistanceKey:V39_ELEMENTAL_CONTROL_RESISTANCES[effectKey]??(magical?'魔法軽減':'物理軽減')};
 }
+export function isV39Riddle(row){
+  // 既存の出力には原本一括更新まで効果欄がない。
+  return hasV39SkillEffect(row,'謎掛け')||(!row?.効果&&row?.名前==='謎掛けの呪縛');
+}
+
 export function resolveV39HarmfulEffectPower(attacker,target,row,basePower,effectKey,options={}){
   const scaled=computeSkillScaledTriplet({全威力:basePower,判定:options.judgement??row?.判定,追加威力:row?.追加威力},attacker);
   const amount=scaledStateWithGrant(row,effectKey,scaled.powerBase,scaled.multiplier);
@@ -919,6 +924,22 @@ export function resolveV39HarmfulEffectPower(attacker,target,row,basePower,effec
   const {defenseKey,resistanceKey}=resolveV39HarmfulEffectDefense(row,effectKey);
   const resistance=number(readV39UnitResistance(target,resistanceKey));
   const reduced=resolveV39ResistanceReduction(power,number(target?.level,1),resistance,number(attacker?.status?.耐性貫通),resistanceKey);
+  if(effectKey==='幻覚'&&isV39Riddle(row)){
+    // 魔法軽減後に一度だけ対抗。通常の精神除算や拘束の攻防判定は重ねない。
+    const challenge=Math.floor(reduced.reducedPower*(1-reduced.resistanceRate));
+    if(challenge<=0){
+      if(power>0)options.onResisted?.(effectKey);
+      return 0;
+    }
+    const skill=key=>number(target?.skillLevels?.[key]??target?.status?.[key]);
+    const knowledge=skill('知識'),insight=skill('看破');
+    const resistanceValue=number(target?.status?.精神)+Math.max(knowledge,insight);
+    if(resistanceValue>=challenge){
+      options.onRiddleSolved?.(knowledge>=insight?'知識':'看破');
+      return 0;
+    }
+    return challenge-resistanceValue;
+  }
   const defense=options.defense??number(target?.status?.[defenseKey]);
   const poisonRate=effectKey==='毒'?resolveV39PoisonDamageRate(target):1;
   const damage=Math.max(0,resolveV39DefenseReducedPower(reduced.reducedPower,defense)*(1-reduced.resistanceRate)*poisonRate);

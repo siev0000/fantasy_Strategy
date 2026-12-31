@@ -86,6 +86,27 @@ class PreparationMigrationTests(unittest.TestCase):
             held, _ = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
             self.assertTrue(held["未完成"])
 
+    def test_riddle_uses_only_illusion_budget(self):
+        detail = "攻撃タイプ:魔法 Tier:3 Rank:4 攻撃手段:魔法 対象:敵単体 幻覚+100 射程:20 判定:魔力"
+        row = {2: "謎掛けの呪縛", 5: "A", 7: 70, 8: detail, 15: 13}
+        old, _ = partial_row_to_skill(1112, row, {}, {}, None, known_effects=set())
+        row[8] += " 効果:謎掛け"
+        record, info = partial_row_to_skill(1112, row, {}, {}, None, known_effects=set())
+        self.assertEqual(info["design_power"]["allocation"], {"幻覚": 100})
+        self.assertEqual(record["幻覚"], old["幻覚"])
+        self.assertEqual(record["効果"], "謎掛け")
+        self.assertEqual(record["対象"], "敵単体")
+        self.assertNotIn("拘束", record)
+        self.assertNotIn("未完成", record)
+        for invalid in ("拘束+100", "幻覚+50 拘束+50", "幻覚+0"):
+            bad = {**row, 8: row[8].replace("幻覚+100", invalid)}
+            held, _ = partial_row_to_skill(1112, bad, {}, {}, None, known_effects=set())
+            self.assertTrue(held["未完成"])
+        for bad in ({**row, 8: detail, 9: "謎掛け"}, {**row, 9: "組み付き"},
+                    {**row, 8: row[8].replace("判定:魔力", "判定:攻撃")}):
+            held, _ = partial_row_to_skill(1112, bad, {}, {}, None, known_effects=set())
+            self.assertTrue(held["未完成"])
+
     def test_status_power_hold(self):
         row = {2: "死蝕", 5: "A", 8: "攻撃タイプ:魔法 Rank:2 死霊+70 呪い+30 効果:死蝕/防御ダメージ"}
         r, audit = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())

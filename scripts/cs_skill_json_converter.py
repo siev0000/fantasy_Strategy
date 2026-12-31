@@ -820,7 +820,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
             continue
         if effect == "外向攻撃不可" and "結界" in effects:
             continue  # 結界の方向フラグであり、別個の攻撃威力項目ではない。
-        if effect in TIMED_STAT_DAMAGE_EFFECTS:
+        # 謎掛けの拘束は幻覚の対抗差を共有し、独立した配分・倍率は持たない。
+        if effect == "謎掛け" or effect in TIMED_STAT_DAMAGE_EFFECTS:
             continue
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
@@ -1009,6 +1010,13 @@ def row_to_skill(
         parsed["攻撃手段"] = method
         detail = detail.replace(f"攻撃手段:{raw_method}", f"攻撃手段:{method}")
     check_stat_effects(parsed)
+    main_effects = set(re.split(r"[/／]", str(parsed.get("効果", ""))))
+    all_effects = main_effects | set(re.split(r"[/／]", _clean_text(row.get(9))))
+    if "謎掛け" in all_effects:
+        if (action != "A" or parsed.get("攻撃タイプ") != "魔法" or parsed.get("判定") != "魔力"
+                or "謎掛け" not in main_effects or (_power_number(parsed.get("幻覚")) or 0) <= 0
+                or "拘束" in parsed or all_effects & {"拘束", "組み付き"}):
+            raise ValueError("効果:謎掛けは魔法A・判定:魔力・幻覚の正の配分が必要です。拘束・組み付きは併記できません")
     weather_only = check_weather(action, parsed)
     if action == "P" and parsed.get("条件") in WEATHER_CONDITIONS:
         known_passive_conditions = set(known_passive_conditions) | WEATHER_CONDITIONS
@@ -1026,7 +1034,7 @@ def row_to_skill(
                 or any(item["field"] == "条件" for item in duplicate_fields)):
             raise ValueError("条件:組み付き中は敵に対する攻撃Aの単独条件として指定してください")
         parsed.setdefault("対象", "敵")
-    if "組み付き中" in re.split(r"[/／]", str(parsed.get("効果", "")) + "/" + _clean_text(row.get(9))):
+    if "組み付き中" in all_effects:
         raise ValueError("組み付き中は効果ではなく条件:組み付き中で指定してください")
     # 部位値は使用者ごとに変わる。配分計算後にも参照式をそのまま出力する。
     body_refs = {
@@ -1430,7 +1438,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
             return partial_placeholder(row_no, row, "石化には行動A・呪いの正の配分・効果:石化が必要")
     unsupported = effect_tokens & PARTIAL_HELD_EFFECTS
     if known_effects is not None:
-        unsupported |= {effect for effect in effect_tokens - known_effects - ALL_STAT_DAMAGE_EFFECTS - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - WEATHER_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", "石化", REVENANT_IMMORTALITY}
+        unsupported |= {effect for effect in effect_tokens - known_effects - ALL_STAT_DAMAGE_EFFECTS - UNDEAD_EFFECTS - DAMAGE_PLACEMENT_EFFECTS - WEATHER_EFFECTS - {"結界", "部隊支援", "壁", "柵", "狂乱", "石化", "謎掛け", REVENANT_IMMORTALITY}
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
                         and not (action == "Q" and (preparation_attack_effect(effect)
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}

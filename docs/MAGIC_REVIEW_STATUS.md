@@ -150,7 +150,7 @@
 | 〇 決定済み | 月 | 月の道 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 月 | 月光爆発 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
 | 〇 決定済み | 月 | 月焔 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
-| 〇 決定済み | 未記載 | 謎掛けの呪縛 | 射程20・敵単体。魔力対知識＋看破。抵抗成功で無効、失敗で幻覚・拘束。HPダメージなし ／ [固有判定](ALL_TASKS_UNIFIED_GACHA.md#riddle-green-chain) |
+| 〇 決定済み | 未記載 | 謎掛けの呪縛 | 射程20・敵単体・効果:謎掛け。魔力判定後の威力を精神＋max(知識, 看破)で抵抗し、正の差だけ幻覚・拘束。HPダメージなし ／ [固有判定](ALL_TASKS_UNIFIED_GACHA.md#riddle-green-chain) |
 | 〇 決定済み | 未記載 | 平地化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 森化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 山岳化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |

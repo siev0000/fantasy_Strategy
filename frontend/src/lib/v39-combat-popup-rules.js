@@ -24,7 +24,7 @@ export function attachV39HitStatusPopups(entries,logs){
       }
       continue;
     }
-    if(!entry||!log.hitPopupType||!(log.amount>0))continue;
+    if(!entry||!log.hitPopupType||(!(log.amount>0)&&log.hitPopupType!=='riddleSolved'))continue;
     (entry.statusPopups??=[]).push({
       popupType:log.hitPopupType,popupLabel:log.popupLabel??log.status,amount:log.amount,hitIndex:log.hitIndex
     });

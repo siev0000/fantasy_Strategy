@@ -23,6 +23,10 @@
       "color": "#FFE16A",
       "template": "{amount}!"
     },
+    "riddleSolved": {
+      "color": "#8CE8FF",
+      "template": "{label}"
+    },
     "resisted": {
       "color": "#BBC4CC",
       "template": "{label}：耐性軽減"
