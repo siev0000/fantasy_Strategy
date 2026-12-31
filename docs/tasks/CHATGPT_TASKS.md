@@ -42,6 +42,7 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 
 [確認順と確定差分](../ALL_TASKS_UNIFIED_GACHA.md#spell-data-queue)を正本とする。現行スキル一覧のうち行動Aで攻撃手段または攻撃タイプが魔法の357件を点検。未完成行は別管理。以下は変換時の確認事項で、既に決めた項目を再相談しない。
 
+- [ ] [地割れ](../ALL_TASKS_UNIFIED_GACHA.md#ground-fissure)を「縦」から「直線」への一括置換から除外し、再出力後に射程20・前方・地上限定・転倒を照合する。
 - [ ] [濁流・土石流](../ALL_TASKS_UNIFIED_GACHA.md#ground-flow)を放射から前方に変更し、再出力後に射程40・地上限定、濁流の転倒と土石流の吹き飛ばしを照合する。
 - [ ] [岩滑り・岩屑雪崩](../ALL_TASKS_UNIFIED_GACHA.md#rock-slide)の再出力後に、岩滑りの射程20・直線・地上限定と、岩屑雪崩の射程30・前方・高さ2を照合する。岩屑雪崩の高さは[前方攻撃の高さ指定](../ALL_TASKS_UNIFIED_GACHA.md#wave-height)で確認する。
 - [ ] [火山泥流](../ALL_TASKS_UNIFIED_GACHA.md#volcanic-mudflow)は「縦」から「直線」への一括置換から除外する。再出力後に射程20・前方・地上限定・吹き飛ばしを照合する。
