@@ -13,29 +13,34 @@
 .v39-gacha-view[data-v39-gacha-setup] {
   min-width:0; grid-template-rows:auto minmax(0,1fr) auto;
 }
-.v39-gacha-view[data-v39-gacha-setup][data-page="base"] {
+.v39-gacha-view[data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"]) {
   position:relative; isolation:isolate; background:#060d1c;
   grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);
   --aura:#75ffde;
 }
-/* Keep the culture tank centered behind the leader, including in the split view. */
-[data-v39-gacha-setup][data-page="base"]::before {
+[data-v39-gacha-setup][data-page="base"] {
+  --scene-image:url("../../../../assets/images/background/scenery/interior/laboratory/central-lab.webp");
+}
+[data-v39-gacha-setup][data-page="arena"] {
+  --scene-image:url("../../../../assets/images/background/scenery/interior/laboratory/arena.webp");
+}
+[data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"])::before {
   content:""; position:absolute; grid-area:1/1/3/2; inset:0 0 -8%; z-index:-1; pointer-events:none;
   background:linear-gradient(#030b1ac9,#030b1a22 27% 70%,#060d1c 100%),
-    url("../../../../assets/images/background/scenery/interior/laboratory/central-lab.webp") center 75%/cover no-repeat;
+    var(--scene-image) center 75%/cover no-repeat;
 }
-[data-v39-gacha-setup]:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header {
+[data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header {
   padding:5px 10px; background:linear-gradient(#030a18a8,transparent);
 }
-:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header h2 {
+:is([data-page="base"],[data-page="arena"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header h2 {
   font:800 clamp(17px,2.5dvh,22px)/1.4 var(--serif); color:var(--gold);
   letter-spacing:.1em; text-shadow:0 2px 4px #050813;
 }
-:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header h2::before {
+:is([data-page="base"],[data-page="arena"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header h2::before {
   content:""; display:inline-block; width:.44em; height:.44em; margin:0 .65em .12em .28em;
   transform:rotate(45deg); background:var(--gold); outline:1px solid #ffce7e; outline-offset:3px;
 }
-:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header :is(button,.v39-gacha-wallet) {
+:is([data-page="base"],[data-page="arena"],[data-page^="starter"],[data-page^="ticket"]) > .v39-compact-header :is(button,.v39-gacha-wallet) {
   color:#fff1d5; border-color:var(--summon-trim); background:var(--summon-toolbar);
 }
 .v39-gacha-field {
@@ -48,30 +53,30 @@
 }
 .v39-gacha-wallet strong { color:#ffda84; }
 [data-v39-gacha-setup] > .v39-gacha-field { min-width:0; container-type:inline-size; }
-[data-v39-gacha-setup][data-page="base"] > .v39-gacha-field {
+[data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"]) > .v39-gacha-field {
   display:block; container-type:size; padding:0; background:transparent;
 }
-[data-v39-gacha-setup][data-page="base"] > :is(.v39-gacha-field,.v39-gacha-controls) {
+[data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"]) > :is(.v39-gacha-field,.v39-gacha-controls) {
   min-height:0; overflow:auto; overscroll-behavior:contain;
 }
-[data-v39-gacha-setup][data-page="base"] > .v39-gacha-controls {
+[data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"]) > .v39-gacha-controls {
   max-height:56dvh; align-items:center; border:0; padding:12px clamp(10px,4vw,28px) clamp(12px,3dvh,28px);
   background:linear-gradient(transparent,#060d1c 18%),radial-gradient(ellipse at top,#25395d77,transparent 70%);
   gap:clamp(8px,1.5dvh,16px);
 }
-[data-page="base"] > .v39-gacha-controls > * {
+:is([data-page="base"],[data-page="arena"]) > .v39-gacha-controls > * {
   flex:none; width:min(100%,580px);
 }
 @media (min-width:780px) and (orientation:landscape) {
-  .v39-gacha-view[data-v39-gacha-setup][data-page="base"] {
+  .v39-gacha-view[data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"]) {
     grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto minmax(0,1fr);
   }
-  .v39-gacha-view[data-v39-gacha-setup][data-page="base"] > .v39-compact-header { grid-column:1/-1; }
-  [data-v39-gacha-setup][data-page="base"] > .v39-gacha-controls {
+  .v39-gacha-view[data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"]) > .v39-compact-header { grid-column:1/-1; }
+  [data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"]) > .v39-gacha-controls {
     max-height:none; justify-content:safe center; padding:16px;
     background:linear-gradient(90deg,transparent,#060d1cbf 20%,#060d1ceb);
   }
-  [data-v39-gacha-setup][data-page="base"]::before {
+  [data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"])::before {
     inset:0; mask-image:linear-gradient(90deg,black 84%,transparent);
   }
 }
@@ -877,7 +882,7 @@
 .v39-gacha-base-actions {
   grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(6px,1.2dvh,12px);
 }
-.v39-gacha-controls :is(.v39-gacha-base-actions,.v39-gacha-context-actions,[data-v39-resume-slot]) button {
+.v39-gacha-controls :is(.v39-gacha-base-actions,.v39-arena-actions,.v39-gacha-context-actions,[data-v39-resume-slot]) button {
   font-family:var(--serif); font-weight:800; color:#fff1d5; background:var(--summon-panel);
   border:1px solid #ac9265; border-radius:8px; box-shadow:inset 0 0 0 3px #09122588,inset 0 0 0 4px #d4ad602b;
   text-shadow:0 2px 3px #000;
@@ -894,13 +899,14 @@
 }
 [data-page="base"] [data-v39-resume-slot] .v39-icon-label { font-size:inherit; letter-spacing:.08em; }
 [data-page="base"] .v39-gacha-controls [data-v39-resume-slot] button:enabled,
+.v39-arena-actions [data-v39-arena-streak]:enabled,
 .v39-gacha-expedition[data-view="party"][data-editing="false"] :is([data-action="party-auto"],[data-edit-slot]:not(.v39-expedition-empty-slot)):enabled,
 :is([data-page^="starter"],[data-page^="ticket"]) > .v39-gacha-controls .v39-gacha-primary:enabled {
   color:#34200c; text-shadow:0 1px #fff3c5; background:var(--summon-brass);
   border:3px double #82551f; box-shadow:var(--summon-edge);
 }
-[data-page="base"] .v39-gacha-controls button:enabled:is(:hover,:focus-visible) { filter:brightness(1.18); }
-[data-page="base"] .v39-gacha-controls button:enabled:active { filter:brightness(.88); }
+:is([data-page="base"],[data-page="arena"]) .v39-gacha-controls button:enabled:is(:hover,:focus-visible) { filter:brightness(1.18); }
+:is([data-page="base"],[data-page="arena"]) .v39-gacha-controls button:enabled:active { filter:brightness(.88); }
 .v39-gacha-context-actions {
   display:flex; flex-wrap:wrap;
   padding-top:10px; background:linear-gradient(90deg,transparent,#c8a567,transparent) center top/100% 1px no-repeat;
@@ -910,13 +916,35 @@
 .v39-gacha-context-actions:not(:has(> :not([hidden]))), [data-v39-gacha-restriction]:empty { display:none; }
 [data-v39-gacha-restriction] { color:#ffda84; }
 .v39-gacha-menu button { width:100%; }
-[data-v39-arena-dialog][open] {
-  color:var(--gold); border-color:var(--summon-trim); background:var(--summon-panel);
-  text-align:center; font-family:var(--serif);
+.v39-arena-scene {
+  display:grid; grid-template-columns:1fr auto 1fr; justify-items:center; align-items:end;
+  height:100%; padding:0 4cqw 19cqh; box-sizing:border-box; overflow:hidden;
+  color:var(--gold); font:900 italic min(10cqw,17cqh,80px)/1 var(--serif);
+  text-shadow:0 2px 1px #4e250c,0 3px 10px #070712;
 }
-[data-v39-arena-dialog] button {
-  background:#101c2e; color:#fff1d5; border:1px solid var(--summon-trim); border-radius:6px;
+.v39-arena-scene > div {
+  position:relative; display:grid; place-items:center; width:min(36cqw,58cqh,320px); aspect-ratio:1;
 }
+.v39-arena-scene > div::before {
+  content:""; position:absolute; inset:86% -6% -6%;
+  background:radial-gradient(ellipse,#030819ed 10%,#03081988 40%,transparent 70%);
+}
+.v39-arena-scene .v39-gacha-result-art {
+  width:100%; filter:drop-shadow(0 0 5px #65fff89c);
+}
+.v39-arena-shadow .v39-gacha-result-art {
+  transform:scaleX(-1); filter:brightness(0) drop-shadow(0 0 2px #ffdb8e) drop-shadow(0 0 9px #fa731c);
+}
+.v39-arena-scene strong { margin-bottom:min(11cqw,18cqh,94px); }
+.v39-arena-actions {
+  grid-template-columns:minmax(0,1fr); gap:clamp(8px,1.6dvh,16px);
+}
+.v39-arena-actions .v39-icon-button {
+  grid-template-columns:2em minmax(0,1fr) 2em; min-height:clamp(54px,8dvh,80px);
+  padding-inline:clamp(8px,3vw,24px); font-size:clamp(18px,2.8dvh,24px);
+}
+.v39-arena-actions .v39-icon-button > .v39-icon-label { font-size:clamp(16px,2.4dvh,21px); }
+.v39-arena-actions .v39-icon-button::after { content:"›"; font-size:1.25em; }
 .v39-gacha-menu-toggle { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; }
 .v39-gacha-menu-toggle[hidden] { display:none; }
 .v39-gacha-menu-toggle select { min-width:0; flex:1; min-height:44px; }
