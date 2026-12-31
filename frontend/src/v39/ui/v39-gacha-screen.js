@@ -475,6 +475,9 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
   </section>`;
   const settings=`<section class="v39-gacha-box-choices" data-test-settings aria-label="戦闘設定">
     <h3>戦闘設定</h3>
+    <label class="v39-gacha-menu-toggle">行動順
+      <select data-test-turn-order><option value="round">従来のターン制</option><option value="ap">AP順</option></select>
+    </label>
     <div data-test-options="normal" hidden>
       <label class="v39-gacha-menu-toggle">先発<select data-v39-gacha-test-fighter></select></label>
       <p>選んだ先発と編成中の仲間で、AIと1戦します。</p>
@@ -1206,6 +1209,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
   });
   function startBattle(difficultyId,preset){
     const roster=units;
+    const apOrder=testMode&&setup.dataset.page==="battleTest"&&screen.querySelector("[data-test-turn-order]")?.value==="ap";
     const testField=screen.querySelector("[data-v39-gacha-test-field]")?.value;
     const terrain=terrainSetup?tests.testTerrain.create(terrainSetup):null;
     const testFighter=screen.querySelector("[data-v39-gacha-test-fighter]")?.value;
@@ -1219,7 +1223,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           preview.remove();
           setup.hidden=false;
           startTest.focus({preventScroll:true});
-        },{...preset,terrain,showGrid:true,terrainReport:preset.kind==="terrain"?tests.renderV39TerrainTest:null,
+        },{...preset,apOrder,terrain,showGrid:true,terrainReport:preset.kind==="terrain"?tests.renderV39TerrainTest:null,
           testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,backLabel:"テスト選択へ"});
         setup.hidden=true;
         screen.append(preview);
@@ -1401,7 +1405,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
           round:index+1,totalRounds:rounds.length,enemyAi:true,multiBattle,checkpoint,initialHistory,
           clearReward:pendingReward?(typeof pendingReward==="string"?pendingReward:"報酬の選択権"):"",
           showDefeatTickets:!testMode,fixedBgmScene:!testMode&&last?"boss":null,
-          ...(testMode?{terrain,showGrid:true,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
+          ...(testMode?{apOrder,terrain,showGrid:true,testMagic:getV39GachaTestMagic(),testAreas:V39_GACHA_AREA_TESTS,initialField:testField,allowShrineFields:true,allowGroundEditing:true,backLabel:"テスト選択へ"}:{}),
           onCheckpoint:saveRoundCheckpoint,
           onClear:last&&!testMode?latest=>{
             if(!pendingReward){

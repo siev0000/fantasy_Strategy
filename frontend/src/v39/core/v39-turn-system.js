@@ -132,8 +132,8 @@ export function clearExpiredGuard(unit, turnNumber) {
   return { ...unit, guard:0, guardExpiresAtTurn:0 };
 }
 
-export function settleV39CombatFactionTurn(faction, turn, gameSettings) {
-  const settled=settleV39CastingActions(faction,turn);
+export function settleV39CombatFactionTurn(faction, turn, gameSettings,{personalCasting=false}={}) {
+  const settled=personalCasting?faction:settleV39CastingActions(faction,turn);
   const holdTurns=normalizeV39SkillCounterHoldTurns(gameSettings?.skillCounterHoldTurns);
   const units=settled.units.map(unit=>advanceV39SkillCounters(advancePreparationLosses(clearAttackPreparations(unit)),turn,holdTurns));
   return units.some((unit,index)=>unit!==settled.units[index])?{...settled,units}:settled;

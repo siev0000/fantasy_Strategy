@@ -232,6 +232,10 @@
 }
 .v39-magic-list button.v39-skill-target-confirm:disabled { background:#20343c; color:#abc0c8; cursor:default; }
 .v39-gacha-battle-field { position:relative; isolation:isolate; grid-template-rows:auto auto auto minmax(0,1fr); padding-block-start:2px; }
+.v39-gacha-battle-field:has(> .v39-gacha-ap-order) { grid-template-rows:repeat(4,auto) minmax(0,1fr); }
+.v39-gacha-ap-order { display:flex; align-items:center; min-width:0; gap:8px; font-size:13px; white-space:nowrap; }
+.v39-gacha-ap-order button { min-height:26px; padding:2px 6px; max-width:55%; overflow:hidden; text-overflow:ellipsis; font:inherit; color:#ffdb78; }
+.v39-gacha-ap-order span { flex:1; overflow-x:auto; scrollbar-width:thin; }
 .v39-gacha-battle-hud {
   display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center; gap:6px;

@@ -133,7 +133,7 @@ function renderBattleUnit(host,unit,animateAura=false,art=resolveUnitArtwork(uni
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  multiBattle=false,testMagic=null,testAreas=null,terrain=null,terrainReport=null,showGrid=false,
+  multiBattle=false,apOrder=false,testMagic=null,testAreas=null,terrain=null,terrainReport=null,showGrid=false,
   round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,initialWeather,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,fixedBgmScene=null
 }={}) {
   const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
@@ -178,6 +178,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           </div>
         </section>`).join("")}
       </div>
+      ${apOrder?'<div class="v39-gacha-ap-order" aria-label="AP順"><button type="button" data-ap-actor></button><span data-ap-queue></span></div>':""}
       <div class="v39-gacha-battle-positions" data-v39-battle-positions role="img" aria-label="戦場での位置"></div>
       <div class="v39-gacha-battle-stage">
         <div class="v39-gacha-scenery" aria-hidden="true"><div data-layer="background"></div></div>
@@ -320,12 +321,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   });
   const historyEmpty=panel.querySelector("[data-v39-battle-history-empty]");
   const endTurn=panel.querySelector("[data-v39-battle-end]");
+  const actorButton=panel.querySelector("[data-ap-actor]");
+  const orderList=panel.querySelector("[data-ap-queue]");
   const nextBattle=panel.querySelector("[data-v39-battle-next]");
   const back=panel.querySelector("[data-v39-gacha-back]");
   const usesDirectSelection=row=>requiresV39Grapple(row)||!!v39GrappleAttackTarget(match.active(selected),row,match.state,match.map)||isV39DamagePlacement(row)||isV39ExplicitSelfTarget(row)||isV39SlimeFusion(row)||isV39CorpseTargetSkill(row)||isV39MountedSummonSkill(row)||!!resolveV39RetreatPercent(row)||isV39PlacedDefense(resolveV39DefenseKind(row));
   const usesCharge=row=>!!row&&!testActions?.has(row.__preparationSource??row)&&!usesDirectSelection(row)&&!!resolveV39ChargeSpec(row);
   const areaSelected=()=>!!attackRow&&!usesCharge(attackRow)&&match.usesArea(selected,attackRow);
-  const canControl=side=>!match.frenzied(side)&&(duel?side===own&&myTurn():!enemyAi||side===0);
+  const canControl=side=>match.isApActor(side)&&!match.frenzied(side)&&(duel?side===own&&myTurn():!enemyAi||side===0);
   const attackActions=()=>canControl(selected)
     ? match.actions(selected).filter(row=>match.canAim(selected,row))
     : [];
@@ -396,6 +399,18 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     back.disabled=busy;
     openSettings.disabled=opponentActing||isPresenting();
     if(onVictory&&!victoryShown&&!busy&&finished())queueMicrotask(openVictoryWhenReady);
+    if(apOrder){
+      actorButton.disabled=busy||finished();
+      if(!busy&&panel.isConnected&&!finished()){
+        const actor=match.apActor;
+        const {side,id}=actor;
+        const present=match.deployed(side).some(unit=>unit.id===id&&living(unit));
+        if(!present||match.needsFrenzyTurn(side)||enemyAi&&side===1){
+          queueMicrotask(()=>{if(actor===match.apActor)void advanceBattleTurn({opening:present});});
+        }
+      }
+      return;
+    }
     if(enemyAi&&panel.isConnected&&!busy&&!finished()&&!living(match.active(1))){
       queueMicrotask(replaceOpponent);
     }
@@ -486,7 +501,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   });
   const presentation={
     gameSettings:window.getV39GameSettings?.(),
-    multiBattle,
+    multiBattle,apOrder,
     testMagic:testActions,
     exploration,
     playEffect(request,context){
@@ -674,6 +689,16 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   });
   updateLayers();
   const firstSide=match.prepareStart();
+  actorButton?.addEventListener("click",()=>{
+    if(!isBusy()&&!finished())selectFighter(match.apActor.side,match.apActor.id);
+  });
+  function renderApOrder(){
+    const queue=match.apQueue(true);
+    const current=queue.find(row=>match.isApActor(row.side,row.id));
+    const label=row=>(row.side?"敵":"味方")+(multiBattle?row.index+1:"")+" "+row.name;
+    actorButton.textContent=current&&!finished()?"▶ "+label(current):finished()?"戦闘終了":"交代中";
+    orderList.textContent=finished()?"":"次 "+queue.map(row=>label(row)+(row.wait?"（あと"+row.wait+"AP）":"")).join(" → ");
+  }
   // Use the deployed map for the controls, overview and camera, including resumed battles.
   const tileCount=match.map.w;
   stage.setAttribute("aria-label",`横一列${tileCount}マスのフィールド`);
@@ -1304,7 +1329,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
 
   function renderBasicActions(unit,reserve){
     if(reserve){
-      const reason=finished()?"戦闘終了":!living(reserve)?"戦闘不能":!myTurn()?"自分の手番を待っています":match.frenzied(own)?"狂乱中は交代できません":match.swapPosition(own,reserve)===null?"交代に必要なAPまたは配置先がありません":"";
+      const reason=finished()?"戦闘終了":!living(reserve)?"戦闘不能":!myTurn()||!match.isApActor(own)?"自分の手番を待っています":match.frenzied(own)?"狂乱中は交代できません":match.swapPosition(own,reserve)===null?"交代に必要なAPまたは配置先がありません":"";
       const unavailable=!!reason;
       const pair=resolveV39MountedPair(match.faction(own),match.active(own).id);
       const ridingPartner=pair&&[pair.rider.id,pair.mount.id].includes(reserve.id);
@@ -1411,7 +1436,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }).join("");
     list.scrollTop=top;
     syncControls();
-    endTurn.textContent=`T${match.turn()} 終了`;
+    if(apOrder)renderApOrder();
+    endTurn.textContent=apOrder?`T${match.turn()} 手番終了`:`T${match.turn()} 終了`;
     if(duel){
       if(!duel.connected)endTurn.textContent="再接続待ち";
       else if(pending)endTurn.textContent="通信中";
@@ -1784,7 +1810,36 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     }
   }
 
+  async function advanceApOrder(opening){
+    opponentActing=true;
+    clearAction();
+    syncControls();
+    try{
+      if(!opening&&!match.nextTurn())return;
+      while(!closed&&!finished()){
+        const {side,id}=match.apActor;
+        selectFighter(side,id);
+        if(!await presentAutoAction())break;
+        if(!match.isApActor(side)||!living(match.active(side))){
+          if(!match.nextTurn())break;
+          continue;
+        }
+        if(match.needsFrenzyTurn(side))await match.frenzyTurn(side,presentAutoAction);
+        else if(enemyAi&&side===1)await match.opponentTurn(presentAutoAction);
+        else break;
+        if(!closed&&!finished()&&!match.nextTurn())break;
+      }
+    }finally{
+      opponentActing=false;
+      if(!closed){render();saveCheckpoint();}
+    }
+  }
+
   async function advanceBattleTurn({opening=false}={}){
+    if(apOrder){
+      if(!closed&&!finished()&&!isBusy())await advanceApOrder(opening);
+      return;
+    }
     if(closed||finished()||isBusy()||enemyAi&&!living(match.active(0)))return;
     clearAction();
     if(!enemyAi){match.nextTurn();render();saveCheckpoint();return;}
