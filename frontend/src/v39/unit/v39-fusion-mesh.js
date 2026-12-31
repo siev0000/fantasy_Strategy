@@ -72,7 +72,7 @@ function paintMesh(context,texture,mesh) {
   }
 }
 
-async function makeTexture(art) {
+export async function makeV39FusionTexture(art,flipX=false) {
   const image = new Image();
   image.src = art.src;
   await image.decode();
@@ -84,7 +84,9 @@ async function makeTexture(art) {
   const height = frameHeight * scale;
   const texture = document.createElement("canvas");
   texture.width = texture.height = textureSize;
-  texture.getContext("2d").drawImage(image,
+  const context = texture.getContext("2d");
+  if (flipX) context.setTransform(-1,0,0,1,textureSize,0);
+  context.drawImage(image,
     frameWidth * (frame?.column || 0),frameHeight * (frame?.row || 0),frameWidth,frameHeight,
     (textureSize - width) / 2,(textureSize - height) / 2,width,height
   );
@@ -99,7 +101,7 @@ export async function playV39FusionMesh(canvas,center,artwork,duration) {
   if (!context) return;
   let textures;
   try {
-    textures = await Promise.all(artwork.map(makeTexture));
+    textures = await Promise.all(artwork.map(art=>makeV39FusionTexture(art)));
   } catch {
     return; // The DOM portraits still play if any image is missing or unreadable.
   }
