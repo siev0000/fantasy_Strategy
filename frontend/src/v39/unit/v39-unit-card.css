@@ -1,5 +1,5 @@
 .squad-card.v39-card-collapse-unselected:not(.selected){
-  --v39-compact-icon-size:max(38px,calc(var(--font-body) * 2.3 + 10px));
+  --v39-compact-icon-size:max(var(--v39-card-portrait-min,38px),calc(var(--font-body) * 2.3 + 10px));
   position:relative;min-height:min-content!important;
   grid-template-rows:max-content!important;gap:0!important;padding:4px!important;
 }
@@ -44,7 +44,7 @@
       pointer-events:none;
     }
     @media(max-width:430px){
-      .v39-card-portrait{--v39-card-portrait-size:38px}
+      .v39-card-portrait{--v39-card-portrait-size:var(--v39-card-portrait-min,38px)}
     }
     :is(.squad-card,.v39-unit-tile) .v39-card-vital{
       min-width:0!important;
