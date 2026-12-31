@@ -1,4 +1,4 @@
-.v39-summon-title, [data-v39-gacha-setup]:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]),
+.v39-summon-title, [data-v39-gacha-setup]:is([data-page="base"],[data-page="arena"],[data-page^="starter"],[data-page^="ticket"]),
 .v39-gacha-expedition[data-view="party"][data-editing="false"], #characterModal[data-summon-roster] {
   --gold:#ffe3a4;
   --serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;

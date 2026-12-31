@@ -24,7 +24,7 @@ function drawParty(seed){
   return drawV39GachaUnits({...V39_GACHA_EXPLORATION.drawBoxes[0],random,count:6});
 }
 
-export function openGachaDuel(screen,owned,party,onExit){
+export function openGachaDuel(screen,owned,party,mode,onExit){
   const panel=document.createElement("section");
   panel.className="v39-duel-lobby";
   screen.append(panel);
@@ -78,7 +78,7 @@ export function openGachaDuel(screen,owned,party,onExit){
     panel.innerHTML=`${renderV39CompactHeader({title,helpTitle:"対戦",help:V39_SCREEN_HELP_COPY.gachaDuel})}
       <div class="v39-duel-body">${body}</div>
       <footer><output role="status"></output><div class="v39-duel-buttons">
-        <button data-duel="leave">${room?"退室":"拠点へ"}</button>${actions}
+        <button data-duel="leave">${room?"退室":"闘技場へ"}</button>${actions}
       </div></footer>`;
     panel.querySelector(".v39-duel-body").scrollTop=previous;
     panel.querySelectorAll(paneSelector).forEach((pane,index)=>{pane.scrollTop=paneTops[index]??0;});
@@ -88,9 +88,8 @@ export function openGachaDuel(screen,owned,party,onExit){
     }
   }
   function entry(){
-    layout("対戦",`<label>プレイヤー名<input maxlength="20" value="プレイヤー" data-name></label>
+    layout(modes[mode],`<label>プレイヤー名<input maxlength="20" value="プレイヤー" data-name></label>
       <div class="v39-duel-entry"><fieldset><legend>部屋を作る</legend>
-        <label>モード<select data-mode><option value="owned">${modes.owned}</option><option value="draw">${modes.draw}</option></select></label>
         <label>地形<select data-field>${fields.names.map(name=>`<option>${esc(name)}</option>`).join("")}</select></label>
         <button data-duel="create">部屋を作る</button>
       </fieldset>
@@ -228,7 +227,7 @@ export function openGachaDuel(screen,owned,party,onExit){
       if(credentials||!["create","join"].includes(action))return;
       const value=key=>panel.querySelector("[data-"+key+"]").value.trim();
       if(action==="join"&&!/^\d{8}$/.test(value("code"))){notice("部屋番号を8桁の数字で入力してください。");return;}
-      socket.emit("enter",{name:value("name"),create:action==="create",mode:value("mode"),field:value("field"),id:value("code")});
+      socket.emit("enter",{name:value("name"),create:action==="create",mode,field:value("field"),id:value("code")});
       return;
     }
     if(action==="copy"){
