@@ -52,7 +52,7 @@ function levelBadgeIconMarkup(unit, options = {}) {
   return escapeHtml(options.icon ?? unit.icon ?? unit.glyph ?? unit.symbol ?? "◆");
 }
 
-function portraitMarkup(unit, exp, expTitle, snapshot, tile=false, showLevel=true) {
+function portraitMarkup(unit, exp, expTitle, snapshot, tile=false, showLevel=true, underlay="") {
   const state=!snapshot&&typeof window.getV39GameState==='function'?window.getV39GameState({includeWorlds:false}):null;
   const transformation=snapshot?null:resolveV39ActiveTransformationArtwork(unit,state,{normal:true});
   const named=resolveV39NamedUnitArtwork(unit,{normal:true,state});
@@ -67,7 +67,7 @@ function portraitMarkup(unit, exp, expTitle, snapshot, tile=false, showLevel=tru
     : 'background-size:contain;background-position:center';
   const progress=showLevel?` style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"`:"";
   const aura=resolveV39UnitAttributeAura(unit,art), layers=renderV39AuraLayers(aura);
-  return `<span class="v39-card-portrait${aura?' v39-aura-composite':''}"${progress}>${layers.back}<span class="v39-card-portrait-image" style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style};${art.flipX ? "scale:-1 1;" : ""}--v39-artwork-brightness:${brightness}" data-v39-portrait-file="${escapeHtml(frame?.fileName||art.name)}" data-v39-portrait-slot="${frame?.slotNumber||''}" aria-hidden="true"></span>${layers.front}${showLevel?`<span class="v39-card-portrait-level" aria-hidden="true">${exp.level}</span>`:""}</span>`;
+  return `<span class="v39-card-portrait${aura?' v39-aura-composite':''}"${progress}>${underlay}${layers.back}<span class="v39-card-portrait-image" style="background-image:url(&quot;${escapeHtml(art.src)}&quot;);${style};${art.flipX ? "scale:-1 1;" : ""}--v39-artwork-brightness:${brightness}" data-v39-portrait-file="${escapeHtml(frame?.fileName||art.name)}" data-v39-portrait-slot="${frame?.slotNumber||''}" aria-hidden="true"></span>${layers.front}${showLevel?`<span class="v39-card-portrait-level" aria-hidden="true">${exp.level}</span>`:""}</span>`;
 }
 
 export function getV39UnitCardVitals(unit, sustainAp=0) {
@@ -124,7 +124,7 @@ export function renderV39UnitCard(unit, options={}) {
   const badgeIcon = levelBadgeIconMarkup(unit, options);
   const cast=options.snapshot||options.showPosition===false?null:describeV39Cast(getV39UnitCast(null,unit.id),options.turnNumber??window.getV39TimelineState?.()?.turnNumber);
   const tile=options.layout==='tile'||options.layout==='icon';
-  const portrait = (options.portrait || tile) ? portraitMarkup(unit,exp,expTitle,options.snapshot,tile,showLevel) : '';
+  const portrait = (options.portrait || tile) ? portraitMarkup(unit,exp,expTitle,options.snapshot,tile,showLevel,options.portraitUnderlay) : '';
   const badge = portrait || `<span class="squad-exp-ring" style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}" aria-label="${escapeHtml(expTitle)}"><span class="squad-icon">${badgeIcon}</span><span class="squad-level-number" aria-hidden="true">${exp.level}</span></span>`;
   const interactive = options.interactive !== false;
   const embedded = !interactive && options.layout==="tile" && options.embedded===true;
@@ -132,7 +132,7 @@ export function renderV39UnitCard(unit, options={}) {
   const action = interactive ? ` ${attribute}="${escapeHtml(id)}"` : "";
   if(tile){
     const tilePortrait=portrait||
-      `<span class="v39-card-portrait"${showLevel?` style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}"`:""}><span class="v39-card-portrait-image v39-unit-tile-fallback">${badgeIcon}</span>${showLevel?`<span class="v39-card-portrait-level">${exp.level}</span>`:""}</span>`;
+      `<span class="v39-card-portrait"${showLevel?` style="--v39-exp-progress:${exp.percent.toFixed(2)}%" title="${escapeHtml(expTitle)}"`:""}>${options.portraitUnderlay||""}<span class="v39-card-portrait-image v39-unit-tile-fallback">${badgeIcon}</span>${showLevel?`<span class="v39-card-portrait-level">${exp.level}</span>`:""}</span>`;
     const dead=options.dead!==false&&(unit.state==="死亡"||((unit.hp!=null||unit.currentHp!=null)&&hp.current<=0));
     if(options.layout==="icon"){
       const context=options.iconContext??[unit.gachaRarity==null?"合体":`★${unit.gachaRarity}`,

@@ -798,20 +798,13 @@
   background:linear-gradient(#100a22aa,transparent 14% 84%,#0c081c),var(--lab-scenery) center 64%/cover no-repeat;
   mask-image:linear-gradient(transparent,#000 7% 93%,transparent);
 }
-.v39-banner-art::before, .v39-banner-art::after {
-  content:""; position:absolute; top:64%; left:50%; translate:-50% -50%; pointer-events:none;
-}
 .v39-banner-art::before {
+  content:""; position:absolute; top:64%; left:50%; translate:-50% -50%; pointer-events:none;
   width:64%; height:20%; background:radial-gradient(ellipse,#64ffe699,#a13cff88 49%,transparent 70%);
 }
-.v39-banner-art::after {
-  width:min(57cqw,85cqh); aspect-ratio:1; scale:1 .19;
-  background:url("../../../../assets/images/background/scenery/interior/laboratory/summon-seal.svg") center/contain no-repeat;
-  filter:drop-shadow(0 0 5px #cb64ff) drop-shadow(0 0 2px #b774ff);
-  animation:v39-summon-seal 38s linear infinite;
+.v39-banner-art > .v39-ritual-seal {
+  top:64%; width:min(62cqw,93cqh); --seal-depth:.22;
 }
-@keyframes v39-summon-seal { to { transform:rotate(1turn); } }
-@media (prefers-reduced-motion:reduce) { .v39-banner-art::after { animation:none; } }
 .v39-banner-portrait {
   position:absolute; left:var(--x); top:var(--y); width:min(26cqw,36cqh);
   transform:translate(-50%,-50%); z-index:1;

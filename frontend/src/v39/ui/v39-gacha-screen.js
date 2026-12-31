@@ -17,6 +17,7 @@ import {getV39GachaParty,getV39GachaAutoPartyIds,inheritV39GachaFusionSlots,norm
 import {openV39GachaExplorationDialog} from "./v39-gacha-exploration-dialog.js";
 import {resolveV39UnitFlightValue} from "../../lib/v39-terrain-traversal.js";
 import {renderSummonAtmosphere} from "./v39-summon-theme.js";
+import {renderV39RitualSeal} from "./v39-ritual-seal.js";
 import gatherLight from "../../../../assets/effect/アニメーション追記/ガチャ・光の収束-v1.webp";
 import goldReveal from "../../../../assets/effect/アニメーション追記/ガチャ・金色確定-v1.webp";
 import rainbowReveal from "../../../../assets/effect/アニメーション追記/ガチャ・虹色確定-v1.webp";
@@ -116,7 +117,7 @@ function renderSummonPool(box,label,key){
   banner.innerHTML=`<h3 class="summon-legend"><span>${escapeHtml(label)}</span><b>召喚候補 ${entries.length}種</b></h3>
     ${picks.length?`<div class="v39-banner-art" data-count="${picks.length}">${picks.map(unit=>
       `<div class="v39-banner-portrait" title="${escapeHtml(unit.name)}"><div class="v39-gacha-idle">${renderUnitPortrait(unit)}</div></div>`
-    ).join("")}</div>`:"<p>召喚できるユニットがありません。</p>"}`;
+    ).join("")}${renderV39RitualSeal("summon")}</div>`:"<p>召喚できるユニットがありません。</p>"}`;
   const list=screen.querySelector("[data-v39-gacha-pool-list]");
   list.innerHTML=entries.length?entries.sort(compareV39MonsterOrder).map(row=>
     `<li><span aria-label="レア度${row.tier}">★${row.tier}</span> ${escapeHtml(row.name)} <small data-rate>${Number.isFinite(row.probability)?row.probability.toLocaleString("ja-JP",{maximumSignificantDigits:4})+"%":"確率未設定"}</small></li>`

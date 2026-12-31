@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "state": "idle",
+  "size": 1024,
+  "global": {
+    "opacity": 1,
+    "rotate": null,
+    "pulse": null
+  },
+  "warnings": [],
+  "layers": [
+    {
+      "file": "layer-01.webp",
+      "sources": [
+        13,
+        12
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "rotate": {
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "durationMs": 48000,
+        "delayMs": 0,
+        "loop": true,
+        "degrees": 360
+      },
+      "pulse": null,
+      "blend": "normal"
+    },
+    {
+      "file": "layer-02.webp",
+      "sources": [
+        11,
+        10,
+        9
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "rotate": {
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "durationMs": 45000,
+        "delayMs": 0,
+        "loop": true,
+        "degrees": -360
+      },
+      "pulse": null,
+      "blend": "normal"
+    },
+    {
+      "file": "layer-03.webp",
+      "sources": [
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "rotate": {
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "durationMs": 32000,
+        "delayMs": 0,
+        "loop": true,
+        "degrees": 360
+      },
+      "pulse": null,
+      "blend": "normal"
+    }
+  ]
+}

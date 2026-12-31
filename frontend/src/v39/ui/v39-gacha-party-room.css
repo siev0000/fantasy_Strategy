@@ -9,7 +9,6 @@
   border-color:var(--summon-trim);
 }
 .v39-expedition-party-overview {
-  --party-seal:url("../../../../assets/images/background/scenery/interior/laboratory/summon-seal.svg");
   background:var(--summon-panel);
 }
 .v39-expedition-party-overview .v39-expedition-heading {
@@ -78,16 +77,14 @@
   position:relative; isolation:isolate; color:#d6deed; text-shadow:0 1px 3px #000;
   background:#060d1c66; border-color:#d1c29a77;
 }
-.v39-expedition-overview-slot .v39-unit-tile.selected:not(.dead) .v39-card-portrait::before,
-.v39-expedition-overview-slot .v39-expedition-empty-slot::before {
-  content:""; position:absolute; pointer-events:none; z-index:-1;
-  width:100%; aspect-ratio:1; left:50%; top:92%;
-  translate:-50% -50%; scale:1 .29;
-  background:#92fffa; mask:var(--party-seal) center/contain no-repeat;
+.v39-expedition-overview-slot .v39-ritual-seal {
+  top:90%; z-index:-1; --seal-depth:.31; opacity:.54;
 }
-.v39-expedition-overview-slot .v39-expedition-empty-slot::before {
-  top:72%; width:min(80%,var(--party-portrait-size)); background:#c6d7e5; opacity:.42;
+.v39-expedition-overview-slot .selected .v39-ritual-seal { opacity:1; }
+.v39-expedition-overview-slot [data-seal="selected"] { width:106%; --seal-depth:.34; }
+.v39-expedition-overview-slot .v39-expedition-empty-slot .v39-ritual-seal {
+  top:72%; width:min(80%,var(--party-portrait-size)); opacity:.32;
 }
 .v39-expedition-overview-slot .v39-unit-tile.selected:not(.dead) .v39-card-portrait {
-  background:radial-gradient(ellipse 50% 15% at 50% 92%,#50fafda6,#27e9fc55 64%,transparent);
+  background:radial-gradient(ellipse 50% 15% at 50% 90%,#50fafda6,#27e9fc55 64%,transparent);
 }

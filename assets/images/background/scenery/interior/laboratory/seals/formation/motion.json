@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "state": "idle",
+  "size": 256,
+  "global": {
+    "opacity": 1,
+    "rotate": null,
+    "pulse": null
+  },
+  "warnings": [],
+  "layers": [
+    {
+      "file": "layer-01.webp",
+      "sources": [
+        4
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "rotate": null,
+      "pulse": {
+        "pivot": [
+          0.5,
+          0.5
+        ],
+        "durationMs": 5000,
+        "delayMs": 0,
+        "loop": true,
+        "amount": 0.02,
+        "easing": "linear"
+      },
+      "blend": "normal"
+    },
+    {
+      "file": "layer-02.webp",
+      "sources": [
+        3,
+        2,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "rotate": null,
+      "pulse": null,
+      "blend": "normal"
+    }
+  ]
+}
