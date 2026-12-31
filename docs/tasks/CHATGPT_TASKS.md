@@ -32,9 +32,11 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 
 ### 魔法の範囲データの原本・変換確認（2026-12-31）
 
-- [ ] [Rank2〜5の確定34件](../ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes)を一括反映し、Lv・配分を保持してRankと再計算後の威力を照合する。系統ごとに既存Rankが空になっていないことも確認する。炎の雨・冷気の風・月光柱はRank2、火災旋風・落石群・七彩光線はRank4の維持で確認済み。[Rank6・7の保留18件](../MAGIC_RANK_REVIEW.md#rank-6-7-hold)はRank変更対象外。
+- [ ] [当初の34件と個別変更4件の計38件](../ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes)を一括反映し、各魔法の確定内容と再出力後のRank・威力を照合する。系統ごとに既存Rankが空になっていないことも確認する。炎の雨・冷気の風・月光柱はRank2、火災旋風・落石群・七彩光線はRank4の維持で確認済み。[Rank6・7の保留18件](../MAGIC_RANK_REVIEW.md#rank-6-7-hold)はRank変更対象外。
 
 - [ ] [水晶片](../ALL_TASKS_UNIFIED_GACHA.md#crystal-shard)は別枠でRank1・攻撃タイプ魔法・MP5に変更する。射程10・敵単体・1回、耐性貫通の実値8、習得Lv2・AP60の維持を再出力後に確認する。
+
+- [ ] [水晶槍](../ALL_TASKS_UNIFIED_GACHA.md#crystal-lance)はRank2・射程20・直線・各対象1回・耐性貫通の実値15、[水晶盾](../ALL_TASKS_UNIFIED_GACHA.md#crystal-shield)はRank3・射程30・味方単体の物理軽減3ターンを照合する。水晶系のRank1〜4が揃うことも確認する。
 
 - [ ] [上下方向の追加19件](../ALL_TASKS_UNIFIED_GACHA.md#spell-direction-19)を原本に反映し、再出力後に下降10件・上昇9件と照合する。小型下降噴流の斜降は維持する。
 
@@ -42,7 +44,6 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 
 [確認順と確定差分](../ALL_TASKS_UNIFIED_GACHA.md#spell-data-queue)を正本とする。現行スキル一覧のうち行動Aで攻撃手段または攻撃タイプが魔法の357件を点検。未完成行は別管理。以下は変換時の確認事項で、既に決めた項目を再相談しない。
 
-- [ ] [水晶槍](../ALL_TASKS_UNIFIED_GACHA.md#crystal-lance)は再出力後に射程20・直線・各対象1回・耐性貫通の実値15を照合する。Rankは別途検討中。
 - [ ] [火山弾](../ALL_TASKS_UNIFIED_GACHA.md#volcanic-bomb)は再出力後に地点指定・射程30・炸裂10・攻撃回数1・燃焼を照合する。飛翔中の判定はなく、着弾時だけ範囲内の各対象に1回判定する。
 - [ ] [砂地獄](../ALL_TASKS_UNIFIED_GACHA.md#sand-trap)の再出力後、射程20・地点指定・円・炸裂15・地上限定・3ターンを照合する。六角形と召喚戦で発動時と次の2ターン開始時に引き寄せ・拘束の両方を判定し、範囲外・飛行中の敵を除外する。流砂は原本変更不要。
 - [ ] [地割れ](../ALL_TASKS_UNIFIED_GACHA.md#ground-fissure)を「縦」から「直線」への一括置換から除外し、再出力後に射程20・前方・地上限定・転倒を照合する。
