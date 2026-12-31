@@ -32,7 +32,7 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 
 ### 魔法の範囲データの原本・変換確認（2026-12-31）
 
-- [ ] [確定したRank変更27件](../ALL_TASKS_UNIFIED_GACHA.md#spell-rank-27)を一括反映し、Lv・配分を保持してRankと再計算後の威力を照合する。系統ごとに既存Rankが空になっていないことも確認する。[条件付き31件](../MAGIC_RANK_REVIEW.md#conditional)は未決定のため対象外。
+- [ ] [Rank2〜5の確定18件](../ALL_TASKS_UNIFIED_GACHA.md#spell-rank-18)を一括反映し、Lv・配分を保持してRankと再計算後の威力を照合する。系統ごとに既存Rankが空になっていないことも確認する。[条件付き22件](../MAGIC_RANK_REVIEW.md#conditional)と[Rank6・7の保留18件](../MAGIC_RANK_REVIEW.md#rank-6-7-hold)はRank変更対象外。
 
 [確認順と確定差分](../ALL_TASKS_UNIFIED_GACHA.md#spell-data-queue)を正本とする。現行スキル一覧のうち行動Aで攻撃手段または攻撃タイプが魔法の357件を点検。未完成行は別管理。以下は変換時の確認事項で、既に決めた項目を再相談しない。
 
