@@ -16,7 +16,7 @@ const rawEnemyArtworkModules = import.meta.glob("../../../assets/images/illust/*
   eager: true,
   import: "default"
 });
-const rawUnitArtworkModules = import.meta.glob("../../../assets/images/units/**/*.{png,jpg,jpeg,webp,avif,gif}", {
+const rawUnitArtworkModules = import.meta.glob("../../../assets/images/units/**/*.{jpg,jpeg,webp,avif,gif}", {
   eager: true,
   import: "default"
 });
@@ -44,9 +44,12 @@ function artworkRows(modules, rootFolder) {
     const relativePath = rootAt >= 0
       ? normalized.slice(rootAt + rootFolder.length + 2)
       : normalized.split("/").pop();
+    // 図版が異なる場合は、検索名を維持してマップ用の絵を優先する。
+    const mapVariant = rootFolder === "units" && path.endsWith(".webp")
+      ? modules[path.slice(0, -5) + "_マップ.webp"] : null;
     return {
-      src: text(src),
-      relativePath,
+      src: text(mapVariant || src),
+      relativePath: mapVariant ? relativePath.slice(0, -5) + "_マップ.webp" : relativePath,
       stem: pathStem(relativePath),
       relativeKey: lookupKey(pathWithoutExtension(relativePath)),
       stemKey: lookupKey(pathStem(relativePath))

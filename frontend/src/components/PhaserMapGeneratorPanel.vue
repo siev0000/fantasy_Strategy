@@ -276,7 +276,7 @@ const rawEnemyIllustrationModules = import.meta.glob("../../../assets/images/ill
   eager: true,
   import: "default"
 });
-const rawUnitIllustrationModules = import.meta.glob("../../../assets/images/units/**/*.{png,jpg,jpeg,webp,avif,gif}", {
+const rawUnitIllustrationModules = import.meta.glob("../../../assets/images/units/**/*.{jpg,jpeg,webp,avif,gif}", {
   eager: true,
   import: "default"
 });

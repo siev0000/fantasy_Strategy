@@ -52,14 +52,14 @@ export function gachaCloudTextures(baseUrl="/"){
 }
 
 export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
-  const {terrain=name,terrainBackground="背景",terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,atmosphere,object1,object2}=config.visuals?.[name]??{};
+  const {terrain=name,terrainBackground="背景",sharedObject1,sharedBackground,skyLayers,atmosphere,object1,object2}=config.visuals?.[name]??{};
   // 屋外は全時間帯で空を透過した昼の遠景と地面パネルを使う。
   const outdoor=config.openSkyFields?.includes(name);
   const period=outdoor?"昼":config.period??"昼";
   const url=parts=>gachaBackgroundUrl(parts,baseUrl);
-  const terrainLayer=(layer,format=terrainFormat)=>url(["terrain",period,`${terrain}_${layer}.${format}`]);
+  const terrainLayer=layer=>url(["terrain",period,`${terrain}_${layer}.webp`]);
   const groundPanels=period==="昼"&&config.names?.includes(name)
-    ?Array.from("ACBDBADC",id=>terrainLayer((terrain==="平地"?"草原":"地面")+id,"webp")):null;
+    ?Array.from("ACBDBADC",id=>terrainLayer((terrain==="平地"?"草原":"地面")+id)):null;
   const sceneryLayer=selection=>{
     if(!selection)return null;
     const parts=selection.split("/");
@@ -82,7 +82,7 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
       ?url(["terrain","神域",name+"_地面.webp"])
       :groundPanels?.[0]??terrainLayer("地面"),
     groundPanels,
-    object1:terrainObject1Format?terrainLayer("設置物1",terrainObject1Format):sceneryLayer(object1),
+    object1:sharedObject1?url(["terrain","神域",sharedObject1]):sceneryLayer(object1),
     object2:sceneryLayer(object2)
   };
 }
@@ -91,7 +91,8 @@ export function resolveV39GachaLayerAnimation(config,name,layer,metadata,baseUrl
   const selection=config.visuals?.[name];
   const prefix=layer==="background"&&selection?.backgroundAnimation?"scenery/"+selection.backgroundAnimation:"";
   const source=prefix?metadata[prefix+"_animation.json"]:null;
-  const file=source?.files?.[layer];
+  // 制作ツールのメタデータには原本のPNG名が残る。再生には同じ配置のWebPを使う。
+  const file=source?.files?.[layer]?.replace(/\.png$/i,".webp");
   if(!file)return null;
   const {columns,rows,frames,width,height,frameDurationMs,loop}=source;
   if(![columns,rows,frames].every(value=>Number.isInteger(value)&&value>0)

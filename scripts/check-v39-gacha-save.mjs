@@ -897,7 +897,7 @@ try {
  assert(Math.abs(a.tileWidth-b.tileWidth)<1e-8);
  assert(Math.abs(a.offset-b.offset-a.tileWidth)<1e-8);
  const fieldConfig=JSON.parse(readFileSync(new URL('../config/v39-gacha-field.json',import.meta.url),'utf8'));
- const {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-artwork.js');
+ const {resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation}=await vite.ssrLoadModule('/src/lib/v39-gacha-field-artwork.js');
  const {battleWeatherNames}=await vite.ssrLoadModule('/src/v39/ui/v39-gacha-weather.js');
  const savedWeather=['曇り','雨','霧','雪','雪景色','吹雪','地吹雪','強風','大嵐','暴風雨','砂嵐','砂塵暴風','雷雲','雷雨','巨大積乱雲','毒霧'];
  assert.deepEqual([...battleWeatherNames].sort(),savedWeather.sort());
@@ -915,6 +915,16 @@ try {
   ...baseView,groundHeight:internalGround,verticalOffset:baseView.verticalOffset+internalGround-baseView.tileHeight
  }));
  const assetBase='/fantasy_Strategy/';
+ const animationKey='scenery/motion/cloud/雲の流れ_animation.json';
+ const animationData=JSON.parse(readFileSync(new URL('../assets/images/background/'+animationKey,import.meta.url),'utf8'));
+ const cloudSheet=resolveV39GachaLayerAnimation({visuals:{平地:{backgroundAnimation:'motion/cloud/雲の流れ'}}},'平地','background',{[animationKey]:animationData},assetBase);
+ assert.equal(decodeURIComponent(cloudSheet.url),assetBase+'assets/images/background/scenery/motion/cloud/雲の流れ_背景_シート.webp');
+ const {resolveUnitImageArtwork}=await vite.ssrLoadModule('/src/lib/map-entity-artwork.js');
+ for(const [race,imageName,file] of [['只人','ナイト','ナイト.webp'],['オーガ','コウメイ','コウメイ_マップ.webp']]){
+  const art=resolveUnitImageArtwork({race,imageName});
+  assert.equal(art?.sourcePath,'units/'+race+'/'+file);
+  assert(decodeURIComponent(art.src).includes('/'+file),art.src);
+ }
  assert.deepEqual(fieldConfig.openSkyFields,fieldConfig.names.filter(name=>name!=='洞窟'));
  for(const name of fieldConfig.openSkyFields){
   const day=resolveV39GachaFieldArtwork({...fieldConfig,period:'昼'},name,assetBase);
@@ -1001,6 +1011,9 @@ try {
     assert.equal(decodeURIComponent(layers.background),assetBase+'assets/images/background/terrain/'+period+'/'+name+'_神域背景.webp');
    }
    assert.equal(decodeURIComponent(layers.ground),assetBase+'assets/images/background/terrain/神域/'+name+'_地面.webp');
+   if(name==='太陽の山'||name==='星の火口'){
+    assert.equal(decodeURIComponent(layers.object1),assetBase+'assets/images/background/terrain/神域/'+name+'_設置物1.webp');
+   }
    const {atmosphere,...skyUrls}=layers.skyLayers??{};
    const skyKeys=name==='太陽の山・頂上'?['clouds','peaks','sea','sun']:name==='星の火口'?['clouds','peaks']
     :name==='太陽の山・内部'?[]:name==='宇宙の海'?['clouds','far']:['clouds','far','scenery'];
