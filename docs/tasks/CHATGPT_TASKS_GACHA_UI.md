@@ -619,6 +619,8 @@ Figma4フレーム・SVG4枚。共通ヘッダー/カード/ボタンを再利�
 
 ##### 共通ユニット選択UIのCodex引き渡し（2026-12-17）
 
+2027-01-01 実装済み。[完了記録](../ALL_TASKS_UNIFIED_GACHA_COMPLETED.md)を参照。以下は引き渡し時の記録。
+
 共通化方針承認・未実装。調査HEAD b6daaf9a19786bc685ab8bb3056c8a8549db5569、登録前HEAD 25cff8150e68ce2cfd886f1d97dc4853f6dcf5da、ブランチ ui/mobile-responsive-port-20260912。正本は[共通UIルール](../rules/ui/GAME_UI_LAYOUT_RULES.md#ユニット選択の共通化2026-12-17-方針承認未実装)。
 
 | 対象 | 現行入口 | 適用範囲 |

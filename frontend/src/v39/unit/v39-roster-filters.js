@@ -4,7 +4,7 @@ const sortOptions=[["level","Lv順"],["gachaRarity","★順"],["maxHp","最大HP
   ...["攻撃","防御","魔力","精神","命中","速度","SIZ","移動"].map(key=>[key,key+"順"])];
 
 export function filterV39Roster(units,filters,party,isDead){
-  const query=filters.search.trim().toLowerCase();
+  const query=(filters.search??"").trim().toLowerCase();
   const visible=units.filter(u=>u.name.toLowerCase().includes(query)&&
     (!filters.race||u.race===filters.race)&&(!filters.className||u.className===filters.className)&&
     (!filters.star||String(u.gachaRarity??"合体")===filters.star)&&
@@ -30,6 +30,11 @@ export function renderV39RosterFilters(units,{showCount=true}={}){
 }
 
 export function bindV39RosterFilters(form,filters,refresh){
+  for(const input of form.querySelectorAll("[data-roster-filter]")){
+    const key=input.dataset.rosterFilter;
+    const value=filters[key]??"";
+    if(input.value!==value)input.value=value;
+  }
   form.onsubmit=event=>event.preventDefault();
   form.oninput=event=>{
     const key=event.target.dataset.rosterFilter;

@@ -54,7 +54,7 @@ function actionButton({attribute, label, ariaLabel, pressed, disabled = false}) 
 
 export function renderV39ItemListScreen3({
   title, titleId, closeAction, headerAction, caption, recipes, recipeAttribute, preview = "", controls = "", slots = [],
-  slotAttribute, candidates = [], candidateHeading, candidateScope, emptyText, detail = "",
+  slotAttribute, candidates = [], candidateHeading, candidateScope, candidatePicker = "", emptyText, detail = "",
   status, progress = "", tabs = "", actions = [], showCandidates = true, stage, relationship = false, multipleMaterials = false, listMode=""
 }) {
   const headingId = escapeHtml(titleId);
@@ -82,7 +82,7 @@ export function renderV39ItemListScreen3({
       const content=slot.content||`<span class="fusion-slot-label">${escapeHtml(slot.label)}</span><span class="fusion-empty-slot">未選択</span>`;
       return confirming?`<div class="fusion-slot-card">${content}</div>`:`<button type="button" class="fusion-slot-card v39-choice"${dataAttribute(slotAttribute,slot.id)} aria-label="${escapeHtml(slot.label+(slot.content?" 選択済み":" 未選択"))}">${content}</button>`;
     }).join("")}</div></section>`;
-    const candidatePane=`<section class="fusion-material-pane"><div class="fusion-list-heading">${escapeHtml(candidateHeading)}<small>${escapeHtml(candidateScope)}</small></div>${candidateGrid}</section>`;
+    const candidatePane=`<section class="fusion-material-pane">${candidatePicker||`<div class="fusion-list-heading">${escapeHtml(candidateHeading)}<small>${escapeHtml(candidateScope)}</small></div>${candidateGrid}`}</section>`;
     const detailPane=`<section class="squad-detail-pane">${detail}</section>`;
     const diagram=relationship&&!choosing;
     const materials=diagram?`<div class="fusion-overview-result v39-fusion-diagram">${slotList}${preview}</div>`:slotList;

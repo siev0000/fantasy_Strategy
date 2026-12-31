@@ -18,8 +18,6 @@
 .v39-gacha-expedition .v39-team-comparison .v39-gauges.versus { row-gap:2px; }
 .v39-gacha-expedition .v39-team-comparison .v39-gauges.versus b { padding-block:1px; }
 .v39-duel-body:has(.v39-team-comparison){display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
-.v39-duel-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.v39-duel-slots>span{padding:6px;background:#162e37;border-radius:5px;overflow-wrap:anywhere}
 
 .v39-roster-layout .v39-roster-browser{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
 .v39-roster-filters{display:flex;align-items:center;flex-wrap:wrap;gap:5px;max-height:40dvh;overflow:auto;padding:4px}

@@ -1501,6 +1501,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
     void runEntry(()=>import('../unit/v39-fusion-modal.js'),
       ()=>!battle&&!pendingReward&&!exploration.expedition&&units.length>=2,({openV39PrebattleFusion})=>{
       openV39PrebattleFusion({
+        getPartyIds:()=>exploration.parties[exploration.activeParty],
         getKnownRecipes:()=>exploration.recipes,
         getState:()=>({gachaPreparation:true,gachaTestMode:testMode,gachaExploration:exploration.starterConfirmed,activePlayerId:'gacha-player',activeWorldId:'surface',timeline:{phase:'player',turnNumber:1},
           players:[{id:'gacha-player',factionState:{discoveredFusionKeys:exploration.discoveredFusionKeys,units:units.map((unit,x)=>({...unit,x,y:0,worldId:'surface'}))}}]}),

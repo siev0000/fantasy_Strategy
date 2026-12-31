@@ -58,7 +58,8 @@ try{
     await denied;
     const teams=[[unit("ライオン",60)],[unit("ウルフ",1)]];
     if(mode==="draw"){
-      const units=drawV39GachaUnits({count:6,random:()=>.1}).map((unit,x)=>({...unit,x,y:0,worldId:"surface"}));
+      // Draw a main with room to grow. Single-class Lv10 units are already capped.
+      const units=drawV39GachaUnits({count:6,random:()=>.9}).map((unit,x)=>({...unit,x,y:0,worldId:"surface"}));
       const state={gachaPreparation:true,activePlayerId:"gacha-player",activeWorldId:"surface",
         timeline:{phase:"player",turnNumber:1},players:[{id:"gacha-player",factionState:{units}}]};
       const request={mode:"prebattle",playerId:"gacha-player",

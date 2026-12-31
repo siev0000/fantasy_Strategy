@@ -5,7 +5,8 @@ import {drawV39GachaUnits} from "../../lib/v39-gacha-rules.js";
 import {V39_GACHA_EXPLORATION} from "../../lib/v39-gacha-exploration.js";
 import fields from "../../../../config/v39-gacha-field.json";
 import {resolveGachaDuel} from "../combat/v39-gacha-duel.js";
-import {renderV39UnitCard} from "../unit/v39-unit-card.js";
+import {createV39RosterPicker,renderV39PartySlots} from "../unit/v39-roster-picker.js";
+import {updateV39RetainedMarkup} from "./v39-retained-markup.js";
 import {openV39PrebattleFusion,closeV39PrebattleFusion} from "../unit/v39-fusion-modal.js";
 import {createV39GachaBattlePreview} from "./v39-gacha-battle-preview.js";
 import {renderV39CompactHeader,renderV39TwoPanes} from "./v39-screen-layout.js";
@@ -31,6 +32,7 @@ export function openGachaDuel(screen,owned,party,mode,onExit){
   const url=import.meta.env.VITE_SOCKET_URL||window.location.origin;
   const socket=io(new URL("/gacha-duel",url).href,{path:"/socket.io",autoConnect:false});
   let credentials=null,room=null,roster=[],ids=[],preview=null,duel=null;
+  let pickerState={};
   let resultOpen=false,leaving=false,fusionSource=null,waitingReady=false;
   try{credentials=JSON.parse(sessionStorage.getItem(storageKey));}catch{}
   function remember(value){
@@ -75,11 +77,12 @@ export function openGachaDuel(screen,owned,party,mode,onExit){
     const paneTops=Array.from(panel.querySelectorAll(paneSelector),pane=>pane.scrollTop);
     const active=document.activeElement;
     const focusedUnit=panel.contains(active)?active.dataset.duelUnit:null;
-    panel.innerHTML=`${renderV39CompactHeader({title,helpTitle:"対戦",help:V39_SCREEN_HELP_COPY.gachaDuel})}
+    const html=`${renderV39CompactHeader({title,helpTitle:"対戦",help:V39_SCREEN_HELP_COPY.gachaDuel})}
       <div class="v39-duel-body">${body}</div>
       <footer><output role="status"></output><div class="v39-duel-buttons">
         <button data-duel="leave">${room?"退室":"闘技場へ"}</button>${actions}
       </div></footer>`;
+    updateV39RetainedMarkup(panel,html,{preserveInput:paneTops.length>0&&!waitingReady});
     panel.querySelector(".v39-duel-body").scrollTop=previous;
     panel.querySelectorAll(paneSelector).forEach((pane,index)=>{pane.scrollTop=paneTops[index]??0;});
     if(focusedUnit){
@@ -131,27 +134,21 @@ export function openGachaDuel(screen,owned,party,mode,onExit){
         `<button data-duel="rematch" ${self.rematch?"disabled":""}>${self.rematch?"再戦待ち":"再戦する"}</button>`);
       return;
     }
-    const cards=roster.map(unit=>{
-      const index=ids.indexOf(unit.id);
-      const status=index<0?"未編成":index===0?"1 · 先発":(index+1)+" · 控え";
-      return renderV39UnitCard(unit,{portrait:true,snapshot:true,attribute:"data-duel-unit",
-        selected:index>=0,interactive:!self.ready&&living(unit),collapseUnselected:false,
-        position:living(unit)?status:"戦闘不能",dead:!living(unit)});
-    }).join("");
-    const slots=Array.from({length:6},(_,i)=>{
-      const unit=roster.find(u=>u.id===ids[i]);
-      const label=unit?`${i===0?"先発":"控え"} · ${esc(unit.name)}`:"空き";
-      return `<span>${i+1} · ${label}</span>`;
-    }).join("");
+    const picker=createV39RosterPicker(roster,{
+      state:pickerState,party:ids,isDead:unit=>!living(unit),label:"出撃候補",attribute:"data-duel-unit",
+      options:unit=>({selected:ids.includes(unit.id),interactive:!self.ready&&living(unit)}),
+      emptyText:"出撃できるユニットがいません。"
+    });
+    const slots=renderV39PartySlots(ids,new Map(roster.map(unit=>[unit.id,unit])));
     layout("部屋 "+room.id,`<div class="v39-duel-room-info">${info}<button data-duel="copy">部屋番号をコピー</button></div>
       ${renderV39TwoPanes(`<section aria-label="出撃編成" tabindex="0"><h3>出撃編成 ${ids.length} / 6</h3>
-        <div class="v39-duel-slots">${slots}</div>
+        ${slots}
         <p>${self.ready?"両者の準備後に編成を確認します。":"選んだ順に出撃します。もう一度押すと外れます。"}</p></section>`,
-        `<section aria-label="出撃候補" tabindex="0"><h3>出撃候補</h3>
-        <div class="v39-duel-cards">${cards||"出撃できるユニットがいません。"}</div></section>`,
+        `<section aria-label="出撃候補" tabindex="0">${picker.render()}</section>`,
         {className:"v39-duel-preparation"})}`,
       (room.mode==="draw"?`<button data-duel="fusion" ${self.ready||roster.length<2?"disabled":""}>合体</button>`:"")+
       `<button data-duel="ready" ${ids.length?"":"disabled"}>${self.ready?"準備を取り消す":"準備完了"}</button>`);
+    picker.bind(panel.querySelector(".v39-duel-preparation > section:last-child"));
   }
   function battleView(events){
     const connected=room.members.every(m=>m.online);
@@ -205,6 +202,7 @@ export function openGachaDuel(screen,owned,party,mode,onExit){
   });
   socket.on("room",next=>{
     if(room?.round!==next.round){
+      pickerState={};
       comparison.length=0;
       disposeBattle();
       resultOpen=false;
@@ -219,7 +217,7 @@ export function openGachaDuel(screen,owned,party,mode,onExit){
   });
   panel.addEventListener("click",event=>{
     const button=event.target.closest("button");
-    if(!button||button.disabled)return;
+    if(!button||button.disabled||button.closest(".v39-roster-filters"))return;
     const action=button.dataset.duel;
     if(action==="leave"){leave();return;}
     if(!socket.connected){notice("サーバーに再接続しています。");return;}
@@ -250,7 +248,7 @@ export function openGachaDuel(screen,owned,party,mode,onExit){
     if(action==="ready"){waitingReady=true;button.disabled=true;sendParty(!ready);return;}
     if(ready)return;
     const id=button.dataset.duelUnit;
-    if(id){
+    if(id&&roster.some(unit=>unit.id===id&&living(unit))){
       if(ids.includes(id))ids=ids.filter(value=>value!==id);
       else if(ids.length<6)ids.push(id);
       else {notice("6体までです。先に出撃枠を外してください。");return;}
@@ -259,6 +257,7 @@ export function openGachaDuel(screen,owned,party,mode,onExit){
     }
     if(action==="fusion"&&room.mode==="draw"&&roster.length>=2){
       fusionSource={
+        getPartyIds:()=>ids,
         getState:()=>({gachaPreparation:true,activePlayerId:"gacha-player",activeWorldId:"surface",timeline:{phase:"player",turnNumber:1},
           players:[{id:"gacha-player",factionState:{units:roster.map((unit,x)=>({...unit,x,y:0,worldId:"surface"}))}}]}),
         commit(state){

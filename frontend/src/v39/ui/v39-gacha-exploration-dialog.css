@@ -225,8 +225,6 @@
   flex-grow:1;
 }
 .v39-expedition-overview-slot { position:relative; min-width:0; display:grid; align-items:stretch; }
-.v39-expedition-leader-mark { position:absolute; top:5px; left:5px; z-index:2; display:grid; place-items:center; width:20px; height:20px; border:1px solid #d7bd75; border-radius:4px; background:#152329; color:#f4d688; font-size:var(--font-body,14px); pointer-events:none; }
-.v39-expedition-leader-mark > * { max-width:18px; max-height:18px; }
 .v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile { padding:4px; width:100%; }
 .v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile .v39-card-portrait { width:min(100%,var(--party-portrait-size)); }
 .v39-expedition-overview-slot .v39-unit-tile-status { display:none; }
@@ -269,35 +267,6 @@
 .v39-gacha-expedition[data-editing="true"] .v39-gacha-expedition-body { overflow:hidden; }
 .v39-expedition-change-layout { grid-template-rows:minmax(0,1fr) minmax(0,auto); }
 .v39-expedition-change-layout .v39-change-comparison { max-height: min(56dvh,340px); }
-.v39-change-candidates:has(> .v39-party-candidate-toolbar) { scroll-padding-block-start:5rem; }
-/* 候補選択時にスクロール位置を保存・復元する親ペインだけをスクロールさせる。 */
-.v39-party-change .v39-change-candidates > .v39-unit-icon-grid { overflow:visible; }
-.v39-party-candidate-toolbar {
-  position:sticky;
-  top:0;
-  z-index:3;
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  gap:4px;
-  padding-bottom:4px;
-  background:var(--exp-pane);
-}
-.v39-party-candidate-toolbar .v39-roster-filters {
-  padding:0;
-  gap:4px;
-  max-height:min(32dvh,13rem);
-}
-.v39-party-candidate-toolbar .v39-roster-filters input { min-width:0; flex:1 1 0; }
-.v39-party-candidate-toolbar [data-roster-filter="sort"] { width:7em; padding-inline:3px; }
-.v39-party-candidate-toolbar details { min-width:0; }
-.v39-party-candidate-toolbar summary { white-space:nowrap; }
-.v39-party-candidate-toolbar .v39-roster-options {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:4px;
-  margin-top:4px;
-}
-.v39-party-candidate-toolbar .v39-roster-options select { min-width:0; padding-inline:3px; }
 /* Keep the comparison at its content height unless the candidate controls would be crowded out. */
 .v39-gacha-expedition-body:has(> .v39-party-change) { padding:3px; }
 .v39-change-layout.v39-party-change { gap:3px; }

@@ -52,7 +52,7 @@ assert(!rules.calculateV39MonsterFusionGrowth({materials:[unit('a','ホース',1
 const chimeraParts=[['タイガー',20],['スネーク',12],['ディア',10]].map(([race,level],index)=>
   creation.buildV39UnitEntity({id:'chimera-'+index,name:race,race,className:race,raceOnly:true,level,
     classGrowthStart:{level,raceLevels:level,classLevels:0},isNamed:false,x:index,y:0,worldId:'surface'}));
-const preparation={gachaPreparation:true,activePlayerId:'p',activeWorldId:'surface',
+const preparation={gachaPreparation:true,gachaExploration:true,activePlayerId:'p',activeWorldId:'surface',
   players:[{id:'p',factionState:{units:chimeraParts}}]};
 const chimeraRecipe=fusion.getV39FusionRecipes(preparation).find(recipe=>recipe.合成結果==='キメラ');
 assert(chimeraRecipe);

@@ -14,8 +14,9 @@ import "./v39-gacha-party-room.css";
 import {renderV39FormationSeal} from "./v39-ritual-seal.js";
 import {resolveV39UnitExpDisplay} from "../../lib/v39-unit-experience.js";
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
-import {bindV39RosterFilters,filterV39Roster,renderV39RosterFilters} from "../unit/v39-roster-filters.js";
-import {renderV39IconButton,renderV39ScreenIcon,renderV39TicketWallet} from "./v39-screen-icons.js";
+import {createV39RosterPicker,renderV39PartySlots} from "../unit/v39-roster-picker.js";
+import {updateV39RetainedMarkup} from "./v39-retained-markup.js";
+import {renderV39IconButton,renderV39TicketWallet} from "./v39-screen-icons.js";
 import {renderV39CompactHeader,renderV39TwoPanes,renderV39ChangeComparison} from "./v39-screen-layout.js";
 import {renderV39ScreenHelp} from "./v39-screen-help.js";
 import {V39_SCREEN_HELP_COPY} from "./v39-screen-help-copy.js";
@@ -198,13 +199,11 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     return split(`<section class="v39-expedition-pane v39-expedition-party-overview">${heading("出撃編成",ids.filter(id=>id!==null).length+" / "+config.partyLimit+"体")}
       <div class="v39-expedition-presets" role="group" aria-label="編成パターン">${progress.parties.map((_,index)=>
         `<button type="button" class="v39-choice" data-party="${index}" aria-pressed="${index===progress.activeParty}"${disabled(!!progress.expedition)} aria-label="編成${index+1}" title="編成${index+1}">${index+1}</button>`).join("")}</div>
-      <ol class="v39-expedition-slots">${Array.from({length:config.partyLimit},(_,index)=>{
-        const unit=byId.get(ids[index]);
-        const portraitUnderlay=unit&&!dead(unit)?renderV39FormationSeal(unit===viewed):"";
-        return `<li class="v39-expedition-overview-slot">${unit
-          ?renderV39UnitCard(unit,{layout:"tile",snapshot:true,portrait:true,portraitUnderlay,attribute:"data-view-slot",id:index,interactive:true,showVitals:true,selected:unit===viewed})+(unit.id===leader?.id?`<span class="v39-expedition-leader-mark" role="img" aria-label="先発" title="先発">${renderV39ScreenIcon("先発")}</span>`:"")
-          :`<button type="button" class="v39-expedition-empty-slot" data-edit-slot="${index}"${disabled(!canEditPartySlot(index,ids.length,config.partyLimit,locked))} aria-label="空き枠${index+1}に追加">${renderV39FormationSeal()}<strong>＋</strong><small>空き枠</small></button>`}</li>`;
-      }).join("")}</ol>
+      ${renderV39PartySlots(ids,byId,{limit:config.partyLimit,leaderId:leader?.id??null,
+        card:(unit,index)=>({attribute:"data-view-slot",id:index,interactive:true,selected:unit===viewed,
+          portraitUnderlay:dead(unit)?"":renderV39FormationSeal(unit===viewed)}),
+        empty:index=>`<button type="button" class="v39-expedition-empty-slot" data-edit-slot="${index}"${disabled(!canEditPartySlot(index,ids.length,config.partyLimit,locked))} aria-label="空き枠${index+1}に追加">${renderV39FormationSeal()}<strong>＋</strong><small>空き枠</small></button>`
+      })}
       ${locked?"<small>探索中は編成を変更できません。</small>":""}</section>`,
       `<section class="v39-expedition-pane v39-party-detail squad-detail-pane">${partyDetail(viewed,ids.indexOf(viewedId),locked)}</section>`);
   }
@@ -229,28 +228,17 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       return;
     }
     const ids=progress.parties[progress.activeParty];
+    const picker=createV39RosterPicker(units,{
+      state:{},party:ids,isDead:dead,heading:"所持ユニット",label:"変更候補",attribute:"data-change-candidate",
+      options:unit=>({selected:unit.id===candidateId})
+    });
     body.innerHTML=`<div class="v39-change-layout v39-expedition-change-layout v39-party-change">
-      <section class="v39-expedition-pane v39-change-candidates">
-        <div class="v39-party-candidate-toolbar">${heading("所持ユニット",units.length+" / "+units.length+"体")}
-          ${renderV39RosterFilters(units,{showCount:false})}</div>
-        <div class="v39-unit-icon-grid" role="group" aria-label="変更候補">${units.map(unit=>renderV39UnitCard(unit,{
-          layout:"icon",snapshot:true,attribute:"data-change-candidate",selected:unit.id===candidateId,inParty:ids.includes(unit.id)
-        })).join("")}</div>
-      </section>${comparison}</div>`;
-    const pane=body.querySelector(".v39-change-candidates");
-    const grid=pane.querySelector(".v39-unit-icon-grid");
-    const cards=new Map([...grid.children].map(card=>[card.dataset.changeCandidate,card]));
-    const filters={search:""};
-    bindV39RosterFilters(pane.querySelector(".v39-roster-filters"),filters,()=>{
-      const visible=filterV39Roster(units,filters,ids,dead);
-      pane.querySelector(".v39-expedition-count").textContent=`${visible.length} / ${units.length}体`;
-      grid.replaceChildren(...visible.map(unit=>cards.get(String(unit.id))));
-      if(!visible.length)grid.innerHTML='<div class="v39-unit-icon-empty">条件に合うユニットがいません。</div>';
-      pane.scrollTop=0;
+      <section class="v39-expedition-pane v39-change-candidates">${picker.render()}</section>${comparison}</div>`;
+    picker.bind(body.querySelector(".v39-change-candidates"),visible=>{
       if(candidateId!==null&&!visible.some(unit=>unit.id===candidateId)){
-        const old=cards.get(candidateId);
-        old?.classList.remove("selected");
-        old?.setAttribute("aria-pressed","false");
+        const previous=body.querySelector("[data-change-candidate].selected");
+        previous?.classList.remove("selected");
+        previous?.setAttribute("aria-pressed","false");
         candidateId=null;
         render();
       }
@@ -351,7 +339,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       .filter(k=>Number.isFinite(Number(before?.[k]??0))&&Number.isFinite(Number(after?.[k]??0))&&Number(before?.[k]??0)!==Number(after?.[k]??0))
       .map(k=>({label:prefix+k,from:Number(before?.[k]??0),to:Number(after?.[k]??0)}));
   }
-  function renderAccessoryChange({unit,row,before,preview}){
+  function renderAccessoryChange({unit,row,before,preview,picker}){
     const a=accessory;
     const fixedRow=row??a.fixedRow;
     const fixed=a.mode==="unit"
@@ -370,8 +358,8 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
       const filtered=sortV39EquipmentList(filterV39EquipmentList(available,{category:"",type:accessoryType}),accessorySort);
       candidates=`<div class="v39-accessory-toolbar">${heading("装備候補",filtered.length+"件")}<div class="v39-loot-filters">${select("type","装備種",[["","すべての装備種"],...types.map(t=>[t,t])],accessoryType)}${select("sort","並び替え",V39_EQUIPMENT_SORT_OPTIONS,accessorySort)}</div></div><div class="v39-loot-grid v39-equip-grid">${filtered.map(r=>renderV39EquipmentTile(r,{selected:!a.remove&&r.key===a.key,keyAttribute:"data-accessory-candidate",showName:true})).join("")||"<p>装備できる在庫がありません。</p>"}</div>`;
     }else{
-      const available=units.filter(eligibleAccessoryUnit);
-      candidates=`${heading("ユニット候補",available.length+"体")}<small class="v39-accessory-selected-unit">${unit?esc(unit.name)+" Lv"+esc(resolveV39UnitExpDisplay(unit).level):"ユニット未選択"}</small><div class="v39-unit-icon-grid" role="group" aria-label="装備対象ユニット">${available.map(u=>renderV39UnitCard(u,{layout:"icon",snapshot:true,attribute:"data-accessory-unit",selected:u.id===a.unitId,inParty:party().some(p=>p.id===u.id)})).join("")||"<p>装備可能なユニットがいません。</p>"}</div>`;
+      const selected=unit?esc(unit.name)+" Lv"+esc(resolveV39UnitExpDisplay(unit).level):"ユニット未選択";
+      candidates=`<small class="v39-accessory-selected-unit">${selected}</small>${picker.render()}`;
     }
     const after=a.remove?null:row?.item;
     const pairBefore=unit?equipmentPreview(before):'<div class="v39-change-placeholder">ユニット未選択</div>';
@@ -464,7 +452,23 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
     searchTabButton.querySelector(".v39-icon-label").textContent=searchLabel;
     tabs.querySelectorAll("[data-page]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.page===page)));
     const accessoryView=accessory?accessorySelection():null;
-    if(editing&&!accessory)showPartyChange(renderParty());
+    if(accessory?.mode==="item"){
+      const picker=createV39RosterPicker(units.filter(eligibleAccessoryUnit),{
+        state:accessory,party:progress.parties[progress.activeParty],isDead:dead,
+        heading:"ユニット候補",label:"装備対象ユニット",attribute:"data-accessory-unit",
+        options:unit=>({selected:unit.id===accessory.unitId}),emptyText:"装備可能なユニットがいません。"
+      });
+      updateV39RetainedMarkup(body,renderAccessoryChange({...accessoryView,picker}),{
+        preserveInput:!!body.querySelector(".v39-accessory-panes [data-picker-grid]")
+      });
+      picker.bind(body.querySelector(".v39-change-candidates"),visible=>{
+        if(!accessory.unitId||visible.some(unit=>unit.id===accessory.unitId))return false;
+        accessory.unitId="";
+        accessory.remove=false;
+        render();
+        return true;
+      });
+    }else if(editing&&!accessory)showPartyChange(renderParty());
     else body.innerHTML=accessory?renderAccessoryChange(accessoryView):page==="party"?renderParty():page==="loot"?renderLoot():renderSearch();
     const panes=body.querySelectorAll(".v39-expedition-pane,.v39-change-comparison");
     panes.forEach((pane,index)=>{
@@ -542,7 +546,7 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
   });
   dialog.addEventListener("click",event=>{
     const button=event.target.closest("button");
-    if(!button||button.disabled||button.closest(".v39-screen-help"))return;
+    if(!button||button.disabled||button.closest(".v39-screen-help,.v39-roster-filters"))return;
     status.textContent="";
     const {action,shrine}=button.dataset;
     if(accessory){handleAccessoryClick(button,action);return;}
