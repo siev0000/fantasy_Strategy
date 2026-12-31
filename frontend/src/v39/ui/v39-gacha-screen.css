@@ -156,7 +156,6 @@
 .v39-gacha-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; width:100%; }
 .v39-gacha-actions[hidden] { display:none; }
 .v39-gacha-actions > p { grid-column:1/-1; margin:0; }
-.v39-gacha-actions [data-v39-gacha-battle] { grid-column:1/-1; }
 .v39-gacha-actions button[hidden] { display:none; }
 [data-v39-gacha-setup] [data-v39-gacha-page][hidden] { display:none; }
 .v39-gacha-box-screen {
@@ -890,7 +889,11 @@
 }
 .v39-gacha-base-actions .v39-icon-button > span[aria-hidden="true"] { transform-origin:50% 70%; }
 .v39-gacha-base-actions .v39-icon-button > .v39-icon-label { font-size:max(var(--font-body,14px),clamp(14px,3.7vw,17px)); }
-[data-page="base"] .v39-gacha-controls :is([data-v39-resume-slot] button,[data-v39-gacha-explore]):enabled,
+[data-page="base"] [data-v39-resume-slot] button {
+  min-height:clamp(46px,6dvh,60px); font-size:clamp(17px,2.4dvh,21px);
+}
+[data-page="base"] [data-v39-resume-slot] .v39-icon-label { font-size:inherit; letter-spacing:.08em; }
+[data-page="base"] .v39-gacha-controls [data-v39-resume-slot] button:enabled,
 .v39-gacha-expedition[data-view="party"][data-editing="false"] :is([data-action="party-auto"],[data-edit-slot]:not(.v39-expedition-empty-slot)):enabled,
 :is([data-page^="starter"],[data-page^="ticket"]) > .v39-gacha-controls .v39-gacha-primary:enabled {
   color:#34200c; text-shadow:0 1px #fff3c5; background:var(--summon-brass);
@@ -907,6 +910,13 @@
 .v39-gacha-context-actions:not(:has(> :not([hidden]))), [data-v39-gacha-restriction]:empty { display:none; }
 [data-v39-gacha-restriction] { color:#ffda84; }
 .v39-gacha-menu button { width:100%; }
+[data-v39-arena-dialog][open] {
+  color:var(--gold); border-color:var(--summon-trim); background:var(--summon-panel);
+  text-align:center; font-family:var(--serif);
+}
+[data-v39-arena-dialog] button {
+  background:#101c2e; color:#fff1d5; border:1px solid var(--summon-trim); border-radius:6px;
+}
 .v39-gacha-menu-toggle { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; }
 .v39-gacha-menu-toggle[hidden] { display:none; }
 .v39-gacha-menu-toggle select { min-width:0; flex:1; min-height:44px; }
