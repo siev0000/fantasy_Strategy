@@ -21,3 +21,7 @@ export function compareV39MonsterOrder(a, b) {
   const left = displayNumber(a), right = displayNumber(b);
   return left === right ? a.name.localeCompare(b.name, "ja") : left - right;
 }
+
+export function compareV39SummonCandidates(a, b) {
+  return b.tier - a.tier || a.name.localeCompare(b.name, "ja");
+}
