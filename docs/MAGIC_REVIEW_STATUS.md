@@ -14,10 +14,10 @@
 
 | 状態 | 件数 |
 |---|---:|
-| [〇 決定済み](#decided-spells) | 285 |
+| [〇 決定済み](#decided-spells) | 288 |
 | [〇 問題なし](#checked-spells) | 85 |
 | [未確認](#open-spells) | 0 |
-| [照合](#check-spells) | 3 |
+| [照合](#check-spells) | 0 |
 | [保留](#deferred-spells) | 15 |
 | 合計 | 388 |
 
@@ -33,11 +33,7 @@
 
 ## 照合
 
-| 状態 | 系統 | 魔法名 | 確認内容・根拠 |
-|---|---|---|---|
-| 照合 | 地 | 石壁 | 射程20・地点。壁指定とガードが欠落 ／ [照合結果](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
-| 照合 | 地 | 溶岩の壁 | 射程30・地点。壁指定とガードが欠落 ／ [照合結果](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
-| 照合 | 重力 | 超重力 | 射程20・敵単体。魔法威力の適用先が未指定 ／ [照合結果](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
+該当なし。原本への反映と本体対応は[修正待ち一覧](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check)で管理する。
 
 <a id="deferred-spells"></a>
 
@@ -118,6 +114,8 @@
 | 〇 決定済み | 回復 | 真の蘇生 | [味方単体](ALL_TASKS_UNIFIED_GACHA.md#support-single-20) |
 | 〇 決定済み | 回復 | 大治癒・範囲 | [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) ／ [防御・力場・治癒](ALL_TASKS_UNIFIED_GACHA.md#defense-force-heal-16) |
 | 〇 決定済み | 回復 | 蘇生の光 | [味方単体](ALL_TASKS_UNIFIED_GACHA.md#support-single-20) |
+| 〇 決定済み | 地 | 石壁 | 射程20・地点・ガード100配分・4ターン ／ [壁](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
+| 〇 決定済み | 地 | 溶岩の壁 | 射程30・地点・ガード70と炎30配分・4ターン・接触時に炎ダメージ ／ [壁](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
 | 〇 決定済み | 地 | 地割れ | [地割れ](ALL_TASKS_UNIFIED_GACHA.md#ground-fissure) |
 | 〇 決定済み | 地 | 水晶片 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) ／ [水晶片](ALL_TASKS_UNIFIED_GACHA.md#crystal-shard) |
 | 〇 決定済み | 地 | 地熱噴泉 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) ／ [上下方向](ALL_TASKS_UNIFIED_GACHA.md#spell-direction-19) ／ [噴火位置・範囲](ALL_TASKS_UNIFIED_GACHA.md#eruption-origin) |
@@ -163,7 +161,7 @@
 | 〇 決定済み | 月 | 月の道 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 月 | 月光爆発 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
 | 〇 決定済み | 月 | 月焔 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
-| 〇 決定済み | 未記載 | 謎掛けの呪縛 | 射程20・敵単体。固有の抵抗判定は別途検討 ／ [対象](ALL_TASKS_UNIFIED_GACHA.md#riddle-green-chain) |
+| 〇 決定済み | 未記載 | 謎掛けの呪縛 | 射程20・敵単体。魔力対知識＋看破。抵抗成功で無効、失敗で幻覚・拘束。HPダメージなし ／ [固有判定](ALL_TASKS_UNIFIED_GACHA.md#riddle-green-chain) |
 | 〇 決定済み | 未記載 | 平地化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 森化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 山岳化 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
@@ -282,6 +280,7 @@
 | 〇 決定済み | 言霊 | 言霊・縛 | 攻撃手段は魔法/声。追加の見直しは保留 ／ [魔法/声](ALL_TASKS_UNIFIED_GACHA.md#word-magic-methods) |
 | 〇 決定済み | 言霊 | 言霊・黙 | 攻撃手段は魔法/声。追加の見直しは保留 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) ／ [魔法/声](ALL_TASKS_UNIFIED_GACHA.md#word-magic-methods) |
 | 〇 決定済み | 言霊 | 言霊・退 | 攻撃手段は魔法/声。追加の見直しは保留 ／ [魔法/声](ALL_TASKS_UNIFIED_GACHA.md#word-magic-methods) |
+| 〇 決定済み | 重力 | 超重力 | 射程20・敵単体・移動と速度を3ターン低下 ／ [効果指定](ALL_TASKS_UNIFIED_GACHA.md#magic-power-check) |
 | 〇 決定済み | 重力 | 重力の場 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 重力 | 斥力 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 重力 | 潮汐力 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
