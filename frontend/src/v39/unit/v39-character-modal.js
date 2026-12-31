@@ -1,4 +1,5 @@
 import {renderV39GachaUnitDetail} from "./v39-gacha-unit-detail.js";
+import {renderV39FormationSeal} from "../ui/v39-ritual-seal.js";
 import {bindV39RosterFilters,filterV39Roster,renderV39RosterFilters} from "./v39-roster-filters.js";
 import "../ui/v39-gacha-comparison.css";
 import { toFiniteNumber as number } from "../../lib/finite-number.js";
@@ -285,7 +286,8 @@ function renderRoster(body) {
   const list=layout.querySelector("[data-v39-list-pane]");
   const host=layout.querySelector("[data-v39-detail-pane]");
   const entries=visible.map(unit=>[`roster:${unit.id}`,renderV39UnitCard(unit,{
-    layout:"icon",character:true,snapshot:true,selected:unit===selected,inParty:party.includes(unit.id)
+    layout:"icon",character:true,snapshot:true,selected:unit===selected,inParty:party.includes(unit.id),
+    portraitUnderlay:unit===selected&&!isDead(unit)?renderV39FormationSeal(true):""
   })]);
   if(!entries.length)entries.push(["empty",'<div class="v39-unit-icon-empty">条件に合うユニットがいません。</div>']);
   updateList(list,entries);
@@ -401,6 +403,7 @@ function openCharacterModal(options={}) {
   if(closeButton)closeButton.onclick??=()=>modal.classList.remove("open");
   rosterView=Array.isArray(options.roster)
     ? {units:options.roster,filters:{search:""},party:options.party??[],equip:options.equip,equipAllowed:options.equipAllowed,selectedId:options.roster[0]?.id,tab:"status",skillName:"",initialized:false} : null;
+  modal.toggleAttribute("data-summon-roster",Boolean(rosterView));
   const heading=modal.querySelector(".modal-head h2");
   if(heading)heading.textContent=rosterView?`ユニット一覧 ${rosterView.units.length}体`:"ユニット一覧";
   if(rosterView){

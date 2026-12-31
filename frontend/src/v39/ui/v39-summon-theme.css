@@ -1,5 +1,5 @@
 .v39-summon-title, [data-v39-gacha-setup]:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]),
-.v39-gacha-expedition[data-view="party"][data-editing="false"] {
+.v39-gacha-expedition[data-view="party"][data-editing="false"], #characterModal[data-summon-roster] {
   --gold:#ffe3a4;
   --serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;
   --summon-panel:linear-gradient(#172939eb,#0b1628eb);
@@ -8,6 +8,61 @@
   --summon-toolbar:#071020cf;
   --summon-trim:#d4b17394;
   color:#fff4d7;
+}
+/* The shared character modal also serves the strategy game. */
+#characterModal[data-summon-roster].open > .modal {
+  --exp-pane:var(--summon-panel);
+  --exp-border:var(--summon-trim);
+  --vault:url("../../../../assets/images/background/scenery/interior/laboratory/specimen-vault.webp");
+  background:linear-gradient(#070f1e38,#040b17a1),#091527 var(--vault) center / cover no-repeat;
+  border-color:var(--summon-trim);
+}
+@media (orientation:portrait) {
+  /* Keep the tanks visible in the upper pane above the detail record. */
+  #characterModal[data-summon-roster].open > .modal {
+    background:linear-gradient(#070f1e40,#040b171a 48%,#091527 75%),
+      #091527 var(--vault) center top / auto 76% no-repeat;
+  }
+}
+[data-summon-roster] .modal-head {
+  color:var(--gold);
+  border-color:var(--summon-trim);
+  background:linear-gradient(90deg,#1d2a40ef,#0a1325ef);
+  box-shadow:inset 0 1px #ffedb62b;
+}
+[data-summon-roster] .modal-head h2 {
+  font-family:var(--serif);
+  letter-spacing:.05em;
+}
+[data-summon-roster] .modal-head h2::before {
+  content:""; display:inline-block;
+  width:.55em; height:.55em; margin:0 .65em .1em .18em;
+  transform:rotate(45deg); background:var(--summon-brass);
+  box-shadow:0 0 0 2px #122031,0 0 0 3px var(--summon-trim);
+}
+[data-summon-roster] .modal-head .close,
+[data-summon-roster] .v39-roster-filters :is(input,select,button) {
+  background:#111f32ed;
+  border-color:var(--summon-trim);
+  color:inherit;
+}
+[data-summon-roster] .v39-roster-filters {
+  background:var(--summon-toolbar);
+  border-radius:7px;
+  color:var(--gold);
+}
+[data-summon-roster] .v39-roster-browser {
+  --v39-icon-border:#92cfc579;
+  --v39-icon-surface:linear-gradient(150deg,#91ddd428,transparent 36%),linear-gradient(#0d1e30a6,#071325c9);
+  --v39-icon-selected-surface:radial-gradient(ellipse at 50% 90%,#28d4c568,transparent 68%),#0b2342cf;
+  --v39-selection-accent:var(--gold);
+}
+[data-summon-roster] .selected .v39-card-portrait { isolation:isolate; }
+[data-summon-roster] .v39-ritual-seal {
+  top:85%; width:96%; --seal-depth:.29; z-index:-1;
+}
+[data-summon-roster] .v39-roster-detail-host > header {
+  color:var(--gold);
 }
 .summon-legend {
   display:flex; align-items:center; gap:12px; padding:6px 30px;

@@ -32,3 +32,7 @@ for(const [path,manifest] of Object.entries(manifests)){
 export function renderV39RitualSeal(name){
   return seals.get(name)||"";
 }
+
+export function renderV39FormationSeal(selected=false){
+  return renderV39RitualSeal("formation")+(selected?renderV39RitualSeal("selected"):"");
+}

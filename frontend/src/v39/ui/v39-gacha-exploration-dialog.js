@@ -11,7 +11,7 @@ import {getV39EquipmentDisplayStats,renderV39EquipmentTile,renderV39EquipmentDis
 import {V39_EQUIPMENT_CATEGORIES,V39_EQUIPMENT_SORT_OPTIONS,filterV39EquipmentList,getV39EquipmentListTypes,sortV39EquipmentList} from "./v39-equipment-list-options.js";
 import "./v39-gacha-exploration-dialog.css";
 import "./v39-gacha-party-room.css";
-import {renderV39RitualSeal} from "./v39-ritual-seal.js";
+import {renderV39FormationSeal} from "./v39-ritual-seal.js";
 import {resolveV39UnitExpDisplay} from "../../lib/v39-unit-experience.js";
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {bindV39RosterFilters,filterV39Roster,renderV39RosterFilters} from "../unit/v39-roster-filters.js";
@@ -200,11 +200,10 @@ export function openV39GachaExplorationDialog(screen,{initialTab="search",initia
         `<button type="button" class="v39-choice" data-party="${index}" aria-pressed="${index===progress.activeParty}"${disabled(!!progress.expedition)} aria-label="編成${index+1}" title="編成${index+1}">${index+1}</button>`).join("")}</div>
       <ol class="v39-expedition-slots">${Array.from({length:config.partyLimit},(_,index)=>{
         const unit=byId.get(ids[index]);
-        const portraitUnderlay=unit&&!dead(unit)
-          ?renderV39RitualSeal("formation")+(unit===viewed?renderV39RitualSeal("selected"):""):"";
+        const portraitUnderlay=unit&&!dead(unit)?renderV39FormationSeal(unit===viewed):"";
         return `<li class="v39-expedition-overview-slot">${unit
           ?renderV39UnitCard(unit,{layout:"tile",snapshot:true,portrait:true,portraitUnderlay,attribute:"data-view-slot",id:index,interactive:true,showVitals:true,selected:unit===viewed})+(unit.id===leader?.id?`<span class="v39-expedition-leader-mark" role="img" aria-label="先発" title="先発">${renderV39ScreenIcon("先発")}</span>`:"")
-          :`<button type="button" class="v39-expedition-empty-slot" data-edit-slot="${index}"${disabled(!canEditPartySlot(index,ids.length,config.partyLimit,locked))} aria-label="空き枠${index+1}に追加">${renderV39RitualSeal("formation")}<strong>＋</strong><small>空き枠</small></button>`}</li>`;
+          :`<button type="button" class="v39-expedition-empty-slot" data-edit-slot="${index}"${disabled(!canEditPartySlot(index,ids.length,config.partyLimit,locked))} aria-label="空き枠${index+1}に追加">${renderV39FormationSeal()}<strong>＋</strong><small>空き枠</small></button>`}</li>`;
       }).join("")}</ol>
       ${locked?"<small>探索中は編成を変更できません。</small>":""}</section>`,
       `<section class="v39-expedition-pane v39-party-detail squad-detail-pane">${partyDetail(viewed,ids.indexOf(viewedId),locked)}</section>`);

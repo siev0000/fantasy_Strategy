@@ -314,10 +314,10 @@
 .v39-unit-icon-grid > .v39-unit-icon-empty { grid-column:1/-1; }
 .v39-unit-icon-grid > button.v39-unit-icon-card {
   padding:2px;aspect-ratio:1;min-height:0;align-content:stretch;
-  border:1px solid #45626e;background:#11252f;cursor:pointer;
+  border:1px solid var(--v39-icon-border,#45626e);background:var(--v39-icon-surface,#11252f);cursor:pointer;
 }
 .v39-unit-icon-grid > button.v39-unit-icon-card.selected {
-  border-color:var(--v39-selection-accent,#9ce8f1);background:#1a3b44;
+  border-color:var(--v39-selection-accent,#9ce8f1);background:var(--v39-icon-selected-surface,#1a3b44);
 }
 .v39-unit-icon-grid > button.v39-unit-icon-card .v39-card-portrait { width:100%;padding:0;background:none; }
 .v39-unit-icon-card .v39-card-portrait-image { background-color:transparent; }
