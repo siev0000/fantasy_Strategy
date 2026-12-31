@@ -182,8 +182,7 @@ function collectDamagePopups(entry,items,react){
     if(stateOnly&&!dodged)return;
     const guarded=number(result?.guardAbsorbed)>0;
     // 状態耐性は付与の順番で別に表示し、直撃の結果とは区別する。
-    const direct=result?.resistedStatuses?.length?{...result,resistedStatuses:null}:result;
-    const outcome=dodged?'回避':resolveV39HitOutcome(direct,entry.detail);
+    const outcome=dodged?'回避':resolveV39HitOutcome(result,entry.detail,{includeStatuses:false});
     total+=hit;
     const display=resolveV39CombatPopup(result?.critical?'critical':'hpDamage',hit);
     if(outcome==='耐性軽減')display.color=V39_COMBAT_POPUPS.types.resisted.color;

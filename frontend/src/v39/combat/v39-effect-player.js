@@ -16,7 +16,7 @@ import { getV39EffectCategories, getV39EffectCategory } from "../../lib/v39-effe
 import { getV39EffectAttributes } from "../../lib/v39-effect-attribute-settings.js";
 import { resolveV39CombatEffect, resolveV39PhysicalHitEffect } from "../../lib/v39-combat-effect-rules.js";
 import { fitV39BreathSheet,projectV39EffectArea,gachaEffectCenter,resolveV39EffectAreaGeometry } from "../../lib/v39-effect-area-geometry.js";
-import {resolveV39GachaAreaType,resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod,isV39FenceMelee} from '../../lib/v39-combat-engine.js';
+import {resolveV39GachaAreaType,resolveAttackPower,isV39SupportSkill,isV39WeaponAttackMethod,isV39FenceMelee,resolveV39HitOutcome} from '../../lib/v39-combat-engine.js';
 import {isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {beginV39NamedUnitPose,resolveV39NamedUnitSpecialPose,V39_NAMED_UNIT_POSE} from '../../lib/v39-named-unit-artwork.js';
 import {resolveV39CurrentUnitAbilities} from '../../lib/v39-current-unit-abilities.js';
@@ -535,11 +535,18 @@ export async function playV39MapEffect(request = {}, context) {
   let portrait;
   let minimumAttackMotion;
   const alreadyRushed=!request.motionAfterCharge&&request.motionTravel&&attackMotion?.preset==="charge"&&attackMotion.actor==="attacker";
+  const physicalHitName=entry=>!support&&!magic&&!breathAttack&&request.skillRow
+    &&!entry.forcedMovementCollision&&!(entry.chainStage>0)
+    &&resolveV39PhysicalHitEffect(entry,method,combatEffect?.categoryId);
   const getReactions=()=>(attackAction&&Array.isArray(request.hitEntries)?request.hitEntries:[]).flatMap(entry=>{
     if(!entry.targetId||!Number.isFinite(entry.x)||!Number.isFinite(entry.y)||!tileVisible(entry))return [];
     const action=resolveV39ReactionMotionAction(entry);
     if(!action)return [];
     const motion=getV39UnitMotion(action==="hit"&&(attackAction==="charge"||request.motionAfterCharge&&request.motionTravel)?"chargeHit":action);
+    if(action==="guard"&&physicalHitName(entry)&&entry.hitResults.every(hit=>!hit.hit||hit.damage===0)){
+      motion.distance*=.35;
+      motion.height*=.35;
+    }
     motion.count=entry.hitResults?.length||attackCount;
     return [{entry,motion}];
   });
@@ -611,28 +618,33 @@ export async function playV39MapEffect(request = {}, context) {
   let hitIntervalMs=impactDurationMs/attackCount;
   const hasHitSetting=["common","specified"].includes(playbackSettings.hitEffectMode);
   function playPhysicalHits(){
-    if(hasHitSetting||support||magic||breathAttack||!request.skillRow)return;
     const groups=new Map();
+    const add=(name,index,entry,layer)=>{
+      const key=[name,index,layer].join(":");
+      if(!groups.has(key))groups.set(key,{name,index,layer,entries:[]});
+      groups.get(key).entries.push(entry);
+    };
     for(const entry of request.hitEntries??[]){
-      if(entry.forcedMovementCollision||entry.chainStage>0)continue;
-      const name=resolveV39PhysicalHitEffect(entry,method,combatEffect?.categoryId);
+      const name=physicalHitName(entry);
       if(!name)continue;
       const hits=entry.hitResults??[{hit:Number(entry.total??entry.damage)>0}];
       hits.forEach((hit,index)=>{
         if(!hit.hit||hit.chainStage>0)return;
-        const key=name+index;
-        if(!groups.has(key))groups.set(key,{name,index,entries:[]});
-        groups.get(key).entries.push(entry);
+        if(!hasHitSetting)add(name,index,entry,"hit");
+        const guarded=hit.guardAbsorbed>0;
+        const resisted=hit.damage===0&&resolveV39HitOutcome(hit,entry.detail,{includeStatuses:false})==="耐性軽減";
+        if(guarded||resisted)add("ヒット・金属火花-v1",index,entry,hit.damage>0?"spark":"burst");
+        if(guarded&&hit.damage===0)add("弾き（1回）",index,entry,"parry");
       });
     }
     const interval=hitIntervalMs;
-    for(const {name,index,entries} of groups.values()){
+    for(const {name,index,entries,layer} of groups.values()){
       const source=resolveV39EffectCatalogName(name);
       if(!source||!sources.has(source))continue;
       const points=resolveV39HitTargets(entries,context?.hitPoint)
         .filter(tile=>request.allowInFog===true||tileVisible(tile));
       if(points.length)impactEffects.push(playHitOverlay(resolveV39EffectPlaybackDescriptor(source),points,
-        {physicalHit:true,delay:index*interval,duration:Math.min(260,interval)})
+        {layer,delay:index*interval,duration:Math.min(260,interval)})
         .catch(error=>console.warn("物理被弾演出を省略",name,error)));
     }
   }
@@ -665,9 +677,11 @@ export async function playV39MapEffect(request = {}, context) {
     if(presentationKey)emit('v39:attack-effect-late',{key:presentationKey});
     request.onImpactLate?.();
   };
-  async function playHitOverlay(descriptor,tiles,{grant=false,physicalHit=false,delay=0,duration=EFFECT_TOTAL_DURATION_MS}={}){
+  async function playHitOverlay(descriptor,tiles,{grant=false,layer,delay=0,duration=EFFECT_TOTAL_DURATION_MS}={}){
     if(!descriptor)return;
-    const scene=getScene(),hitPlayer=new V39AreaEffectPlayer(scene,{totalDurationMs:duration,depth:1000001});
+    // 素材の読込順にかかわらず、通常ヒットの上に弾き、その手前に火花を描く。
+    const depth=layer==="parry"?1000002:layer==="spark"||layer==="burst"?1000003:1000001;
+    const scene=getScene(),hitPlayer=new V39AreaEffectPlayer(scene,{totalDurationMs:duration,depth});
     const transform=normalizeV39EffectTransform(descriptor);
     const release=()=>hitPlayer.destroy();
     scene.events?.once('sleep',release);
@@ -677,10 +691,20 @@ export async function playV39MapEffect(request = {}, context) {
       const scale=V39_EFFECT_BASE_SCALE_PERCENT*descriptor.scaleMultiplierPercent/100;
       const instances=tiles.map(tile=>{
         const point=tile.point??tileCenter(tile.x,tile.y);
-        if(!physicalHit)return resolveV39EffectTransform(descriptor,point,attackAngle);
+        if(!layer)return resolveV39EffectTransform(descriptor,point,attackAngle);
         const angle=origin?Math.atan2(point.y-origin.y,point.x-origin.x)*180/Math.PI:attackAngle;
-        return {...resolveV39EffectTransform(descriptor,point,angle,angle+transform.rotationDeg),
-          scalePercent:scale*.65*(point.scale??1)};
+        const size=point.scale??1;
+        if(layer==="hit")return {...resolveV39EffectTransform(descriptor,point,angle,angle+transform.rotationDeg),
+          scalePercent:scale*.65*size};
+        // 防御面から攻撃元へ散らす。弾きの弧は原画で右上を向いている。
+        const back=angle+180,rad=back*Math.PI/180;
+        const offset=distance=>({x:point.x+Math.cos(rad)*distance*size,y:point.y+Math.sin(rad)*distance*size});
+        const parry=layer==="parry",small=layer==="spark";
+        const start=offset(8);
+        const end=parry?start:offset(small?18:30);
+        return {...resolveV39EffectTransform(descriptor,end,back,back+transform.rotationDeg+(parry?35:0)),
+          scalePercent:scale*size*(parry ? 1 : small ? .85 : 1.55),
+          flight:parry?null:{from:start,durationMs:duration}};
       });
       await hitPlayer.play({...descriptor,instances,shortEffectSpeedPercent:100,
         createTimeline:effectTiming?((range,length,start)=>effectTiming.timeline.follow(

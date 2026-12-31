@@ -635,7 +635,7 @@ export function applyV39GuardToDamage(target, damage) {
   };
 }
 
-export function resolveV39HitOutcome(hit,detail) {
+export function resolveV39HitOutcome(hit,detail,{includeStatuses=true}={}) {
   if (!hit) return "";
   if (hit.hit === false) return "回避";
   const absorbed = [
@@ -643,7 +643,7 @@ export function resolveV39HitOutcome(hit,detail) {
   ].filter(([amount])=>amount>0).map(([,label])=>label);
   if (absorbed.length) return absorbed.join("・");
   if (hit.damage > 0) return "";
-  if (hit.resistedStatuses?.length) return "耐性軽減";
+  if (includeStatuses && hit.resistedStatuses?.length) return "耐性軽減";
   if (detail?.power === 0) return "威力0";
   if (detail?.levelReduction > 0 || detail?.resistanceRate > 0) return "耐性軽減";
   return "命中";
