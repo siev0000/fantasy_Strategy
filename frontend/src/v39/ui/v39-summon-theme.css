@@ -1,9 +1,11 @@
-.v39-summon-title, [data-v39-gacha-setup][data-page="base"] {
+.v39-summon-title, [data-v39-gacha-setup]:is([data-page="base"],[data-page^="starter"],[data-page^="ticket"]) {
   --gold:#ffe3a4;
   --serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;
   --summon-panel:linear-gradient(#172939eb,#0b1628eb);
   --summon-brass:linear-gradient(#fff1ba,#f2c56b 72%,#d7a14a);
   --summon-edge:0 0 0 1px #ffe090,0 6px 20px #0b060299,inset 0 0 0 2px #fff2bc;
+  --summon-toolbar:#071020cf;
+  --summon-trim:#d4b17394;
   color:#fff4d7;
 }
 .summon-legend {

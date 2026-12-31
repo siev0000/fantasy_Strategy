@@ -113,9 +113,9 @@ function renderSummonPool(box,label,key){
   const entries=[box?.normal,box?.hit].filter(Boolean).flatMap(band=>
     band.candidates.map(row=>({...row,tier:band.tier})));
   const picks=bannerExamples(entries.map(row=>({...row.variants[0],rarity:row.tier})),"スライム");
-  banner.innerHTML=`<h3>${escapeHtml(label)} · 召喚候補 ${entries.length}種</h3>
+  banner.innerHTML=`<h3 class="summon-legend"><span>${escapeHtml(label)}</span><b>召喚候補 ${entries.length}種</b></h3>
     ${picks.length?`<div class="v39-banner-art" data-count="${picks.length}">${picks.map(unit=>
-      `<div class="v39-banner-portrait" title="${escapeHtml(unit.name)}">${renderUnitPortrait(unit)}</div>`
+      `<div class="v39-banner-portrait" title="${escapeHtml(unit.name)}"><div class="v39-gacha-idle">${renderUnitPortrait(unit)}</div></div>`
     ).join("")}</div>`:"<p>召喚できるユニットがありません。</p>"}`;
   const list=screen.querySelector("[data-v39-gacha-pool-list]");
   list.innerHTML=entries.length?entries.sort(compareV39MonsterOrder).map(row=>

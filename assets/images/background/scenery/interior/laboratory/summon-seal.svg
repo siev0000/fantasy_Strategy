@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="768" height="768" viewBox="-82 -82 164 164" fill="none" stroke="#edccff" stroke-width="1.4" stroke-linejoin="round">
+  <!-- Target Marker Lab / symbol-magic-circle.json, idle. Geometry from TargetMarker.vue.
+       Text and animated layers omitted. Additional outer marks for a foreshortened floor seal. -->
+  <defs>
+    <path id="seal" d="M50 4 L90 73 H10 Z M10 27 H90 L50 96 Z"/>
+    <path id="spark" d="M50 3 C56 35 65 44 97 50 C65 56 56 65 50 97 C44 65 35 56 3 50 C35 44 44 35 50 3 Z"/>
+    <path id="moon" d="M 50 4 A 46 46 0 1 1 49.99 4 Z M 60.92 14.92 A 35.08 35.08 0 1 1 60.91 14.92 Z"/>
+    <path id="facet" d="M50 4 L96 50 L50 96 L4 50 Z"/>
+    <g id="tip">
+      <circle cy="-64" r="8" fill="#622da1" stroke="#aafff9"/>
+      <use xlink:href="#spark" transform="translate(-6 -70) scale(.12)" fill="#adfffd" stroke="none"/>
+      <use xlink:href="#facet" transform="translate(-5 -53) scale(.1 .16)" fill="#c1fff9" stroke="none"/>
+    </g>
+    <g id="petal">
+      <use xlink:href="#facet" transform="rotate(30) translate(-5 -35.5) scale(.1 .45)" stroke-width="5"/>
+      <use xlink:href="#facet" transform="translate(-4.7 -27) scale(.094 .26)" stroke="none" fill="#89fff4"/>
+    </g>
+  </defs>
+  <circle r="79" stroke-width="2.2"/>
+  <circle r="75" stroke="#96fff9" stroke-width="4" stroke-dasharray="1.6 2.327"/>
+  <circle r="71"/>
+  <circle r="64.4" stroke="#99faff"/>
+  <circle r="50.6" stroke-dasharray="7 4"/>
+  <use xlink:href="#seal" transform="translate(-70 -70) scale(1.4)"/>
+  <use xlink:href="#seal" transform="translate(-61.6 -61.6) scale(1.232)" stroke="#a4f8ff" stroke-width=".9"/>
+  <g transform="rotate(0)"><use xlink:href="#tip"/><use xlink:href="#petal"/></g>
+  <g transform="rotate(60)"><use xlink:href="#tip"/><use xlink:href="#petal"/></g>
+  <g transform="rotate(120)"><use xlink:href="#tip"/><use xlink:href="#petal"/></g>
+  <g transform="rotate(180)"><use xlink:href="#tip"/><use xlink:href="#petal"/></g>
+  <g transform="rotate(240)"><use xlink:href="#tip"/><use xlink:href="#petal"/></g>
+  <g transform="rotate(300)"><use xlink:href="#tip"/><use xlink:href="#petal"/></g>
+  <circle r="17"/><circle r="14" stroke="#a3fff5"/>
+  <use xlink:href="#moon" transform="translate(-12 -62) scale(.24)" fill="#f6e1ff" fill-rule="evenodd"/>
+  <use xlink:href="#seal" transform="translate(-5 38) scale(.1)" stroke-width="7"/>
+  <use xlink:href="#spark" transform="translate(-15 -15) scale(.3)" stroke="none" fill="#feeeff"/>
+</svg>
