@@ -102,7 +102,25 @@ function portrait(unit,silhouette=false){
   const composite=!silhouette&&renderV39AuraPortrait(unit,art,style);
   return `<div class="fusion-portrait${silhouette?' silhouette':''}${composite?' v39-aura-composite':''}" style="${composite?'':style}${art?.flipX ? "scale:-1 1;" : ""}" aria-label="${esc(silhouette?'未作成の合体結果':unit?.name||'画像なし')}">${composite||(art?'':'?')}</div>`;
 }
+function renderFusionAbsorption(materials,group){
+  const evolve=group==='evolve';
+  // Slot zero stays in the centre. EXP keeps the result portrait visible throughout.
+  const sources=materials.slice(1).map((unit,i,subs)=>{
+    const side=i%2;
+    const rows=Math.ceil((subs.length-side)/2);
+    const y=(2*Math.floor(i/2)-rows+1)*16;
+    return `<div class="fusion-essence" style="--offset:${side?36:-36}cqw,${y}cqh;--order:${i};--last:${subs.length-1}">${portrait(unit)}<i></i></div>`;
+  }).join('');
+  return `<div class="fusion-vortex fusion-absorb fusion-absorb-${group}" aria-hidden="true">
+    ${evolve?portrait(session.originalMain||materials[0]):''}
+    ${sources}
+    <span class="fusion-vortex-flash"></span>
+    ${evolve?'<span class="fusion-scan"></span>':''}
+  </div>`;
+}
 function renderFusionVortex(materials){
+  const group=session.source&&selectedGroup();
+  if(group==='evolve'||group==='exp')return renderFusionAbsorption(materials,group);
   const portraits=materials.map((unit,index)=>{
     const angle=180+index*360/materials.length;
     return `<div class="fusion-vortex-material" style="--fusion-angle:${angle}deg">${portrait(unit)}</div>`;
@@ -738,7 +756,7 @@ document.addEventListener('click',event=>{
     const vortex=document.querySelector('#v39-fusion-modal .fusion-vortex');
     const mesh=vortex?.querySelector('.fusion-vortex-mesh');
     const center=vortex?.querySelector('.fusion-vortex-center');
-    void playV39FusionMesh(mesh,center,session.animationMaterials.map(fusionArtwork),fusionConvergeMs);
+    if(mesh)void playV39FusionMesh(mesh,center,session.animationMaterials.map(fusionArtwork),fusionConvergeMs);
     timer=setTimeout(()=>{
       if(session!==current||!current.animating)return;
       audio.playSe('fusionSuccess');

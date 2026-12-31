@@ -146,10 +146,75 @@
   0%,32% { opacity:0; }
   80%,100% { opacity:1; }
 }
+/* Summon fusion only. Align absorption with the resting portrait. */
+.fusion-result > .fusion-absorb {
+  --glow:#58ffe1;
+  translate:none;
+  container-type:size;
+}
+.fusion-result > .fusion-absorb-evolve { --glow:#ff65bf; }
+.fusion-absorb > .fusion-portrait {
+  grid-area:1/1;
+  animation:fusion-transform var(--fusion-gather-ms) ease-in both;
+}
+.fusion-result.animating > .fusion-absorb-exp + .fusion-portrait {
+  animation:fusion-energize var(--fusion-reveal-ms) var(--fusion-gather-ms) ease-out both;
+}
+.fusion-absorb .fusion-vortex-flash {
+  background:radial-gradient(circle,white,var(--glow) 16%,transparent 62%);
+}
+.fusion-essence {
+  grid-area:1/1;
+  position:relative;
+  width:min(21cqw,30cqh,114px);
+  aspect-ratio:1;
+  --step:calc(var(--fusion-gather-ms) * .08);
+  --delay:calc(var(--order) * var(--step));
+  --travel:calc(var(--fusion-gather-ms) - var(--last) * var(--step));
+  animation:fusion-absorb var(--travel) var(--delay) ease-in both;
+}
+.fusion-essence > .fusion-portrait {
+  animation:fusion-material-fade var(--travel) var(--delay) both;
+}
+.fusion-essence i {
+  position:absolute; inset:23%; border-radius:50%;
+  background:radial-gradient(white 5%,var(--glow) 36%,transparent 72%);
+  box-shadow:0 0 14px var(--glow);
+  animation:fusion-light var(--travel) var(--delay) both;
+}
+.fusion-scan {
+  position:absolute; width:min(76cqw,94cqh,250px); height:3px; z-index:2;
+  background:linear-gradient(90deg,transparent,var(--glow) 15%,white,var(--glow) 85%,transparent);
+  box-shadow:0 0 12px var(--glow);
+  animation:fusion-scan var(--fusion-reveal-ms) var(--fusion-gather-ms) ease-out both;
+}
+@keyframes fusion-absorb {
+  0%,18% { transform:translate(var(--offset)); }
+  90% { opacity:1; }
+  100% { transform:translate(0,0) scale(.4); opacity:0; }
+}
+@keyframes fusion-light { 0%,35% { opacity:0; } 68%,100% { opacity:1; } }
+@keyframes fusion-transform {
+  0%,64% { opacity:1; }
+  94% { opacity:1; filter:brightness(2.8) drop-shadow(0 0 10px var(--glow)); }
+  100% { opacity:0; }
+}
+@keyframes fusion-energize {
+  0%,100% { filter:brightness(1); }
+  24% { filter:brightness(1.6) drop-shadow(0 0 10px #58ffe1); }
+}
+@keyframes fusion-scan {
+  from { top:98%; opacity:0; }
+  15%,75% { opacity:1; }
+  to { top:2%; opacity:0; }
+}
 @media(min-width:800px){.v39-item-list-screen-3{grid-template-rows:auto minmax(120px,42fr) minmax(0,58fr) auto}.v39-item-list-screen-3 .fusion-panes{grid-template-columns:minmax(220px,32%) minmax(0,1fr)}}
 @media(max-width:600px){.v39-item-list-screen-3 .fusion-toolbar label>span{display:none}.v39-item-list-screen-3 .fusion-footer-buttons>button{flex:1;padding:6px 3px!important}.v39-item-list-screen-3 .fusion-panes{gap:3px;padding:2px 3px}}
 @media(prefers-reduced-motion:reduce){
   .fusion-vortex > span { display:none; }
+  .fusion-absorb .fusion-essence { display:none; }
+  .fusion-absorb > .fusion-portrait { animation-name:fusion-material-fade; }
+  .fusion-result.animating > .fusion-absorb-exp + .fusion-portrait { animation:none; }
   .fusion-result[data-fusion-invert] { animation:none; }
   .fusion-vortex-mesh { display:none; }
   .fusion-vortex-material { animation:fusion-material-fade var(--fusion-gather-ms) both; }
