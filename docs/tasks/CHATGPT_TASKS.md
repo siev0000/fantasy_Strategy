@@ -34,6 +34,8 @@ ChatGPTのチャット間引き継ぎも本ファイルの既存案件にまと�
 
 - [ ] [Rank2〜5の確定34件](../ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes)を一括反映し、Lv・配分を保持してRankと再計算後の威力を照合する。系統ごとに既存Rankが空になっていないことも確認する。炎の雨・冷気の風・月光柱はRank2、火災旋風・落石群・七彩光線はRank4の維持で確認済み。[Rank6・7の保留18件](../MAGIC_RANK_REVIEW.md#rank-6-7-hold)はRank変更対象外。
 
+- [ ] [水晶片](../ALL_TASKS_UNIFIED_GACHA.md#crystal-shard)は別枠でRank1・攻撃タイプ魔法・MP5に変更する。射程10・敵単体・1回、耐性貫通の実値8、習得Lv2・AP60の維持を再出力後に確認する。
+
 - [ ] [上下方向の追加19件](../ALL_TASKS_UNIFIED_GACHA.md#spell-direction-19)を原本に反映し、再出力後に下降10件・上昇9件と照合する。小型下降噴流の斜降は維持する。
 
 - [ ] [噴火系7件の確定表](../ALL_TASKS_UNIFIED_GACHA.md#eruption-origin)に従い、上昇指定と同時に地点指定・範囲を反映する。再出力後は地熱噴泉の単体指定と、柱6件の炸裂・高さを照合する。
