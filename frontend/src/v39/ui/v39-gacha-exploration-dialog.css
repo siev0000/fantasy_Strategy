@@ -218,16 +218,17 @@
 .v39-expedition-region-grid button { display:grid; gap:2px; align-content:start; min-width:0; padding:4px; }
 .v39-expedition-region-grid img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:4px; }
 /* Party overview and selection/compare screens replace the old split roster. */
-.v39-expedition-party-overview { --party-portrait-size:104px; min-height:100%; box-sizing:border-box; }
+.v39-expedition-party-overview { --party-portrait-size:clamp(68px,min(12vw,19dvh),180px); min-height:100%; box-sizing:border-box; }
 .v39-expedition-party-overview .v39-expedition-slots {
   grid-template-columns:repeat(3,minmax(0,1fr));
-  grid-auto-rows:calc(var(--party-portrait-size) + 30px);
+  grid-auto-rows:minmax(calc(var(--party-portrait-size) + 36px),1fr);
+  flex-grow:1;
 }
 .v39-expedition-overview-slot { position:relative; min-width:0; display:grid; align-items:stretch; }
 .v39-expedition-leader-mark { position:absolute; top:5px; left:5px; z-index:2; display:grid; place-items:center; width:20px; height:20px; border:1px solid #d7bd75; border-radius:4px; background:#152329; color:#f4d688; font-size:var(--font-body,14px); pointer-events:none; }
 .v39-expedition-leader-mark > * { max-width:18px; max-height:18px; }
 .v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile { padding:4px; width:100%; }
-.v39-expedition-overview-slot .v39-unit-tile .v39-card-portrait { width:min(100%,var(--party-portrait-size)); }
+.v39-gacha-expedition .v39-expedition-overview-slot .v39-unit-tile .v39-card-portrait { width:min(100%,var(--party-portrait-size)); }
 .v39-expedition-overview-slot .v39-unit-tile-status { display:none; }
 .v39-gacha-expedition .v39-expedition-empty-slot { display:grid; place-content:center; gap:4px; min-height:96px; border-style:dashed; }
 .v39-expedition-empty-slot strong { font-size:1.5rem; }
@@ -247,7 +248,7 @@
     padding:4px 6px;
   }
   .v39-expedition-pane.v39-expedition-party-overview {
-    --party-portrait-size:clamp(36px,9dvh,72px);
+    --party-portrait-size:clamp(36px,min(10.5dvh,24vw),128px);
     min-height:0;
     gap:4px;
     padding:4px;
@@ -258,7 +259,6 @@
     min-height:44px;
     padding:2px 3px;
   }
-  .v39-expedition-party-overview .v39-expedition-leader-mark { left:auto; right:3px; top:3px; }
   .v39-gacha-expedition .v39-expedition-party-overview .v39-expedition-empty-slot {
     gap:2px;
     min-height:44px;

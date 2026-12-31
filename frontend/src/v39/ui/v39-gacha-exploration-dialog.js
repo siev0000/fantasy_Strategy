@@ -10,6 +10,7 @@ import {getV39EquipmentSlotCandidates,getV39EquipmentEnhancementDisplay} from ".
 import {getV39EquipmentDisplayStats,renderV39EquipmentTile,renderV39EquipmentDisplayRow,compareV39Equipment} from "./v39-equipment-display.js";
 import {V39_EQUIPMENT_CATEGORIES,V39_EQUIPMENT_SORT_OPTIONS,filterV39EquipmentList,getV39EquipmentListTypes,sortV39EquipmentList} from "./v39-equipment-list-options.js";
 import "./v39-gacha-exploration-dialog.css";
+import "./v39-gacha-party-room.css";
 import {resolveV39UnitExpDisplay} from "../../lib/v39-unit-experience.js";
 import {renderV39UnitCard} from "../unit/v39-unit-card.js";
 import {bindV39RosterFilters,filterV39Roster,renderV39RosterFilters} from "../unit/v39-roster-filters.js";

@@ -895,6 +895,7 @@
 .v39-gacha-base-actions .v39-icon-button > span[aria-hidden="true"] { transform-origin:50% 70%; }
 .v39-gacha-base-actions .v39-icon-button > .v39-icon-label { font-size:max(var(--font-body,14px),clamp(14px,3.7vw,17px)); }
 [data-page="base"] .v39-gacha-controls :is([data-v39-resume-slot] button,[data-v39-gacha-explore]):enabled,
+.v39-gacha-expedition[data-view="party"][data-editing="false"] :is([data-action="party-auto"],[data-edit-slot]:not(.v39-expedition-empty-slot)):enabled,
 :is([data-page^="starter"],[data-page^="ticket"]) > .v39-gacha-controls .v39-gacha-primary:enabled {
   color:#34200c; text-shadow:0 1px #fff3c5; background:var(--summon-brass);
   border:3px double #82551f; box-shadow:var(--summon-edge);
