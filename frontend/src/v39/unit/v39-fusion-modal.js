@@ -19,6 +19,7 @@ import {renderV39UnitSkills} from './v39-unit-skills.js';
 import {getV39GrowthSkillSchedule} from './v39-character-derived-rules.js';
 import {playV39FusionMesh} from './v39-fusion-mesh.js';
 import {playV39FusionParticles} from './v39-fusion-particles.js';
+import {renderV39RitualSeal} from '../ui/v39-ritual-seal.js';
 import {renderV39UnitCard} from './v39-unit-card.js';
 import {renderV39UnitHeading} from './v39-unit-heading.js';
 import {renderV39ItemListScreen3,showV39RecipeDetail} from '../ui/v39-item-list-screen-3.js';
@@ -106,7 +107,8 @@ function portrait(unit,silhouette=false){
 function renderFusionVortex(materials){
   if(session.source){
     const group=selectedGroup();
-    return `<div class="fusion-vortex" data-fusion-particles="${group}" aria-hidden="true">
+    return `<div class="fusion-seal" aria-hidden="true">${renderV39RitualSeal('fusion')}</div>
+    <div class="fusion-vortex" data-fusion-particles="${group}" aria-hidden="true">
       <canvas class="fusion-particle-canvas"></canvas>
       ${group==='evolve'?portrait(session.originalMain||materials[0]):''}
       ${group==='recipe'?'<span class="fusion-vortex-spiral"></span>':''}

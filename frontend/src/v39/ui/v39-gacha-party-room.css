@@ -1,0 +1,90 @@
+/* Only the six deployment slots share this floor. The unit picker keeps its own layout. */
+.v39-gacha-expedition[data-view="party"][data-editing="false"] {
+  --exp-bg:#080d19;
+  --exp-bar:#10182a;
+  --exp-pane:#101c2a;
+  background:radial-gradient(ellipse at top,#312b40,transparent 72%),var(--exp-bg);
+}
+.v39-gacha-expedition[data-view="party"][data-editing="false"] :is(.v39-expedition-party-overview,.v39-party-detail) {
+  border-color:var(--summon-trim);
+}
+.v39-expedition-party-overview {
+  background:var(--summon-panel);
+}
+.v39-expedition-party-overview .v39-expedition-heading {
+  font-family:var(--serif); color:var(--gold); letter-spacing:.06em;
+}
+.v39-expedition-party-overview .v39-expedition-presets button {
+  color:#e8dac2; border:1px solid #8d7b5d; border-radius:5px;
+  background:linear-gradient(#354052,#182333 50%,#0b1320 51%,#1e2836);
+  box-shadow:inset 0 1px #ffffff2e,inset 0 -1px #020510;
+}
+.v39-expedition-party-overview .v39-expedition-presets button[aria-pressed="true"] {
+  --v39-selection-accent:var(--gold);
+  background:var(--summon-brass); color:#34200c; border-color:#be914a;
+}
+.v39-expedition-party-overview .v39-expedition-slots {
+  padding:4px;
+  background:linear-gradient(#07061726,transparent 40%,#080f2244),
+    url("../../../../assets/images/background/scenery/interior/laboratory/deployment-hall.webp") center bottom / 100% 108% no-repeat;
+  border-radius:6px;
+  box-shadow:inset 0 0 0 1px var(--summon-trim),inset 0 0 16px #060417aa;
+}
+@media (min-width:780px) and (orientation:landscape) {
+  .v39-expedition-party-overview .v39-expedition-slots {
+    background-size:cover;
+    background-position:center 58%;
+  }
+}
+.v39-expedition-party-overview .v39-expedition-overview-slot > .v39-unit-tile {
+  grid-template-rows:minmax(0,1fr) auto auto;
+  grid-template-columns:minmax(0,1fr);
+  background:linear-gradient(transparent calc(100% - 34px),#080f1eee calc(100% - 25px));
+  color:#fcf6e5; border-color:#c8b99536;
+}
+.v39-expedition-overview-slot:has(.v39-expedition-leader-mark) > .v39-unit-tile:not(.selected) {
+  border-color:#dfb968;
+}
+.v39-expedition-party-overview .v39-expedition-leader-mark {
+  left:auto; right:4px; top:4px; z-index:4;
+  background:linear-gradient(#513211,#201606); border-color:#ffda79; color:var(--gold);
+  box-shadow:0 1px 4px #080713;
+}
+.v39-expedition-leader-mark > .v39-operation-sprite {
+  filter:sepia(1) saturate(3) brightness(1.3);
+}
+.v39-expedition-overview-slot > .v39-unit-tile.selected {
+  --v39-selection-accent:#70f5ed;
+  border-color:var(--v39-selection-accent); color:#bafffb;
+  background:linear-gradient(#0a394018,#19acab40 calc(100% - 36px),#05202bf2 calc(100% - 25px));
+}
+.v39-expedition-overview-slot .v39-card-portrait {
+  align-self:end; isolation:isolate; overflow:visible;
+  background:radial-gradient(ellipse 48% 9% at 50% 92%,#040715d9 13%,#0305139c 54%,transparent);
+}
+.v39-expedition-overview-slot .v39-card-portrait-image {
+  position:relative; z-index:1; background-color:transparent;
+}
+.v39-expedition-overview-slot .v39-card-portrait-level {
+  z-index:3; border:2px solid transparent;
+  background:linear-gradient(#080f1c,#080f1c) padding-box,
+    conic-gradient(#f6ce71 var(--v39-exp-progress),#425164 0) border-box;
+}
+.v39-expedition-overview-slot .v39-unit-tile-name {
+  position:relative; color:inherit; text-shadow:0 1px 3px #000;
+}
+.v39-expedition-party-overview .v39-expedition-overview-slot > .v39-expedition-empty-slot {
+  position:relative; isolation:isolate; color:#d6deed; text-shadow:0 1px 3px #000;
+  background:#060d1c66; border-color:#d1c29a77;
+}
+.v39-expedition-overview-slot .v39-ritual-seal {
+  top:90%; z-index:-1; --seal-depth:.31; opacity:.54;
+}
+.v39-expedition-overview-slot .selected .v39-ritual-seal { opacity:1; }
+.v39-expedition-overview-slot [data-seal="selected"] { width:106%; --seal-depth:.34; }
+.v39-expedition-overview-slot .v39-expedition-empty-slot .v39-ritual-seal {
+  top:72%; width:min(80%,var(--party-portrait-size)); opacity:.32;
+}
+.v39-expedition-overview-slot .v39-unit-tile.selected:not(.dead) .v39-card-portrait {
+  background:radial-gradient(ellipse 50% 15% at 50% 90%,#50fafda6,#27e9fc55 64%,transparent);
+}
