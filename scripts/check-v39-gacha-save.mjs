@@ -998,7 +998,7 @@ try {
     const suffix=name==='星の火口'?'星空':'背景';
     assert.equal(decodeURIComponent(layers.background),assetBase+'assets/images/background/terrain/神域/'+name+'_'+suffix+'.webp');
    }else{
-    assert(layers.background.endsWith('.png'),name);
+    assert.equal(decodeURIComponent(layers.background),assetBase+'assets/images/background/terrain/'+period+'/'+name+'_神域背景.webp');
    }
    assert.equal(decodeURIComponent(layers.ground),assetBase+'assets/images/background/terrain/神域/'+name+'_地面.webp');
    const {atmosphere,...skyUrls}=layers.skyLayers??{};

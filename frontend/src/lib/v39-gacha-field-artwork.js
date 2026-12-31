@@ -52,7 +52,7 @@ export function gachaCloudTextures(baseUrl="/"){
 }
 
 export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
-  const {terrain=name,terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,atmosphere,object1,object2}=config.visuals?.[name]??{};
+  const {terrain=name,terrainBackground="背景",terrainFormat="webp",terrainObject1Format,sharedBackground,skyLayers,atmosphere,object1,object2}=config.visuals?.[name]??{};
   // 屋外は全時間帯で空を透過した昼の遠景と地面パネルを使う。
   const outdoor=config.openSkyFields?.includes(name);
   const period=outdoor?"昼":config.period??"昼";
@@ -77,7 +77,7 @@ export function resolveV39GachaFieldArtwork(config,name,baseUrl="/") {
   }
   return {
     skyLayers:sky,
-    background:sharedBackground?url(["terrain","神域",sharedBackground]):terrainLayer("背景"),
+    background:sharedBackground?url(["terrain","神域",sharedBackground]):terrainLayer(terrainBackground),
     ground:config.shrineNames?.includes(name)
       ?url(["terrain","神域",name+"_地面.webp"])
       :groundPanels?.[0]??terrainLayer("地面"),
