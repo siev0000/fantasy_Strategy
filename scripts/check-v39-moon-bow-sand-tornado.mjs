@@ -15,6 +15,7 @@ try{
   const {getGameDataRows}=await load('game-data-registry');
   const {isV39SustainedTornado}=await load('v39-sustained-effects');
   const [bow,sand]=['月弓','砂竜巻'].map(name=>getGameDataRows('スキル一覧').find(row=>row.名前===name));
+  const [wall,stone]=['塁壁','石壁'].map(name=>getGameDataRows('スキル一覧').find(row=>row.名前===name));
   assert.equal(bow.効果,'曲射');
   assert.equal(sand.効果,'竜巻');
   assert(!isV39SustainedTornado(sand));
@@ -22,7 +23,7 @@ try{
   const unit=id=>buildV39UnitEntity({id,race:'スライム',className:'スライム',raceOnly:true,level:5,isNamed:false});
   Math.random=()=>0.2;
   function setup(){
-    const m=createV39GachaMatch([unit('a')],'a',unit('b'),()=>{},{testMagic:new Set([bow,sand])});
+    const m=createV39GachaMatch([unit('a')],'a',unit('b'),()=>{},{testMagic:new Set([bow,sand,wall,stone])});
     for(const side of [0,1]){
       const u=m.active(side);
       u.status={...u.status,魔力:100,MP:100,HP:10000,回避:0,命中:1000};
@@ -78,9 +79,51 @@ try{
   assert.equal(view(bow,10).get('10,10'),1);
   data.defenseStructures[0].tiles=[{x:10,y:10}];
   assert(!view(bow,11).has('11,10'));
+  assert.equal(combat.buildAreaScaleMap(data,actor,{x:11,y:10,segmentStart:{x:9,y:10}},wall,0,state).size,0);
   data.defenseStructures=[];
   assert.equal(view(sand,10).size,19);
   assert.equal(view(sand,10).get('12,10'),0.5);
+  assert.equal(wall.効果,'壁');
+  assert.equal(wall.ガード,170);
+  assert.equal(wall.魔法,undefined);
+  const hexLine=combat.buildAreaScaleMap(data,actor,{x:10,y:11,segmentStart:{x:9,y:9}},wall,0,state);
+  assert.equal(hexLine.size,3);
+  assert(hexLine.has('9,9')&&hexLine.has('10,11'));
+  assert.equal(view(wall,10).size,0);
+  assert.equal(view(stone,10).size,1);
+  const w=setup();
+  const start={x:7,y:0,z:0};
+  assert(w.usesArea(0,wall));
+  assert(w.attack(0,wall,w.active(0).x));
+  assert.equal(w.map.defenseStructures.length,0);
+  w.nextTurn();
+  const release=(x,p,z=0)=>w.attack(0,wall,x,undefined,undefined,z,p);
+  assert(!release(9,undefined));
+  assert(!release(7,start));
+  assert(!release(9,{...start,x:11}));
+  assert(!release(9,start,1));
+  assert(!release(9,{...start,z:1}));
+  assert.equal(w.map.defenseStructures.length,0);
+  const preview=w.previewArea(0,wall,9,0,start);
+  assert.deepEqual([...preview.cells.keys()],['7,0','8,0','9,0']);
+  const before=w.active(0).ap;
+  assert(release(9,start));
+  assert.equal(w.active(0).ap,before);
+  const walls=w.map.defenseStructures;
+  assert.deepEqual(walls.map(t=>t.x),[7,8,9]);
+  assert.equal(new Set(walls.map(t=>t.id)).size,3);
+  assert(walls.every(t=>t.hp===170&&t.kind==='壁'&&t.tiles.length===1&&t.expiresAtTurn===w.turn()+4));
+  walls[1].hp=0;
+  w.nextTurn();
+  assert.deepEqual(w.map.defenseStructures.map(t=>t.x),[7,9]);
+  for(let turn=0;turn<3;turn++)w.nextTurn();
+  assert.equal(w.map.defenseStructures.length,0);
+  const single=setup();
+  assert(single.attack(0,stone,5));
+  single.nextTurn();
+  assert(single.attack(0,stone,5));
+  assert.equal(single.map.defenseStructures.length,1);
+  console.log('PASS: 塁壁の両端、範囲、詠唱、地上限定、個別耐久、失効と石壁の単体設置');
   console.log('PASS: 月弓の死角・詠唱、砂竜巻の柱・減衰・単発打撃と盲目、通常戦の射程と範囲');
 }finally{
   Math.random=originalRandom;

@@ -63,7 +63,7 @@ export function resolveGachaDuel({teams,field,frame,command},gameSettings={}) {
     }else if(type==="attack"||type==="charge"){
       const rows=type==="charge"?match.chargeActions(side):match.actions(side);
       const row=rows.find(skill=>skill.名前===name);
-      if(!Number.isInteger(tile)||!row||!match.canAim(side,row)||!match[type](side,row,tile,command.shares,command.targetUnitId,command.altitude,undefined,command.weatherChoice))return null;
+      if(!Number.isInteger(tile)||!row||!match.canAim(side,row)||!match[type](side,row,tile,command.shares,command.targetUnitId,command.altitude,command.segmentStart,command.weatherChoice))return null;
     }else return null;
   }
   if(match.needsFrenzyTurn(actor))match.frenzyTurn(actor);

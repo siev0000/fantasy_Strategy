@@ -25,6 +25,7 @@ export function areaConfirmationKey(area,aim){
   return [...area.cells].map(([key,cell])=>key+":"+(cell.blocked?0:cell.scale)).join("|");
 }
 export function areaConfirmationMessage(area){
+  if(area.wallTiles)return `壁 ${area.wallTiles.length}マス / 同じ終点を再タップで設置`;
   if(area.forest)return `森化 ${area.size}マス・全体雷雨 / 同じマスで確定`;
   if(!area.size)return "遮蔽で届きません";
   const rates=new Set();

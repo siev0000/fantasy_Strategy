@@ -16,7 +16,7 @@ import {resolveV39MountedPair} from "../../lib/v39-mount-rules.js";
 import {isV39MountedSummonSkill} from "../../lib/v39-summon-rules.js";
 import {resolveV39ChargeSpec,resolveV39RetreatPercent,v39ChargeUnavailableMessage} from "../../lib/v39-charge-rules.js";
 import {requiresV39Grapple,v39GrappleAttackTarget} from "../../lib/v39-restraint.js";
-import {isV39EdgeDefense,isV39PlacedDefense,resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
+import {isV39EdgeDefense,isV39LineWall,isV39PlacedDefense,resolveV39DefenseKind} from "../../lib/v39-defense-rules.js";
 import {MAP_ENTITY_SIZE_RULES} from "../../lib/map-entity-size-rules.js";
 import defenseFieldImage from "../../../../assets/effect/320×240/シールド.webp";
 import defenseSheet from "../../../../assets/images/background/terrain/防御物_斜め柵と壁.webp";
@@ -28,7 +28,7 @@ import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
 import {appendPlacementClip,placementClip} from "../combat/v39-gacha-wall-effects.js";
 import {parseV39TurnCount} from "../../lib/v39-turn-timing.js";
 import {isV39DamagePlacement} from "../../lib/v39-gacha-damage-zones.js";
-import {describeV39Cast,getV39UnitCast} from "../../lib/v39-casting-rules.js";
+import {describeV39Cast,getV39UnitCast,isV39CastingMagic} from "../../lib/v39-casting-rules.js";
 import {V39_CAST_RING,castRingStyle,renderV39CastSymbol} from "../../lib/v39-cast-symbol.js";
 import {createV39CombatVisualHp} from "../../lib/v39-combat-visual-state.js";
 import {getV39SustainApByUnit} from "../../lib/v39-sustained-effects.js";
@@ -1420,7 +1420,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       :testMagic?.has(attackRow?.__preparationSource??attackRow)?attackRow.名前:"";
     const content=activeTab==="skills"
       ? `
-        ${attackRow?(usesCharge(attackRow)||resolveV39RetreatPercent(attackRow)?'<p>照準（⌖）で経路を確認し、同じマスをもう一度押して攻撃します。</p>':areaSelected()?'<p>方向・地点を選択し、再タップで発動。黄＝通常、橙＝減衰、赤＝遮蔽</p>':'<p>照準（⌖）のマスを押すと攻撃します。</p>'):''}
+        ${isV39LineWall(attackRow)?'<p>地上の始点と終点を選び、終点を再タップで設置。始点を押すと選び直せます。</p>':attackRow?(usesCharge(attackRow)||resolveV39RetreatPercent(attackRow)?'<p>照準（⌖）で経路を確認し、同じマスをもう一度押して攻撃します。</p>':areaSelected()?'<p>方向・地点を選択し、再タップで発動。黄＝通常、橙＝減衰、赤＝遮蔽</p>':'<p>照準（⌖）のマスを押すと攻撃します。</p>'):''}
         ${attackRow?'<button type="button" data-v39-battle-cancel>取消</button>':''}
         ${plan?actionRow("prepareSkill","構える",prepareRow.名前+" / AP-"+plan.opening+"・残りAP "+plan.remaining):""}
         ${preparation&&canControl(selected)&&!finished()&&!attackRow
@@ -1559,6 +1559,13 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     selectFighter(index);
     list.querySelector(`[data-v39-battle-fighter="${index}"]`)?.focus({preventScroll:true});
   });
+  function startLineWallCast(row){
+    if(!isV39LineWall(row)||!isV39CastingMagic(row))return false;
+    const actor=match.active(selected);
+    if(getV39UnitCast(match.state,actor.id)?.aimAfterCast)return false;
+    useSelectedSkill(actor.x);
+    return true;
+  }
   function useSelectedSkill(tile,shares,targetUnitId,altitude,weatherChoice){
     const weather=gachaWeatherChange(attackRow,match.map);
     if(weather?.options&&!weatherChoice){
@@ -1619,7 +1626,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         return;
       }
       attackPreview=null;
-    }else if(areaSelected()){
+    }else if(areaSelected()&&(!isV39LineWall(attackRow)||altitude!==undefined)){
       const segment=resolveV39GachaAreaType(attackRow)==="segment";
       const start=segment?attackPreview?.start:undefined;
       if(segment&&!start){
@@ -1722,6 +1729,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(attackName&&!selection.card.classList.contains("unavailable")&&!wasSelected&&!finished()&&!reserveUnit()){
         attackRow=attackActions().find(row=>row.名前===attackName)||null;
         if(previewPreparation(attackRow))return;
+        if(startLineWallCast(attackRow))return;
         if(attackRow?.行動!=="Q"&&(isV39ExplicitSelfTarget(attackRow)||isV39SlimeFusion(attackRow)))return useSelectedSkill(match.active(selected).x);
         if(usesCharge(attackRow)){
           const targets=match.chargeTargets(selected,attackRow);
@@ -1779,6 +1787,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           expandedSkill="";
           if(previewPreparation(row))return;
           attackRow=row;
+          if(startLineWallCast(row))return;
           if(gachaWeatherChange(row)?.weatherOnly)return useSelectedSkill(unit.x);
           const cast=getV39UnitCast(match.state,unit.id);
           const cost=cast?.aimAfterCast&&cast.skillName===row.名前?"支払済":resolveAttackApCost(row,unit);

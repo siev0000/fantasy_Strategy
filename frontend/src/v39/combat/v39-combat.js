@@ -65,7 +65,7 @@ import {markV39AbandonedVillage} from '../../lib/v39-abandoned-villages.js';
 
 import {createV39EventEnemy} from '../ai/v39-enemy-spawn.js';
 import { isV39PlacedDefense, resolveV39DefenseKind, grantV39PersonalDefense, v39DefenseDamagePatch,
-  createV39DefenseStructure, v39DefenseCovers, resolveV39DefenseFootprint } from "../../lib/v39-defense-rules.js";
+  createV39DefenseStructure, isV39LineWall, placeV39Defense, v39DefenseCovers, resolveV39DefenseFootprint } from "../../lib/v39-defense-rules.js";
 import { hasV39CaveLineOfSight, isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import { hasV39SkillEffect, traceV39AttackRay, v39HexRay,resolveV39ArcDeadZone } from "../../lib/v39-combat-ray.js";
 import {squareAttackEffectGeometry,areaCellKey,areaConfirmationKey,areaConfirmationMessage,areaPreviewColor,buildV39AttackCells,gachaTargetAltitude,matchesGachaAltitude} from "../../lib/v39-attack-area.js";
@@ -861,6 +861,7 @@ function buildUnblockedAreaScaleMap(data, attacker, target, skillRow, facing = 0
 }
 
 function isAreaAttack(row,unit,state,map){
+  if(isV39LineWall(row))return true;
   if(requiresV39Grapple(row)||['牙','ブレス','吐息'].some(part=>hasAttackMethod(row,part))&&v39GrappleAttackTarget(unit,row,
     state??window.getV39GameState?.({includeWorlds:false}),map??activeRuntime()?.data))return false;
   return !!row&&(resolveAreaType(row)!=="single"||resolveSplashSpec(row).value>0||hasV39SkillEffect(row,"貫通"))
@@ -895,6 +896,31 @@ function combatRayUnits(state) {
 function battlefieldCorpses(state){
   return combatRayUnits(state).filter(unit=>!isV39RevenantDown(unit)&&Number.isInteger(unit.x)&&Number.isInteger(unit.y)
     &&(['死亡','死体'].includes(text(unit.state))||Number(unit.hp??unit.currentHp)<=0));
+}
+
+function lineWallArea(data,attacker,target,row,state,units,turn,levels){
+  const tiles=resolveV39DefenseFootprint(data,target,row);
+  if(!tiles.length)return new Map();
+  const altitude=data.gachaAltitude?.(attacker)??0;
+  if(altitude>resolveAttackRange(row,attacker,data,state))return new Map();
+  const range=attackRangeTiles(data,attacker,row,state);
+  const area=new Map(),cells=new Map();
+  const aim={x:target.x,y:target.y,...(data.gachaAltitude?{z:0}:{})};
+  for(const tile of tiles){
+    const key=coordKey(tile.x,tile.y);
+    const origin=range.get(key)?.origin;
+    if(!origin)return new Map();
+    const ray=traceV39AttackRay(data,{...origin,id:attacker.id},tile,units,{
+      turn,ignoreUnits:true,occupiesRay:data.gachaAltitude
+        ?(unit,p)=>levels(unit).includes(Math.round(altitude*(tile.x-p.x)/(tile.x-origin.x)))
+        :undefined
+    });
+    if(ray.impact.x!==tile.x||ray.impact.y!==tile.y)return new Map();
+    area.set(key,1);
+    cells.set(key,{...tile,scale:1,...(data.gachaAltitude?{z:0}:{})});
+  }
+  return Object.assign(area,{aim,impact:aim,origin:range.get(coordKey(aim.x,aim.y)).origin,
+    cells,wallTiles:tiles,footprintScale:()=>undefined});
 }
 
 function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state = window.getV39GameState?.({includeWorlds:false})) {
@@ -966,6 +992,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     }
     return heights.get(unit.id);
   }
+  if(isV39LineWall(skillRow))return lineWallArea(data,attacker,target,skillRow,state,units,turn,levels);
   if(vertical){
     const own=levels(attacker);
     const recipient=units.get(coordKey(target.x,0))?.find(unit=>unit.id!==attacker.id);
@@ -1192,7 +1219,7 @@ function drawAttackArea(areaScale) {
 }
 
 function previewAttackArea(target) {
-  if (!attackSession || !attackSession.rangeTiles.has(coordKey(target?.x, target?.y))) {
+  if (!attackSession || !target || !attackSession.rangeTiles.has(coordKey(target.x, target.y))) {
     if(attackSession?.rangeDimmed){
       attackSession.rangeDimmed=false;
       rangeGraphics=drawTiles(attackSession.rangeTiles,0xf3d84a,.20,RANGE_DEPTH,rangeGraphics);
@@ -1221,6 +1248,14 @@ function previewAttackArea(target) {
     }
     setBanner(preview.label+' / 同じマスをもう一度選択で発動');
     return true;
+  }
+  if(isV39LineWall(attackSession.skillRow)){
+    const start=attackSession.segmentStart;
+    if(!start||start.x===target.x&&start.y===target.y){
+      areaGraphics=drawTiles(new Map([[coordKey(target.x,target.y),target]]),0x73e0ff,.3,AREA_DEPTH,areaGraphics);
+      return true;
+    }
+    target={...target,segmentStart:start};
   }
   drawAttackArea(buildAreaScaleMap(ctx.data, unit, target, attackSession.skillRow, attackSession.defenseFacing || 0));
   if (["壁","柵"].includes(resolveV39DefenseKind(attackSession.skillRow)) && attackSession.skillRow.範囲 === "辺") {
@@ -1850,6 +1885,7 @@ function startAttack() {
   rangeGraphics = drawTiles(rangeTiles, 0xf3d84a, 0.20, RANGE_DEPTH, rangeGraphics);
   if(testClone){setBanner('黄色のマスから分身の配置先を選択');return true;}
   if(fusion){setBanner('黄色のマスから融合する分裂体を選択');return true;}
+  if(isV39LineWall(skillRow)){setBanner(skillRow.名前+" / 始点を選択");return true;}
   setBanner(`${text(skillRow.名前)}：${isAreaAttack(skillRow,unit)?"方向・地点を選択し、再タップで発動":"黄色が射程、対象位置を選択"}`);
   if ((resolveV39DefenseKind(skillRow) || isV39SustainedTornado(skillRow)) && ["辺", "三角形"].includes(skillRow.範囲)) {
     const button = document.createElement("button");
@@ -1931,6 +1967,18 @@ function executeAttack(target) {
     showToast("射程外です");
     return false;
   }
+  if(isV39LineWall(session.skillRow)){
+    const start=session.segmentStart;
+    if(!start||start.x===target.x&&start.y===target.y){
+      session.segmentStart=start?null:{x:target.x,y:target.y};
+      session.confirmedTarget=null;
+      session.confirmation=null;
+      previewAttackArea(start?null:target);
+      setBanner(session.skillName+(start?" / 始点を選択":" / 終点を選択し、同じ終点を再タップで設置"));
+      return false;
+    }
+    target={...target,segmentStart:start};
+  }
   if(session.movementAttack){
     const key=coordKey(target.x,target.y);
     if(!session.confirmedTarget||coordKey(session.confirmedTarget.x,session.confirmedTarget.y)!==key){
@@ -1982,6 +2030,10 @@ function executeAttack(target) {
   }
   const ctx = activeRuntime();
   const area = buildAreaScaleMap(ctx.data, attacker, target, session.skillRow, session.defenseFacing || 0);
+  if(isV39LineWall(session.skillRow)&&!area.size){
+    showToast("壁を設置できる範囲内で終点を選んでください");
+    return false;
+  }
   if(hasV39SkillEffect(session.skillRow,'アンデッド化')&&!prepareUndeadConversion(state,ctx,area,player.id)?.spawned.length) {
     showToast('変換できる死体または配置可能な空きマスがありません');
     return false;
@@ -2439,11 +2491,10 @@ function performAttack(target, session = attackSession, options = {}) {
   if(hasV39SkillEffect(session.skillRow,'アンデッド化'))return performUndeadConversion(target,session,options,state,player,attacker,apCost,ctx,areaScale);
   if (transformSpec) return performTileTransform(target, session, options, state, player, attacker, transformSpec, apCost, ctx);
   if (isV39PlacedDefense(defenseKind)) {
-    const structure = createV39DefenseStructure(ctx.data, target, session.skillRow,
-      { ...attacker, ownerPlayerId:player.id }, currentV39TurnNumber(state), session.defenseFacing || 0);
-    if (!structure) { showToast("この位置には設置できません"); return false; }
-    const previous = ctx.data.defenseStructures || [];
-    ctx.data.defenseStructures = [...previous.filter(row => row.id !== structure.id), structure];
+    if(!placeV39Defense(ctx.data,areaScale.wallTiles??[target],session.skillRow,
+      { ...attacker, ownerPlayerId:player.id }, currentV39TurnNumber(state), session.defenseFacing || 0)){
+      showToast("この位置には設置できません");return false;
+    }
     // 設置も通常のAP・CT処理を共有する。味方不在のマスでも設置可能。
   }
   const stealthBreakTurn = currentV39TurnNumber(state);
@@ -2783,10 +2834,8 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
     if (!buildAreaScaleMap(ctx.data,attacker,targetTile,skillRow).size) return false;
     const turn = currentV39TurnNumber(state);
     if (isV39PlacedDefense(defenseKind)) {
-      const placed = createV39DefenseStructure(ctx.data, targetUnit, skillRow,
-        { ...attacker, ownerPlayerId:`nest:${attacker.nestId || attacker.id}` }, turn);
-      if (!placed) return false;
-      ctx.data.defenseStructures = [...(ctx.data.defenseStructures || []).filter(row => row.id !== placed.id), placed];
+      if(!placeV39Defense(ctx.data,[targetUnit],skillRow,
+        { ...attacker, ownerPlayerId:`nest:${attacker.nestId || attacker.id}` },turn))return false;
     } else if (!enemyTarget || (enemyTarget.id !== attacker.id && (!attacker.nestId || enemyTarget.nestId !== attacker.nestId))) return false;
     window.setV39GameState({
       enemies:state.enemies.map(unit => ({ ...(unit.id === attacker.id ? spendSupportSkillCounters(unit,attacker,skillRow,turn) : unit),

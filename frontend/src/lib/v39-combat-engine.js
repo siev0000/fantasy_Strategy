@@ -18,7 +18,7 @@ import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import { computeSkillScaledTriplet, resolveSkillAllPowerMultiplier, resolveSkillBasePower, resolveSkillBaseState, resolveScaleStatValue, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
 import { findGameDataRow, getGameDataRows } from "./game-data-registry.js";
 import { getV39UnitTestSkillRows } from "./v39-test-skill-rules.js";
-import { isV39PlacedDefense, resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
+import { isV39LineWall, isV39PlacedDefense, resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
 import {resolveV39DamageMultiplier} from './v39-combat-settings.js';
 import { hasV39SkillEffect } from "./v39-combat-ray.js";
 import {bodyRangeBonus,enhanceBodyAttack,isBodyEnhancement,isMethodStat,percentChange} from './v39-body-enhancements.js';
@@ -739,6 +739,7 @@ export function resolveAreaType(skillRow) {
   if(breathArea)return breathArea;
   if(skillRow?.範囲検証&&!skillRow.__preparationArea)return skillRow.範囲検証;
   if(skillRow?.範囲==='半径1'&&skillRow.名前==='死者の号令')return 'circle';
+  if (isV39LineWall(skillRow)) return "segment";
   if (isV39PlacedDefense(resolveV39DefenseKind(skillRow))) return "single";
   const area = text(skillRow?.範囲).replace(/\s+/g, "");
   if (area==="柱" && hasV39SkillEffect(skillRow,"竜巻") && !skillRow.効果時間) return "pillar";
