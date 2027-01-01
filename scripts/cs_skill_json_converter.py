@@ -806,7 +806,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
             factor("吐息AP", breath[1])
     elif out.get("CT"):
         warn("CT design multiplier requires individual review")
-    if mode == "魔法" and skill_name in ONGOING_MAGIC and "効果時間" in out:
+    if mode == "魔法" and (skill_name in ONGOING_MAGIC or out.get("効果") == "自動攻撃") and "効果時間" in out:
         # 攻撃は1ターンを等倍とする。発動回数は多段に含めず、各属性の丸め前に一度だけ補正。
         factor("持続攻撃", ongoing_magic_multiplier(out["効果時間"]))
     component_count = max(1, len(parts.keys() - {"耐性貫通"}))
@@ -882,7 +882,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         if effect == "外向攻撃不可" and "結界" in effects:
             continue  # 結界の方向フラグであり、別個の攻撃威力項目ではない。
         # 謎掛けの拘束は幻覚の対抗差を共有し、独立した配分・倍率は持たない。
-        if effect == "謎掛け" or effect in TIMED_STAT_DAMAGE_EFFECTS or effect in PERIOD_ZONES:
+        if effect in ("謎掛け", "自動攻撃") or effect in TIMED_STAT_DAMAGE_EFFECTS or effect in PERIOD_ZONES:
             continue
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
@@ -1211,6 +1211,11 @@ def row_to_skill(
             ) else "自身"
     fixed_defense = is_fixed_defense(action, parsed)
     damage_placement = is_damage_placement(action, parsed)
+    if parsed.get("効果") == "設置" and parsed.get("幻覚") and not damage_placement:
+        if (action != "A" or parsed.get("対象") != "地点" or parsed.get("範囲") != "炸裂"
+                or (_power_number(parsed.get("炸裂")) or 0) <= 0
+                or not re.fullmatch(r"[1-9]\d*[tT]?", str(parsed.get("効果時間", "")))):
+            raise ValueError("幻覚設置は対象:地点・範囲:炸裂・正の炸裂半径と効果時間が必要です")
     if damage_placement:
         if not re.fullmatch(r"[1-9]\d*[tT]?", str(parsed.get("効果時間", ""))):
             raise ValueError("ダメージを与える設置には効果時間:2tなどの正のターン数が必要です")
@@ -1589,6 +1594,16 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}
     # 対応済みの効果は既存JSONに同名のスキルがない初回変換でも残す。
     unsupported.difference_update({"不意打ち", "不意打ち無効"})
+    # 魔眼など別の記法は検証が済むまで保留。変換済みJSONの有無に依存させない。
+    unsupported.update(effect_tokens & {"自動攻撃", "魅了"})
+    if action == "A" and not trigger and parsed.get("攻撃タイプ") == "魔法":
+        if (parsed.get("効果") == "自動攻撃" and parsed.get("対象") == "自身"
+                and re.fullmatch(r"[1-6][tT]?", str(parsed.get("効果時間", "")))
+                and any((_power_number(parsed.get(k)) or 0) > 0 for k in ("切断", "貫通", "打撃"))):
+            unsupported.discard("自動攻撃")
+        if (parsed.get("効果") == "魅了" and parsed.get("対象") == "敵単体"
+                and (_power_number(parsed.get("精神攻撃")) or 0) > 0):
+            unsupported.discard("魅了")
     # 再変換時も、同じタグを持つ未実装の魔法を解禁しない。
     unsupported.update(effect_tokens & PERIOD_ZONES)
     if not trigger and is_period_zone(action, parsed):

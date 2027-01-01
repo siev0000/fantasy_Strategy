@@ -265,6 +265,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const defenseNodes=new Map();
   const restoredDefenses=new Set(checkpoint?.match?.map?.defenseStructures?.map(item=>item.id));
   for(const zone of checkpoint?.match?.map?.damageZones??[])restoredDefenses.add(zone.id);
+  for(const zone of checkpoint?.match?.map?.hallucinationZones??[])restoredDefenses.add(zone.id);
   let wallVisuals=checkpoint?.wallVisuals??[];
   for(const wall of wallVisuals)restoredDefenses.add(wall.id);
   const sprites=[...stage.querySelectorAll("[data-v39-battle-sprite]")];
@@ -1167,11 +1168,23 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(!node){
         node=document.createElement("span");
         node.dataset.name=name;
-        node.dataset.kind=visual?"壁":kind;
+        node.dataset.kind=visual&&kind!=="幻覚"?"壁":kind;
         node.classList.toggle("v39-gacha-edge-defense",onEdge);
         const clip=placementClip(name,true);
         if(clip)appendPlacementClip(node,clip,restoredDefenses.has(id),motionPreference.matches);
         else if(kind==="結界")node.append(createDome(!restoredDefenses.has(id)));
+        else if(kind==="幻覚"){
+          // 地上から空中まで、実際に幻覚が残るマスだけを表示する。
+          for(const [key,scale] of Object.entries(structure.cells)){
+            const [x,z]=key.split(",").map(Number);
+            const cell=document.createElement("span");
+            cell.style.left=(x-tile)*100/width+"%";
+            cell.style.width=100/width+"%";
+            cell.style.bottom=`calc(var(--v39-gacha-tile-height) * ${z})`;
+            cell.style.opacity=String(scale);
+            node.append(cell);
+          }
+        }
         else if(visual)node.classList.add("v39-gacha-damage-zone");
         else{
           const frame=resolveV39GachaDefenseFrame(structure);
@@ -1258,7 +1271,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
         return {structure,tile,width:Math.max(...xs)-tile+1,imageSize:0};
       });
     wallVisuals=wallVisuals.filter(wall=>wall.expiresAtTurn>match.turn());
-    for(const zone of match.map.damageZones){
+    for(const zone of [...match.map.damageZones,...(match.map.hallucinationZones??[])]){
+      if(zone.expiresAtTurn<=match.turn())continue;
       const tile=zone.columns[0],width=zone.columns.at(-1)-tile+1;
       defenses.push({structure:zone,tile,width,visual:true,imageSize:0});
     }

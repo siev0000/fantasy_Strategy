@@ -20,7 +20,7 @@ import {applyV39GuardToDamage,applyV39PassiveCombatSkills,computeAttackDamage,ha
 import {describeV39Cast,resolveV39CastSelection,isV39CastAttackLocked,isV39CastingMagic,settleV39CarryAp,v39OpeningAp} from '../../lib/v39-casting-rules.js';
 import {SKILL_STATE_KEYS} from '../../constants/unitCommon.js';
 import {findGameDataRow} from '../../lib/game-data-registry.js';
-import {getV39ActionBlock,isV39Frenzied,standUpV39Unit} from '../../lib/v39-control-status.js';
+import {getV39ActionBlock,isV39Frenzied,standUpV39Unit,charmSource} from '../../lib/v39-control-status.js';
 import {isV39UnitWaiting} from '../../lib/v39-unit-action-rules.js';
 import {resolveV39GrappleAction,v39GrappleActions} from '../../lib/v39-grapple-actions.js';
 import {advanceV39FactionPersonalDefenses,createV39DefenseStructure,isV39EdgeDefense,v39DefenseNeighbors} from '../../lib/v39-defense-rules.js';
@@ -497,8 +497,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   function chargePlans(side,rows,snapshot=state,targetUnitId){
     const unit=active(side,snapshot);
     rows=rows.filter(row=>resolveV39ChargeSpec(row)&&!requiresV39Grapple(row)&&!v39GrappleAttackTarget(unit,row,snapshot,map));
-    const targets=targetUnitId?[faction(1-side,snapshot).units.find(member=>member.id===targetUnitId)]
-      .filter(member=>alive(member)&&member.worldId===worldId):targetsFor(side,snapshot);
+    const targets=(targetUnitId?[faction(1-side,snapshot).units.find(member=>member.id===targetUnitId)]
+      .filter(member=>alive(member)&&member.worldId===worldId):targetsFor(side,snapshot)).filter(t=>t.id!==charmSource(unit));
     const plans=new Map();
     if(!rows.length||!alive(unit)||!targets.length)return plans;
     const minimums=new Map(rows.map(row=>[row,v39MinimumChargeDistance(row)]));
@@ -1135,6 +1135,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const currentTurn=turn();
     if(settledTurns.get(side)===currentTurn)return;
     settledTurns.set(side,currentTurn);
+    if(!clock)combat.turnMagic({ownerId:playerKeys[side],end:true});
     applyZoneHits({side,phase:"ターン終了"});
     writeFaction(side,settleV39CombatFactionTurn(faction(side),currentTurn,state.gameSettings,{personalCasting:!!clock}));
     update({timeline:{...state.timeline,gachaTurnSerial:(state.timeline.gachaTurnSerial??0)+1}});
@@ -1200,6 +1201,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const restored={...owner,units};
     update({players:withFaction(state,side,clock?restored:settleV39CarryAp(restored,next)).players});
     settleFlight(side);
+    if(!clock)combat.turnMagic({ownerId});
     applyZoneHits({side,phase:"ターン開始"});
     if([0,1].some(side=>!faction(side).units.some(alive)))return;
     const triggered=combat.resolveTurnSkillTriggers(next,ownerId);
@@ -1218,6 +1220,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
 
   function advanceApTurn(){
     const {side,id}=clock.actor;
+    combat.turnMagic({ownerId:playerKeys[side],actorId:id,end:true});
     const owner=settlePersonalCast(faction(side),id,turn(),false);
     writeFaction(side,{...owner,units:owner.units.map(unit=>{
       if(unit.id!==id||!alive(unit))return unit;
@@ -1248,6 +1251,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       select(next.side);
       const ready=shiftPersonalTimers(faction(next.side),-1,next.id);
       writeFaction(next.side,settlePersonalCast(ready,next.id,turn(),true));
+      combat.turnMagic({ownerId:playerKeys[next.side],actorId:next.id});
       combat.resolvePendingActions(turn(),playerKeys[next.side]);
       return clock.actor;
     }

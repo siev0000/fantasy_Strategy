@@ -515,6 +515,10 @@
 .v39-gacha-defenses .v39-gacha-damage-zone {
   background:linear-gradient(transparent,#de664142); border-bottom:2px dashed #ffab75;
 }
+.v39-gacha-defenses [data-kind="幻覚"] > span {
+  position:absolute; height:var(--v39-gacha-tile-height); box-sizing:border-box;
+  background:linear-gradient(#b880ff16,#c27aff47); border-bottom:1px dashed #dfadff;
+}
 .v39-gacha-defenses [data-kind="柵"] { color:#ffd78b; }
 .v39-gacha-defenses [data-kind="結界"] {
   color:#92faff; box-shadow:inset 0 -2px #92faffaa;

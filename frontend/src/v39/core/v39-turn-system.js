@@ -398,6 +398,20 @@ function focusUnactedUnit(state, playerId, turnNumber) {
   return true;
 }
 
+async function playerTurnMagic(ownerId,end=false){
+  if(!window.resolveV39TurnMagic)return;
+  const state=window.getV39EnemyTurnState();
+  const units=state.players.find(player=>player.id===ownerId)?.factionState.units??[];
+  const worlds=new Set(units.map(unit=>unit.worldId||"surface"));
+  for(const id of worlds){
+    const map=id===(state.activeWorldId||"surface")?window.__v39FieldRuntime?.mapData:state.explorationWorlds?.[id]?.map;
+    if(!map)continue;
+    if(end&&!map.automaticAttacks&&!units.some(unit=>(unit.worldId||"surface")===id&&unit.controlStatuses?.魅了))continue;
+    if(!end&&!map.hallucinationZones)continue;
+    await withV39WorldContext(id,()=>window.resolveV39TurnMagic({ownerId,end}));
+  }
+}
+
 export async function advanceTurn(options = {}) {
   if (advancing || window.isV39MapInputLocked?.() || window.isV39FixedMapEditing?.()) return false;
   let state = window.getV39GameState?.();
@@ -473,6 +487,7 @@ export async function advanceTurn(options = {}) {
     }
     window.advanceV39MineDuties?.(currentPlayerId,before.turnNumber);
     window.advanceV39LogisticsRoutes?.(currentPlayerId,before.turnNumber);
+    await playerTurnMagic(currentPlayerId,true);
     state=window.getV39GameState();
     const endingPlayer=state.players.find(player=>player.id===currentPlayerId);
     if(endingPlayer){
@@ -493,6 +508,7 @@ export async function advanceTurn(options = {}) {
         endedPlayerIds
       };
       window.setV39GameState?.({ activePlayerId:nextPlayerId, timeline:nextTimeline }, { reason:"player-turn-switched",returnState:false });
+      await playerTurnMagic(nextPlayerId);
       const nextPlayer = window.getV39GameState?.({includeWorlds:false})?.players?.find(player => player.id === nextPlayerId);
       showBanner(`${nextPlayer?.label || nextPlayerId}のターン ${before.turnNumber}`);
       renderControls();
@@ -536,7 +552,9 @@ export async function advanceTurn(options = {}) {
           const {players,enemies,neutralVillages}=upkeep.state;
           window.setV39GameState({players,enemies,neutralVillages},{reason:'enemy-grapple-upkeep'});
         }
+        window.resolveV39TurnMagic?.({ownerId:null});
         timings.enemy[worldId]=await window.runV39EnemyTurn?.(activeTurn,{presentation:presentation&&worldId===visibleWorldId});
+        window.resolveV39TurnMagic?.({ownerId:null,end:true});
       });
     }
     const afterEnemy = window.getV39GameState?.({includeWorlds:false}) || state;
@@ -649,6 +667,7 @@ export async function advanceTurn(options = {}) {
       activePlayerId:completedTimeline.activeTurnPlayerId,
       timeline:completedTimeline
     }, { reason:"turn-complete",returnState:false });
+    await playerTurnMagic(completedTimeline.activeTurnPlayerId);
     window.resolveV39PendingWorldExits?.();
     window.advanceV39NpcHegemonyTravel?.();
     renderControls();

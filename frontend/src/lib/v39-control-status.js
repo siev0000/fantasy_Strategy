@@ -9,6 +9,7 @@ export const V39_CONTROL_STATUS_FIELDS = {
   石化:['呪い'],
   睡眠:['精神攻撃','精神'],
   恐怖:['精神攻撃'],
+  魅了:['精神攻撃'],
   沈黙:['魔法'],
   感電:['雷'],
   凍結:['氷']
@@ -105,6 +106,13 @@ export function resolveV39NumericStatusPower(row,effects,kind) {
 export function addV39ControlStatus(unit, kind, amount, turn, sourceId) {
   if (amount <= 0) return unit;
   const previous = unit.controlStatuses?.[kind];
+  if(kind==='魅了'){
+    const turns=Math.floor(amount/pointsPerTurn),loss=amount%pointsPerTurn;
+    const next=loss?applyV39ApDamage(unit,loss):unit;
+    if(!turns||sourceId==null)return next;
+    const remainingTurns=turns+(previous?.sourceId===sourceId?previous.remainingTurns||0:0);
+    return {...next,controlStatuses:{...unit.controlStatuses,魅了:{sourceId,remainingTurns}}};
+  }
   const accumulated = (previous?.value || 0) + amount;
   if (kind === '凍結') {
     return subtractAp({...unit,controlStatuses:{...unit.controlStatuses,凍結:{value:accumulated,appliedTurn:turn}}},amount);
@@ -127,6 +135,25 @@ export function addV39ControlStatus(unit, kind, amount, turn, sourceId) {
   }
   const apLoss = turns ? remainder+(kind==='感電'&&!active?pointsPerTurn:0) : 0;
   return apLoss>0?subtractAp(next,apLoss):next;
+}
+
+export function applyV39ApDamage(target,amount){
+  const balance=Number(target.ap??target.currentAp??target.actionPoint??100)-amount;
+  const ap=Math.max(0,balance);
+  const debt=Number(target.apDamageDebt??0)+Math.max(0,-balance);
+  return {...target,ap,currentAp:ap,actionPoint:ap,...(debt?{apDamageDebt:debt}:{})};
+}
+
+export function charmSource(unit){
+  const charm=unit?.controlStatuses?.魅了;
+  return charm?.remainingTurns>0?charm.sourceId:null;
+}
+
+export function endCharmTurn(unit){
+  if(charmSource(unit)==null)return unit;
+  const {魅了,...controlStatuses}=unit.controlStatuses;
+  if(魅了.remainingTurns>1)controlStatuses.魅了={...魅了,remainingTurns:魅了.remainingTurns-1};
+  return {...unit,controlStatuses};
 }
 
 function subtractAp(unit, amount) {
@@ -167,6 +194,7 @@ export function applyV39ControlTurnAp(unit, turn, {restored=false}={}) {
 }
 
 export function hasV39ControlStatus(unit, kind, turn) {
+  if(kind==='魅了')return charmSource(unit)!=null;
   return (unit?.controlStatuses?.[kind]?.expiresAtTurn || 0) > turn
     || !!resolveV39PassiveStatusCondition(unit,kind);
 }

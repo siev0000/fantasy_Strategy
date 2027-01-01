@@ -606,6 +606,7 @@ export function isV39MovementDebuff(row){
 }
 
 export function isV39SupportSkill(skillRow, attacker) {
+  if(skillRow?.効果==="自動攻撃"&&skillRow.対象==="自身")return true;
   if(skillRow?.行動==="Q")return true;
   const support=undeadSupport(skillRow);
   if(support!==undefined)return support;

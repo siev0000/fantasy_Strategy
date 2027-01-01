@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+globalThis.HTMLElement=class {};
+globalThis.window={addEventListener(){},dispatchEvent(){},setTimeout(){}};
+globalThis.document={getElementById:()=>null,addEventListener(){},querySelector:()=>null};
+globalThis.localStorage=window.localStorage={getItem(){return null},setItem(){}};
+const vite=await createServer({configFile:false,root:'frontend',server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
+const originalRandom=Math.random;
+try {
+  const load=name=>vite.ssrLoadModule('/src/lib/'+name+'.js');
+  const {createV39GachaMatch}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-match.js');
+  const {buildV39UnitEntity}=await load('v39-unit-creation-rules');
+  const {getV39GachaTestMagic,V39_GACHA_AREA_TESTS}=await load('v39-gacha-test');
+  const {createV39CombatRuntime}=await vite.ssrLoadModule('/src/v39/combat/v39-combat.js');
+  const {addV39ControlStatus,charmSource}=await load('v39-control-status');
+  const build=id=>buildV39UnitEntity({id,race:'ウルフ',className:'ウルフ',raceOnly:true,level:10,isNamed:false});
+  const testMagic=new Set([...getV39GachaTestMagic(),...V39_GACHA_AREA_TESTS]);
+  const [zone,crown,charm,rainbow]=['検証・幻覚設置','水晶の冠','月の魅惑','虹の幻影'].map(name=>{
+    const row=[...testMagic].find(s=>s.名前===name);
+    assert.ok(row&&!row.未完成,name);
+    return row;
+  });
+  const start=(options={})=>createV39GachaMatch([build('a')],'a',build('b'),()=>{},{testMagic,...options});
+  Math.random=()=>.2;
+  const setup=(options={})=>{
+    const m=start(options);
+    if(options.apOrder)m.prepareStart();
+    m.active(0).x=4;
+    const enemy=m.active(1);
+    enemy.x=6;
+    enemy.hp=enemy.maxHp=enemy.currentHp=20000;
+    return m;
+  };
+  const hallucination=(m,side=1)=>m.active(side).numericStatuses?.幻覚??0;
+  const cast=(m,row,x)=>{
+    assert.ok(m.attack(0,row,x));
+    m.nextTurn();
+    assert.ok(m.attack(0,row,x));
+  };
+  for(const row of [zone,rainbow]){
+    const m=setup();
+    if(row===rainbow)cast(m,row,6);
+    else assert.ok(m.attack(0,row,6));
+    const n=hallucination(m);
+    assert.ok(n>0);
+    const restored=start({savedMatch:m.snapshot()});
+    restored.nextTurn();
+    assert.equal(hallucination(restored),2*n);
+    restored.active(1).x=12;
+    restored.nextTurn();
+    assert.equal(hallucination(restored),2*n);
+    restored.active(1).x=6;
+    restored.nextTurn();
+    assert.equal(hallucination(restored),2*n);
+    assert.equal(hallucination(restored,0),0);
+    assert.equal(restored.active(1).hp,20000);
+    assert.equal(restored.map.hallucinationZones,undefined);
+  }
+  const fast=setup({apOrder:true});
+  assert.ok(fast.attack(0,zone,6));
+  const first=hallucination(fast);
+  fast.nextTurn();
+  assert.equal(fast.apActor.id,'b');
+  assert.equal(hallucination(fast),first*2);
+  fast.nextTurn();
+  assert.equal(fast.apActor.id,'a');
+  assert.equal(hallucination(fast),first*2);
+
+  const personal=setup({apOrder:true});
+  assert.ok(personal.attack(0,crown,4));
+  personal.nextTurn();
+  for(let i=0;i<12&&personal.apActor.id!=='a';i++)personal.nextTurn();
+  assert.equal(personal.apActor.id,'a');
+  assert.ok(personal.attack(0,crown,4));
+  assert.equal(personal.map.automaticAttacks[0].remainingTurns,6);
+  personal.nextTurn();
+  assert.equal(personal.map.automaticAttacks[0].remainingTurns,5);
+  assert.ok(personal.active(1).hp<20000);
+  assert.equal(personal.apActor.id,'b');
+  personal.nextTurn();
+  assert.equal(personal.map.automaticAttacks[0].remainingTurns,5);
+
+  const m=setup();
+  cast(m,crown,4);
+  assert.equal(m.active(1).hp,20000);
+  const ap=m.active(0).ap;
+  m.endFactionTurn(0);
+  const wound=20000-m.active(1).hp;
+  assert.ok(wound>0);
+  assert.equal(m.active(0).ap,ap);
+  m.endFactionTurn(0);
+  assert.equal(m.active(1).hp,20000-wound);
+  m.nextTurn();
+  const resumed=start({savedMatch:m.snapshot()});
+  resumed.active(1).x=13;
+  resumed.nextTurn();
+  assert.equal(resumed.active(1).hp,20000-wound);
+  resumed.active(1).x=6;
+  for(let i=0;i<4;i++)resumed.nextTurn();
+  assert.equal(resumed.map.automaticAttacks,undefined);
+  const hp=resumed.active(1).hp;
+  assert.ok(hp<20000-wound);
+  resumed.nextTurn();
+  assert.equal(resumed.active(1).hp,hp);
+
+  const c=setup();
+  cast(c,charm,6);
+  const affected=c.active(1);
+  assert.equal(charmSource(affected),'a');
+  assert.equal(affected.controlStatuses.恐怖,undefined);
+  assert.ok(affected.ap<100);
+  assert.equal(affected.hp,20000);
+  const bite=c.actions(1).find(r=>r.名前==='牙');
+  assert.ok(bite);
+  assert.equal(c.range(1,bite).has('5,0'),false);
+  assert.equal(c.attack(1,bite,5),false);
+  assert.equal(c.previewArea(1,rainbow,4,0).footprintScale(c.active(0)),undefined);
+  c.endFactionTurn(1);
+  assert.equal(charmSource(c.active(1)),null);
+  assert.ok(c.range(1,bite).has('5,0'));
+  const short=addV39ControlStatus({ap:10},'魅了',30,1,'a');
+  assert.equal(short.apDamageDebt,20);
+  assert.equal(charmSource(short),null);
+
+  const multi=createV39GachaMatch([build('a'),build('c')],'a',build('b'),()=>{},{testMagic,multiBattle:true});
+  multi.prepareStart();
+  multi.active(0).x=4;
+  multi.active(1).x=6;
+  multi.deployed(0).find(u=>u.id==='c').x=8;
+  cast(multi,charm,6);
+  assert.equal(charmSource(multi.active(1)),'a');
+  assert.equal(multi.range(1,bite).has('5,0'),false);
+  assert.ok(multi.range(1,bite).has('8,0'));
+  assert.ok(multi.attack(1,bite,8,undefined,'c'));
+
+  const field=setup();
+  let state=field.state;
+  const data={w:25,h:25,grid:Array.from({length:25},()=>Array(25).fill('平地')),worldWrapEnabled:false};
+  const runtime=createV39CombatRuntime({getV39CombatMap:()=>data,getV39GameState:()=>state,
+    canV39AttackFaction:(a,b)=>a!==b,setV39GameState:patch=>{state={...state,...patch}},dispatchEvent(){}},document);
+  const actor=field.active(0),target=field.active(1);
+  actor.x=10;actor.y=10;target.x=11;target.y=10;
+  const {registerTurnMagic}=await load('v39-turn-magic');
+  const area=runtime.buildAreaScaleMap(data,actor,target,rainbow,0,state);
+  const ownerId=state.players[0].id;
+  const placed=registerTurnMagic(data,actor,ownerId,rainbow,area,1);
+  runtime.turnMagic({placed});
+  const foe=()=>state.players[1].factionState.units[0];
+  assert.ok(foe().numericStatuses.幻覚>0);
+  registerTurnMagic(data,actor,ownerId,crown,null,1);
+  runtime.turnMagic({end:true,ownerId});
+  assert.ok(foe().hp<20000);
+  console.log('PASS: turn magic, AP order, charm, automatic hits, area and resume');
+} finally {
+  Math.random=originalRandom;
+  await vite.close();
+}

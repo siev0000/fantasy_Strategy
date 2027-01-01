@@ -1,4 +1,5 @@
 import config from "../../../config/v39-gacha-test.json";
+import triggerFixture from '../../../config/v39-skill-trigger-test.json';
 import {createV39EquipmentEntry} from "./v39-equipment-rules.js";
 import {resolveV39GachaEquipment} from "./v39-gacha-equipment.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
@@ -26,6 +27,7 @@ export const V39_GACHA_TEST_PRESETS=config.presets;
 export const V39_GACHA_TEST_TICKETS=99;
 
 // 召喚テストの手動選択専用。習得一覧・AI・出現敵には登録しない。
+const illusionTest=triggerFixture.actions.find(row=>row.名前==="検証・幻覚設置");
 export const V39_GACHA_AREA_TESTS=[
   ["通常ブレス","ブレス","直線","line","炎","幅1マス・手前の敵で止まる"],
   ["拡散ブレス","ブレス","扇","fan","炎","距離に応じて広がり、偶数列の両端は威力50%"],
@@ -45,6 +47,8 @@ export const V39_GACHA_AREA_TESTS=[
     判定:"攻撃",AP消費:10,射程:30,[属性]:10,...extra};
   return {...row,範囲検証,検証説明,詳細:describeV39TestSkillData(row)};
 });
+V39_GACHA_AREA_TESTS.push({...illusionTest,範囲検証:"circle",テスト専用:true,
+  検証説明:illusionTest.詳細,詳細:describeV39TestSkillData(illusionTest)});
 
 export function getV39GachaTestMagic(){
   const extra=getV39TestSkillRows().filter(row=>row.名前==="検証・扇形放電");

@@ -7,6 +7,17 @@ TABLE = {"魔法": (90, 120, 140, 165, 185, 210, 230), "対応Tier": (1, 2, 2, 3
 
 
 class MagicPublishTests(unittest.TestCase):
+    def test_crown_charm_and_hallucination_placement(self):
+        magic = "攻撃タイプ:魔法 攻撃手段:魔法 判定:魔力 "
+        crown = self.convert("水晶の冠", magic + "Rank:6 対象:自身 切断+50 貫通+50 効果:自動攻撃 効果時間:6t")
+        self.assertEqual((crown["効果"], crown["切断"], crown["貫通"]), ("自動攻撃", 29, 29))
+        charm = self.convert("月の魅惑", magic + "Rank:3 対象:敵単体 射程:20 精神攻撃+100 効果:魅了")
+        self.assertEqual(charm["効果"], "魅了")
+        area = magic + "Rank:3 対象:地点 射程:20 範囲:炸裂 炸裂:15 幻覚+100 効果:設置"
+        row = self.convert("虹の幻影", area + " 効果時間:3t")
+        self.assertEqual((row["効果"], row["効果時間"], row["幻覚"]), ("設置", "3t", 130))
+        self.convert("虹の幻影", area, held=True)
+
     def test_period_blast_keeps_first_hit_and_duration(self):
         for period, element in (("昼", "炎"), ("夜", "氷")):
             tag = "時間帯_" + period

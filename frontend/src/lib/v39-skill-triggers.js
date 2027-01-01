@@ -6,7 +6,7 @@ import {applyV39SkillForcedMovement} from './v39-skill-forced-movement.js';
 import {attachV39HitStatusPopups} from './v39-combat-popup-rules.js';
 import {gainV39DamageStack} from './v39-skill-counters.js';
 import {expandV39SkillHitEntries,aggregateV39CounterEvents,v39DamageByTarget} from './v39-hit-trigger-rules.js';
-import {V39_CONTROL_STATUS_FIELDS,V39_ELEMENTAL_CONTROL_RESISTANCES,resolveV39ControlStatusPower,addV39ControlStatus,advanceV39ControlStatuses,thawV39Unit,getV39ActionBlock} from './v39-control-status.js';
+import {V39_CONTROL_STATUS_FIELDS,V39_ELEMENTAL_CONTROL_RESISTANCES,resolveV39ControlStatusPower,addV39ControlStatus,advanceV39ControlStatuses,thawV39Unit,getV39ActionBlock,applyV39ApDamage as applyApDamage} from './v39-control-status.js';
 import {V39_NUMERIC_STATUSES,resolveV39NumericStatusPower,addV39NumericStatus,recoverV39NumericStatus,readV39NumericStatus,resolveV39MaxAp,clearV39WeakerStatuses} from './v39-control-status.js';
 import {addV39Restraint,tickV39Restraint,inspectV39Restraint,reconcileV39RestraintLinks,v39GrappleUpkeep,releaseV39Grapple} from './v39-restraint.js';
 import restraintConfig from '../../../config/v39-restraint.json';
@@ -156,13 +156,6 @@ function applyNumericStatusRecovery(unit,effects,amount){
     next={...next,[key]:value?{...next[key],value}:null};
   }
   return next;
-}
-
-function applyApDamage(target,amount){
-  const balance=Number(target.ap??target.currentAp??target.actionPoint??100)-amount;
-  const ap=Math.max(0,balance);
-  const debt=Number(target.apDamageDebt??0)+Math.max(0,-balance);
-  return {...target,ap,currentAp:ap,actionPoint:ap,...(debt?{apDamageDebt:debt}:{})};
 }
 
 function recordResistance(ctx,entry,status){
@@ -507,7 +500,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     }
     for(const [status,base] of entry.forcedMovementCollision?[]:controlPowers){
       const receiver=resolveV39CurrentUnitAbilities(target,{state:after,mapData:ctx.map});
-      const amount=harmfulPower(receiver,base,['睡眠','恐怖'].includes(status)?'精神攻撃':status,{onResisted:()=>onResisted(status)});
+      const amount=harmfulPower(receiver,base,['睡眠','恐怖','魅了'].includes(status)?'精神攻撃':status,{onResisted:()=>onResisted(status)});
       if(amount<=0)continue;
       const beforeAp=Number(target.ap??target.currentAp??100);
       target=addV39ControlStatus(target,status,amount,ctx.turn,attacker.id);
