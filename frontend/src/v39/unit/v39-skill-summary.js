@@ -1,7 +1,7 @@
 import {escapeHtml} from "../../lib/escape-html.js";
 import {DAMAGE_TYPE_FIELDS} from "../../constants/unitCommon.js";
 import {bodyEnhancementEntries,isBodyEnhancement,percentChange} from "../../lib/v39-body-enhancements.js";
-import {isV39SupportSkill,isV39TimedWeaponEnhancement,resolveSkillTimedModifiers} from "../../lib/v39-combat-engine.js";
+import {isV39SupportSkill,isV39TimedWeaponEnhancement,isV39ElementalWeaponBuff,elementalWeaponGrants,resolveSkillTimedModifiers} from "../../lib/v39-combat-engine.js";
 import {collectV39PassiveBonuses} from "../../lib/v39-passive-rules.js";
 import {scaleV39SquadSupport,isV39SquadAction} from "../../lib/v39-squad-passive-context.js";
 import {resolveScaleStatValue,resolveSkillAllPowerMultiplier} from "../../lib/skill-power.js";
@@ -44,7 +44,9 @@ export function skillModifiers(row,unit,{actionOnly=false}={}){
         else add(key,Number(value)*factor);
       }
     }
-    if(weapon&&squad){
+    if(isV39ElementalWeaponBuff(row)){
+      for(const {key,value} of elementalWeaponGrants(row,unit))add(key,value);
+    }else if(weapon&&squad){
       for(const key of [...DAMAGE_TYPE_FIELDS,"威力"])add(key,scaled[key]);
     }else if(weapon){
       add("物理",Number(row.物理)*(1+resolveScaleStatValue(row.判定 || "HP",unit)/100));

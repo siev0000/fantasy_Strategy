@@ -240,9 +240,19 @@ def is_shadow_buff(parsed, action):
             and {"隠密", "騙す", "光耐性"} <= parsed.keys())
 
 
+def is_weapon_enchantment(parsed):
+    """Rankで魔法、攻撃手段で付与先を指定。攻撃魔法や状態付与とは区別する。"""
+    fields = (PASSIVE_DAMAGE_FIELDS | GRANT_FIELDS).intersection(parsed)
+    return ("Rank" in parsed and "攻撃タイプ" not in parsed and parsed.get("攻撃手段") == "武器"
+            and parsed.get("対象") == "味方単体" and not parsed.get("効果")
+            and parsed.get("効果時間") != "持続" and bool(fields)
+            and fields <= {"炎", "氷", "雷", "光", "闇", "音"})
+
+
 def magic_ally_buff_scope(parsed, action):
     """Explicit targeted magic buff, not a condition on the recipient's attack method."""
-    if (action != "A" or "魔法" not in attack_methods(parsed.get("攻撃手段")) or "攻撃タイプ" in parsed
+    if (action != "A" or not ("魔法" in attack_methods(parsed.get("攻撃手段")) or is_weapon_enchantment(parsed))
+            or "攻撃タイプ" in parsed
             or parsed.get("対象") not in ("味方単体", "味方")):
         return None
     distance = parsed.get("射程")
@@ -272,12 +282,12 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if ranked_magic:
         if "Tier" in parsed or type(parsed["Rank"]) is not int or not 1 <= parsed["Rank"] <= 7:
             raise ValueError("強化魔法AはTierなし・Rank1〜7")
-        if "魔法" not in attack_methods(parsed.get("攻撃手段")) or "攻撃タイプ" in parsed:
-            raise ValueError("Rank数値強化Aは攻撃手段:魔法・攻撃タイプなし")
+        if not is_weapon_enchantment(parsed) and ("魔法" not in attack_methods(parsed.get("攻撃手段")) or "攻撃タイプ" in parsed):
+            raise ValueError("Rank数値強化Aは攻撃タイプなし。手段は魔法、装備武器への属性付与は武器")
         meta = meta | {"Rank"}
     elif "Rank" in parsed:
         raise ValueError("Rank数値強化は魔法Aのみ")
-    magic_cast = action == "A" and "魔法" in attack_methods(parsed.get("攻撃手段"))
+    magic_cast = ranked_magic or (action == "A" and "魔法" in attack_methods(parsed.get("攻撃手段")))
     once = action == "A" and parsed.get("効果") == "戦闘中1回"
     shadow = is_shadow_buff(parsed, action)
     if once or shadow:
@@ -373,11 +383,12 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     active_power = action == "A" and not squad and bool((PASSIVE_DAMAGE_FIELDS | GRANT_FIELDS).intersection(parsed))
     if active_power:
         meta = meta | {"判定", "追加威力"}
-        # The numerical design is available, but A-specific recipient/reference
-        # semantics must be verified in combat before publishing.
-        scope_review = " / ".join(filter(None, (scope_review, "時限威力・属性付与の戦闘接続確認待ち")))
-        if not allow_unresolved_buff_scope:
-            raise ValueError(scope_review)
+        # 単体の装備武器への属性付与は術者の判定を保存し、付与先の武器攻撃に加える。
+        weapon_buff = magic_scope == "single" and is_weapon_enchantment(parsed)
+        if not weapon_buff:
+            scope_review = " / ".join(filter(None, (scope_review, "時限威力・属性付与の戦闘接続確認待ち")))
+            if not allow_unresolved_buff_scope:
+                raise ValueError(scope_review)
     if squad:
         if action == "Q" or ranked_magic:
             raise ValueError("部隊支援はQ配分対象外")

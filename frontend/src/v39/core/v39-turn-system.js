@@ -15,6 +15,7 @@ import { advanceV39FactionPersonalDefenses, advanceV39PersonalDefenses } from ".
 import {pruneV39DefenseStructures} from '../../lib/v39-wall-edges.js';
 import {resolveV39GroundCollapses} from '../world/v39-terrain-destruction.js';
 import { advanceV39NaturalFog, advanceV39Fog } from "../../lib/v39-fog-rules.js";
+import {advanceV39PeriodZones} from "../../lib/v39-period-zones.js";
 import { resolveV39FacilityEffectsAtTile,advanceV39TerritoryBuildingPhase } from "../../lib/v39-economy-rules.js";
 import { getSettlementForTerritory } from "../../lib/settlement-state.js";
 import {resolveV39CitySpecializationModifiers} from '../../lib/v39-city-specialization-rules.js';
@@ -585,6 +586,7 @@ export async function advanceTurn(options = {}) {
         resolveV39GroundCollapses(nextTurn);
         const map = window.__v39FieldRuntime?.mapData;
         advanceV39Fog(map,nextTurn);
+        advanceV39PeriodZones(map,nextTurn);
         if(map?.caveSites)map.caveSites=advanceV39ToolSites(map,nextTurn).caveSites;
         if (map?.defenseStructures) map.defenseStructures = pruneV39DefenseStructures(map.defenseStructures,nextTurn);
         const defenseState = window.getV39GameState({includeWorlds:false});

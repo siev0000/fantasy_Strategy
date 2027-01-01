@@ -26,6 +26,7 @@ import {resolveV39GrappleAction,v39GrappleActions} from '../../lib/v39-grapple-a
 import {advanceV39FactionPersonalDefenses,createV39DefenseStructure,isV39EdgeDefense,v39DefenseNeighbors} from '../../lib/v39-defense-rules.js';
 import {pruneV39DefenseStructures} from '../../lib/v39-wall-edges.js';
 import {advanceV39Fog} from '../../lib/v39-fog-rules.js';
+import {advanceV39PeriodZones} from '../../lib/v39-period-zones.js';
 import {canUnitEnterV39Tile,resolveV39UnitMovementStepCost,resolveV39UnitMovementValue,resolveV39UnitFlightValue,resolveV39UnitWeatherMovement} from '../../lib/v39-terrain-traversal.js';
 import {formatV39SkillTriggerLog} from '../../lib/v39-skill-triggers.js';
 import {getV39SquadTargets,isV39SquadAction,scaleV39SquadSupport} from '../../lib/v39-squad-passive-context.js';
@@ -113,6 +114,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     },
     // Combat coordinates stay on the horizontal map. The upper row shares the
     // same columns, so it must not add movement costs or duplicate a hit.
+    gachaBodySize:bodySize,
     gachaBodyHeight(unit,snapshot=state){
       return bodySize(unit,this.resolveUnitSiz(unit,snapshot)).height;
     },
@@ -1152,6 +1154,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if([0,1].some(side=>!faction(side).units.some(alive)))return;
     combat.resolveSustainedTornadoTurn(before);
     advanceV39Fog(map,next);
+    advanceV39PeriodZones(map,next);
     map.defenseStructures=pruneV39DefenseStructures(map.defenseStructures,next);
     map.damageZones=map.damageZones.filter(zone=>zone.expiresAtTurn>next);
     if(map.gachaWeather?.expiresAtTurn<=next)delete map.gachaWeather;

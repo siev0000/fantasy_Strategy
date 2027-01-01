@@ -1,4 +1,4 @@
-import {hasAttackMethod} from "./v39-attack-methods.js";
+import {isV39MagicSkill} from "./v39-attack-methods.js";
 import {getV39SkillCounterBlock} from './v39-skill-counters.js';
 import {isV39SupportSkill} from './v39-combat-engine.js';
 import {matchesV39HpThreshold,resolveV39PassiveStatusCondition} from './v39-passive-rules.js';
@@ -181,7 +181,7 @@ export function getV39ActionBlock(unit, turn, action, row) {
   if (unit?.knockedDown && action !== 'passive') return '転倒';
   if (unit?.staggeredTurn === turn && unit?.staggeredTurn != null && Number(unit.ap ?? unit.currentAp) <= 0) return '怯み';
   if (hasV39ControlStatus(unit,'睡眠',turn)) return '睡眠';
-  const magic=hasAttackMethod(row,'魔法') || row?.判定 === '魔力' || Number(row?.魔法) > 0;
+  const magic=isV39MagicSkill(row) || row?.判定 === '魔力' || Number(row?.魔法) > 0;
   if (action !== 'move' && hasV39ControlStatus(unit,'沈黙',turn) && magic) return '沈黙';
   if (action==='skill' && isV39Frenzied(unit,turn)
       && (magic || isV39SupportSkill(row,unit) || resolveV39RetreatPercent(row) || ['自身','自分','味方'].includes(row?.対象))) return '狂乱';

@@ -7,6 +7,40 @@ TABLE = {"魔法": (90, 120, 140, 165, 185, 210, 230), "対応Tier": (1, 2, 2, 3
 
 
 class MagicPublishTests(unittest.TestCase):
+    def test_period_blast_keeps_first_hit_and_duration(self):
+        for period, element in (("昼", "炎"), ("夜", "氷")):
+            tag = "時間帯_" + period
+            detail = ("攻撃タイプ:魔法 Rank:7 攻撃手段:魔法 対象:地点 射程:100 範囲:炸裂 炸裂:50 "
+                      f"{element}+20 光+13 盲目+67 効果:{tag} 効果時間:6t 判定:魔力")
+            record = self.convert("試験", detail)
+            self.assertEqual((record["効果"], record["効果時間"]), (tag, "6t"))
+            self.assertNotIn("回復", record)
+            self.assertGreater(record["盲目"], 0)
+            single = self.convert("試験", detail.replace("6t", "1t"))
+            self.assertEqual(record[element], single[element])
+            row = {2: "時刻条件", 5: "P", 8: f"Tier:1 条件:{tag} 攻撃+100"}
+            passive, info = partial_row_to_skill(1, row, {}, {}, TABLE, known_effects=set())
+            self.assertEqual(passive["行動"], "P", info)
+            self.assertEqual(passive["条件"], tag)
+            # 一度公開しても、月相など別の効果まで解禁しない。
+            held, info = partial_row_to_skill(2, {2: "試験", 5: "A", 8: f"効果:{tag} 効果時間:2t"},
+                                              {}, {}, TABLE, known_effects={tag})
+            self.assertTrue(held["未完成"], info)
+
+    def test_elemental_weapon_buff_does_not_require_an_effect(self):
+        for element in ("炎", "氷"):
+            detail = ("Rank:6 攻撃手段:武器 対象:味方単体 射程:40 "
+                      f"{element}+50 光+50 効果時間:4t 判定:魔力")
+            record = self.convert("試験", detail)
+            self.assertNotIn("効果", record)
+            self.assertEqual(record["対象"], "味方単体")
+            self.assertEqual(record["攻撃手段"], "武器")
+            self.convert("試験", detail.replace("手段:武器", "手段:魔法"), held=True)
+            self.assertEqual((record[element], record["光"]), (14, 14))
+            shorter = self.convert("試験", detail.replace("4t", "2t"))
+            self.assertLess(record["光"], shorter["光"])
+            self.convert("試験", detail.replace("味方単体", "味方").replace("射程:40", "射程:40 炸裂:10 範囲:単体"), held=True)
+
     def test_arc_and_instant_tornado_keep_their_effects_across_exports(self):
         for name, detail, effect in (
             ("月弓", "Rank:4 対象:敵単体 射程:30 貫通+55 光+45 効果:曲射", "曲射"),

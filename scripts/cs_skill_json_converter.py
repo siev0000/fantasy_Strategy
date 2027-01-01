@@ -521,6 +521,16 @@ WEATHERS = set(WEATHER_CONFIG["profiles"]) | set(WEATHER_CONFIG["aliases"])
 WEATHER_CHOICES = set(WEATHER_CONFIG["choices"])
 WEATHER_CONDITIONS = WEATHERS | {"天候_" + name for name in WEATHERS}
 WEATHER_EFFECTS = {"天候変更", "吹雪"} | {"天候_" + name for name in WEATHERS | WEATHER_CHOICES}
+PERIOD_ZONES = {"時間帯_昼", "時間帯_夜"}
+
+
+def is_period_zone(action, parsed):
+    """時間帯だけを変える未対応の魔法や月相変更とは区別する。"""
+    return (action == "A" and parsed.get("攻撃タイプ") == "魔法"
+            and parsed.get("効果") in PERIOD_ZONES and parsed.get("対象") == "地点"
+            and parsed.get("範囲") == "炸裂" and (_power_number(parsed.get("炸裂")) or 0) > 0
+            and re.fullmatch(r"[1-9]\d*[tT]?", str(parsed.get("効果時間", "")))
+            and any((_power_number(parsed.get(key)) or 0) > 0 for key in ("炎", "氷", "光")))
 
 
 def check_surprise_effects(action, effects, main_effects):
@@ -532,6 +542,8 @@ def check_surprise_effects(action, effects, main_effects):
 def check_weather(action, parsed):
     """Keep the CS notation. Only weather-only actions use the battlefield as target."""
     condition = str(parsed.get("条件", ""))
+    if condition.startswith("時間帯_") and (condition not in PERIOD_ZONES or action != "P"):
+        raise ValueError("時間帯条件はPに 条件:時間帯_昼 または 条件:時間帯_夜 を指定してください")
     if condition.startswith("天候_") and (condition not in WEATHER_CONDITIONS or action != "P"):
         raise ValueError("天候条件はPに 条件:天候_雨 などの登録済み天候を指定してください")
     tags = re.split(r"[/／]", str(parsed.get("効果", "")))
@@ -841,8 +853,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         warn("blast shape/radius correction needs review: explicit landing area notation")
     elif "炸裂" in out and skill_name != "春雷":  # 春雷の炸裂は森化だけに適用
         radius = out["炸裂"]
-        # 両魔法の炸裂は指定地点からの半径。柱の高さ・高度制限には重ねて補正しない。
-        radial_blast = (skill_name, out.get("範囲")) in {("天火", "柱"), ("雷円環", "炸裂")}
+        # 指定地点からの半径。昼夜の持続時間は初撃の回数に含めない。
+        radial_blast = is_period_zone("A", out) or (skill_name, out.get("範囲")) in {("天火", "柱"), ("雷円環", "炸裂")}
         if radial_blast or out.get("範囲") in (None, "", "単体", "周囲"):
             try:
                 factor("着弾範囲:周囲", design_blast_multiplier("周囲", radius))
@@ -870,7 +882,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         if effect == "外向攻撃不可" and "結界" in effects:
             continue  # 結界の方向フラグであり、別個の攻撃威力項目ではない。
         # 謎掛けの拘束は幻覚の対抗差を共有し、独立した配分・倍率は持たない。
-        if effect == "謎掛け" or effect in TIMED_STAT_DAMAGE_EFFECTS:
+        if effect == "謎掛け" or effect in TIMED_STAT_DAMAGE_EFFECTS or effect in PERIOD_ZONES:
             continue
         rate = effect_rates.get(effect)
         if effect == "曲射" and accuracy:
@@ -1134,8 +1146,8 @@ def row_to_skill(
     if legacy_ongoing:
         parsed.setdefault("対象", "敵")
     weather_only = check_weather(action, parsed)
-    if action == "P" and parsed.get("条件") in WEATHER_CONDITIONS:
-        known_passive_conditions = set(known_passive_conditions) | WEATHER_CONDITIONS
+    if action == "P" and parsed.get("条件") in WEATHER_CONDITIONS | PERIOD_ZONES:
+        known_passive_conditions = set(known_passive_conditions) | WEATHER_CONDITIONS | PERIOD_ZONES
     if "準備" in parsed and (action != "Q" or _clean_text(row.get(9))):
         raise ValueError("準備はQ専用。防御Qの反射はデータ欄の効果に指定してください")
     if action == "Q" and parsed.keys() & {"準備", "攻撃回数", "範囲", "炸裂", "効果", "効果時間", "回復量低下", "耐性貫通"}:
@@ -1577,6 +1589,10 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}
     # 対応済みの効果は既存JSONに同名のスキルがない初回変換でも残す。
     unsupported.difference_update({"不意打ち", "不意打ち無効"})
+    # 再変換時も、同じタグを持つ未実装の魔法を解禁しない。
+    unsupported.update(effect_tokens & PERIOD_ZONES)
+    if not trigger and is_period_zone(action, parsed):
+        unsupported.discard(parsed["効果"])
     # A previous export containing these tokens must not unlock unrelated uses
     # (e.g. a preparation skill that would leave a tornado on the field).
     if known_effects is not None:

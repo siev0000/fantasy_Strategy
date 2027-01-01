@@ -19,6 +19,9 @@ export function hasAttackMethod(row,method){
   return !!method && (value===method || (separator.test(value) && attackMethods(value).includes(method)));
 }
 
+// Rankは魔法の区分、攻撃手段は翼や付与先の武器などを指定できる。
+export const isV39MagicSkill=row=>Number(row?.Rank)>0||hasAttackMethod(row,"魔法");
+
 export function hasV39WeaponTrait(item,trait){
   const source=item?.source;
   return !!item?.traits?.includes(trait)||[source?.特性1,source?.特性2,source?.特性3,source?.特性4].includes(trait);

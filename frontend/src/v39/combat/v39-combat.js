@@ -54,6 +54,7 @@ import {v39HazardRecoveryMultiplier} from '../../lib/v39-hazard-zones.js';
 import {isV39DamagePlacement,placeV39DamageZone,touchesV39DamageZone} from '../../lib/v39-gacha-damage-zones.js';
 import {resolveV39CorpseLifetimeTurns} from '../../lib/v39-corpse-lifetime.js';
 import { placeV39SkillFog } from "../../lib/v39-fog-rules.js";
+import {placeV39PeriodZone} from "../../lib/v39-period-zones.js";
 import {applyV39AttackGroundDamage,applyV39AttackIgnition,commitV39AttackFacilityDamage,applyV39ForestHealing} from '../world/v39-terrain-destruction.js';
 import {applyV39DeathBlade} from "../../lib/v39-purification-rules.js";
 import {convertV39CorpsesInDeathFog,selectV39SkillUndeadTargets} from '../../lib/v39-corpse-undead-rules.js';
@@ -78,6 +79,7 @@ import {
   formatV39CombatHit,
   canTriggerMeleeCounter,
   isV39SupportSkill,
+  isV39ElementalWeaponBuff,elementalWeaponGrants,
   isV39TimedWeaponEnhancement,
   resolveAreaType,resolveV39GachaAreaType,
   resolveV39AttackChain,
@@ -2507,11 +2509,21 @@ function performAttack(target, session = attackSession, options = {}) {
     return cell&&cell.hp<cell.maxHp;
   });
   const squadAction=isV39SquadAction(session.skillRow);
-  const supportTargets = squadAction?getV39SquadTargets(attacker,session.skillRow,state):supportSkill&&!damagePlacement&&!forestRestoration&&defenseKind!=="柵"
+  let supportTargets = squadAction?getV39SquadTargets(attacker,session.skillRow,state):supportSkill&&!damagePlacement&&!forestRestoration&&defenseKind!=="柵"
     ? corpseTargetSkill&&resolveSkillHealing(session.skillRow,adjustedAttacker)>0?[attacker]
       :player.factionState.units.filter(unit => (!isV39ExplicitSelfTarget(session.skillRow)||unit.id===attacker.id)
         && isV39UnitInWorld(unit,state.activeWorldId) && number(unit?.hp, unit?.currentHp) > 0 && areaScale.footprintScale(unit)!==undefined)
     : [];
+  if(isV39ElementalWeaponBuff(session.skillRow)){
+    // 同じ列の地上と空中に味方がいても、選択した1体だけに付与する。
+    const recipient=supportTargets.find(unit=>{
+      if(session.targetUnitId)return unit.id===session.targetUnitId;
+      if(!ctx.data.gachaAltitude||target.z==null)return true;
+      const offset=target.z-ctx.data.gachaAltitude(unit);
+      return offset>=0&&offset<ctx.data.gachaBodyHeight(unit,state);
+    });
+    supportTargets=recipient?[recipient]:[];
+  }
   if (supportSkill && !damagePlacement && !supportTargets.length && !forestRestorationTarget && !isV39PlacedDefense(defenseKind)) {
     showToast(squadAction?"支援対象の部隊員がいません":forestRestoration?"対象位置に回復可能な森がありません":"対象位置に生存中の味方がいません");
     return false;
@@ -2659,6 +2671,9 @@ function performAttack(target, session = attackSession, options = {}) {
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
     const baseMaxHp=number(previousTransformation?.baseMaxHp,targetUnit?.maxHp);
     const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:resolveScaleStatValue(session.skillRow.判定 || "HP",adjustedAttacker),additionalPowerValue:resolveScaleStatValue(session.skillRow.追加威力,adjustedAttacker)}:{}) };
+    if(isV39ElementalWeaponBuff(session.skillRow)){
+      nextEffect.weaponGrants=elementalWeaponGrants(session.skillRow,adjustedAttacker);
+    }
     if(squadAction&&hasAttackMethod(session.skillRow,"武器")){
       nextEffect.skillRow=scaleV39SquadSupport(session.skillRow,adjustedAttacker);
     }
@@ -2739,6 +2754,7 @@ function performAttack(target, session = attackSession, options = {}) {
     window.updateV39FieldData?.(ctx.data,{reason:"tile-transform"});
   }else if(weather)delete ctx.data.springThunder;
   placeV39SkillFog(ctx.data,areaScale,session.skillRow,currentV39TurnNumber(state));
+  const periodZone=placeV39PeriodZone(ctx.data,areaScale,session.skillRow,attackTurn);
   if(!supportSkill&&!areaScale.forest)applyV39AttackGroundDamage(ctx.data,areaScale,attacker,session.skillRow,currentV39TurnNumber(state),state,window);
   applyV39DeathBlade(ctx.data,attacker,combatLog);
   commitVillageCombatState(withSkillForcedMovement(state,{ ...clearDestroyedWallFacilities(state,ctx.data,resolvedPlayers), enemies:nextEnemies,neutralVillages:nextVillages },ctx.data,attacker,session.skillRow,combatLog,
@@ -2775,7 +2791,8 @@ function performAttack(target, session = attackSession, options = {}) {
     : supportSkill
     ? `${text(attacker.name)}：${text(session.skillRow.名前)} / ${forestRestoration?`森HP+${forestHealingReports.reduce((sum,report)=>sum+report.healing,0)} (${forestHealingReports.length}マス)`:healing > 0 ? `回復${healing} × ${supportCount}` : grantedGuard > 0 ? `ガード+${grantedGuard} × ${supportCount}` : `効果付与 × ${supportCount}`} / AP-${apCost}`
     : `${text(attacker.name)}：${text(session.skillRow.名前)} / ${obstruction?.reason || `合計${total+(areaScale.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""}`} / AP-${apCost}${expText}${areaScale.groundSummary||''}`;
-  const summary=weather&&!weather.weatherOnly?`${resultText} / ${weatherText}`:resultText;
+  const summary=periodZone?`${resultText} / 範囲内：${periodZone.period}（${periodZone.expiresAtTurn-attackTurn}T）`
+    :weather&&!weather.weatherOnly?`${resultText} / ${weatherText}`:resultText;
   window.dispatchEvent(new CustomEvent("v39:combat-log", {
     detail:{
       summary,
@@ -2983,6 +3000,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
     ...bodyAttackTurnCooldown(skillRow,currentV39TurnNumber(state))
   }}};
   placeV39SkillFog(ctx.data,areaScale,skillRow,currentV39TurnNumber(state));
+  placeV39PeriodZone(ctx.data,areaScale,skillRow,currentV39TurnNumber(state));
   applyV39AttackGroundDamage(ctx.data,areaScale,attacker,skillRow,currentV39TurnNumber(state),state);
   applyV39DeathBlade(ctx.data,attacker,combatLog);
   commitVillageCombatState(withSkillForcedMovement(state,{ ...clearDestroyedWallFacilities(state,ctx.data,players), enemies, neutralVillages, enemyNests, enemyCombatRuntime },ctx.data,attacker,skillRow,combatLog,
@@ -3056,6 +3074,7 @@ function performNeutralVillageGuardAttack({ villageId, guardId, targetEnemyId, t
     areaTiles:[...area.keys()].map(key=>{const [x,y]=key.split(",").map(Number);return {x,y};}),splash:area.grappleTargetId?0:resolveSplashSpec(skillRow).value
   });
   placeV39SkillFog(ctx.data,area,skillRow,currentV39TurnNumber(state));
+  placeV39PeriodZone(ctx.data,area,skillRow,currentV39TurnNumber(state));
   applyV39AttackGroundDamage(ctx.data,area,attacker,skillRow,currentV39TurnNumber(state),state);
   applyV39DeathBlade(ctx.data,attacker,entries);
   commitVillageCombatState(withSkillForcedMovement(state,{...clearDestroyedWallFacilities(state,ctx.data,players), enemies, neutralVillages,players },ctx.data,attacker,skillRow,entries,
@@ -3582,11 +3601,13 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
     }
     return tiles;
   }
-  if(map.gachaAltitude&&gachaTargetAltitude(row)&&!isAreaAttack(row,unit)){
+  const weaponBuff=isV39ElementalWeaponBuff(row);
+  if(map.gachaAltitude&&(weaponBuff||gachaTargetAltitude(row))&&!isAreaAttack(row,unit)){
     const levelsByTile=new Map();
     const allies=state.players.find(player=>player.factionState.units.some(member=>member.id===unit.id))?.factionState.units;
     const support=isV39SupportSkill(row,unit);
     for(const target of combatRayUnits(state)){
+      if(weaponBuff&&!allies?.includes(target))continue;
       const base=map.gachaAltitude(target);
       if(!support&&allies?.includes(target)||number(target.hp,target.currentHp)<=0||!matchesGachaAltitude(row,base))continue;
       for(const point of attackTargetFootprint(map,unit,target,row,state)){

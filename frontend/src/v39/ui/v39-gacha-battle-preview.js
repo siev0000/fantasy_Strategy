@@ -8,7 +8,7 @@ import {getGameAudioController,gachaBgmScene} from "../../lib/audio-player.js";
 import {V39_GACHA_DEPLOY_LIMIT,V39_GACHA_LAYERS,fitGachaFighterImage,fitGachaFighters,formatGachaBodySize,gachaBodySize,gachaVerticalGap,getV39GachaPositionCells} from "../../lib/v39-gacha-field-rules.js";
 import {createGachaFrameCache} from "./v39-gacha-fighter-art.js";
 import {gachaGroundLayout,gachaSceneryLayout,resolveV39GachaDefenseFrame,resolveV39GachaFieldArtwork,resolveV39GachaGroundHeight,resolveV39GachaLayerAnimation} from "../../lib/v39-gacha-field-artwork.js";
-import {resolveV39GachaAreaType,prepareV39AttackRow,resolveAttackApCost,resolveAttackRange,resolveAttackRangeScale} from "../../lib/v39-combat-engine.js";
+import {resolveV39GachaAreaType,prepareV39AttackRow,resolveAttackApCost,resolveAttackRange,resolveAttackRangeScale,isV39ElementalWeaponBuff} from "../../lib/v39-combat-engine.js";
 import {areaConfirmationKey,areaConfirmationMessage,areaPreviewColor} from "../../lib/v39-attack-area.js";
 import {gachaBattleLog} from "./v39-gacha-battle-log.js";
 import {hasV39SkillEffect,resolveV39ArcDeadZone} from "../../lib/v39-combat-ray.js";
@@ -618,6 +618,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     const selection=field.visuals?.[name];
     // 時間帯・天候の描画更新や中断再開で、変換済みの地形を上書きしない。
     if(resetTerrain)match.setField(selection?.combatField??name);
+    match.map.basePeriod=periodSelect.value;
     // 未抽選の旧セーブでは地形設定を使う。洞窟で抽選した「なし」は null のまま扱う。
     const baseWeather=name===initialField&&initialWeather!==undefined?initialWeather:selection?.weather??null;
     match.map.gachaBaseWeather=weatherSelect.value==="auto"?baseWeather:weatherSelect.value==="none"?null:weatherSelect.value;
@@ -1675,7 +1676,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(!tileButton||tileButton.disabled)return;
     const {occupant,v39BattleTile}=tileButton.dataset;
     const tile=Number(v39BattleTile);
-    if(attackRow)return useSelectedSkill(tile,undefined,undefined,areaSelected()?Number(tileButton.dataset.level??0):undefined);
+    if(attackRow)return useSelectedSkill(tile,undefined,undefined,areaSelected()||isV39ElementalWeaponBuff(attackRow)?Number(tileButton.dataset.level??0):undefined);
     if(moveMode){
       const option=moveMode.levels[Number(tileButton.dataset.level??0)].get(tile);
       if(!option)return;

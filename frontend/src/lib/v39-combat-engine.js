@@ -9,8 +9,8 @@ import {applyV39RestraintPenalties,v39BiteTarget} from './v39-restraint.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
 import {hegemonyLightMultiplier} from './v39-hegemony-areas.js';
 import {resolveV39ResistanceReduction} from './v39-resistance-math.js';
-import {attackMethods,hasAttackMethod,equipmentAttackMethod,hasV39WeaponTrait,isV39ShootingMethod,isV39Shot} from './v39-attack-methods.js';
-import {applyAttackGrants,scaledStateWithGrant,hitGrantAmounts} from './v39-attack-grants.js';
+import {attackMethods,hasAttackMethod,equipmentAttackMethod,hasV39WeaponTrait,isV39ShootingMethod,isV39Shot,isV39MagicSkill} from './v39-attack-methods.js';
+import {applyAttackGrants,collectAttackGrants,scaledStateWithGrant,hitGrantAmounts} from './v39-attack-grants.js';
 import {applyPreparations,matchingPreparations,mergePreparationAction,preparationCommands} from './v39-attack-preparation.js';
 import {isV39SquadAction,scaleV39SquadSupport} from "./v39-squad-passive-context.js";
 import {hasV39CityAuraSources} from './v39-city-aura.js';
@@ -171,6 +171,7 @@ export function hasV39SkillWeapon(unit, row) {
 }
 
 function skillWeaponRow(skillRow, unit) {
+  if(isV39ElementalWeaponBuff(skillRow))return null;
   if(skillRow?.無刀元)return innateAttackRow("素手");
   const method=weaponMethod(skillRow?.攻撃手段,unit);
   if (skillRow?.装備攻撃 && skillRow?.装備元) return buildWeaponAttackRow(skillRow.装備元);
@@ -254,6 +255,13 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
   // A timed weapon count enhancement affects the already resolved skill count:
   // even a fixed 4-hit technique becomes 8 under a 2x effect.
   const actualWeapon=skillWeaponRow(action,attacker)?.装備元;
+  // 付与した属性は武器を振る側の攻撃・追加威力で再計算しない。
+  if(["武器1","武器2"].includes(actualWeapon?.slot)&&!action.身体武器&&!action.無刀元
+    &&(action.装備攻撃||additive||isV39ShootingMethod(action.攻撃手段))){
+    for(const effect of attacker.timedWeaponEnhancements||[]){
+      if(effect.weaponGrants)result.grants.push(...effect.weaponGrants);
+    }
+  }
   if(actualWeapon&&!action.__squadWeaponApplied&&!action.身体武器&&!action.無刀元
     &&!isV39SquadAction(action)&&!["自身","自分","味方"].includes(text(action.対象))){
     const grants=new Map();
@@ -473,7 +481,7 @@ export function resolveAttackApCost(skillRow, attacker = null) {
   // 独立攻撃は攻撃手段に関係なく、武器・肉体武器・装備魔法APの補正を受けない。
   if (text(skillRow?.攻撃タイプ) === "独立") return skillAp;
   if (skillRow?.装備攻撃 === true || isV39WeaponGeneration(skillRow)) return skillAp;
-  const magic = hasAttackMethod(skillRow,"魔法");
+  const magic = isV39MagicSkill(skillRow);
   if (skillRow?.無刀元||text(skillRow?.攻撃タイプ) === "加算") {
     const base = resolveAttackBase(skillRow, attacker);
     const baseAp = base.body ? resolveV39BodyAttackBaseAp(skillRow) : base.row?.AP消費 ?? 0;
@@ -530,7 +538,20 @@ export function resolveSkillTimedModifiers(skillRow,unit) {
     .filter(([, value]) => value !== 0));
 }
 
+const weaponElements=["炎","氷","雷","光","闇","音"];
+export function isV39ElementalWeaponBuff(row){
+  return row?.行動==="A"&&row.対象==="味方単体"&&row.攻撃手段==="武器"&&Number(row.Rank)>0&&!row.攻撃タイプ
+    &&!row.効果&&!number(row.回復)&&!number(row.ガード)&&!number(row.炸裂)
+    &&(!row.範囲||row.範囲==="単体")&&/^[1-9]\d*t$/i.test(text(row.効果時間))
+    &&weaponElements.some(key=>number(row[key])>0);
+}
+
+export function elementalWeaponGrants(row,caster){
+  return collectAttackGrants({行動:"A"},[row],caster).filter(grant=>weaponElements.includes(grant.key));
+}
+
 export function isV39TimedWeaponEnhancement(skillRow) {
+  if(isV39ElementalWeaponBuff(skillRow))return true;
   if(skillRow?.効果==='破滅の武装')return true;
   if(isV39SquadAction(skillRow))return hasAttackMethod(skillRow,"武器");
   return hasAttackMethod(skillRow,'武器') && (number(skillRow?.物理)>0
