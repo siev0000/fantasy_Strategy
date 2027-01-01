@@ -18,7 +18,7 @@
     "beam/雷誘導.hit.webp"
   ],
   "beam": {
-    "launch": 0.34,
+    "launch": 0.2,
     "arrival": 0.72,
     "launchSize": 2.8,
     "hitSize": 3.4
