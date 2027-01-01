@@ -5,7 +5,16 @@ globalThis.window={setTimeout(){},localStorage:{getItem:()=>null},dispatchEvent(
 globalThis.HTMLElement=class {};globalThis.localStorage=window.localStorage;try{
 const {skillData}=await v.ssrLoadModule('/src/lib/game-data-registry.js');
 const {createV39GachaMatch}=await v.ssrLoadModule('/src/v39/combat/v39-gacha-match.js');
-const {createAreaPreview}=await v.ssrLoadModule('/@fs/'+process.cwd().replaceAll('\\','/')+'/scripts/effect-preview/area.mjs');
+const {createAreaPreview,previewAttributeColors,clippedBeamTorso}=await v.ssrLoadModule('/@fs/'+process.cwd().replaceAll('\\','/')+'/scripts/effect-preview/area.mjs');
+
+const spring=skillData.find(row=>row.名前==="春雷");
+const color=previewAttributeColors(spring,"thunder-spring");
+assert.equal(color.name,"雷");
+assert.equal(color.source,"original");
+assert.ok(color.attributes.find(item=>item.name==="雷")?.gradientColorA);
+assert.equal(previewAttributeColors(undefined,"thunder-spark").source,"none");
+assert.equal(previewAttributeColors({雷:10,炎:20,攻撃手段:"魔法"},"magic-cs-1").name,"炎");
+assert.equal(previewAttributeColors({炎:10,雷:10,攻撃手段:"魔法"},"magic-cs-1").name,"炎");
 
 const api=createAreaPreview(),row=skillData.find(x=>x.名前==="地震");
 assert.ok(row);
@@ -42,14 +51,29 @@ for(const radius of [.5,1.5]){
 assert.equal(api.resolve(null,caster,target).cells.length,1);
 assert.deepEqual(api.resolve(row,caster,target),auto);
 const far={x:8,z:0};
+for(const [name,reach] of [["放電",2],["電弧放電",4]]){
+  const skill=skillData.find(row=>row.名前===name);
+  const preview=api.resolve(skill,caster,far);
+  assert.ok(preview.redirected);
+  assert.equal(preview.hit,false);
+  const aim=preview.geometry.aimedTile;
+  assert.equal(aim.x,caster.x+reach);
+  const from={x:3,y:14},center={x:aim.x,y:37};
+  assert.deepEqual(clippedBeamTorso(center,from,{x:8,y:14},far),{x:aim.x,y:14});
+  assert.deepEqual(clippedBeamTorso(center,from,{x:8,y:4},far),{x:aim.x,y:14-reach*2});
+}
+assert.deepEqual(clippedBeamTorso({x:6,y:37},{x:8,y:14},{x:3,y:9}),{x:6,y:12});
+assert.deepEqual(clippedBeamTorso({x:2,y:20},{x:2,y:14},{x:2,y:-30},{x:2,y:-10}),{x:2,y:0});
 for(const name of ["雷雨","地震","毒霧","暗闇"]){
   const magic=skillData.find(r=>r.名前===name&&r.行動==="A");
   assert.ok(magic,name);
   const preview=api.resolve(magic,caster,far);
   assert.ok(preview.redirected,name);
-  assert.equal(preview.hit,false,name);
-  assert.equal(preview.geometry.aimedTile.x,caster.x+api.range(magic),name);
-  if(name==="地震"||name==="雷雨")assert.deepEqual(preview.geometry.effectAreaTiles,api.resolve(magic,caster,target).geometry.effectAreaTiles);
+  // 地震は指定地点の円（炸裂20）。照準が手前でも対象は円内に残る。
+  assert.equal(preview.hit,name==="地震",name);
+  const aim=preview.geometry.aimedTile;
+  assert.equal(aim.x,caster.x+api.range(magic),name);
+  if(name==="地震"||name==="雷雨")assert.deepEqual(preview.geometry.effectAreaTiles,api.resolve(magic,caster,{x:aim.x,z:aim.z}).geometry.effectAreaTiles);
 }
 const self=api.resolve(skillData.find(r=>r.名前==="再誕の炎"&&r.対象==="自身"),caster,far);
 assert.equal(self.self,true);

@@ -5,6 +5,32 @@ import {V39_SQUAD_MOVEMENT_BALANCE} from "../../frontend/src/lib/v39-gameplay-ba
 
 import {isV39ExplicitSelfTarget} from "../../frontend/src/lib/v39-unit-guarding.js";
 
+import {getV39EffectAttributes} from "../../frontend/src/lib/v39-effect-attribute-settings.js";
+import {getV39EffectCategories} from "../../frontend/src/lib/v39-effect-category-settings.js";
+import {resolveV39AttackAttribute,resolveV39CombatEffect} from "../../frontend/src/lib/v39-combat-effect-rules.js";
+
+// Return both the candidate attribute and the actual choice. Dedicated artwork
+// bypasses the automatic gradient without erasing the setting being inspected.
+export function previewAttributeColors(skill,id){
+  const attributes=getV39EffectAttributes();
+  if(!skill)return {attributes,name:"",source:"none"};
+  const attribute=resolveV39AttackAttribute(skill,attributes);
+  const effect=resolveV39CombatEffect(skill,{},getV39EffectCategories(),attributes,{previewSheet:{id}});
+  const source=effect.reason==="魔法別設定"?"spell":effect.attributeName?"attribute":
+    effect.reason==="スキル指定"?"explicit":"original";
+  return {attributes,name:attribute?.name??"",source};
+}
+
+// The tile chosen by the range resolver is the limit, not a new point to
+// shoot down at. Keep the original torso-to-torso slope up to that column.
+export function clippedBeamTorso(center,from,to,targetCenter){
+  if(!from||!to)return center;
+  const dx=to.x-from.x;
+  const y=Math.abs(dx)>.001?from.y+(to.y-from.y)*(center.x-from.x)/dx
+    :center.y+to.y-targetCenter.y;
+  return {...center,y};
+}
+
 const shapes={single:"単体",ground:"円",circle:"炸裂",all:"全体",around:"周囲",line:"直線",
   fan:"放射",front:"前方",column:"縦",row:"横",segment:"ライン"};
 const unit=id=>({id,name:id,SIZ:170,hp:100,maxHp:100,status:{SIZ:170,HP:100}});

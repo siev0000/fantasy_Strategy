@@ -101,6 +101,24 @@ export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories 
   };
 }
 
+export function resolveV39AttackAttribute(skillRow, attributes) {
+  const method = text(skillRow.攻撃手段);
+  let attribute = null;
+  let strongest = 0;
+  if (method !== "武器") {
+    // 同値はスキル内の記載順。属性外のステータスや系統名から色を推測しない。
+    for (const [name, raw] of Object.entries(skillRow)) {
+      const value = Number(raw);
+      const candidate = attributes.find(item => item.name === name);
+      if (candidate && Number.isFinite(value) && value > strongest) {
+        strongest = value;
+        attribute = candidate;
+      }
+    }
+  }
+  return attribute;
+}
+
 function resolveAutomaticEffect(skillRow, attacker, categories, attributes, explicit, supportId) {
   const specifiedCategory=explicit?categories.find(item=>item.id===explicit):null;
   if (explicit&&!specifiedCategory) return { effectName:explicit, reason:"スキル指定" };
@@ -124,19 +142,7 @@ function resolveAutomaticEffect(skillRow, attacker, categories, attributes, expl
     }
   }
   category ||= categories.find(item => item.id === (method === "武器" ? "weapon" : "slash"));
-  let attribute = null;
-  let strongest = 0;
-  if (method !== "武器") {
-    // 同値はスキル内の記載順。属性外のステータスや系統名から色を推測しない。
-    for (const [name, raw] of Object.entries(skillRow)) {
-      const value = Number(raw);
-      const candidate = attributes.find(item => item.name === name);
-      if (candidate && Number.isFinite(value) && value > strongest) {
-        strongest = value;
-        attribute = candidate;
-      }
-    }
-  }
+  const attribute = resolveV39AttackAttribute(skillRow,attributes);
   return {
     effectName:category?.baseEffect || "斬撃",
     reason:specifiedCategory?"スキル指定カテゴリ":"自動選択", categoryId:category?.id || "", attributeName:attribute?.name || "",

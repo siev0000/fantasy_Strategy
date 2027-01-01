@@ -9,6 +9,7 @@ import {buildV39UnitMotionFrames,buildV39UnitOverlayTracks,sampleV39UnitMotionFr
 import {isV39SupportSkill} from "../../frontend/src/lib/v39-combat-engine.js";
 import {isV39ExplicitSelfTarget} from "../../frontend/src/lib/v39-unit-guarding.js";
 import * as clock from "./battle-clock.mjs";
+import {clippedBeamTorso} from "./area.mjs";
 
 export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeometry,targetGeometry,attackerTile,target,
  skill,physical,name,url,playbackJSON,planeURLs,frames,fps,editorTiming,power,onFrame,onSource}){
@@ -80,7 +81,9 @@ export function createBattlePreview({scene,view,area=[],areaPreview,fighterGeome
  };
  const aim=areaPreview?.geometry?.aimedTile??target;
  const center=gachaEffectCenter(aim);
- const recipient=areaPreview?.self?fighterGeometry:areaPreview?.redirected?{...targetGeometry,torso:center}:targetGeometry;
+ const redirectedTorso=areaPreview?.redirected&&sheet?.placement==="extend"&&!physical
+   ?clippedBeamTorso(center,fighterGeometry?.torso,targetGeometry?.torso,gachaEffectCenter(target)):center;
+ const recipient=areaPreview?.self?fighterGeometry:areaPreview?.redirected?{...targetGeometry,torso:redirectedTorso}:targetGeometry;
  async function play(){
   if(closed)return false;
   tracks.clear();
