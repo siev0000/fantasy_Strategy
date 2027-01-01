@@ -47,6 +47,29 @@ function techniqueSource(technique) {
   return technique?.source && typeof technique.source === "object" ? technique.source : technique;
 }
 
+// 名前だけの未登録技と、配分や効果がまだない定義。説明の有無や現在の使用可否だけでは判定しない。
+const skillMetadata = new Set(["名前","行動","元行動","ルビ","Lv","取得条件","系統","Rank","Tier","AP消費","MP消費","HP消費","CT","射程","対象","範囲","詳細","説明","未完成",
+  "name","action","source","detail","description","apCost","hpCost","range","area","target"]);
+function isUnimplementedSkill(row) {
+  const source=techniqueSource(row);
+  const action=text(source.行動??row.action);
+  if(source.未完成||action==="未完成"||action==="未実装")return true;
+  if(source.装備攻撃||source.身体武器)return false;
+  if(!action&&row.source===null)return true;
+  if(techniqueDescription(row,source))return false;
+  return !Object.keys(source).some(key=>!skillMetadata.has(key)&&text(source[key]));
+}
+
+function renderUnimplementedSkill(row,unit) {
+  const source=techniqueSource(row);
+  const name=text(source.名前??row.name,"名称未設定");
+  const icon=techniqueIconMarkup(source,unit,[],0,0,0);
+  return `<div class="technique-unimplemented">
+    ${skillIconMarkup(icon,"technique-icon-neutral",name,null,unit)}
+    <b>${escapeHtml(name)}</b><small>未実装</small>
+  </div>`;
+}
+
 const BODY_ATTACK_METHODS = new Set(["素手", "蹴り", "角", "牙", "爪", "翼", "尾", "吐息", "針","眼","肉体"]);
 const weapons=new Set(["武器","弓","銃","剣","槍","斧","鈍器","近接武器"]);
 const elements=["炎","氷","雷","毒","光","闇","音","水","風","地","力場"];
@@ -133,16 +156,22 @@ export function renderV39UnitSkills(unit, {
     const variants=new Map(attacks.filter(row=>row.無刀元).map(row=>[row.無刀元,row]));
     const availableNames=new Set(attacks.map(row=>row.名前));
     const bodyNames = new Set(weaponAttackRows.filter(row => row.身体武器).map(row => row.名前));
-    const activeRows = [
-      ...weaponAttackRows,
-      ...rows.filter(row => text(techniqueSource(row)?.行動 ?? row?.action).toUpperCase() !== "P"
-        && !bodyNames.has(text(techniqueSource(row)?.名前 ?? row?.name))).flatMap(row=>{
-          const name=text(techniqueSource(row)?.名前??row?.name);
-          const variant=variants.get(name);
-          return !variant?[row]:availableNames.has(name)?[row,variant]:[variant];
-        })
-    ];
-    const passiveRows = rows.filter(row => text(techniqueSource(row)?.行動 ?? row?.action).toUpperCase() === "P");
+    const activeRows=[...weaponAttackRows],passiveRows=[],unimplementedRows=[];
+    for(const row of rows){
+      const source=techniqueSource(row);
+      const name=text(source?.名前??row?.name);
+      const passive=text(source?.行動??row?.action).toUpperCase()==="P";
+      if(!passive&&bodyNames.has(name))continue;
+      if(isUnimplementedSkill(row)){
+        unimplementedRows.push(row);
+      }else if(passive){
+        passiveRows.push(row);
+      }else{
+        const variant=variants.get(name);
+        if(!variant||availableNames.has(name))activeRows.push(row);
+        if(variant)activeRows.push(variant);
+      }
+    }
     const renderTechnique = (row,original) => {
           const source = normalizeV39WeaponGenerationSkill(techniqueSource(row)) || {};
           const name = text(source?.名前 ?? row?.name, "名称未設定");
@@ -242,14 +271,14 @@ export function renderV39UnitSkills(unit, {
       +(fieldActions&&(fusionSkills.length||fusionFacility)?`<button type="button" class="technique-card action-technique" data-v39-fusion-open="${escapeHtml(unit.id)}" data-fusion-mode="${fusionSkills.length?'skill':'facility'}"><span class="technique-summary"><b class="technique-name">合体</b><small>${fusionSkills.length?'素材を選ぶ':'魔術工房'}</small></span></button>`:'')
       +(fieldActions&&summons.length?`<button type="button" class="technique-card action-technique" data-v39-technique-name="召喚" data-v39-summon-open="${escapeHtml(unit.id)}"><span class="technique-summary"><span class="technique-icon technique-icon-neutral">${techniqueIconMarkup({効果:"召喚"},unit,[]).markup}</span><b class="technique-name">召喚</b><small>候補${summons.length}</small></span></button>`:'')
       +(fieldActions&&calls.length?`<button type="button" class="technique-card action-technique" data-v39-technique-name="呼集" data-v39-call-open="${escapeHtml(unit.id)}"><span class="technique-summary"><span class="technique-icon technique-icon-neutral"><span class="technique-icon-glyph">↪</span></span><b class="technique-name">呼集</b><small>自軍の呼び寄せ</small></span></button>`:'');
-    const passiveHtml = passiveRows.length
-      ? `<div class="technique-passive-divider">パッシブ</div>${sortedSkillMarkup(passiveRows.map(renderTechnique))}`
+    const passiveHtml = passiveRows.length||unimplementedRows.length
+      ? `<div class="technique-passive-divider">パッシブ</div>${sortedSkillMarkup(passiveRows.map(renderTechnique))}${unimplementedRows.map(row=>renderUnimplementedSkill(row,unit)).join("")}`
       : "";
     const holdTurns=normalizeV39SkillCounterHoldTurns(window.getV39GameSettings?.()?.skillCounterHoldTurns);
     const counters=describeV39SkillCounters(unit,holdTurns);
     const counterHtml=counters.length?`<section class="v39-skill-counter-status"><strong>発動中のスキル</strong><div>${counters.map(({name,count,remainingTurns})=>
       `<span>${escapeHtml(name)} ${count}${remainingTurns===null?'':`（残り${remainingTurns}T）`}</span>`).join('')}</div></section>`:'';
-    return counterHtml || castHtml || activeRows.length || passiveRows.length || fusionSkills.length || fusionFacility
+    return counterHtml || castHtml || activeRows.length || passiveHtml || fusionSkills.length || fusionFacility
       ? counterHtml + activeHtml + passiveHtml
       : '<div class="squad-empty">行動データなし</div>';
 

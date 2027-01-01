@@ -25,6 +25,14 @@
       .technique-sort button{color:#a9e7e7;white-space:normal}
       .technique-sort :focus-visible{outline:2px solid #82dedc;outline-offset:-2px}
       .technique-icon .technique-icon-image{width:26px;height:26px;display:block;background-repeat:no-repeat}
+      .technique-unimplemented{
+        display:grid;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"icon name label";
+        align-items:center;gap:5px;padding:2px 4px;min-width:0;color:#9baeb4;
+        border:1px solid #34464d;border-radius:8px;background:#101a1e;text-align:left
+      }
+      .technique-unimplemented > b{grid-area:name;overflow-wrap:anywhere;line-height:1.25;font-size:var(--font-secondary)}
+      .technique-unimplemented > small{grid-area:label;color:#90a3aa;white-space:nowrap;font-size:var(--font-size-8)}
+      .technique-unimplemented > .technique-icon{grid-area:icon;position:relative;display:grid;place-items:center;width:28px;height:28px;opacity:.65}
       .technique-card[data-skill-group] .technique-summary{
         grid-template-areas:"icon name ap" "icon stats stats"!important
       }

@@ -415,6 +415,29 @@ try {
   assert.equal(engine.resolveAttackApCost(row,{...attacker,equipment:[spear]}),60);
   assert(markup.includes('class="technique-ap">AP 100'));
 
+  // 未完成・名前のみの技は選択、詳細展開、並べ替えの対象外。使用条件は分類に影響しない。
+  const missing={name:'未登録技',source:null,action:'',detail:'スキル一覧に未登録のため、名前のみ保持しています。効果はありません。'};
+  const held={name:'保留技',source:{名前:'保留技',行動:'未完成',未完成:true,元行動:'A'}};
+  const blank={name:'空の技',source:{名前:'空の技',行動:'A',AP消費:30,射程:10,効果:''}};
+  const passive={name:'常時強化',source:{名前:'常時強化',行動:'P',防御:8}};
+  const prep={name:'準備技',source:{名前:'準備技',行動:'Q',AP消費:20,攻撃手段:'剣',威力:10}};
+  const mixedUnit={...attacker,ap:0,techniques:[missing,held,passive,blank,prep,...attacker.techniques]};
+  for(const interactive of [true,false]){
+    const list=skills.renderV39UnitSkills(mixedUnit,{interactive,fieldActions:false,expandedName:missing.name,availableAttackNames:new Set()});
+    const [ready,pending]=list.split(/(?=<div class="technique-unimplemented">)/,2);
+    assert.ok(pending);
+    const tail=list.slice(ready.length);
+    assert.equal((tail.match(/>未実装</g)??[]).length,3);
+    assert.doesNotMatch(tail,/button|data-v39-|data-skill-group|technique-ap|technique-range|technique-detail|tabindex/);
+    assert.match(tail,/未登録技[\s\S]*保留技[\s\S]*空の技/);
+    const [actions,passives]=ready.split('>パッシブ</div>');
+    for(const name of ['長剣','塵風','準備技'])assert.ok(actions.includes(name));
+    assert.ok(passives.includes('常時強化'));
+    if(interactive)assert.ok(actions.includes('data-v39-attack-name="塵風"'));
+  }
+  const onlyMissing=skills.renderV39UnitSkills({...attacker,equipment:[],techniques:[missing]});
+  assert.match(onlyMissing,/>パッシブ<[^]*未登録技[^]*未実装/);
+
   const stomp=registry.getGameDataRows('スキル一覧').find(skill=>skill.名前==='踏みつけ');
   const dinosaur=unit.buildV39UnitEntity({id:'stomp-test',race:'ブラキオサウルス',className:'ブラキオサウルス',level:12,raceOnly:true});
   assert.equal(stomp.攻撃タイプ,'加算');
