@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-250",
+  "file": "sheets/電漿熱線.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 26,
+  "columns": 26,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.181,
+  "end": 0.819,
+  "planes": [
+    "beam/電漿熱線.launch.webp",
+    "beam/電漿熱線.body.webp",
+    "beam/電漿熱線.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.36,
+    "arrival": 0.49,
+    "launchSize": 3.3,
+    "hitSize": 3.8
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.17,
+      "strength": 2.1,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 10
+    },
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 18,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 12
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "thunder-guide",
+  "file": "sheets/雷誘導.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 14,
+  "columns": 14,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.16560000000000002,
+  "end": 0.8344,
+  "planes": [
+    "beam/雷誘導.launch.webp",
+    "beam/雷誘導.body.webp",
+    "beam/雷誘導.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.34,
+    "arrival": 0.72,
+    "launchSize": 2.8,
+    "hitSize": 3.4
+  },
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.16,
+      "strength": 20.8,
+      "color": "#b8eaff",
+      "fadeOut": 0.16,
+      "count": 1,
+      "frame": 12
+    },
+    {
+      "type": "shake",
+      "seconds": 0.23,
+      "strength": 2.6,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 12
+    }
+  ]
+}

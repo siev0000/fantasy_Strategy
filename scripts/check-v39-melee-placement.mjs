@@ -182,6 +182,33 @@ try{
  const targets=[near,far,near,{x:90,y:50}].map((point,i)=>({x:i,y:0,point,hitResults:[{hit:i!==3}]}));
  const boltRequest=(row,from,to,entries)=>placement("魔法",from,to,row,
     {inspect:true,hitPoint:e=>e.point},{hitEntries:entries});
+ for(const name of ["熱線","電漿熱線","溶解の熱線","雷誘導"]){
+  const row=skillData.find(r=>r.名前===name);
+  const single=name==="雷誘導";
+  const shot=await boltRequest(row,startBolt,far,single?[targets[1]]:targets);
+  const layers=beamPlanes(shot,key=>key);
+  assert.equal(layers.length,single?3:4,name);
+  assert.equal(layers[0].sequenceSources[0].src,"beam/"+name+".body.webp");
+  assert.equal(layers[1].y,startBolt.y);
+  assert.equal(layers.at(-1).x,far.x);
+  assert.ok(layers.slice(1).every(layer=>layer.stretchLengthPx===undefined));
+  if(single)assert.ok(Math.abs(shot.fitDiameterPx*.68*.88/2-62)<1e-6);
+  else assert.ok(layers[2].sourceFrameAdvance>layers[3].sourceFrameAdvance);
+ }
+ for(const facing of [1,-1]){
+  const tile=(d,z)=>({x:5+d*facing,y:0,z});
+  const from=gachaEffectCenter(tile(0,0)),to=gachaEffectCenter(tile(1,0));
+  const row=skillData.find(r=>r.名前==="放射熱線");
+  const fan=await placement("魔法",from,to,row,{inspect:true,hitPoint:()=>to},
+   {attackerTile:tile(0,0),aimedTile:tile(1,0),attackArea:true,effectAreaTiles:[tile(1,0),tile(5,2)],
+    effectRangeEnd:tile(1,0),hitEntries:[{...tile(1,0),total:1}]});
+  const parts=beamPlanes(fan,key=>key);
+  assert.ok(Math.abs(fan.angleDeg)<1e-6);
+  assert.deepEqual(parts.map(p=>p.frameHalf),["top","bottom",undefined,undefined]);
+  assert.ok(parts[0].fitDiameterPx>parts[1].fitDiameterPx);
+  assert.equal(parts[2].y,from.y);
+  assert.equal(parts[3].x,to.x);
+ }
  const pierced=await boltRequest(discharge,startBolt,far,targets);
  const split=beamPlanes(pierced,key=>key);
  assert.equal(split.length,4);

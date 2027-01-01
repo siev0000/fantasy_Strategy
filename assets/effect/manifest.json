@@ -157,17 +157,18 @@
       "attribute": "雷",
       "variant": "single",
       "outputMode": "catalog",
-      "duration": 0.825,
+      "duration": 1.2,
       "loop": false,
       "width": 128,
       "height": 128,
       "fps": 12,
-      "columns": 10,
+      "columns": 14,
       "rows": 1,
-      "frames": 10,
+      "frames": 14,
       "color": "#96dcff",
       "core": "#ffffff",
-      "file": "sheets/雷誘導.webp"
+      "file": "sheets/雷誘導.webp",
+      "playback": "sheets/雷誘導.playback.json"
     },
     {
       "id": "thunder-thunderbolt",
@@ -2345,7 +2346,8 @@
       "frames": 11,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/熱線.webp"
+      "file": "sheets/熱線.webp",
+      "playback": "sheets/熱線.playback.json"
     },
     {
       "id": "magic-cs-241",
@@ -2561,7 +2563,8 @@
       "frames": 26,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/電漿熱線.webp"
+      "file": "sheets/電漿熱線.webp",
+      "playback": "sheets/電漿熱線.playback.json"
     },
     {
       "id": "magic-cs-251",
@@ -2669,7 +2672,8 @@
       "frames": 32,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/放射熱線.webp"
+      "file": "sheets/放射熱線.webp",
+      "playback": "sheets/放射熱線.playback.json"
     },
     {
       "id": "magic-cs-257",
@@ -4523,7 +4527,8 @@
       "frames": 32,
       "color": "#a5d843",
       "core": "#ffffff",
-      "file": "sheets/溶解の熱線.webp"
+      "file": "sheets/溶解の熱線.webp",
+      "playback": "sheets/溶解の熱線.playback.json"
     },
     {
       "id": "magic-cs-366",

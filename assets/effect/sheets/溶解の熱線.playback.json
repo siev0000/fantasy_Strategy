@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-365",
+  "file": "sheets/溶解の熱線.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 32,
+  "columns": 32,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.1986,
+  "end": 0.8014,
+  "planes": [
+    "beam/溶解の熱線.launch.webp",
+    "beam/溶解の熱線.body.webp",
+    "beam/溶解の熱線.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.31,
+    "arrival": 0.4,
+    "launchSize": 3.5,
+    "hitSize": 3.8
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.17,
+      "strength": 2.6,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 10
+    },
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 22.3,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 12
+    }
+  ]
+}

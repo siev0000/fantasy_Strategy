@@ -5,6 +5,7 @@ import { resolveV39AttackEffectCount,resolveV39HitTargets } from '../../lib/v39-
 import { V39AreaEffectPlayer } from "../../lib/v39-area-effect-player.js";
 import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
+import {fitRayFan} from "../../lib/v39-beam-planes.js";
 import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose,spellBeamPose,resolveV39DrawMargin} from "../../lib/v39-sheet-playback.js";
 import magicSheetManifest from "../../../../assets/effect/manifest.json";
 import { resolveV39EffectCatalogName, resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
@@ -378,11 +379,13 @@ export async function playV39MapEffect(request = {}, context) {
     :null;
   // A nearby unit can block the centre while the upper branches keep going.
   // Use all visible cells for the fan, not just the last centre-line hit.
-  const fanFit=spellBeam&&sheet.id==="thunder-streamer"&&tileOrigin&&aim&&visualTiles.length&&
-      resolveV39GachaAreaType(request.skillRow)==="fan"
+  const fan=spellBeam&&tileOrigin&&aim&&visualTiles.length&&resolveV39GachaAreaType(request.skillRow)==="fan";
+  const fanFit=fan&&sheet.id==="thunder-streamer"
     ?projectV39EffectArea(tileOrigin,effectCenter(aim),visualTiles.map(effectCenter),true,!!fighter):null;
+  // The central ray stays on the torso axis even when terrain cuts off one wing.
+  const rayFan=fan&&sheet.beam?fitRayFan(beamOrigin,endpoint,visualTiles.map(effectCenter),sheet,pad,!!fighter):null;
   const beamFrom=segment?effectCenter(visualTiles[0]):breathFit?.from??beamOrigin;
-  const beamTo=segment?effectCenter(visualTiles.at(-1)):fanFit?.tip??breathFit?.to??endpoint;
+  const beamTo=segment?effectCenter(visualTiles.at(-1)):rayFan?.tip??fanFit?.tip??breathFit?.to??endpoint;
   const mirror=!!fighter&&!support&&beamTo.x<beamFrom.x;
   const beam=spit||bite||request.radialArea?null:directionalTransform(
     (from,to)=>spellBeam?spellBeamPose(sheet,from,to,segment):resolveV39EffectBeam(playbackSettings,from,to),
@@ -768,7 +771,7 @@ export async function playV39MapEffect(request = {}, context) {
         .map(tile=>tile.point??tileCenter(tile.x,tile.y))
       :undefined;
     const playback = targetPlayer.play({
-      instances,beamHits,
+      instances,beamHits,fanHeights:rayFan?.heights,
       screenFocus:{target:context?.targetGeometry?.torso??position,caster:origin},
       areaTiming:playbackSettings.areaTiming,
       areaDelayMs:playbackSettings.areaDelayMs,

@@ -1,5 +1,25 @@
 import {HEX_TILE_CONFIG} from "./phaser-map-panel-config.js";
 
+// Fit each half of a fan around its centre ray. In a side view the sheet
+// flips horizontally, so reversing the shot must not swap the two halves.
+export function fitRayFan(from,to,points,sheet,pad,sideView){
+  const dx=to.x-from.x,dy=to.y-from.y,d=Math.hypot(dx,dy);
+  if(!d)return null;
+  const ux=dx/d,uy=dy/d,sign=sideView&&dx<0?-1:1;
+  const half=HEX_TILE_CONFIG.width/2;
+  let reach=d,top=0,bottom=0;
+  for(const point of points){
+    const x=point.x-from.x,y=point.y-from.y;
+    const across=sign*(y*ux-x*uy);
+    top=Math.max(top,-across);
+    bottom=Math.max(bottom,across);
+    reach=Math.max(reach,x*ux+y*uy);
+  }
+  if(sideView)reach+=half*(Math.abs(ux)+Math.abs(uy));
+  const heights=[top,bottom].map(n=>2*(n+half+pad)/(sheet.end-sheet.start));
+  return {tip:{x:from.x+reach*ux,y:from.y+reach*uy},heights};
+}
+
 // The body owns the timeline. The two local effects have centred artwork,
 // independent of body length, shot direction, draw margins and target count.
 export function beamPlanes(base,lookup){
@@ -14,7 +34,10 @@ export function beamPlanes(base,lookup){
   const width=base.stretchLengthPx*(clips[0].stepTransform?.flipX?-1:1);
   const dx=width*Math.cos(angle),dy=width*Math.sin(angle);
   const start={x:base.x+(sheet.start-.5)*dx,y:base.y+(sheet.start-.5)*dy};
-  const layers=[{sequenceSources:clips.map(c=>({...c,src:urls[1]}))}];
+  const body=clips.map(c=>({...c,src:urls[1]}));
+  const layers=base.fanHeights
+    ?base.fanHeights.map((fitDiameterPx,i)=>({sequenceSources:body,fitDiameterPx,frameHalf:i?"bottom":"top"}))
+    :[{sequenceSources:body}];
   function local(point,src,size,advance=0){
     layers.push({
       x:point.x,y:point.y,angleDeg:0,fitDiameterPx:size*HEX_TILE_CONFIG.width,

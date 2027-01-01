@@ -579,7 +579,11 @@ export class PhaserEffectPlayer {
         if(frameIndex>range.end)return;
       }
       const placement = resolvePlacement(frameIndex,elapsedMs);
-      image.setCrop(placement.cropX, placement.cropY, layout.frameWidth, layout.frameHeight);
+      const half=request.frameHalf;
+      const cut=Math.floor(layout.frameHeight/2);
+      const yOffset=half==="bottom"?cut:0;
+      image.setCrop(placement.cropX, placement.cropY+yOffset, layout.frameWidth,
+        half==="top"?cut:layout.frameHeight-yOffset);
       placeImage(image,placement.x,placement.y);
       applyColor(image, frameIndex, elapsedMs);
       if (image === this.effectImage) {

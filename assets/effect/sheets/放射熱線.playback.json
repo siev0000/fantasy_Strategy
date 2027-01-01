@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-256",
+  "file": "sheets/放射熱線.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 32,
+  "columns": 32,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.15460000000000002,
+  "end": 0.8453999999999999,
+  "planes": [
+    "beam/放射熱線.launch.webp",
+    "beam/放射熱線.body.webp",
+    "beam/放射熱線.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.42,
+    "arrival": 0.53,
+    "launchSize": 3.4,
+    "hitSize": 3.8
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.17,
+      "strength": 2.4,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 14
+    },
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 20.2,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 16
+    }
+  ]
+}
