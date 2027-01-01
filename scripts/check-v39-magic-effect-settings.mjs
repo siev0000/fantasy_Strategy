@@ -13,6 +13,15 @@ const {outputFiles} = await build({
     export * from "./frontend/src/lib/v39-combat-effect-rules.js";
     export * from "./frontend/src/lib/v39-effect-settings.js";
   `},
+  // Supply the same JSON modules Vite imports when running the resolver in game.
+  define:{"import.meta.glob":"gameModules"},
+  banner:{js:`import {readFileSync,readdirSync} from "node:fs";
+    function gameModules(pattern){
+      if(pattern!=="../../../data/source/export/json/*.json")throw Error(pattern);
+      const dir="data/source/export/json/";
+      return Object.fromEntries(readdirSync(dir).filter(n=>n.endsWith(".json"))
+        .map(n=>["../../../"+dir+n,JSON.parse(readFileSync(dir+n,"utf8"))]));
+    }`},
   bundle:true,write:false,format:"esm",platform:"node"
 });
 const moduleUrl = "data:text/javascript;base64," + Buffer.from(outputFiles[0].text).toString("base64");
@@ -28,6 +37,22 @@ const spells = api.getV39MagicEffectSpells();
 assert.ok(spells.length >= 156);
 assert.ok(spells.some(spell=>!spell.system));
 assert.ok(spells.some(spell=>spell.row.攻撃手段 !== "魔法" && spell.row.判定 === "魔力"));
+// An unpublished spell normally inherits the element gradient. Its dedicated
+// preview sheet has already been colored, just like a bundled spell.
+const spring = rows.find(row=>row.名前==="春雷");
+const lightning = [{name:"雷",gradientEnabled:true,gradientColorA:"#FFFF00",tint:"#FFFF00"}];
+const resolveSpring = id=>api.resolveV39CombatEffect(spring,{},[],lightning,{previewSheet:id?{id}:undefined});
+for(const id of ["thunder-spring","thunder-spring-sustain","thunder-spring-attack","magic-cs-123"]){
+  const result=resolveSpring(id);
+  assert.equal(result.settings.gradientEnabled,false);
+  assert.equal(result.settings.tint,"");
+  assert.equal(result.settings.grayscaleBase,false);
+  assert.equal(result.settings.brightnessPercent,100);
+}
+for(const id of [undefined,"physical-v1_test"]){
+  assert.equal(resolveSpring(id).settings.gradientEnabled,true);
+  assert.equal(resolveSpring(id).attributeName,"雷");
+}
 const [spell,other] = spells;
 const explicit = {...spell.row,アニメ:"炎の雨:火炎2"};
 assert.deepEqual(api.resolveV39CombatEffect(explicit),{effectName:"炎の雨:火炎2",reason:"スキル指定"});
@@ -41,6 +66,7 @@ const resolved = api.resolveV39CombatEffect(explicit);
 assert.equal(resolved.reason,"魔法別設定");
 assert.equal(resolved.effectName,"火炎2");
 assert.equal(resolved.settings.gradientEnabled,true);
+assert.equal(api.resolveV39CombatEffect(explicit,{},[],[],{previewSheet:{id:"magic-cs-123"}}).settings.gradientEnabled,true);
 assert.equal(resolved.settings.scaleMultiplierPercent,160);
 assert.equal(resolved.settings.playbackSpeedPercent,200);
 assert.equal(resolved.defaultSpeedPercent,100);

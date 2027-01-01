@@ -49,7 +49,7 @@ function supportEffectCategory(row,selfSupport){
 }
 
 // 設定を変更せず、今回の攻撃だけに使う形状と色を決定する。
-export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false, selfSupport = false, attackCount = Math.max(1,Math.floor(Number(skillRow.攻撃回数)||1))} = {}) {
+export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories = [], attributes = [], {automatic = false, selfSupport = false, previewSheet, attackCount = Math.max(1,Math.floor(Number(skillRow.攻撃回数)||1))} = {}) {
   const specified=resolveV39EffectCatalogName(skillRow.アニメ)||text(skillRow.アニメ);
   const breath=v39AttackEffectMethod(skillRow.攻撃手段)==="ブレス";
   const missing=(breath||hasV39EffectCatalog())&&!categories.some(category=>category.id===specified)
@@ -65,16 +65,16 @@ export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories 
       {categoryCustomized:category?.customized,categoryArtworkCustomized:category?.artworkCustomized,
         categoryEffect:automaticEffect.effectName,findName:resolveV39EffectCatalogName}) : null;
   const bundledEffect = bundledMagic || bundledAttack?.effectName;
-  const originalColor = !!bundledMagic||bundledAttack?.breath;
+  // The creator substitutes a dedicated WebP even before the game has its own copy.
+  // Keep the automatic shape and timing, but do not recolor the painted sheet.
+  const previewMagic = !explicit && /^(?:magic|thunder)-/.test(previewSheet?.id);
   const fallback = bundledEffect ? {
     ...automaticEffect,effectName:bundledEffect,
     ...(bundledAttack?.clips?{attackClips:bundledAttack.clips}:{}),
     ...(bundledAttack?.dedicated?{dedicated:true}:{}),
     reason:bundledMagic?"同梱の魔法エフェクト":"同梱の攻撃エフェクト",
-    attributeName:originalColor?"":automaticEffect.attributeName,
     settings:{
       ...automaticEffect.settings,
-      ...(originalColor?{tint:"",gradientEnabled:false,grayscaleBase:false,brightnessPercent:100}:{}),
       ...(bundledAttack?.breathStream
         ? {placementMode:category?.placementMode ?? "beam-x",powerScaleAxis:category?.powerScaleAxis ?? "x"}
         : bundledAttack?{rotationDeg:0,offsetX:0,offsetY:0,orientToAttack:true,
@@ -82,6 +82,10 @@ export function resolveV39CombatEffect(skillRow = {}, attacker = {}, categories 
       sequenceName:bundledEffect,sequenceSteps:resolveV39EffectSequence({baseEffect:bundledEffect})
     }
   } : automaticEffect;
+  if((bundledMagic || bundledAttack?.breath || previewMagic) && fallback.settings){
+    fallback.attributeName="";
+    Object.assign(fallback.settings,{tint:"",gradientEnabled:false,grayscaleBase:false,brightnessPercent:100});
+  }
   const spell = automatic ? null : resolveV39MagicEffectOverride(skillRow);
   if (!spell) return fallback;
   return {

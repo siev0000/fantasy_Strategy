@@ -262,7 +262,7 @@ function attackPlayback(request,x,y,previewSheet){
   const attackCount=request.skillRow&&!support
     ? resolveV39AttackEffectCount(request.hitEntries,request.skillRow.攻撃回数) : 1;
   const combatEffect = request.skillRow ? resolveV39CombatEffect(request.skillRow, request.attacker,
-    getV39EffectCategories(), getV39EffectAttributes(),{attackCount,selfSupport}) : null;
+    getV39EffectCategories(), getV39EffectAttributes(),{attackCount,selfSupport,previewSheet}) : null;
   const requestedEffectName = combatEffect?.effectName || text(request.effectName ?? request.name ?? request.animation, "斬撃");
   const playbackSettings = effectPlaybackSettings(requestedEffectName,combatEffect?.settings);
   const sequence = resolveSequence(playbackSettings.sequenceName,playbackSettings.sequenceSteps);
