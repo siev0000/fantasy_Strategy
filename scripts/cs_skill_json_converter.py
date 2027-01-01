@@ -1569,6 +1569,13 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         unsupported |= effect_tokens & {"曲射", "竜巻"}
     if action == "A" and not trigger:
         attack_effects = re.split(r"[/／]", str(parsed.get("効果", "")))
+        # 射線上の通常ユニットだけを通す。移動・付与・範囲攻撃には適用しない。
+        if ("すり抜け" in attack_effects and parsed.get("攻撃タイプ") in ("魔法", "独立")
+                and parsed.get("対象") in ("敵", "相手", "敵単体")
+                and parsed.get("範囲", "単体") == "単体" and not parsed.get("炸裂")
+                and (_power_number(parsed.get("射程")) or 0) > 0
+                and set(attack_effects) <= {"すり抜け", "不意打ち"}):
+            unsupported.discard("すり抜け")
         if "曲射" in attack_effects and "攻撃タイプ" in parsed and (_power_number(parsed.get("射程")) or 0) > 0:
             unsupported.discard("曲射")
         if ("竜巻" in attack_effects and parsed.get("攻撃タイプ") == "魔法" and parsed.get("範囲") == "柱"
@@ -1581,12 +1588,6 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
             unsupported.discard("ドレイン_40")
         if is_shadow_buff(parsed, action):
             unsupported.discard("影")
-    # A direct ranged attack can pass intervening units. Movement and granted effects remain held.
-    if ("すり抜け" in unsupported and action == "A" and not trigger
-            and parsed.get("攻撃タイプ") == "魔法" and parsed.get("対象") == "敵"
-            and parsed.get("範囲") == "単体" and (_power_number(parsed.get("射程")) or 0) > 0
-            and parsed.get("効果") == "すり抜け" and not parsed.get("炸裂")):
-        unsupported.discard("すり抜け")
     # 結界の既存方向フラグはランタイムで処理済み。単独では許容しない。
     if "結界" in effect_tokens:
         unsupported.discard("外向攻撃不可")

@@ -74,8 +74,26 @@ try{
   actor.x=8;actor.y=10;
   const combat=createV39CombatRuntime({getV39CombatMap:()=>data,getV39GameState:()=>state},document);
   const view=(row,x)=>combat.buildAreaScaleMap(data,actor,{x,y:10},row,0,state);
+  const spear=getGameDataRows('スキル一覧').find(row=>row.名前==='悪魔の槍');
+  assert.equal(spear.効果,'すり抜け/不意打ち');
+  assert.deepEqual([spear.貫通,spear.闇,spear.AP消費],[24,24,60]);
+  const duel=setup();
+  for(const [battle,x,y,aim] of [[field,9,10,row=>view(row,10)],[duel,5,0,row=>duel.previewArea(0,row,6,0)]]){
+    const blocker={...battle.active(1),id:'blocker',x,y,shield:null,techniques:[]};
+    battle.state.enemies=[blocker];
+    assert.equal(aim({...spear,効果:'不意打ち'}).impact.x,x);
+    assert.equal(aim(spear).impact.x,x+1);
+    blocker.shield={remaining:1};
+    assert.equal(aim(spear).impact.x,x);
+    blocker.shield.remaining=0;
+    blocker.techniques=[{行動:'P',効果:'遮断'}];
+    assert.equal(aim(spear).impact.x,x);
+    battle.state.enemies=[];
+  }
+  console.log('PASS: 悪魔の槍は通常・召喚とも途中の通常ユニットだけを通過し、盾・遮断で停止');
   assert.equal(view(bow,9).size,0);
   data.defenseStructures=[{id:'wall',kind:'壁',hp:100,maxHp:100,height:1,tiles:[{x:9,y:10}]}];
+  assert.equal(view(spear,10).impact.x,9);
   assert.equal(view(bow,10).get('10,10'),1);
   data.defenseStructures[0].tiles=[{x:10,y:10}];
   assert(!view(bow,11).has('11,10'));

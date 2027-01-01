@@ -287,6 +287,15 @@ class CSPublishTests(unittest.TestCase):
             held, _ = partial_row_to_skill(317, {**row, 8: other}, {}, {}, None, known_effects={"すり抜け"})
             self.assertNotEqual(held.get("効果"), "すり抜け")
 
+    def test_direct_independent_spear_passes_units_with_another_effect(self):
+        from cs_skill_json_converter import partial_row_to_skill
+        detail = "攻撃タイプ:独立 Tier:1 貫通+50 闇+50 射程:20 効果:すり抜け/不意打ち 判定:魔力 追加威力:-APP 対象:相手 CT:3t"
+        row = {2: "悪魔の槍", 5: "A", 7: 60, 8: detail}
+        for extra in ("", " 範囲:単体", " 範囲:直線", " 炸裂:10"):
+            record, _ = partial_row_to_skill(3879, {**row, 8: detail + extra}, {}, {}, None,
+                                             known_effects={"すり抜け", "不意打ち"})
+            self.assertEqual(record.get("効果"), "不意打ち" if extra in (" 範囲:直線", " 炸裂:10") else "すり抜け/不意打ち")
+
     def test_petrification_primary_effect_is_not_stripped(self):
         from unittest.mock import patch
         from cs_skill_json_converter import PARTIAL_HELD_EFFECTS, partial_row_to_skill
