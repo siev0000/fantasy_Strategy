@@ -65,7 +65,7 @@ esbuild.build({absWorkingDir:root,stdin:{resolveDir:root,contents:`
  export {fitGachaFighters,fitGachaFighterImage,gachaBodySize,V39_GACHA_FIELD_TILES,V39_GACHA_LAYERS} from "./frontend/src/lib/v39-gacha-field-rules.js";
  export {skillData} from "./frontend/src/lib/game-data-registry.js";
  export {resolveEffectSheetLayout} from "./配布用/アニメーション再生機能/phaser-effect-player.mjs";
- `},plugins:[plugin],loader:{".svg":"empty"},define:{"import.meta.env":JSON.stringify({BASE_URL:base})},bundle:true,format:"esm",minify:true,write:false})
+ `},plugins:[plugin],loader:{".svg":"empty",".css":"empty"},define:{"import.meta.env":JSON.stringify({BASE_URL:base})},bundle:true,format:"esm",minify:true,write:false})
  .then(result=>{
   const code=result.outputFiles[0].contents;
   if(!pages)return process.stdout.write(code);
