@@ -1,7 +1,9 @@
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from cs_skill_json_converter import (
     DESIGN_BASE, MAGIC_BASE, MAGIC_TIER, parse_data_field, partial_row_to_skill,
-    row_to_skill,
+    row_to_skill, print_partial_effects,
 )
 
 
@@ -57,6 +59,11 @@ class PartialPublishTests(unittest.TestCase):
         self.assertNotIn("効果", record)
         self.assertNotIn("未対応新効果", record["詳細"])
         self.assertEqual(info["partial_removed_effects"], ["未対応新効果"])
+        output = StringIO()
+        with redirect_stdout(output):
+            print_partial_effects({"partial": {"removed_effects": [info], "unsupported_hold_count": 3}}, "CS")
+        self.assertIn("効果のみ除外 1行 / スキル保留 3行", output.getvalue())
+        self.assertIn("CS 4行 試験 / 未対応新効果", output.getvalue())
 
     def test_unknown_special_only_is_non_executable(self):
         record, _ = self.convert("効果:未対応新効果", action="A", known_effects=set())

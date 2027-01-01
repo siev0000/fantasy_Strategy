@@ -7,6 +7,25 @@ TABLE = {"魔法": (90, 120, 140, 165, 185, 210, 230), "対応Tier": (1, 2, 2, 3
 
 
 class MagicPublishTests(unittest.TestCase):
+    def test_arc_and_instant_tornado_keep_their_effects_across_exports(self):
+        for name, detail, effect in (
+            ("月弓", "Rank:4 対象:敵単体 射程:30 貫通+55 光+45 効果:曲射", "曲射"),
+            ("砂竜巻", "Rank:5 対象:敵 射程:30 範囲:柱 打撃+45 盲目+55 効果:竜巻 炸裂:15 高さ:5 方向:上昇", "竜巻"),
+        ):
+            detail = "攻撃タイプ:魔法 攻撃手段:魔法 " + detail + " 判定:魔力"
+            first = self.convert(name, detail)
+            self.assertEqual(first["効果"], effect)
+            self.assertIn("効果:" + effect, first["詳細"])
+            again, _ = partial_row_to_skill(1, {2: name, 5: "A", 7: 60, 8: detail, 15: 10},
+                                            {}, {}, TABLE, known_effects={"曲射", "竜巻"})
+            self.assertEqual(first, again)
+
+    def test_column_does_not_unlock_a_tornado_buff(self):
+        row = {2: "試験", 5: "P", 8: "効果:竜巻"}
+        record, info = partial_row_to_skill(1, row, {}, {}, TABLE, known_effects={"竜巻"})
+        self.assertTrue(record["未完成"])
+        self.assertIn("竜巻", info["partial_hold"])
+
     def convert(self, name, detail, *, held=False):
         row = {2: name, 5: "A", 7: 60, 8: detail, 15: 10}
         record, info = partial_row_to_skill(1, row, {}, {"麻痺": "-"}, TABLE,

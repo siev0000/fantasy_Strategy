@@ -61,7 +61,7 @@ function addRow(center,distance,width,adjacent,depth,add){
   }
 }
 
-export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type,splash,deadZone,edgeScale,
+export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type,splash,height,deadZone,edgeScale,
   neighbors,within}){
   const vertical=origin.z!==undefined;
   const distance=vertical?(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))
@@ -116,7 +116,16 @@ export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type
         (tile,ratio)=>add(tile,ratio,origin,d,tile===center));
     }
   }
-  if(type==="circle"||splash.value>0){
+  if(vertical&&type==="pillar"){
+    // Ground-based column. Each height uses the same horizontal blast falloff.
+    const radius=Math.ceil(splash.value);
+    for(let x=Math.max(0,aim.x-radius);x<=Math.min(map.w-1,aim.x+radius);x++){
+      const ratio=Math.min(1,splash.value-Math.abs(aim.x-x)+1);
+      for(let z=0;z<Math.min(height,V39_GACHA_LAYERS);z++){
+        add({x,y:0,z},ratio,origin,depth(aim));
+      }
+    }
+  }else if(type==="circle"||splash.value>0){
     const radius=Math.max(type==="circle"?1:0,Math.ceil(splash.value));
     disk(aim,radius,(tile,d)=>{
       const ratio=type==="circle"&&d<=1?1:Math.min(1,splash.value-d+1);

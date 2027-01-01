@@ -104,6 +104,9 @@ jobs:
               for name in allowed['CS']:
                   if (preview / name).read_bytes() != (publish / name).read_bytes():
                       raise SystemExit(f'CS preview/publish mismatch: {name}')
+              # Keep unpublished skill names and effects out of the public Actions log.
+              partial = json.loads((publish / 'スキル一覧.report.json').read_text(encoding='utf-8'))['partial']
+              print(f"CS 未対応効果: 効果のみ除外 {len(partial['removed_effects'])}行 / スキル保留 {partial['unsupported_hold_count']}行")
           normal = [s for s in sheets if s != 'CS']
           if normal:
               args = ['scripts/game_data_converter.py', '--input', workbook, '--partial', '--reference-dir', root, '--output-dir', publish]

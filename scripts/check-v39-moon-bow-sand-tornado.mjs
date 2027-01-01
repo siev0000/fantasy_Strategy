@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+
+globalThis.HTMLElement=class {};
+globalThis.window={addEventListener(){},dispatchEvent(){},setTimeout(){}};
+globalThis.document={getElementById:()=>null,addEventListener(){},querySelector:()=>null};
+globalThis.localStorage=window.localStorage={getItem(){return null},setItem(){}};
+const vite=await createServer({configFile:false,root:'frontend',server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
+const originalRandom=Math.random;
+try{
+  const load=name=>vite.ssrLoadModule('/src/lib/'+name+'.js');
+  const {createV39GachaMatch}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-match.js');
+  const {createV39CombatRuntime}=await vite.ssrLoadModule('/src/v39/combat/v39-combat.js');
+  const {buildV39UnitEntity}=await load('v39-unit-creation-rules');
+  const {getGameDataRows}=await load('game-data-registry');
+  const {isV39SustainedTornado}=await load('v39-sustained-effects');
+  const [bow,sand]=['月弓','砂竜巻'].map(name=>getGameDataRows('スキル一覧').find(row=>row.名前===name));
+  assert.equal(bow.効果,'曲射');
+  assert.equal(sand.効果,'竜巻');
+  assert(!isV39SustainedTornado(sand));
+  assert(isV39SustainedTornado({効果:'竜巻/吹き飛ばし',効果時間:'持続',範囲:'三角形'}));
+  const unit=id=>buildV39UnitEntity({id,race:'スライム',className:'スライム',raceOnly:true,level:5,isNamed:false});
+  Math.random=()=>0.2;
+  function setup(){
+    const m=createV39GachaMatch([unit('a')],'a',unit('b'),()=>{},{testMagic:new Set([bow,sand])});
+    for(const side of [0,1]){
+      const u=m.active(side);
+      u.status={...u.status,魔力:100,MP:100,HP:10000,回避:0,命中:1000};
+      u.hp=u.currentHp=u.maxHp=10000;
+      u.mp=u.currentMp=u.maxMp=100;
+      u.ap=100;
+      u.x=4+side*2;
+    }
+    return m;
+  }
+  const m=setup();
+  // Summon battles double reach. The first two of six tiles are skipped.
+  m.active(1).x=7;
+  assert(!m.range(0,bow).has('5,0'));
+  assert(!m.range(0,bow).has('6,0'));
+  assert(m.range(0,bow).has('7,0'));
+  assert(!m.attack(0,bow,5));
+  assert.equal(m.active(0).ap,100);
+  m.map.defenseStructures=[{id:'wall',kind:'壁',hp:100,maxHp:100,height:1,tiles:[{x:6,y:0}]}];
+  assert(m.attack(0,bow,7));
+  m.nextTurn();
+  assert(m.attack(0,bow,7));
+  assert(m.active(1).hp<10000);
+  assert.equal(m.map.defenseStructures[0].hp,100);
+
+  const s=setup();
+  const area=s.previewArea(0,sand,6,0);
+  assert.equal(area.cells.size,25);
+  for(let z=0;z<5;z++){
+    for(let x=4;x<=8;x++)assert.equal(area.cells.get(x+','+z).scale,Math.abs(x-6)===2?0.5:1);
+  }
+  s.map.gachaAltitudes[s.active(1).id]=4;
+  assert.equal(s.previewArea(0,sand,6,0).footprintScale(s.active(1)),1);
+  assert.equal(s.previewArea(0,{...sand,高さ:2},6,1).cells.size,10);
+  s.map.gachaAltitudes[s.active(1).id]=0;
+  assert(s.attack(0,sand,6));
+  s.nextTurn();
+  assert(s.attack(0,sand,6));
+  const hp=s.active(1).hp;
+  assert(hp<10000&&s.active(1).numericStatuses?.盲目>0);
+  assert.equal(s.active(1).x,6);
+  assert.equal(s.map.gachaAltitude(s.active(1)),0);
+  s.nextTurn();
+  assert.equal(s.active(1).hp,hp);
+
+  const field=setup(),state=field.state,actor=field.active(0);
+  const data={w:21,h:21,grid:Array.from({length:21},()=>Array(21).fill('平地')),worldWrapEnabled:false};
+  actor.x=8;actor.y=10;
+  const combat=createV39CombatRuntime({getV39CombatMap:()=>data,getV39GameState:()=>state},document);
+  const view=(row,x)=>combat.buildAreaScaleMap(data,actor,{x,y:10},row,0,state);
+  assert.equal(view(bow,9).size,0);
+  data.defenseStructures=[{id:'wall',kind:'壁',hp:100,maxHp:100,height:1,tiles:[{x:9,y:10}]}];
+  assert.equal(view(bow,10).get('10,10'),1);
+  data.defenseStructures[0].tiles=[{x:10,y:10}];
+  assert(!view(bow,11).has('11,10'));
+  data.defenseStructures=[];
+  assert.equal(view(sand,10).size,19);
+  assert.equal(view(sand,10).get('12,10'),0.5);
+  console.log('PASS: 月弓の死角・詠唱、砂竜巻の柱・減衰・単発打撃と盲目、通常戦の射程と範囲');
+}finally{
+  Math.random=originalRandom;
+  await vite.close();
+}

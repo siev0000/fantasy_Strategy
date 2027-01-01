@@ -741,6 +741,7 @@ export function resolveAreaType(skillRow) {
   if(skillRow?.範囲==='半径1'&&skillRow.名前==='死者の号令')return 'circle';
   if (isV39PlacedDefense(resolveV39DefenseKind(skillRow))) return "single";
   const area = text(skillRow?.範囲).replace(/\s+/g, "");
+  if (area==="柱" && hasV39SkillEffect(skillRow,"竜巻") && !skillRow.効果時間) return "pillar";
   if (!area || ["-", "なし", "無し", "単体"].includes(area)) return "single";
   const configured = text(findGameDataRow("範囲", "範囲タイプ", area)?.処理タイプ);
   if (["single", "line", "fan", "circle", "around", "front", "all"].includes(configured)) return configured;

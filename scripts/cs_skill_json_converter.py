@@ -1563,7 +1563,18 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
                         and not (action == "Q" and (preparation_attack_effect(effect)
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}
+    # A previous export containing these tokens must not unlock unrelated uses
+    # (e.g. a preparation skill that would leave a tornado on the field).
+    if known_effects is not None:
+        unsupported |= effect_tokens & {"曲射", "竜巻"}
     if action == "A" and not trigger:
+        attack_effects = re.split(r"[/／]", str(parsed.get("効果", "")))
+        if "曲射" in attack_effects and "攻撃タイプ" in parsed and (_power_number(parsed.get("射程")) or 0) > 0:
+            unsupported.discard("曲射")
+        if ("竜巻" in attack_effects and parsed.get("攻撃タイプ") == "魔法" and parsed.get("範囲") == "柱"
+                and not parsed.get("効果時間") and re.fullmatch(r"[1-9]\d*", str(parsed.get("高さ", "")))
+                and (_power_number(parsed.get("炸裂")) or 0) > 0):
+            unsupported.discard("竜巻")
         if name in DEFENSE_MAGIC and "Rank" in parsed and parsed.get("効果") in ("盾", "障壁"):
             unsupported.discard(parsed["効果"])
         if name == "天火" and parsed.get("攻撃タイプ") == "魔法" and parsed.get("効果") == "ドレイン_40":
@@ -1932,6 +1943,7 @@ def convert(
     if partial or full_design:
         report["partial"] = {"holds": [i for i in infos if i.get("partial_hold")],
             "removed_effects": [i for i in infos if i.get("partial_removed_effects")],
+            "unsupported_hold_count": sum(i.get("partial_hold", "").startswith("未対応効果: ") for i in infos),
             "legacy_fixed": [i for i in infos if i.get("partial_legacy_fixed")]}
     if design_enabled:
         report["design_power_table"] = power_table
@@ -1968,6 +1980,16 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def print_partial_effects(report, sheet):
+    partial = report.get("partial")
+    if partial is None:
+        return
+    removed = partial["removed_effects"]
+    print(f"未対応効果: 効果のみ除外 {len(removed)}行 / スキル保留 {partial['unsupported_hold_count']}行（保留理由はレポート参照）")
+    for item in removed:
+        print(f"  [効果のみ除外] {sheet} {item['row']}行 {item['name']} / {'、'.join(item['partial_removed_effects'])}")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     input_path = Path(args.input)
@@ -2000,6 +2022,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"スキル数: {report['skill_count']} / ユニーク名: {report['unique_skill_names']}")
     print(f"同名重複: {report['duplicate_name_count']}件")
     print(f"警告行: {report['warning_row_count']}件")
+    print_partial_effects(report, args.sheet)
     print(f"レポート: {output_path.with_suffix('.report.json')}")
     return 0
 

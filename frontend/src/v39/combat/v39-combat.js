@@ -1013,7 +1013,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     result.cells=buildV39AttackCells({
       map:data,origin,aim:result.aim,segmentStart:target.segmentStart,range:attackRange,type:piercing&&type==="single"?"line":type,
       body:vertical?body.flatMap(tile=>levels(attacker).map(z=>({...tile,z}))):body,
-      splash:resolveSplashSpec(skillRow),deadZone:hasV39SkillEffect(skillRow,"曲射")?arcDeadZone:-1,
+      splash:resolveSplashSpec(skillRow),height:skillRow.高さ,deadZone:hasV39SkillEffect(skillRow,"曲射")?arcDeadZone:-1,
       edgeScale:resolveAttackRangeScale(skillRow,attacker,attackRange,data,state),
       neighbors:tile=>neighbors(data,tile.x,tile.y),
       within:(from,radius)=>tilesWithin(data,from,radius,{ignoreOcclusion:true})
