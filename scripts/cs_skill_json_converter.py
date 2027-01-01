@@ -47,6 +47,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from cs_passive_design import (
+    buff_base, duration_multiplier, round_passive,
     attack_methods, BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES, PREPARATION_GRANTS,
     STAT_DAMAGE_EFFECTS, TIMED_STAT_DAMAGE_EFFECTS, ALL_STAT_DAMAGE_EFFECTS, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
     PREPARATION_LOSS_EFFECTS, preparation_attack_effect, validate_preparation_changes,
@@ -718,6 +719,10 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
     else:
         raise ValueError(f"unknown attack type: {mode!r}")
     fields = DESIGN_FIELDS
+    # 天火だけが耐性貫通を配分に移行済み。水晶槍などの固定実値は保持する。
+    penetration_share = skill_name == "天火" and mode == "魔法" and "耐性貫通" in out
+    if penetration_share:
+        fields = fields | {"耐性貫通"}
     # A curse supplies the power once, while the effect names its recipient stat.
     has_stat_effect = bool(ALL_STAT_DAMAGE_EFFECTS.intersection(str(out.get("効果", "")).split("/")))
     if has_stat_effect:
@@ -732,6 +737,11 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         raise ValueError(f"invalid negative or non-finite allocation: {invalid_parts!r}")
     parts = {k: v for k, v in out.items() if k in fields
              and type(v) in (int, float) and v > 0}
+    # 雷80に由来する麻痺20は本体で雷威力の25%から求める。複合補正は維持し、数値を二重出力しない。
+    derived_paralysis = (skill_name in ("雷円環", "神雷") and mode == "魔法"
+                         and out.get("効果") == "麻痺" and parts == {"雷": 80} and "麻痺" not in out)
+    if derived_paralysis:
+        parts["麻痺"] = 20
     if not parts or sum(Decimal(str(v)) for v in parts.values()) != 100:
         raise ValueError(f"allocation must total 100: {parts!r}")
     immediate_heal = parts.keys() == {"回復"}
@@ -767,10 +777,10 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         ("独立", 3, 40, "直線", 80): ("1", "1.2"),
     }
     breath = None
-    if immediate_heal and "CT" in out:
+    if (immediate_heal or penetration_share) and "CT" in out:
         ct = re.fullmatch(r"(\d+)[tT]?", str(out["CT"]))
         if not ct:
-            raise ValueError(f"即時回復のCTはターン数で指定してください: {out['CT']}")
+            raise ValueError(f"CTはターン数で指定してください: {out['CT']}")
         factor("CT", Decimal(1) + Decimal("0.15") * max(0, min(int(ct[1]), 5) - 1))
     elif "吐息" in attack_methods(out.get("攻撃手段")) and str(out.get("CT", "")).lower() == "3t":
         breath = breath_forms.get((mode, tier, out.get("射程"), out.get("範囲"), ap))
@@ -785,7 +795,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
     if mode == "魔法" and skill_name in ONGOING_MAGIC and "効果時間" in out:
         # 攻撃は1ターンを等倍とする。発動回数は多段に含めず、各属性の丸め前に一度だけ補正。
         factor("持続攻撃", ongoing_magic_multiplier(out["効果時間"]))
-    factor("複合", Decimal(1) + Decimal("0.1") * (len(parts) - 1))
+    component_count = max(1, len(parts.keys() - {"耐性貫通"}))
+    factor("複合", Decimal(1) + Decimal("0.1") * (component_count - 1))
     if out.get("追加威力"):
         factor("追加威力", Decimal(1) - Decimal("0.08") * tier)
     accuracy = re.fullmatch(r"-(\d+(?:\.\d+)?)%", str(out.get("命中", "")))
@@ -828,7 +839,9 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
         warn("blast shape/radius correction needs review: explicit landing area notation")
     elif "炸裂" in out:
         radius = out["炸裂"]
-        if out.get("範囲") in (None, "", "単体", "周囲"):
+        # 両魔法の炸裂は指定地点からの半径。柱の高さ・高度制限には重ねて補正しない。
+        radial_blast = (skill_name, out.get("範囲")) in {("天火", "柱"), ("雷円環", "炸裂")}
+        if radial_blast or out.get("範囲") in (None, "", "単体", "周囲"):
             try:
                 factor("着弾範囲:周囲", design_blast_multiplier("周囲", radius))
             except ValueError as exc:
@@ -873,9 +886,15 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
     if not immediate_heal:
         total += Decimal(str(hp_cost or 0)) / 2
     for key, allocation in parts.items():
+        if key == "麻痺" and derived_paralysis:
+            continue
+        if key == "耐性貫通" and penetration_share:
+            value = Decimal((10, 15, 20, 25)[tier - 1]) * Decimal(str(allocation)) / 100
+            out[key] = int(value.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+            continue
         out[key] = int((total * Decimal(str(allocation)) / 100 * component_factors.get(key, Decimal(1)))
                        .quantize(Decimal(1), rounding=ROUND_HALF_UP))
-    power = {k: out[k] for k in parts}
+    power = {k: out[k] for k in parts if k in out}
     rewritten = rewrite_power_detail(detail, power)
     if "全威力" in out and "全威力" not in parsed:
         rewritten += " 全威力" + str(out["全威力"])
@@ -1001,6 +1020,69 @@ def is_damage_placement(action, parsed):
 def is_fixed_defense(action, parsed):
     # 素材は画像選択用のメタデータ。攻撃タイプ付きの魔法壁は従来の威力配分を通す。
     return action == "A" and "攻撃タイプ" not in parsed and parsed.get("効果") in ("壁", "柵")
+
+
+# Rank・消費だけを追記した旧CS。配分への移行前は既存の固定値を維持する。
+# 項目の追加や数値変更があれば通常の配分検査に戻す。
+FIXED_RANK_VALUES = {
+    "炎の壁": {"炎": 30},
+    "地吹雪": {"氷": 55, "盲目": 60, "体幹": 70},
+    "極渦": {"氷": 75},
+    "乱流": {"速度": 35, "移動回避": 25},
+    "流水の足": {"速度": 50, "移動回避": 45},
+    "影の膜": {"隠密": 75, "騙す": 25, "光耐性": -10},
+    "夜の衣": {"魔法軽減": 35, "光軽減": 35, "隠密": 65},
+    "天使の祝福": {"攻撃": 9.375, "防御": 9.375, "精神": 9.375},
+    "幻惑": {"幻覚": 30, "呪い": 15},
+    "言霊・命": {"攻撃": 15, "命中": 15},
+}
+
+
+def is_fixed_rank_magic(name, action, parsed):
+    if (name not in FIXED_RANK_VALUES or action != "A" or "攻撃タイプ" in parsed
+            or "Tier" in parsed or "効果時間" not in parsed or "魔法" not in attack_methods(parsed.get("攻撃手段"))
+            or type(parsed.get("Rank")) is not int or not 1 <= parsed["Rank"] <= 7):
+        return False
+    values = {k: v for k, v in parsed.items() if k not in ("Rank", "射程") and isinstance(v, (int, float))}
+    return values == FIXED_RANK_VALUES[name]
+
+
+# 旧固定耐久・設置物と区別できる移行済みの付与魔法だけを換算する。
+DEFENSE_MAGIC = {
+    "盾", "硬盾", "偏向膜", "吸収の帯", "弾力球", "命の泡", "魔法の守り", "三重の盾",
+    "波の盾", "水流の鎧", "海の外套", "聖盾", "白銀要塞",
+}
+DEFENSE_STATS = {"遠隔軽減", "切断耐性", "打撃耐性", "炎耐性", "雷耐性", "酸耐性", "光耐性"}
+
+
+def calculate_defense_magic(name, parsed, detail, power_table):
+    from decimal import Decimal, ROUND_HALF_UP
+    rank = parsed.get("Rank")
+    kind = parsed.get("効果")
+    metadata = {"Rank", "攻撃手段", "特殊", "効果時間", "追加威力", "対象", "射程", "効果", "判定", "範囲"}
+    allocation = {k: v for k, v in parsed.items() if k not in metadata}
+    if (type(rank) is not int or not 1 <= rank <= 7 or parsed.get("攻撃手段") != "魔法"
+            or kind not in ("盾", "障壁") or "ガード" not in allocation
+            or allocation.keys() - DEFENSE_STATS - {"ガード"}
+            or any(type(v) is not int or v <= 0 for v in allocation.values()) or sum(allocation.values()) != 100):
+        raise ValueError(f"{name}: 盾・障壁はRankとガードを含む合計100の配分が必要です")
+    duration = duration_multiplier(parsed.get("効果時間"))
+    base = (power_table["魔法"] if power_table is not None else MAGIC_BASE)[rank - 1]
+    if name == "命の泡":
+        if kind != "障壁" or allocation != {"ガード": 100} or parsed["効果時間"] != "3t":
+            raise ValueError("命の泡は障壁・固定耐久100・3tです")
+        power = {"ガード": 100}
+    else:
+        guard = Decimal(base) * allocation["ガード"] * (2 if kind == "障壁" else 1) / 100
+        power = {"ガード": int(guard.quantize(Decimal(1), rounding=ROUND_HALF_UP))}
+    for key, share in allocation.items():
+        if key != "ガード":
+            # 酸も他の属性耐性と同じ基準。耐久倍率は適用しない。
+            table = BUFF_BASE["炎耐性" if key == "酸耐性" else key]
+            power[key] = round_passive(buff_base(table, parsed) * duration * share / 100, key)
+    return {**parsed, **power}, rewrite_power_detail(detail, power), {
+        "source": detail, "base": base, "allocation": allocation, "power": power, "warnings": [],
+    }
 
 
 def is_rank_buff_allocation(action, parsed):
@@ -1207,6 +1289,14 @@ def row_to_skill(
         if duplicate_fields or unparsed:
             raise ValueError(f"CS row {row_no} ({name}): 持続攻撃の重複・未解析記法を確認してください")
         parsed, detail, info["design_power"] = scale_fixed_ongoing_magic(name, parsed, detail)
+    elif action == "A" and name in DEFENSE_MAGIC and "Rank" in parsed:
+        if duplicate_fields or unparsed or _clean_text(row.get(9)):
+            raise ValueError(f"{name}: 防御魔法の重複・未解析記法・追加効果を確認してください")
+        parsed, detail, info["design_power"] = calculate_defense_magic(name, parsed, detail, power_table)
+    elif is_fixed_rank_magic(name, action, parsed):
+        if duplicate_fields or unparsed or _clean_text(row.get(9)):
+            raise ValueError(f"{name}: 旧固定値の重複・未解析記法・追加効果を確認してください")
+        info["partial_legacy_fixed"] = "Rank追記前の固定値を維持"
     elif numeric_buff or preparation:
         try:
             if duplicate_fields or unparsed or _clean_text(row.get(9)):
@@ -1499,6 +1589,13 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
                         and not (action == "Q" and (preparation_attack_effect(effect)
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}
+    if action == "A" and not trigger:
+        if name in DEFENSE_MAGIC and "Rank" in parsed and parsed.get("効果") in ("盾", "障壁"):
+            unsupported.discard(parsed["効果"])
+        if name == "天火" and parsed.get("攻撃タイプ") == "魔法" and parsed.get("効果") == "ドレイン_40":
+            unsupported.discard("ドレイン_40")
+        if name == "影の膜" and is_fixed_rank_magic(name, action, parsed):
+            unsupported.discard("影")
     # A direct ranged attack can pass intervening units. Movement and granted effects remain held.
     if ("すり抜け" in unsupported and action == "A" and not trigger
             and parsed.get("攻撃タイプ") == "魔法" and parsed.get("対象") == "敵"
