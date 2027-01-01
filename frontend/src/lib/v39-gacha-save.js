@@ -1,4 +1,5 @@
 import {resolveSoulClass} from "./game-data-registry.js";
+import {validGachaApOrder} from "../v39/combat/v39-gacha-ap-order.js";
 import {getV39UnitMonsterSkills} from './v39-monster-skills.js';
 import {normalizeV39AccessoryReward} from "./v39-equipment-rules.js";
 import {normalizeV39GachaExploration} from "./v39-gacha-exploration.js";
@@ -33,6 +34,7 @@ export function normalizeV39GachaSave(value){
       if(!Array.isArray(players)||players.length!==2||!Number.isInteger(match.state.timeline?.turnNumber)
         ||!players.every(player=>hasUnits(player?.factionState?.units)
           &&includesUnit(player.factionState.units,player.factionState.selectedUnitId)))return null;
+      if(match.apOrder!=null&&(![0,1].includes(match.firstSide)||!validGachaApOrder(match.apOrder,players)))return null;
     }
   }
   const reward=value.pendingReward;

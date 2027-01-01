@@ -496,7 +496,7 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
   const settings=`<section class="v39-gacha-box-choices" data-test-settings aria-label="戦闘設定">
     <h3>戦闘設定</h3>
     <label class="v39-gacha-menu-toggle">行動順
-      <select data-test-turn-order><option value="round">従来のターン制</option><option value="ap">AP順</option></select>
+      <select data-test-turn-order><option value="ap">AP順</option><option value="round">従来のターン制</option></select>
     </label>
     <div data-test-options="normal" hidden>
       <label class="v39-gacha-menu-toggle">先発<select data-v39-gacha-test-fighter></select></label>
@@ -1265,7 +1265,7 @@ export function openV39GachaScreen({testMode=false,openTicketPreview=false,tests
       if(battleButton.hidden)return;
     }else if(setup.dataset.page!=="arena"||streakButton.disabled)return;
     const roster=units;
-    const apOrder=testMode&&setup.dataset.page==="battleTest"&&screen.querySelector("[data-test-turn-order]")?.value==="ap";
+    const apOrder=!(testMode&&setup.dataset.page==="battleTest"&&screen.querySelector("[data-test-turn-order]")?.value==="round");
     const testField=screen.querySelector("[data-v39-gacha-test-field]")?.value;
     const terrain=terrainSetup?tests.testTerrain.create(terrainSetup):null;
     const testFighter=screen.querySelector("[data-v39-gacha-test-fighter]")?.value;

@@ -41,9 +41,24 @@ export function settlePersonalCast(owner,id,turn,starting){
   return {...result,units:owner.units.map(member=>member===unit?result.units[0]:member)};
 }
 
-export function createGachaApOrder(){
-  const acted=new Map();
-  let current=null,serial=0,elapsed=0;
+// A checkpoint without a clock started under the original faction-turn rules.
+export function usesGachaApOrder({duel,checkpoint,apOrder=true}={}){
+  return !duel&&(checkpoint?.match?!!checkpoint.match.apOrder:apOrder);
+}
+
+export function validGachaApOrder(saved,players){
+  const {actor,acted,serial,elapsed}=saved;
+  if(!Number.isSafeInteger(serial)||serial<1||!Number.isFinite(elapsed)||elapsed<0||elapsed>=AP_INTERVAL
+    ||![0,1].includes(actor?.side)||!players[actor.side].factionState.units.some(unit=>unit.id===actor.id)
+    ||!Array.isArray(acted)||!acted.every(pair=>Array.isArray(pair)&&pair.length===2&&typeof pair[0]==='string'
+      &&Number.isSafeInteger(pair[1])&&pair[1]>=1&&pair[1]<=serial))return false;
+  const history=new Map(acted);
+  return history.size===acted.length&&history.get(actor.id)===serial;
+}
+
+export function createGachaApOrder(saved){
+  const acted=new Map(saved?.acted);
+  let current=saved?.actor??null,serial=saved?.serial??0,elapsed=saved?.elapsed??0;
   function queue(teams,preview){
     return teams.flatMap((team,side)=>team.map((unit,index)=>({
       side,id:unit.id,name:unit.name,index,
@@ -54,6 +69,7 @@ export function createGachaApOrder(){
   }
   return {
     queue,
+    snapshot:()=>({actor:current,serial,elapsed,acted:[...acted]}),
     get actor(){return current;},
     get serial(){return serial;},
     get elapsed(){return elapsed;},

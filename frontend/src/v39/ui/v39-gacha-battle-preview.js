@@ -21,6 +21,7 @@ import {MAP_ENTITY_SIZE_RULES} from "../../lib/map-entity-size-rules.js";
 import defenseFieldImage from "../../../../assets/effect/320×240/シールド.webp";
 import defenseSheet from "../../../../assets/images/background/terrain/防御物_斜め柵と壁.webp";
 import {createV39GachaMatch} from "../combat/v39-gacha-match.js";
+import {usesGachaApOrder} from "../combat/v39-gacha-ap-order.js";
 import {countV39GachaDefeats} from "../../lib/v39-gacha-rules.js";
 import {resolveV39GachaDrawMargin} from "../combat/v39-effect-player.js";
 import {createV39GachaEffects} from "../combat/v39-gacha-effects.js";
@@ -134,9 +135,10 @@ function renderBattleUnit(host,unit,animateAura=false,art=resolveUnitArtwork(uni
 }
 
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
-  multiBattle=false,apOrder=false,testMagic=null,testAreas=null,terrain=null,terrainReport=null,showGrid=false,
+  multiBattle=false,apOrder:requestedApOrder,testMagic=null,testAreas=null,terrain=null,terrainReport=null,showGrid=false,
   round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,initialWeather,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,fixedBgmScene=null
 }={}) {
+  const apOrder=usesGachaApOrder({duel,checkpoint,apOrder:requestedApOrder});
   const slots=multiBattle?V39_GACHA_DEPLOY_LIMIT:1;
   const testActions=testAreas?new Set([...testMagic,...testAreas]):testMagic;
   let opponentActing=false;
@@ -1905,10 +1907,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     };
   }
   endTurn.addEventListener("click",()=>duel?sendAction({type:"end"}):void advanceBattleTurn());
-  selectFighter(duel?own:enemyAi?0:firstSide);
+  // A checkpoint can have a different ally selected for inspection.
+  if(apOrder&&checkpoint&&multiBattle)match.selectUnit(match.apActor.side,match.apActor.id);
+  selectFighter(apOrder?match.apActor.side:duel?own:enemyAi?0:firstSide);
   saveCheckpoint();
-  if(openingPending)queueMicrotask(()=>{if(panel.isConnected)void advanceBattleTurn({opening:true});});
-  else if(enemyAi&&!finished()&&!living(match.active(1)))queueMicrotask(replaceOpponent);
+  if(!apOrder){
+    if(openingPending)queueMicrotask(()=>{if(panel.isConnected)void advanceBattleTurn({opening:true});});
+    else if(enemyAi&&!finished()&&!living(match.active(1)))queueMicrotask(replaceOpponent);
+  }
   const observer=new ResizeObserver(updateStage);
   observer.observe(stage);
   observer.observe(messageBar);
@@ -1918,6 +1924,9 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   queueMicrotask(()=>{
     if(closed)return;
     if(!panel.isConnected){dispose();return;}
+    // The first render precedes attachment. Resume AI, frenzy and pending swaps
+    // through the same AP-order check used after a player action.
+    if(apOrder)syncControls();
     syncBattleBgm();
     connectionObserver.observe(document.body,{childList:true,subtree:true});
     openVictoryWhenReady();

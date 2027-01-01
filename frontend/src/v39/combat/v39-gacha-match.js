@@ -82,7 +82,7 @@ function makePlayer(id,units,selectedId,start){
 }
 
 export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,onCombatLog,onMovement,gameSettings={},savedMatch,exploration=false,multiBattle=false,testMagic=null,apOrder=false}={}){
-  const clock=apOrder?createGachaApOrder():null;
+  const clock=(savedMatch?savedMatch.apOrder:apOrder)?createGachaApOrder(savedMatch?.apOrder):null;
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],damageZones:[],
     gachaAltitudes:{},gachaBodyShape:bodyShape,gachaWeatherChange,
@@ -1254,7 +1254,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   function snapshot(){
     const mapData=Object.fromEntries(Object.entries(map).filter(([,value])=>typeof value!=='function'));
     return structuredClone({state,map:mapData,bodyShapeVersion,firstSide,lastOpponentTurn,frenzyHandled:[...frenzyHandled],settledTurns:[...settledTurns],startedTurns:[...startedTurns],
-      rewardedDefeats:[...rewardedDefeats]});
+      ...(clock&&{apOrder:clock.snapshot()}),rewardedDefeats:[...rewardedDefeats]});
   }
   return {get state(){return state;},get opponentAiLevel(){return opponentLevelFromTier(active(1));},
     carryPlan,prepareSkill,cancelPreparation,startFactionTurn,isApActor,apQueue,get apActor(){return clock?.actor;},get elapsedAp(){return clock?.elapsed;},

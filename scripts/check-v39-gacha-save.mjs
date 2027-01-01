@@ -2324,20 +2324,24 @@ try {
   assert.equal(restored.hp,saved.hp);
  }
  const rounds=rules.buildV39GachaBattleRounds();
+ const {usesGachaApOrder}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-ap-order.js');
  const testRoster=[ally,...units.slice(1)];
  let members=testRoster, selected=ally.id;
  progress={...progress,units:testRoster,selectedId:selected};
  for(let index=0;index<rounds.length;index++){
   let movementEvents=[],effectEvents=[];
-  const presentation={onMovement:(side,path,destination,options)=>movementEvents.push({side,path,destination,options}),playEffect:request=>effectEvents.push(request)};
+  const presentation={apOrder:usesGachaApOrder(),onMovement:(side,path,destination,options)=>movementEvents.push({side,path,destination,options}),playEffect:request=>effectEvents.push(request)};
   let match=createV39GachaMatch(members,selected,rounds[index],()=>{},presentation);
   match.prepareStart();
   let resumed=false;
-  for(let testTurn=0;testTurn<40&&match.faction(1).units.some(u=>u.hp>0);testTurn++){
-   if(match.active(1).hp<=0){
-     const reserve=match.faction(1).units.find(u=>u.hp>0&&match.swapPosition(1,u)!==null);
-     assert(reserve);assert(match.swap(1,reserve.id));
+  for(let step=0;step<80&&match.faction(1).units.some(u=>u.hp>0);step++){
+   if(match.apActor.side===1){
+     match.opponentTurn();
+     match.nextTurn();
+     assert(match.active(0).hp>0, 'defeated');
+     continue;
    }
+   assert(match.isApActor(0)&&match.active(1).hp>0);
    const enemy=match.active(1);
    const attacks=match.chargeActions(0);
    for(const skill of attacks){
@@ -2380,7 +2384,6 @@ try {
     assert.deepEqual(JSON.parse(JSON.stringify(match.snapshot())),expectedMatch);
     resumed=true;
    }
-   if(match.active(1).hp>0)match.opponentTurn();
    match.nextTurn();
    assert(match.active(0).hp>0, 'defeated');
   }
