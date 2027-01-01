@@ -19,7 +19,7 @@
     {
       "type": "flash",
       "seconds": 0.16,
-      "strength": 26,
+      "strength": 30.2,
       "color": "#b8eaff",
       "fadeOut": 0.16,
       "count": 1,
@@ -28,7 +28,7 @@
     {
       "type": "shake",
       "seconds": 0.23,
-      "strength": 3.2,
+      "strength": 3.7,
       "axis": "xy",
       "hz": 9,
       "decay": true,
