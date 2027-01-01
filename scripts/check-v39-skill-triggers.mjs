@@ -992,6 +992,21 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
 }
 
 {
+ for(const key of ['索敵','感知','知覚']){
+   const old={skillLevels:{[key]:80},status:{},resistances:{}};
+   assert.equal(m.resolveDetectionScoutValue(old,null),80);
+   assert.equal(m.resolveScaleStatValue('索敵',old),80);
+   assert.equal(m.resolveScaleStatValue(key,{skillLevels:{索敵:80}}),80);
+   assert.deepEqual(m.collectV39PassiveBonuses([{[key]:25}]).skillLevels,{索敵:25});
+   assert.deepEqual(m.resolveSkillTimedModifiers({[key]:25},old),{索敵:25});
+   const boosted=m.applyV39ActiveCombatEffects(old,[{modifiers:{[key]:20}}]);
+   assert.equal(boosted.skillLevels.索敵,100);
+   const lowered=m.applyV39ActiveCombatEffects(old,[{modifiers:{[key]:-20}}]);
+   assert.equal(m.resolveDetectionScoutValue(lowered,null),60);
+   assert.equal(old.skillLevels[key],80);
+ }
+ assert.deepEqual(m.collectV39PassiveBonuses([{索敵:20,知覚:20,感知:20}]).skillLevels,{索敵:20});
+ assert.equal(m.resolveDetectionScoutValue({skillLevels:{索敵:60,知覚:80},status:{感知:70}},null),80);
  const actor={id:'numeric-source',hp:100,status:{}};
  const target={id:'numeric-target',hp:100,ap:100,maxAp:100,status:{反応:100,精神:25,命中:100},skillLevels:{索敵:100,看破:75}};
  const state={enemies:[actor,target],timeline:{turnNumber:3}};

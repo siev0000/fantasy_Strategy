@@ -159,7 +159,7 @@ export function renderV39UnitConditions(unit,{interactive=false,state:providedSt
   for(const kind of V39_NUMERIC_STATUSES){
     const value=readV39NumericStatus(unit,kind);
     if(!value)continue;
-    const detail=kind==='疲労'?`最大AP -${resolveV39FatigueApLoss(unit)}`:kind==='麻痺'?`AP -${value}`:`感知・命中 -${value}`;
+    const detail=kind==='疲労'?`最大AP -${resolveV39FatigueApLoss(unit)}`:kind==='麻痺'?`AP -${value}`:`索敵・命中 -${value}`;
     debuffs.push([kind,`${value} / ${detail}`]);
   }
   const frenzyCondition=resolveV39PassiveStatusCondition(unit,'狂乱');

@@ -1,4 +1,5 @@
 import { DAMAGE_TYPE_FIELDS, SKILL_STATE_KEYS } from "../constants/unitCommon.js";
+import { normalizeScoutKey, resolveUnitScoutValue } from "../composables/unitCoreUtils.js";
 import {V39_CONTROL_STATUS_FIELDS,V39_NUMERIC_STATUSES,resolveV39ControlStatusPower,resolveV39NumericStatusPower} from './v39-control-status.js';
 import {abilityDamageTarget} from './v39-ability-damage.js';
 import {V39_BODY_WEAPON_BALANCE} from './v39-gameplay-balance.js';
@@ -26,6 +27,7 @@ function parseTokenList(text) {
 // 戦闘・ユニット表示では使用者全体、クラス選択では平坦なマスタ行を受け取る。
 export function resolveStatusValue(source, key) {
   if (!source || !key) return 0;
+  if (normalizeScoutKey(key) === "索敵") return resolveUnitScoutValue(source, {roundTo1: Number});
   const status = source.status ?? source;
   if (/^lv$/i.test(key)) return 10 * toSafeNumber(source.level ?? source.Lv ?? source.lv ?? status.Lv, 0);
   const field = key === "-APP" ? "APP" : key;

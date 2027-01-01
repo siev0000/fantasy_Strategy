@@ -6,6 +6,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+class ScoutKeyTests(unittest.TestCase):
+    def test_scout_aliases(self):
+        for alias in ("感知", "知覚"):
+            values, _, _ = parse_data_field(f"{alias}+25 判定:{alias} 追加威力:最大_看破/{alias} 効果:生命感知")
+            self.assertEqual(values, {"索敵":25, "判定":"索敵", "追加威力":"最大_看破/索敵", "効果":"生命感知"})
+            self.assertEqual(parse_data_field(f"{alias}+25 索敵+50")[0], {"索敵":50})
+            self.assertEqual(parse_data_field(f"{alias}-10%")[0], {"索敵":"-10%"})
+
+
 class DemonicShifterTests(unittest.TestCase):
     wing = "Tier:2 対象:自身 攻撃手段:翼 翼+50 飛行+50 貫通+50 APP-100 効果時間:3t"
 

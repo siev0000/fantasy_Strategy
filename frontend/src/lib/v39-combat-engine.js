@@ -30,6 +30,7 @@ import { resolveV39BodyAttackBaseAp, resolveV39BodyWeaponAttackRows, resolveV39B
 import {applyV39EquipmentModifiers} from "./v39-equipment-modifiers.js";
 import { DAMAGE_TYPE_FIELDS, TIMED_EFFECT_FIELDS, SKILL_LEVEL_FIELDS, RESISTANCE_FIELDS } from "../constants/unitCommon.js";
 import {collectV39TimedModifier} from './v39-timed-modifiers.js';
+import {normalizeScoutModifiers,resolveUnitScoutValue} from '../composables/unitCoreUtils.js';
 import {V39_TERRAIN_DESTRUCTION_RULES} from './v39-terrain-destruction.js';
 import {getV39DisasterFieldAt} from './v39-disaster-dynamics.js';
 import {resolveV39StormShotPowerLoss,resolveV39ColdWaveShotPowerLoss} from './v39-storm-effects.js';
@@ -529,7 +530,7 @@ export function resolveSkillGuard(skillRow, attacker, options = {}) {
 
 export function resolveSkillTimedModifiers(skillRow,unit) {
   if(isV39SquadAction(skillRow))skillRow=scaleV39SquadSupport(skillRow,unit);
-  skillRow=normalizeV39ReductionFields(skillRow);
+  skillRow=normalizeV39ReductionFields(normalizeScoutModifiers(skillRow));
   const fields=[...TIMED_EFFECT_FIELDS,'回避','装甲'];
   if(skillRow?.条件==='搭乗')fields.push('攻撃回数');
   return Object.fromEntries(fields
@@ -576,7 +577,7 @@ export function applyV39ActiveCombatEffects(unit, effects) {
     skillLevels=changed.skillLevels;
   }
   const persistent={},stacked={};
-  for(const effect of active)for(const [key,value] of Object.entries(normalizeV39ReductionFields(effect?.modifiers))){
+  for(const effect of active)for(const [key,value] of Object.entries(normalizeV39ReductionFields(normalizeScoutModifiers(effect?.modifiers)))){
     if(effect===transformation&&key==='SIZ')continue;
     if(RESISTANCE_FIELDS.includes(key)&&!isV39FlatReduction(key)){
       resistances[key]=combineV39Resistance(key,resistances[key],value);
@@ -595,6 +596,14 @@ export function applyV39ActiveCombatEffects(unit, effects) {
     if(key==='移動'){
       status.移動=Math.max(0,number(status.移動??unit.移動??unit.movement??unit.moveRange??unit.move,V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile)+number(persistent[key])+number(stacked[key]));
       continue;
+    }
+    if(key==='索敵'){
+      skillLevels.索敵=resolveUnitScoutValue(unit,{roundTo1:Number});
+      for(const bucket of [unit,skillLevels,status]){
+        delete bucket.知覚;
+        delete bucket.感知;
+        if(bucket!==skillLevels)delete bucket.索敵;
+      }
     }
     target[key]=number(target[key])+number(persistent[key])+number(stacked[key]);
   }

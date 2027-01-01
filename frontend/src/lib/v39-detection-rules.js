@@ -27,9 +27,6 @@ export function resolveDetectionScoutValue(unit, mapData = globalThis.window?.__
   unit=applyV39TerrainModifiers(unit,mapData);
   const base = Math.max(
     roundTo1(resolveUnitScoutValue(unit)),
-    roundTo1(number(unit?.skillLevels?.感知 ?? unit?.status?.感知)),
-    roundTo1(number(unit?.status?.索敵)),
-    roundTo1(number(unit?.索敵)),
     roundTo1(number(unit?.scoutRange))
   );
   return Math.max(0,base-resolveV39PerceptionDamage(unit));

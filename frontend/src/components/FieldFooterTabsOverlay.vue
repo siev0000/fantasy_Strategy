@@ -12,7 +12,7 @@ const TABS = [
   ["interaction", "交流"]
 ];
 const STATUS = [["攻撃","攻撃"],["防御","防御"],["魔力","魔力"],["精神","精神"],["命中","命中"],["速度","速度"],["SIZ","SIZ"],["APP","APP"],["移動","移動"],["飛行","飛行"]];
-const PROF = [...new Set([...SKILL_LEVEL_FIELDS,"感知","軽業","騙す","知識","鑑定","装置","制作","精神接続","魔法技術"])];
+const PROF = [...new Set([...SKILL_LEVEL_FIELDS,"軽業","騙す","知識","鑑定","装置","制作","精神接続","魔法技術"])];
 
 const props = defineProps({
   selectedTileDetail:{type:Object,default:null}, tileUnits:{type:Array,default:()=>[]},

@@ -79,7 +79,7 @@ BARE_PREFIX_KEYS = sorted({
     "打撃", "炎", "氷", "雷", "毒", "燃焼", "呪い", "光", "闇", "音", "精神攻撃", "盲目",
     "怯み", "出血", "拘束", "幻覚", "回復", "HP", "MP", "ST",
     "攻撃", "防御", "魔力", "魔防", "精神", "速度", "命中", "SIZ",
-    "指揮", "威圧", "看破", "知覚", "早業", "技術", "隠密", "索敵",
+    "指揮", "威圧", "看破", "早業", "技術", "隠密", "索敵",
     "軽業", "農業", "林業", "漁業", "工業", "統治", "交渉", "魔術", "信仰",
     "射程", "範囲", "炸裂", "対象", "効果", "判定", "追加威力", "条件系統",
     "攻撃手段", "発動", "条件", "特殊", "溜め", "CT", "移動", "全力",
@@ -224,12 +224,31 @@ def is_relative_summon_effect(effect: str) -> bool:
 
 
 LEGACY_POWER_KEYS = {"スタン": "怯み", "ノックバック": "体幹"}
+
+
+def normalize_scout_detail(detail):
+    # 技能値と参照先だけを統一し、生命感知などの効果・スキル名は保持する。
+    if "感知" not in detail and "知覚" not in detail:
+        return detail
+    tokens = _split_tokens(detail)
+    has_scout = any(re.match(r"^索敵(?=[:+\d.-])", token) for token in tokens)
+    result = []
+    for token in tokens:
+        if re.match(r"^(?:感知|知覚)(?=[:+\d.-])", token):
+            if has_scout:
+                continue
+            token = "索敵" + token[2:]
+        elif token.startswith(("判定:", "追加威力:")):
+            token = re.sub(r"(?<=[:/／_・,，])(?:知覚|感知)(?=$|[/／・,，])", "索敵", token)
+        result.append(token)
+    return " ".join(result)
 LEGACY_PUSH_SKILLS = {"打ち倒す一撃", "守りの去なし"}
 FORCED_MOVEMENT_EFFECTS = {"吹き飛ばし", "吹飛ばし", "押し出し", "引き寄せ"}
 
 
 def normalize_power_detail(detail, name="", warnings=None):
     """Normalize complete power tokens before allocation, without rewriting prose or effect names."""
+    detail = normalize_scout_detail(detail)
     if "効果:朽ちる力" in detail and "呪い/防御+" in detail:
         detail = detail.replace("呪い/防御+", "呪い+").replace("効果:朽ちる力", "効果:朽ちる力/防御ダメージ")
     if not any(key in detail for key in LEGACY_POWER_KEYS):
@@ -1720,7 +1739,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
         # exception to explicit attack allocations, changed inputs or held effects.
         if ("Tier" in parsed and "攻撃タイプ" not in parsed and action in ("A", "P") and parsed.get("効果") != "部隊支援"
                 and not unsupported and not trigger and not duplicates and not unparsed
-                and legacy_details is not None and (name, action, _clean_text(row.get(8))) in legacy_details):
+                and legacy_details is not None and (name, action, normalize_scout_detail(_clean_text(row.get(8)))) in legacy_details):
             record, info = row_to_skill(row_no, row, effects, design_effects, power_table)
             info["partial_legacy_fixed"] = str(exc)
             if allocation_like:
@@ -1803,7 +1822,8 @@ def convert(
             if not isinstance(golem_baseline, list):
                 raise ValueError("ゴーレム追加スキルの既存JSON参照が不正です")
             baseline += golem_baseline
-        legacy_details = {(r.get("名前"), r.get("行動"), r.get("詳細")) for r in baseline
+        # 「遠視の魔眼」など旧固定値の照合では、技能名を原本と同じ表記にそろえる。
+        legacy_details = {(r.get("名前"), r.get("行動"), normalize_scout_detail(r.get("詳細"))) for r in baseline
                           if not r.get("未完成") and r.get("詳細")}
         known_effects = {v for r in baseline for k in ("効果", "追加効果")
                          for v in re.split(r"[/／]", str(r.get(k, ""))) if v}

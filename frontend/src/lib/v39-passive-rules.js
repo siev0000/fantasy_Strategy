@@ -1,4 +1,5 @@
 import {resolveV39DamageStack} from './v39-skill-counters.js';
+import {normalizeScoutModifiers} from '../composables/unitCoreUtils.js';
 import {collectAttackGrants} from './v39-attack-grants.js';
 import {hasAttackMethod,matchesAttackMethod,isV39Shot} from './v39-attack-methods.js';
 import {combineV39Resistance,mergeV39Resistances,normalizeV39ReductionKey,normalizeV39ReductionFields} from './v39-reduction-keys.js';
@@ -101,7 +102,7 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
 
 export function collectV39PassiveBonuses(rows) {
   const result={status:{},skillLevels:{},resistances:{},bodyWeaponValues:{},action:{},legCount:0,power:0,powerPercent:0,unsupported:[]};
-  for (const row of rows.filter(row=>!text(row.発動))) for (const [raw,value] of Object.entries(normalizeV39ReductionFields(row))) {
+  for (const row of rows.filter(row=>!text(row.発動))) for (const [raw,value] of Object.entries(normalizeV39ReductionFields(normalizeScoutModifiers(row)))) {
     if(raw==="威力"||raw==="全威力"){
       const percent=text(value).match(powerPercentPattern);
       if(percent)result.powerPercent+=Number(percent[1]);

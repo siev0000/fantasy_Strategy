@@ -1,4 +1,5 @@
 import { raceData, descriptionData } from "../lib/game-data-registry.js";
+import { SCOUT_ALIASES } from "../composables/unitCoreUtils.js";
 
 const raceClassEntries = raceData
   .flatMap(row => [row.key,row.name,...(Array.isArray(row.旧名称)?row.旧名称:[])]
@@ -22,7 +23,7 @@ export const SKILL_STATE_KEYS = Object.freeze(["魔法", "精神", "盲目", "�
 // Keep legacy mechanics until their replacement is specified; do not equate production or crafting skills by guesswork.
 const skillNames=[...new Set([...descriptionData.map(row=>String(row.技能名||'').trim()).filter(Boolean),'技術','工業'])];
 export const SKILL_FIELD_DEFS = Object.freeze(skillNames.map(key=>Object.freeze({key,label:key,
-  ...(key==='魔術'?{aliases:Object.freeze(['魔法技術'])}:{})})));
+  ...(key==='魔術'?{aliases:Object.freeze(['魔法技術'])}:key==='索敵'?{aliases:SCOUT_ALIASES}:{})})));
 
 export const SKILL_LEVEL_FIELDS = Object.freeze(SKILL_FIELD_DEFS.map(field => field.key));
 

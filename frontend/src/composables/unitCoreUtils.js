@@ -53,13 +53,32 @@ export function squadMemberIds(unit, options = {}) {
   return normalizeSquadEntries(unit?.squads, unit?.id, options).map(row => row.memberId);
 }
 
+export const SCOUT_ALIASES = Object.freeze(["感知", "知覚"]);
+export const normalizeScoutKey = key => SCOUT_ALIASES.includes(key) ? "索敵" : key;
+const scoutKeys = ["索敵", ...SCOUT_ALIASES];
+
+// 同じスキル内では現行の指定を優先し、異なるスキル同士の重複処理は変えない。
+export function normalizeScoutModifiers(row) {
+  if (row?.感知 == null && row?.知覚 == null) return row;
+  const {感知, 知覚, ...fields} = row;
+  fields.索敵 ??= 感知 ?? 知覚;
+  return fields;
+}
+
 export function resolveUnitScoutValue(unit, options = {}) {
   const roundTo1 = typeof options?.roundTo1 === "function"
     ? options.roundTo1
     : value => Math.round(Number(value || 0) * 10) / 10;
-  const skillScout = Number(unit?.skillLevels?.索敵);
-  if (Number.isFinite(skillScout)) return Math.max(0, roundTo1(skillScout));
-  return 0;
+  // 旧セーブで同じ技能に複数の名前が残っていても合算しない。
+  let scout = 0;
+  for (const fields of [unit?.skillLevels, unit?.status, unit]) {
+    if (!fields) continue;
+    for (const key of scoutKeys) {
+      const value = Number(fields[key]);
+      if (Number.isFinite(value)) scout = Math.max(scout, value);
+    }
+  }
+  return roundTo1(scout);
 }
 
 export function resolveUnitStealthValue(unit, options = {}) {
