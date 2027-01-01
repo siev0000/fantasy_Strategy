@@ -107,6 +107,27 @@ try{
   }
   Math.random=()=>0.2;
   console.log('PASS: 召喚戦で悪魔の槍の不意打ち成功と多方向警戒による通常判定');
+  const touch=getGameDataRows('スキル一覧').find(row=>row.名前==='闇の接触');
+  assert.equal(touch.効果,'生命力吸収');
+  const engine=await load('v39-combat-engine');
+  for(const evade of [false,true]){
+    const battle=setup(),source=battle.active(0),victim=battle.active(1);
+    source.hp=source.currentHp=5000;
+    source.techniques=[{name:touch.名前,action:'A',source:touch}];
+    victim.x=source.x+1;
+    victim.hp=victim.currentHp=8000;
+    victim.status.速度=evade?10000:1;
+    const heal=engine.resolveSkillHealing(touch,source);
+    assert(heal>0&&!engine.isV39SupportSkill(touch,source));
+    Math.random=()=>0.5;
+    assert(battle.attack(0,touch,victim.x));
+    assert.equal(battle.active(0).hp,5000+(evade?0:heal));
+    assert.equal(battle.active(0).ap,100-touch.AP消費);
+    if(evade)assert.equal(battle.active(1).hp,8000);
+    else assert(battle.active(1).hp<8000);
+  }
+  Math.random=()=>0.2;
+  console.log('PASS: 闇の接触は命中時に使用者だけを1回回復し、回避時には回復しない');
   assert.equal(view(bow,9).size,0);
   data.defenseStructures=[{id:'wall',kind:'壁',hp:100,maxHp:100,height:1,tiles:[{x:9,y:10}]}];
   assert.equal(view(spear,10).impact.x,9);
