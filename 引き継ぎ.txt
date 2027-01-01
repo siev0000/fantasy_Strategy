@@ -1,3 +1,10 @@
+【2027-01-01 22:33 JST　悪魔系クラス設計】
+siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、タスク追記 5b39237df3a532ba51f958792e872d56d362bbaf。原本は下記game_data。
+デモニックシフター後段、ディメンションマスター、ドミネーターまで進行。旧「魔法強化取得」はQ枠、「魔法取得○○」のみ魔法取得。コントラクターは後回し。
+カオス（混沌）Tier3 クラス90、CS3992〜4001をLv4修正後に再集計しA5/P3/Q2（PはLv3/4/9）を確認。Lv4渦巻く混沌は常時P、魔力+50・精神+50・固定APP-100、消費・持続時間なし。地獄の旋律の3t終了でもLv4・9の常時補正を維持。BQ90:BZ90の習得順・重複・旧記載メモ・数式を確認。Lv8凍りつく湖はA、Lv9混沌の化身は4耐性と固定APP-100のP。用語は既存。docs/ALL_TASKS_UNIFIED_CS.mdへ追記、check:update-history成功。JSON生成・実機検証は未実施。Lv4/6/8/9の未確定印は実装検証まで維持。
+Lv6地獄の旋律は周囲2マス味方に3t、魔力40攻撃30命中30と固定APP-25。CS!G3997:I3997はMP15・STなし・AP30、クラス!DF90はTRUEを読戻し済み。ゲイザー（クラス92、CS7620〜7630）も登録・読戻し済み、DF92 TRUE。Lv3麻痺の魔眼、Lv5魔眼貫通、Lv8魔眼拡散（両QはAP20）。A4/P3/Q3、念動・湾曲Tier3維持、Lv1/9固定値。実装検証はdocs/ALL_TASKS_UNIFIED_CS.md、JSON未生成。
+シャドウは汎用変身系Tier2、クラスF93=2、DF93 TRUE、CS11845〜11855（A4/P3/Q3）、用語辞書392〜396読戻し済み。同名5件は（シャドウ）付き。影化は炎・雷-5ずつ、光-20に統合。Lv3隠密・速度、Lv4移動・隠密。Lv10で影化のみMP/ST0、AP30のまま6t→9t。docs/ALL_TASKS_UNIFIED_CS.md 1b5dbb51719b264c56b24a116cdfff69947eab69、check:update-history成功。変換・実戦未検証、出力保留。次はクラス94ソウルイーターの原本確認。
+
 【2026-12-29 00:43 JST　デモニックシフター4件登録完了・次チャット用】
 siev0000/fantasy_Strategy / ui/mobile-responsive-port-20260912、作業前HEAD e81045772cc3e18f7ee8d66a92f1dcf28b975bf6
 原本 https://docs.google.com/spreadsheets/d/1M55erZwPIapl8-fw7NS1Souy1SiW1iH6J56C6C85NPg/edit#gid=1920758998&range=A3914:O3923
