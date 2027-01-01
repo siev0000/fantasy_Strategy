@@ -49,7 +49,7 @@ from zipfile import ZipFile
 from cs_passive_design import (
     attack_methods, BASE as BUFF_BASE, ALIASES as BUFF_ALIASES, BODY_WEAPON_REFERENCES, PREPARATION_GRANTS,
     STAT_DAMAGE_EFFECTS, TIMED_STAT_DAMAGE_EFFECTS, ALL_STAT_DAMAGE_EFFECTS, PREPARATION_BASES, calculate_passive_design, is_preparation_allocation,
-    PREPARATION_LOSS_EFFECTS, duration_multiplier, preparation_attack_effect, validate_preparation_changes,
+    PREPARATION_LOSS_EFFECTS, preparation_attack_effect, validate_preparation_changes,
 )
 
 VERSION = "1.16"
@@ -650,7 +650,33 @@ def is_immediate_heal_allocation(action, parsed):
 
 
 # 効果時間だけでは、攻撃自体の持続と付随する状態・天候の持続を区別できない。
-BUFF_DURATION_ATTACKS = frozenset({"白銀の嵐"})
+ONGOING_MAGIC_PERCENT = (100, 65, 45, 35, 31, 25)
+FIXED_ONGOING_MAGIC = {"雷雲": {"雷"}, "雷雨": {"雷", "打撃"}, "暈": {"光", "盲目"}}
+ONGOING_MAGIC = frozenset({
+    "白銀の嵐", "春雷", "巨大積乱雲", "毒霧", "砂地獄", "氷霧", "天地混沌", "大嵐", "黒穴",
+    *FIXED_ONGOING_MAGIC,
+})
+
+
+def ongoing_magic_multiplier(duration):
+    from decimal import Decimal
+    match = re.fullmatch(r"([1-9]\d*)[tT]?", str(duration))
+    if not match or int(match[1]) > len(ONGOING_MAGIC_PERCENT):
+        raise ValueError(f"持続攻撃魔法の効果時間は1〜{len(ONGOING_MAGIC_PERCENT)}tで指定してください: {duration}")
+    return Decimal(ONGOING_MAGIC_PERCENT[int(match[1]) - 1]) / 100
+
+
+def scale_fixed_ongoing_magic(name, parsed, detail):
+    """旧CSの固定威力はRankで作り直さず、持続補正だけを適用する。"""
+    from decimal import Decimal, ROUND_HALF_UP
+    fields = FIXED_ONGOING_MAGIC[name]
+    if DESIGN_FIELDS.intersection(parsed) != fields or any(type(parsed[k]) is not int or parsed[k] <= 0 for k in fields):
+        raise ValueError(f"{name}の固定威力を確認してください")
+    rate = ongoing_magic_multiplier(parsed["効果時間"])
+    power = {k: int((Decimal(parsed[k]) * rate).quantize(Decimal(1), rounding=ROUND_HALF_UP)) for k in fields}
+    return {**parsed, **power}, rewrite_power_detail(detail, power), {
+        "source": detail, "power": power, "factors": [("持続攻撃", str(rate))], "warnings": [],
+    }
 
 
 def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost=0, ap=None,
@@ -756,9 +782,9 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
             factor("吐息AP", breath[1])
     elif out.get("CT"):
         warn("CT design multiplier requires individual review")
-    if mode == "魔法" and skill_name in BUFF_DURATION_ATTACKS and "効果時間" in out:
+    if mode == "魔法" and skill_name in ONGOING_MAGIC and "効果時間" in out:
         # 攻撃は1ターンを等倍とする。発動回数は多段に含めず、各属性の丸め前に一度だけ補正。
-        factor("持続攻撃", duration_multiplier(out["効果時間"]) / duration_multiplier("1t"))
+        factor("持続攻撃", ongoing_magic_multiplier(out["効果時間"]))
     factor("複合", Decimal(1) + Decimal("0.1") * (len(parts) - 1))
     if out.get("追加威力"):
         factor("追加威力", Decimal(1) - Decimal("0.08") * tier)
@@ -849,23 +875,29 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
     for key, allocation in parts.items():
         out[key] = int((total * Decimal(str(allocation)) / 100 * component_factors.get(key, Decimal(1)))
                        .quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    power = {k: out[k] for k in parts}
+    rewritten = rewrite_power_detail(detail, power)
+    if "全威力" in out and "全威力" not in parsed:
+        rewritten += " 全威力" + str(out["全威力"])
+    return out, rewritten, {"source": detail, "tier": tier, "base": base,
+        "allocation": parts, "factors": [(name, str(value)) for name, value in factors],
+        "power": power, "warnings": warnings}
+
+
+def rewrite_power_detail(detail, power):
     # Preserve source notation in the audit, but expose actual power in detail too.
     tokens = []
     replaced = set()
     for token in _split_tokens(detail):
         token_values, _, _ = parse_data_field(token)
         key = next(iter(token_values), None)
-        if key in parts:
+        if key in power:
             if key not in replaced:
-                tokens.append(f"{key}+{out[key]}")
+                tokens.append(f"{key}+{power[key]}")
                 replaced.add(key)
         else:
             tokens.append(token)
-    if "全威力" in out and "全威力" not in parsed:
-        tokens.append("全威力" + str(out["全威力"]))
-    return out, " ".join(tokens), {"source": detail, "tier": tier, "base": base,
-        "allocation": parts, "factors": [(name, str(value)) for name, value in factors],
-        "power": {k: out[k] for k in parts}, "warnings": warnings}
+    return " ".join(tokens)
 
 
 # Only convert effect-specific allocations whose recipients and timing are known.
@@ -1025,6 +1057,15 @@ def row_to_skill(
                 or "謎掛け" not in main_effects or (_power_number(parsed.get("幻覚")) or 0) <= 0
                 or "拘束" in parsed or all_effects & {"拘束", "組み付き"}):
             raise ValueError("効果:謎掛けは魔法A・判定:魔力・幻覚の正の配分が必要です。拘束・組み付きは併記できません")
+    # 旧CSでは持続攻撃4件の攻撃タイプが省略されている。強化配分に入る前に識別する。
+    legacy_ongoing = (action == "A" and (name == "氷霧" or name in FIXED_ONGOING_MAGIC) and "効果時間" in parsed
+                      and "攻撃タイプ" not in parsed and parsed.get("攻撃手段") == "魔法"
+                      and "Rank" in parsed and "Tier" not in parsed)
+    if legacy_ongoing and name == "氷霧":
+        parsed["攻撃タイプ"] = "魔法"
+        detail = "攻撃タイプ:魔法 " + detail
+    if legacy_ongoing:
+        parsed.setdefault("対象", "敵")
     weather_only = check_weather(action, parsed)
     if action == "P" and parsed.get("条件") in WEATHER_CONDITIONS:
         known_passive_conditions = set(known_passive_conditions) | WEATHER_CONDITIONS
@@ -1162,6 +1203,10 @@ def row_to_skill(
         detail = " ".join(f"{key}{parsed[key]:+d}" if key in allocation and key in parsed else token
                           for token in _split_tokens(detail) for key in [next(iter(parse_data_field(token)[0]), None)]
                           if key not in allocation or key in parsed)
+    elif legacy_ongoing and name in FIXED_ONGOING_MAGIC:
+        if duplicate_fields or unparsed:
+            raise ValueError(f"CS row {row_no} ({name}): 持続攻撃の重複・未解析記法を確認してください")
+        parsed, detail, info["design_power"] = scale_fixed_ongoing_magic(name, parsed, detail)
     elif numeric_buff or preparation:
         try:
             if duplicate_fields or unparsed or _clean_text(row.get(9)):

@@ -9,13 +9,13 @@ class DesignPowerTests(unittest.TestCase):
         result, rewritten, audit = calculate_design_power(parsed, detail, '', {})
         return result, rewritten, audit
 
-    def test_silver_storm_duration_uses_active_buff_ratio(self):
-        from cs_passive_design import duration_multiplier
+    def test_ongoing_magic_duration_before_rounding(self):
 
         table = {"魔法": (90, 120, 140, 165, 185, 210, 230), "対応Tier": (1, 2, 2, 3, 3, 4, 4)}
-        for duration, expected in (("1t", (98, 74, 74)), ("2T", (79, 59, 59)),
-                                   ("3t", (59, 44, 44)), ("4t", (49, 37, 37)),
-                                   ("6t", (39, 30, 30))):
+        for duration, percent, expected in (
+            ("1t", 100, (98, 74, 74)), ("2T", 65, (64, 48, 48)), ("3t", 45, (44, 33, 33)),
+            ("4t", 35, (34, 26, 26)), ("5t", 31, (31, 23, 23)), ("6t", 25, (25, 18, 18)),
+        ):
             with self.subTest(duration=duration):
                 detail = ("攻撃タイプ:魔法 Rank:7 攻撃手段:魔法 貫通+40 切断+30 光+30 "
                           f"射程:50 炸裂:50 範囲:柱 高さ:5 方向:上昇 対象:地点 効果時間:{duration} CT:10t 判定:魔力")
@@ -26,13 +26,39 @@ class DesignPowerTests(unittest.TestCase):
                 self.assertIn(f"貫通+{expected[0]}", record["詳細"])
                 factors = dict(info["design_power"]["factors"])
                 self.assertNotIn("多段", factors)
-                self.assertEqual(Decimal(factors["持続攻撃"]), duration_multiplier(duration) / duration_multiplier("1t"))
+                self.assertEqual(Decimal(factors["持続攻撃"]), Decimal(percent) / 100)
 
     def test_duration_of_secondary_effect_does_not_scale_attack(self):
         detail = "攻撃タイプ:魔法 Rank:3 攻撃手段:魔法 炎+100 効果:燃焼 効果時間:3t"
         rec, info = row_to_skill(10, {2: "単発", 5: "A", 8: detail}, {}, {})
         self.assertEqual(rec["炎"], 85)
         self.assertNotIn("持続攻撃", dict(info["design_power"]["factors"]))
+
+    def test_ongoing_magic_batch(self):
+        from cs_skill_json_converter import partial_row_to_skill
+        for name, data, expected in (
+            ("雷雲", "雷+20 対象:敵 範囲:単体", {"雷": 9}),
+            ("雷雨", "雷+45 打撃+20 範囲:全体 効果:天候_雷雨/感電", {"雷": 20, "打撃": 9}),
+            ("暈", "光+35 盲目+45 範囲:全体 効果:閃光", {"光": 16, "盲目": 20}),
+            ("氷霧", "氷+30 盲目+70 範囲:全体 効果:霧", {"氷": 21, "盲目": 49}),
+            ("巨大積乱雲", "攻撃タイプ:魔法 雷+100 対象:地点 炸裂:20 範囲:炸裂 効果:感電", {"雷": 63}),
+        ):
+            with self.subTest(name=name):
+                detail = f"Rank:3 攻撃手段:魔法 効果時間:3t {data} 判定:魔力"
+                row = {2: name, 5: "A", 7: 60, 8: detail}
+                record, info = partial_row_to_skill(1, row, {}, {}, {"魔法": (90, 120, 140), "対応Tier": (1, 2, 2)})
+                self.assertNotIn("active_buff_design", info)
+                self.assertEqual(record["効果時間"], "3t")
+                self.assertNotIn("攻撃回数", record)
+                for key, power in expected.items():
+                    self.assertEqual(record[key], power)
+                    self.assertIn(f"{key}+{power}", record["詳細"])
+
+    def test_ongoing_magic_does_not_change_instant_multihit_or_buffs(self):
+        from cs_passive_design import duration_multiplier
+        self.assertEqual(duration_multiplier("5t"), 2)
+        immediate, _, _ = self.calculate("攻撃タイプ:魔法 Rank:4 雷+100 攻撃回数:5")
+        self.assertEqual(immediate["雷"], 30)
 
     def test_multiple_methods(self):
         for method in ("魔法/声", "声/魔法", "魔法／声／魔法"):
