@@ -1012,6 +1012,17 @@ export function resolveV39StateInfliction(attacker,target,row,stateKey,options={
   return SKILL_STATE_KEYS.includes(key)?resolveV39HarmfulEffectPower(attacker,target,row,number(base),key,options):0;
 }
 
+// 同じ対象への全Hitで1回の対抗結果を共有。条件:不意打ち（未認識）は別扱い。
+function resolveSurpriseAttack(attacker,target,passives,random) {
+  if(passives.some(row=>hasV39SkillEffect(row,'不意打ち無効'))){
+    return {immune:true,chance:0,success:false};
+  }
+  const deception=Math.max(0,resolveScaleStatValue('騙す',attacker));
+  const defense=Math.max(0,resolveScaleStatValue('看破',target),resolveScaleStatValue('索敵',target)*0.75);
+  const chance=deception>0?deception/(deception+defense):0;
+  return {deception,defense,chance,success:chance===1||(chance>0&&random()<chance)};
+}
+
 export function computeAttackDamage({ attacker, target, skillRow, scale = 1, powerScale = 1, friendly = false, random = Math.random, isCounter = false, damageType = '', onlyDamageType = '', gameSettings, state, mapData, deferRounding = false, landedAttack, applyPowerGuard = true }) {
   if (onlyDamageType) damageType = onlyDamageType;
   const settings = gameSettings ?? (state === undefined ? undefined : state?.gameSettings ?? {});
@@ -1029,8 +1040,8 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const attackerDiseaseScale=diseaseCombatScale(attacker,state),targetDiseaseScale=diseaseCombatScale(target,state);
   const adjusted = applyV39PassiveCombatSkills(attacker, skillRow, { isCounter,mapData:fieldMap,originalAction:skillRow===originalAction?undefined:originalAction });
   adjusted.attacker=applyV39RestraintPenalties(adjusted.attacker,state,fieldMap);
-  target=resolveV39PassiveContext(target,passiveActionContext(target,skillRow),{isCounter:false,mapData:fieldMap}).unit;
-  target=applyV39RestraintPenalties(target,state,fieldMap);
+  const targetContext=resolveV39PassiveContext(target,passiveActionContext(target,skillRow),{isCounter:false,mapData:fieldMap});
+  target=applyV39RestraintPenalties(targetContext.unit,state,fieldMap);
   const sourceType=[...DAMAGE_SUM_KEYS,'精神'].includes(damageType)?damageType:strongestDamageType(adjusted.skillRow,adjusted.attacker);
   const attackType=sourceType==="射撃"?"貫通":sourceType;
   const forceField=attackType==='力場';
@@ -1118,7 +1129,9 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const chargeEvasionMultiplier=chargeDebuff&&number(chargeDebuff.expiresAtTurn)>number(state?.timeline?.turnNumber,0)
     ?1-Math.max(0,Math.min(100,number(chargeDebuff.percent)))/100:1;
   const evasion = Math.max(1, (number(target?.status?.速度, 1)+number(target?.status?.回避)) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale*chargeEvasionMultiplier);
-  const guaranteedHit=hasV39SkillEffect(skillRow,"必中")||
+  const surprise=landedAttack?landedAttack.detail.surprise:
+    hasV39SkillEffect(adjusted.skillRow,"不意打ち")?resolveSurpriseAttack(adjusted.attacker,target,targetContext.rows,random):null;
+  const guaranteedHit=surprise?.success||hasV39SkillEffect(skillRow,"必中")||
     (['ブレス','吐息'].some(part=>hasAttackMethod(skillRow,part))&&v39BiteTarget(attacker,skillRow,state,fieldMap)?.id===target.id);
   const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75));
   const hits = [];
@@ -1178,6 +1191,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
     detail:{
       power, basePower, stormShotPowerLoss, coldWaveShotPowerLoss, damageType:attackType, defenseKey, defense, resistanceKey, resistance, resistancePenetration, effectiveResistance, resistanceRate, targetLevel,
       levelReduction, rangedReduction, reducedPower, attackCount, scale, friendly, damageMultiplier, accuracyKey, accuracy, evasion, hitRate,criticalRate,criticalMultiplier,
+      ...(surprise?{surprise}:{}),
       appliedPassiveSkillNames:adjusted.appliedPassiveSkillNames,
       passiveDiagnostics:adjusted.passiveDiagnostics,
       attackerTerrain:text(attacker?.terrainModifierSource),

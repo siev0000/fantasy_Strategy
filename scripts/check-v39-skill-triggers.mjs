@@ -321,6 +321,42 @@ assert.ok(fixture.actions.some(row=>row.効果==='速度ダメージ'&&row.呪�
 assert.ok(fixture.actions.some(row=>row.効果==='呪い回復'));
 console.log('PASS: the complete test skill catalog is distributed by role, including in older fixture saves.');
 
+{
+ const attacker={id:'a',skillLevels:{騙す:75},status:{命中:1,Cr率:10}};
+ const target={id:'b',level:1,skillLevels:{看破:50,索敵:100},status:{速度:500},guard:10};
+ const skillRow={行動:'A',攻撃タイプ:'独立',打撃:100,攻撃回数:3,効果:'すり抜け/不意打ち'};
+ const attack=(options={})=>m.computeAttackDamage({attacker,target,skillRow,random:()=>0.99,...options});
+ let calls=0;
+ const hit=attack({random:()=>calls++===0?0.499:0.99});
+ assert.equal(hit.detail.surprise.chance,0.5);
+ assert.equal(hit.detail.surprise.defense,75);
+ assert.equal(hit.detail.hitRate,1);
+ assert.equal(hit.hitResults.length,3);
+ assert.equal(hit.missCount,0);
+ assert.equal(hit.criticalCount,0);
+ assert.equal(hit.guardAbsorbed,10);
+ assert.equal(calls,10,'one contest, three normal hit, damage and critical rolls');
+ assert.equal(attack({random:()=>0}).criticalCount,3);
+ assert.equal(attack({landedAttack:hit,random:()=>assert.fail('rerolled')}).detail.surprise,hit.detail.surprise);
+ assert.equal(attack({random:()=>0.5}).missCount,3);
+ assert.equal(attack({target:{...target,skillLevels:{看破:150,索敵:100}}}).detail.surprise.chance,1/3);
+ assert.equal(attack({attacker:{...attacker,skillLevels:{騙す:0}}}).detail.surprise.success,false);
+ assert.equal(attack({target:{...target,skillLevels:{}}}).detail.surprise.success,true);
+ assert.equal(attack({skillRow:{...skillRow,効果:'',条件:'不意打ち'}}).detail.surprise,undefined);
+ const immune={...target,techniques:[{source:{行動:'P',効果:'不意打ち無効'}}]};
+ const blocked=attack({target:immune,random:()=>0.49});
+ assert.equal(blocked.detail.surprise.immune,true);
+ assert.equal(blocked.missCount,3);
+ assert.equal(attack({target:immune,random:()=>0}).missCount,0,'immunity allows normal hits');
+ assert.equal(attack({target:immune,skillRow:{...skillRow,効果:'必中'}}).missCount,0);
+ const member=id=>field.players.flatMap(p=>p.factionState.units).find(u=>u.id===id);
+ const ranger=member('trigger-test-a4'),wizard=member('trigger-test-b4');
+ const testSkill=m.getV39UnitTestTechniques(ranger).find(row=>row.name==='検証・不意打ち').source;
+ assert.equal(attack({attacker:ranger,skillRow:testSkill}).detail.surprise.deception,100);
+ assert.equal(attack({attacker:ranger,skillRow:testSkill,target:wizard}).detail.surprise.immune,true);
+ console.log('PASS: 不意打ちの対抗・通常命中・複数Hit・防御・多方向警戒と検証用ユニット');
+}
+
 const requests=[];window.playV39MapEffect=request=>requests.push(request);
 const reactionLog=bleed.logs.find(log=>log.entry);
 assert.equal(m.playV39TriggerEffect(reactionLog),true);

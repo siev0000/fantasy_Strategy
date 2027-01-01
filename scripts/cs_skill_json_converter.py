@@ -523,6 +523,12 @@ WEATHER_CONDITIONS = WEATHERS | {"天候_" + name for name in WEATHERS}
 WEATHER_EFFECTS = {"天候変更", "吹雪"} | {"天候_" + name for name in WEATHERS | WEATHER_CHOICES}
 
 
+def check_surprise_effects(action, effects, main_effects):
+    for tag, expected in (("不意打ち", "A"), ("不意打ち無効", "P")):
+        if tag in effects and (action != expected or tag not in main_effects):
+            raise ValueError(f"{tag}は行動{expected}のデータに「効果:{tag}」と指定してください")
+
+
 def check_weather(action, parsed):
     """Keep the CS notation. Only weather-only actions use the battlefield as target."""
     condition = str(parsed.get("条件", ""))
@@ -1112,6 +1118,7 @@ def row_to_skill(
     check_stat_effects(parsed)
     main_effects = set(re.split(r"[/／]", str(parsed.get("効果", ""))))
     all_effects = main_effects | set(re.split(r"[/／]", _clean_text(row.get(9))))
+    check_surprise_effects(action, all_effects, main_effects)
     if "謎掛け" in all_effects:
         if (action != "A" or parsed.get("攻撃タイプ") != "魔法" or parsed.get("判定") != "魔力"
                 or "謎掛け" not in main_effects or (_power_number(parsed.get("幻覚")) or 0) <= 0
@@ -1525,7 +1532,12 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
             "効果": record.get("効果"), "期限": "次の自身のターン開始まで",
         }
         return held, info
-    effect_tokens = (set(re.split(r"[/／]", str(parsed.get("効果", "")))) | set(re.split(r"[/／]", _clean_text(row.get(9))))) - {""}
+    main_effects = set(re.split(r"[/／]", str(parsed.get("効果", ""))))
+    effect_tokens = (main_effects | set(re.split(r"[/／]", _clean_text(row.get(9))))) - {""}
+    try:
+        check_surprise_effects(action, effect_tokens, main_effects)
+    except ValueError as exc:
+        return partial_placeholder(row_no, row, str(exc))
     if REVENANT_IMMORTALITY in effect_tokens and (trigger or parsed.get("効果") != REVENANT_IMMORTALITY):
         return partial_placeholder(row_no, row, "不滅（レヴナント）は発動列を空欄にし、効果として単独で指定してください")
     timed_tags = effect_tokens & TIMED_STAT_DAMAGE_EFFECTS
@@ -1563,6 +1575,8 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                         if not is_movement_attack_effect(effect) and not is_relative_summon_effect(effect)
                         and not (action == "Q" and (preparation_attack_effect(effect)
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}
+    # 対応済みの効果は既存JSONに同名のスキルがない初回変換でも残す。
+    unsupported.difference_update({"不意打ち", "不意打ち無効"})
     # A previous export containing these tokens must not unlock unrelated uses
     # (e.g. a preparation skill that would leave a tornado on the field).
     if known_effects is not None:

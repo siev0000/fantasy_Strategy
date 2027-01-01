@@ -293,8 +293,19 @@ class CSPublishTests(unittest.TestCase):
         row = {2: "悪魔の槍", 5: "A", 7: 60, 8: detail}
         for extra in ("", " 範囲:単体", " 範囲:直線", " 炸裂:10"):
             record, _ = partial_row_to_skill(3879, {**row, 8: detail + extra}, {}, {}, None,
-                                             known_effects={"すり抜け", "不意打ち"})
+                                             known_effects=set())
             self.assertEqual(record.get("効果"), "不意打ち" if extra in (" 範囲:直線", " 炸裂:10") else "すり抜け/不意打ち")
+
+    def test_surprise_and_immunity_do_not_depend_on_previous_export(self):
+        from cs_skill_json_converter import partial_row_to_skill
+        for action, tag, detail in (("A", "不意打ち", "幻覚+25 効果:不意打ち 追加威力:騙す 判定:命中"),
+                                    ("P", "不意打ち無効", "効果:不意打ち無効")):
+            row = {2: "テスト", 5: action, 8: detail}
+            record, info = partial_row_to_skill(1, row, {}, {}, None, known_effects=set())
+            self.assertEqual(record.get("効果"), tag, info)
+            held, _ = partial_row_to_skill(1, {**row, 5: "P" if action == "A" else "A"},
+                                           {}, {}, None, known_effects={tag})
+            self.assertTrue(held["未完成"])
 
     def test_petrification_primary_effect_is_not_stripped(self):
         from unittest.mock import patch

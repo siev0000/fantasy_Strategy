@@ -55,6 +55,7 @@ export function getV39PassiveRows(unit) {
     if (text(row.行動).toUpperCase()==="P") rows.set(text(row.名前||technique.name),row);
   }
   for(const row of getV39UnitTestSkillRows(unit)){
+    if(row.行動==='P'&&(row.効果==='不意打ち無効'||row.条件==='検証・不意打ち'))rows.set(text(row.名前),row);
     if(row?.行動==='P'&&(row.条件==='限界無視'||['死者の指揮官','腐臭','災厄の腐臭','破滅の代償','破滅の上限','血の不滅','血の強欲','血の狂乱/狂乱'].includes(row.効果)))rows.set(text(row.名前),row);
     if(text(row?.行動).toUpperCase()==='P'&&(row.効果==='不滅（レヴナント）'||row.段階補正||passiveStatuses(row).length||text(row?.条件)==='変身中'||row.加算カウンター||row.撃破時カウンター||['念動武装','無刀'].includes(row.名前)))rows.set(text(row.名前),row);
   }

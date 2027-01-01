@@ -91,6 +91,22 @@ try{
     battle.state.enemies=[];
   }
   console.log('PASS: 悪魔の槍は通常・召喚とも途中の通常ユニットだけを通過し、盾・遮断で停止');
+  Math.random=()=>0.4; // 同値対抗の50%には成功し、通常命中の下限25%では外れる。
+  for(const immune of [false,true]){
+    const surprise=setup(),caster=surprise.active(0),defender=surprise.active(1);
+    caster.skillLevels={騙す:75};
+    caster.status.精神=1;
+    defender.skillLevels={看破:50,索敵:100};
+    defender.status.速度=10000;
+    if(immune)defender.techniques=[{source:getGameDataRows('スキル一覧').find(row=>row.名前==='多方向警戒')}];
+    caster.techniques=[{name:spear.名前,action:'A',source:spear}];
+    assert(surprise.attack(0,spear,defender.x));
+    surprise.nextTurn();
+    assert(surprise.attack(0,spear,defender.x));
+    assert.equal(surprise.active(1).hp<10000,!immune);
+  }
+  Math.random=()=>0.2;
+  console.log('PASS: 召喚戦で悪魔の槍の不意打ち成功と多方向警戒による通常判定');
   assert.equal(view(bow,9).size,0);
   data.defenseStructures=[{id:'wall',kind:'壁',hp:100,maxHp:100,height:1,tiles:[{x:9,y:10}]}];
   assert.equal(view(spear,10).impact.x,9);
