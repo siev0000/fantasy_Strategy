@@ -18,6 +18,12 @@ export function groundPlanes(base,lookup){
     sequenceSources:clips.map(clip=>({...clip,src}))
   });
   const layers=[];
+  if(split&&sheet.id==="magic-cs-251"){
+    // Both passes share one moving front. Repeating the raised sheet
+    // across a wide area would start several waves at once.
+    const h=2*tile/.88;
+    return [place(urls[0],base.x,width/.88,h,0),place(urls[1],base.x,width/.88,h,1)];
+  }
   if(split&&sheet.id==="thunder-spark-burst"){
     // The visible area can end at the board edge. Crop both layers at
     // those bounds without changing the scale on either side of the caster.

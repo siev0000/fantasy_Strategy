@@ -246,7 +246,7 @@ function requestValue(request, key, fallback) {
 // Width and height occupied by the mature flame at the default material size.
 const firePillars={
   "magic-cs-248":[.55,.66],"magic-cs-249":[.50,.74],"magic-cs-254":[.84,.66],"magic-cs-255":[.75,.73],
-  "magic-cs-258":[.78,.63],"magic-cs-259":[.64,.60],"magic-cs-260":[.72,.76],"magic-cs-262":[.74,.72]
+  "magic-cs-258":[.84,.69],"magic-cs-259":[.84,.73],"magic-cs-260":[.72,.76],"magic-cs-262":[.74,.72]
 };
 function directionalTransform(resolve,origin,target,position,mirror){
   if(!mirror)return resolve(origin,target,position);
@@ -372,15 +372,15 @@ export async function playV39MapEffect(request = {}, context) {
     ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,supportBody||targetBody,drawMargin,groundOnly,airOnly):null;
   // The advancing front stays on the floor, even for a leftward cast.
   const fireFront=surface&&sheet?.id==="magic-cs-251"&&area;
-  if(fireFront){
+  if(fireFront&&sheet.placement==="column"){ // Older combined WebP.
     surface.width=area.span/.68;
     surface.height=HEX_TILE_CONFIG.width*1.75;
     surface.y=gachaEffectCenter({x:0,z:0}).y+HEX_TILE_CONFIG.width/2-(sheet.anchorY-.5)*surface.height;
   }
   if(surface&&area&&sheet?.id==="magic-cs-263"){
-    // The two tilted shock fronts stay centred in the airborne blast volume.
-    surface.width=(area.span+pad)/.73;
-    surface.height=(area.rise+pad)/.72;
+    // Fit the outer stellar shell, including short rays beyond its rim.
+    surface.width=(area.span+pad)/.90;
+    surface.height=(area.rise+pad)/.90;
     surface.y=area.y;
   }
   if(surface&&area&&sheet?.id==="magic-cs-261"){

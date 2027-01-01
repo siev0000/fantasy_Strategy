@@ -279,6 +279,26 @@ try{
   assert.ok(Math.abs(jet.fitDiameterPx*.704-(Math.min(4,5-z)+.5)*62)<.001);
   assert.equal(cells.length,3);
  }
+ // Fire front is a single travelling strip in either direction. Both
+ // passes use the same scale and the floor covers -0.5 to +1 tile.
+ const frontRow=skillData.find(r=>r.名前==="火勢前線");
+ for(const facing of [-1,1]){
+  const caster={x:facing>0?1:10,y:0,z:0};
+  const cells=Array.from({length:6},(_,i)=>({...caster,x:caster.x+facing*(i+1)}));
+  const target=cells.at(-1);
+  const cast=await placement("魔法",gachaEffectCenter(caster),gachaEffectCenter(target),frontRow,{inspect:true},
+   {attackArea:true,attackerTile:caster,aimedTile:target,effectAreaTiles:cells});
+  const parts=groundPlanes(cast,key=>key);
+  assert.equal(parts.length,2);
+  assert.deepEqual(parts.map(p=>p.sequenceSources[0].src),["ground/火勢前線.floor.webp","ground/火勢前線.raised.webp"]);
+  for(const part of parts){
+   assert.equal(part.y,68);
+   assert.equal(part.x,cast.x);
+   assert.equal(part.fitDiameterPx,2*62/.88);
+   assert.equal(part.stretchLengthPx,cast.stretchLengthPx/.88);
+   assert.equal(!!part.sequenceSources[0].stepTransform?.flipX,facing<0);
+  }
+ }
  // A clipped circle must keep both its radius and a round charge on the caster tile.
  const burstRow=skillData.find(row=>row.名前==="火花放電");
  for(const x of [0,3,6,11]){

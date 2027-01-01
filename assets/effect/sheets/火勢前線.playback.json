@@ -9,8 +9,12 @@
   "columns": 32,
   "fps": 12,
   "side": "combined",
-  "placement": "column",
-  "anchorY": 0.7904,
+  "placement": "ground",
+  "anchorY": 0.5,
+  "planes": [
+    "ground/火勢前線.floor.webp",
+    "ground/火勢前線.raised.webp"
+  ],
   "screenEffects": [
     {
       "type": "shake",
