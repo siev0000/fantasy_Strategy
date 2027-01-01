@@ -38,19 +38,48 @@ class MagicPublishTests(unittest.TestCase):
         self.convert("海の外套", shell + " 魔法ガード+100", held=True)
         self.convert("別の盾", shell, held=True)
 
-    def test_fixed_magic_is_not_rank_buff(self):
-        for name, values in (
-            ("炎の壁", "炎+30 範囲:ライン 射程:20"), ("地吹雪", "氷+55 盲目+60 体幹+70"),
-            ("極渦", "氷+75 効果:吹雪/凍結"), ("乱流", "速度+35 移動回避+25"),
-            ("流水の足", "速度+50 移動回避+45"), ("影の膜", "隠密+75 騙す+25 光耐性-10 効果:影"),
-            ("夜の衣", "魔法軽減+35 光軽減+35 隠密+65"), ("天使の祝福", "攻撃+9.375 防御+9.375 精神+9.375"),
-            ("幻惑", "幻覚+30 呪い+15 効果:命中ダメージ"), ("言霊・命", "攻撃+15 命中+15"),
-        ):
+    def test_rank_spells_use_allocations(self):
+        cases = (
+            ("炎の壁", "攻撃タイプ:魔法 Rank:3 攻撃手段:魔法 対象:地点 射程:20 範囲:ライン 効果時間:2t 炎+100 判定:魔力",
+             {"炎": 85}),
+            ("地吹雪", "攻撃タイプ:魔法 Rank:5 攻撃手段:魔法 対象:敵 射程:20 範囲:全体 効果時間:4t 氷+30 盲目+30 体幹+40 判定:魔力",
+             {"氷": 22, "盲目": 22, "体幹": 29}),
+            ("極渦", "攻撃タイプ:魔法 Rank:7 攻撃手段:魔法 対象:敵 射程:20 範囲:全体 待機時間:1t 効果時間:6t 氷+100 効果:天候_吹雪/凍結 判定:魔力",
+             {"氷": 55, "効果": "天候_吹雪/凍結"}),
+            ("乱流", "Rank:2 攻撃手段:魔法 対象:自身 射程:0 効果時間:6t 条件:水 速度+60 移動回避+40",
+             {"速度": 45, "移動回避": 30}),
+            ("流水の足", "Rank:4 攻撃手段:魔法 対象:自身 射程:0 効果時間:6t 条件:水 速度+55 移動回避+45",
+             {"速度": 55, "移動回避": 45}),
+            ("影の膜", "Rank:1 攻撃手段:魔法 対象:自身 射程:0 効果時間:6t 隠密+75 騙す+45 光耐性-20 効果:影",
+             {"隠密": 40, "騙す": 25, "光耐性": -5, "効果": "影"}),
+            ("夜の衣", "Rank:4 攻撃手段:魔法 対象:味方 射程:20 範囲:周囲 効果時間:5t 魔法軽減+25 光耐性+25 隠密+50",
+             {"魔法軽減": 5, "光耐性": 5, "隠密": 20, "範囲": "周囲"}),
+            ("天使の祝福", "Rank:3 攻撃手段:魔法 対象:味方単体 射程:10 効果時間:3t 攻撃+34 防御+33 精神+33",
+             {"攻撃": 30, "防御": 30, "精神": 30}),
+            ("幻惑", "攻撃タイプ:魔法 Rank:3 攻撃手段:魔法 対象:敵 範囲:単体 射程:15 幻覚+65 呪い+35 効果:命中ダメージ 効果時間:3t 判定:精神",
+             {"幻覚": 95, "呪い": 51, "効果": "命中ダメージ"}),
+            ("言霊・命", "Rank:2 攻撃手段:魔法/声 対象:味方単体 射程:10 効果時間:3t 攻撃+50 命中+50",
+             {"攻撃": 30, "命中": 30, "攻撃手段": "魔法/声"}),
+            ("聖盾", "Rank:3 攻撃手段:魔法 対象:味方単体 射程:20 効果時間:3t 光耐性+30 効果:盾 ガード+70",
+             {"ガード": 98, "光耐性": 18, "対象": "味方単体", "射程": 20}),
+            ("白銀要塞", "Rank:6 攻撃手段:魔法 対象:味方 射程:30 範囲:全体 効果時間:3t 遠隔軽減+30 効果:盾 ガード+70",
+             {"ガード": 147, "遠隔軽減": 25, "対象": "味方", "射程": 30, "範囲": "全体"}),
+        )
+        for name, detail, expected in cases:
             with self.subTest(name=name):
-                method = "魔法/声" if name == "言霊・命" else "魔法"
-                detail = f"Rank:3 攻撃手段:{method} 効果時間:3t {values}"
-                self.assertEqual(self.convert(name, detail)["詳細"], detail)
-        self.convert("乱流", "Rank:2 攻撃手段:魔法 効果時間:6t 速度+35 移動回避+5", held=True)
+                record = self.convert(name, detail)
+                for key, value in expected.items():
+                    self.assertEqual(record[key], value)
+                if name in ("白銀要塞", "夜の衣"):
+                    self.assertNotIn("炸裂", record)
+                if name == "影の膜":
+                    self.assertIn("光耐性-5", record["詳細"])
+
+    def test_invalid_rank_buff_is_not_published_as_a_fixed_value(self):
+        self.convert("乱流", "Rank:2 攻撃手段:魔法 対象:自身 効果時間:6t 条件:水 速度+35 移動回避+25", held=True)
+        self.convert("流水の足", "Rank:4 攻撃手段:魔法 対象:自身 効果時間:6t 速度+55 移動回避+45", held=True)
+        self.convert("影の膜", "Rank:1 攻撃手段:魔法 対象:自身 効果時間:6t 隠密+75 騙す+45 光耐性-20", held=True)
+        self.convert("夜の衣", "Rank:4 攻撃手段:魔法 対象:味方 射程:20 範囲:周囲 炸裂:20 効果時間:5t 隠密+100", held=True)
 
     def test_heavenly_fire_and_legacy_penetration(self):
         detail = ("攻撃タイプ:魔法 Rank:7 攻撃手段:魔法 射程:40 範囲:柱 炸裂:20 高さ:5 "
@@ -63,12 +92,11 @@ class MagicPublishTests(unittest.TestCase):
         self.assertEqual(r["耐性貫通"], 15)
 
     def test_lightning_paralysis_is_derived_only_at_runtime(self):
-        prefix = "攻撃タイプ:魔法 攻撃手段:魔法 射程:40 雷+80 効果:麻痺 "
-        for name, scope, power in (("神雷", "Rank:7 範囲:単体", 185),
-                                   ("雷円環", "Rank:6 範囲:炸裂 炸裂:30 高度:空中", 117)):
+        prefix = "攻撃タイプ:魔法 攻撃手段:魔法 射程:40 雷+100 効果:麻痺 "
+        for name, scope, power in (("神雷", "Rank:7 範囲:単体", 210),
+                                   ("雷円環", "Rank:6 範囲:炸裂 炸裂:30 高度:空中", 133)):
             r = self.convert(name, prefix + scope)
             self.assertEqual((r["雷"], r["効果"]), (power, "麻痺"))
             self.assertNotIn("麻痺", r)
             self.assertNotIn("麻痺+", r["詳細"])
-        self.convert("他の魔法", prefix + "Rank:7", held=True)
-        self.convert("神雷", prefix.replace("雷+80", "雷+75") + "Rank:7", held=True)
+            self.convert(name, prefix.replace("雷+100", "雷+80") + scope, held=True)

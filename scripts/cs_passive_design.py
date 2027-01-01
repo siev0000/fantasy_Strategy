@@ -232,6 +232,14 @@ def is_preparation_allocation(action, parsed):
 RANK_MAGIC_AREA_RATES = {10: Decimal("0.4"), 20: Decimal("0.3")}
 
 
+def is_shadow_buff(parsed, action):
+    # 「影」は自己強化の付帯タグ。光耐性の低下だけを負配分として認める。
+    return (action == "A" and "Rank" in parsed and "攻撃タイプ" not in parsed
+            and parsed.get("攻撃手段") == "魔法" and parsed.get("対象") == "自身"
+            and parsed.get("効果") == "影" and "効果時間" in parsed
+            and {"隠密", "騙す", "光耐性"} <= parsed.keys())
+
+
 def magic_ally_buff_scope(parsed, action):
     """Explicit targeted magic buff, not a condition on the recipient's attack method."""
     if (action != "A" or "魔法" not in attack_methods(parsed.get("攻撃手段")) or "攻撃タイプ" in parsed
@@ -243,6 +251,8 @@ def magic_ally_buff_scope(parsed, action):
     shape, blast = parsed.get("範囲"), parsed.get("炸裂")
     if parsed["対象"] == "味方単体" and shape in (None, "", "単体") and blast in (None, 0):
         return "single"
+    if "Rank" in parsed and parsed["対象"] == "味方" and shape == "周囲" and blast is None:
+        return "surrounding"
     if parsed["対象"] == "味方" and shape == "単体" and type(blast) is int and blast > 0:
         return "area"
     raise ValueError("味方強化魔法の指定地点範囲は範囲:単体 炸裂:正の整数、単体は炸裂なし")
@@ -269,8 +279,14 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         raise ValueError("Rank数値強化は魔法Aのみ")
     magic_cast = action == "A" and "魔法" in attack_methods(parsed.get("攻撃手段"))
     once = action == "A" and parsed.get("効果") == "戦闘中1回"
-    if once:
+    shadow = is_shadow_buff(parsed, action)
+    if once or shadow:
         meta = meta | {"効果"}
+    # 移動回避は速度基準で個別に換算し、通常の速度に加算しない。
+    water_movement = (ranked_magic and parsed.get("対象") == "自身" and parsed.get("条件") == "水"
+                      and "速度" in parsed and "移動回避" in parsed)
+    if water_movement:
+        known_terrains = set(known_terrains) | {"水"}
     ct_rate = Decimal(2) if once else Decimal(1)
     ap_rate = Decimal(1)
     if action == "Q":
@@ -320,7 +336,13 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         meta = meta | {"射程", "範囲", "炸裂"}
         if "効果" in parsed and not once:
             raise ValueError("味方強化魔法と特殊効果の併用は個別確認")
-        if magic_scope == "area":
+        if magic_scope == "surrounding":
+            # 術者の射程がそのまま半径。指定地点や炸裂は補わない。
+            radius = parsed["射程"]
+            if radius not in RANK_MAGIC_AREA_RATES:
+                raise ValueError(f"Rank周囲強化の倍率未確定（射程:{radius}）")
+            target_rate = RANK_MAGIC_AREA_RATES[radius]
+        elif magic_scope == "area":
             if ranked_magic:
                 blast = parsed["炸裂"]
                 if blast not in RANK_MAGIC_AREA_RATES:
@@ -404,6 +426,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             pass
         elif field == fixed_power_field:
             pass  # Valid numeric attack-power allocation; retain the original attribute key.
+        elif water_movement and field == "移動回避":
+            pass
         elif field in GRANT_FIELDS:
             method = parsed.get("攻撃手段")
             if action != "P" or (method != "肉体" and method not in GRANT_PARTS):
@@ -454,7 +478,10 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         raise ValueError(f"{label}配分: 強化1〜5項目、各配分の絶対値20以上")
     if penalty_total > MAX_PENALTY_ALLOCATION:
         raise ValueError(f"{label}ペナルティ配分の合計は最大50")
-    if magic_cast and penalties:
+    if shadow:
+        if positive.keys() != {"隠密", "騙す"} or penalties.keys() != {"光耐性"}:
+            raise ValueError("影の自己強化は隠密・騙すの強化と光耐性低下のみ")
+    elif magic_cast and penalties:
         raise ValueError("味方強化魔法の負配分は個別確認")
     if penalties and drawback != 1:
         raise ValueError("負の配分とデメリット倍率の併用は個別確認（二重計上防止）")
@@ -495,6 +522,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         elif action == "Q" and calculation_field in PREPARATION_BASES:
             base = Decimal(PREPARATION_BASES[calculation_field][tier - 1])
         else:
+            if water_movement and calculation_field == "移動回避":
+                calculation_field = "速度"
             table = GRANT_BASE[grant_scope] if is_grant else BASE[calculation_field]
             base = buff_base(table, parsed)
         single = base * ap_rate * multiplier * duration * drawback * ct_rate

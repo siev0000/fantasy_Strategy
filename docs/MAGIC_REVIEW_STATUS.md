@@ -2,7 +2,7 @@
 
 「次」は[未確認](#open-spells)から。判断が必要な項目だけをまとめる。決定の詳細は[修正待ち一覧](ALL_TASKS_UNIFIED_GACHA.md#spell-data-queue)に残す。
 
-**原本の再確認**　[魔法26件の配分・対象と変換確認](MAGIC_CS_REVIEW_26.md)を別に管理する。J列の変更案14件、維持12件。下記の〇は各項目の決定を示し、変換・戦闘確認は含まない。
+**原本の再確認**　[魔法26件の配分・対象と変換確認](MAGIC_CS_REVIEW_26.md)を別に管理する。J列14件を一括反映、12件維持。26件すべて行動Aで出力確認済み。下記の〇は各項目の決定を示し、変換・戦闘確認は含まない。
 
 ## 使い方
 
@@ -54,8 +54,8 @@
 | 〇 決定済み | 信仰 | 祓魔 | [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
 | 〇 決定済み | 信仰 | 神罰 | [上下方向](ALL_TASKS_UNIFIED_GACHA.md#spell-direction-19) ／ [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
 | 〇 決定済み | 信仰 | 罪の烙印 | 対象・範囲の省略は反映時に照合 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
-| 〇 決定済み | 信仰 | 聖盾 | Rank3・MP10・AP60。盾、ガード70・光耐性30、3ターン。毎ターン最大まで復元。射程の数値は記録なし ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
-| 〇 決定済み | 信仰 | 白銀要塞 | Rank6・MP18・AP60。味方全体に盾、ガード70・遠隔軽減30、3ターン。毎ターン最大まで復元。射程の数値は記録なし ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
+| 〇 決定済み | 信仰 | 聖盾 | Rank3・MP10・AP60。盾、ガード70・光耐性30、3ターン。毎ターン最大まで復元。射程20・味方単体 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
+| 〇 決定済み | 信仰 | 白銀要塞 | Rank6・MP18・AP60。味方全体に盾、ガード70・遠隔軽減30、3ターン。毎ターン最大まで復元。射程30・炸裂なし ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 光 | 光回折 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
 | 〇 決定済み | 光 | 暈 | [Rank・MP](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-mp-15) ／ [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) |
 | 〇 決定済み | 光 | 彩雲 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
@@ -73,7 +73,7 @@
 | 〇 決定済み | 光 | 七彩光線 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
 | 〇 決定済み | 光 | 輝く虹 | [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) |
 | 〇 決定済み | 光 | 光粒 | [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
-| 〇 決定済み | 光 | 天使の祝福 | 対象・範囲の省略は反映時に照合 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
+| 〇 決定済み | 光 | 天使の祝福 | 射程10・味方単体。攻撃34・防御33・精神33 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 光 | 虹の幻影 | 射程20・指定地点・炸裂15 ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
 | 〇 決定済み | 力場 | 力場弾 | [防御・力場・治癒](ALL_TASKS_UNIFIED_GACHA.md#defense-force-heal-16) |
 | 〇 決定済み | 力場 | 衝圧波 | [防御・力場・治癒](ALL_TASKS_UNIFIED_GACHA.md#defense-force-heal-16) |
@@ -188,7 +188,7 @@
 | 〇 決定済み | 未記載 | 地底噴火 | [上下方向](ALL_TASKS_UNIFIED_GACHA.md#spell-direction-19) ／ [噴火位置・範囲](ALL_TASKS_UNIFIED_GACHA.md#eruption-origin) |
 | 〇 決定済み | 未記載 | 新星爆発 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
 | 〇 決定済み | 未記載 | 音波 | [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) ／ [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
-| 〇 決定済み | 未記載 | 幻惑 | 対象・範囲の省略は反映時に照合 ／ [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
+| 〇 決定済み | 未記載 | 幻惑 | 射程15・敵単体。幻覚65・呪い35・命中ダメージ ／ [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 呪詛 | 対象・範囲の省略は反映時に照合 ／ [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 幻影呪縛 | 対象・範囲の省略は反映時に照合 ／ [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) |
 | 〇 決定済み | 未記載 | 破調 | [Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-27) ／ [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
@@ -231,8 +231,8 @@
 | 〇 決定済み | 水 | 氷流渦巻 | [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20-b) ／ [Rank変更保留](MAGIC_RANK_REVIEW.md#rank-6-7-hold) |
 | 〇 決定済み | 水 | 津波 | [横・列の変更](ALL_TASKS_UNIFIED_GACHA.md#spell-range-13) |
 | 〇 決定済み | 水 | 大津波 | [横・列の変更](ALL_TASKS_UNIFIED_GACHA.md#spell-range-13) |
-| 〇 決定済み | 水 | 乱流 | 自己強化の指定省略は反映時に照合 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
-| 〇 決定済み | 水 | 流水の足 | 自己強化の指定省略は反映時に照合 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
+| 〇 決定済み | 水 | 乱流 | 射程0・自身・6ターン ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
+| 〇 決定済み | 水 | 流水の足 | 射程0・自身・6ターン ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 水・結界 | 玄冥水界 | 専用魔法・Rank7・AP100・MP30・CT10t ／ [玄武](ALL_TASKS_UNIFIED_GACHA.md#genbu-water-field) |
 | 〇 決定済み | 氷 | 氷結の接触 | [MP](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-15) |
 | 〇 決定済み | 氷 | 氷華 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) |
@@ -272,7 +272,7 @@
 | 〇 決定済み | 血 | 禍つ血 | 既存のHP消費を維持。対象・範囲の省略は反映時に照合 ／ [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
 | 〇 決定済み | 血 | 深紅の大嵐 | 既存のHP消費を維持 ／ [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) |
 | 〇 決定済み | 言霊 | 力の言葉 | 放射 ／ [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) ／ [放射](ALL_TASKS_UNIFIED_GACHA.md#great-storm) |
-| 〇 決定済み | 言霊 | 言霊・命 | 攻撃手段は魔法/声。追加の見直しは保留 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) ／ [魔法/声](ALL_TASKS_UNIFIED_GACHA.md#word-magic-methods) |
+| 〇 決定済み | 言霊 | 言霊・命 | 魔法/声。射程10・味方単体・攻撃50・命中50 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) ／ [魔法/声](ALL_TASKS_UNIFIED_GACHA.md#word-magic-methods) |
 | 〇 決定済み | 言霊 | 言霊・縛 | 攻撃手段は魔法/声。追加の見直しは保留 ／ [魔法/声](ALL_TASKS_UNIFIED_GACHA.md#word-magic-methods) |
 | 〇 決定済み | 言霊 | 言霊・黙 | 攻撃手段は魔法/声。追加の見直しは保留 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) ／ [魔法/声](ALL_TASKS_UNIFIED_GACHA.md#word-magic-methods) |
 | 〇 決定済み | 言霊 | 言霊・退 | 攻撃手段は魔法/声。追加の見直しは保留 ／ [魔法/声](ALL_TASKS_UNIFIED_GACHA.md#word-magic-methods) |
@@ -291,7 +291,7 @@
 | 〇 決定済み | 闇 | 溢れる闇 | [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) ／ [射程・範囲](ALL_TASKS_UNIFIED_GACHA.md#legacy-magic-range) |
 | 〇 決定済み | 闇 | 常闇の檻 | [Rank・MP](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-mp-15) |
 | 〇 決定済み | 闇 | 常闇の吸引 | [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) ／ [消費](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-batch) ／ [射程・範囲](ALL_TASKS_UNIFIED_GACHA.md#legacy-magic-range) |
-| 〇 決定済み | 闇 | 影の膜 | 自己強化の指定省略は反映時に照合 ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
+| 〇 決定済み | 闇 | 影の膜 | 射程0・自身・6ターン ／ [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 闇 | 夜の衣 | [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) |
 | 〇 決定済み | 闇 | 天地混沌 | 専用魔法・Rank7・AP100・MP30・CT10t（CS1100反映済み） ／ [混沌](ALL_TASKS_UNIFIED_GACHA.md#hundun-chaos) |
 | 〇 決定済み | 闇 | 闇減光 | 射程20・指定地点・炸裂10・霧3ターン ／ [範囲15件](ALL_TASKS_UNIFIED_GACHA.md#spell-range-final-15) |
