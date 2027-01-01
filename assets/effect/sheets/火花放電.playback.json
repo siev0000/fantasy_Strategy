@@ -1,0 +1,39 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "thunder-spark-burst",
+  "file": "sheets/火花放電.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 20,
+  "columns": 20,
+  "fps": 12,
+  "side": "combined",
+  "placement": "ground",
+  "anchorY": 0.5,
+  "planes": [
+    "ground/火花放電.floor.webp",
+    "ground/火花放電.raised.webp"
+  ],
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.16,
+      "strength": 26,
+      "color": "#b8eaff",
+      "fadeOut": 0.16,
+      "count": 1,
+      "frame": 11
+    },
+    {
+      "type": "shake",
+      "seconds": 0.23,
+      "strength": 3.2,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 11
+    }
+  ]
+}

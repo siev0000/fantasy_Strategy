@@ -18,6 +18,25 @@ export function groundPlanes(base,lookup){
     sequenceSources:clips.map(clip=>({...clip,src}))
   });
   const layers=[];
+  if(split&&sheet.id==="thunder-spark-burst"){
+    // The visible area can end at the board edge. Crop both layers at
+    // those bounds without changing the scale on either side of the caster.
+    const x=base.groundOriginX??base.x;
+    const radius=width/2+Math.abs(base.x-x);
+    // A hostile-only area omits the caster's tile, even at the very edge.
+    const left=Math.min(base.x-width/2,x-tile/2);
+    const right=Math.max(base.x+width/2,x+tile/2);
+    const atCaster=(src,w,h,depth)=>{
+      const layer=place(src,x,w,h,depth);
+      const start=Math.max(0,.5+(left-x)/w),end=Math.min(1,.5+(right-x)/w);
+      if(start>0||end<1)layer.frameWindowX=[start,end];
+      return layer;
+    };
+    // At 88% authoring scale the floor image spans ±.44 in X and
+    // -.22 … +.44 below the anchor. The charge and sparks use square pixels.
+    return [atCaster(urls[0],2*radius/.88,2*tile/.88,0),
+      atCaster(urls[1],3*tile,3*tile,1)];
+  }
   if(split){
     // The ink of a quake spans about 45% of its transparent square sheet.
     const quake=/^ground\/(?:大)?地震\.floor\.webp$/.test(sheet.planes?.[0]);

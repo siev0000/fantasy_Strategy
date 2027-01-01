@@ -235,6 +235,28 @@ try{
  assert.equal(readSheetPlayback({...arcSheet,beam:{...arcSheet.beam,hitSize:0}},arcSheet.file),null);
  const anchor=ground.sequenceSources[0].sheet.anchorY;
  assert.ok(Math.abs(ground.y+(anchor-.5)*ground.fitDiameterPx-68)<.001);
+ // A clipped circle must keep both its radius and a round charge on the caster tile.
+ const burstRow=skillData.find(row=>row.名前==="火花放電");
+ for(const x of [0,3,6,11]){
+  const cell=x=>({x,y:0,z:0}),caster=cell(x);
+  const cells=Array.from({length:12},(_,i)=>cell(i)).filter(t=>t.x!==x&&Math.abs(t.x-x)<=4);
+  const target=cells.at(-1);
+  const cast=await placement("魔法",gachaEffectCenter(caster),gachaEffectCenter(target),burstRow,{inspect:true},
+    {attackArea:true,attackerTile:caster,aimedTile:target,radialArea:true,effectAreaTiles:cells});
+  const [floor,charge]=groundPlanes(cast,key=>key);
+  assert.equal(floor.sequenceSources[0].src,"ground/火花放電.floor.webp");
+  assert.equal(charge.sequenceSources[0].src,"ground/火花放電.raised.webp");
+  assert.equal(floor.x,gachaEffectCenter(caster).x);
+  assert.equal(charge.x,floor.x);
+  assert.equal(charge.y,68);
+  assert.equal(charge.stretchLengthPx,charge.fitDiameterPx);
+  assert.equal(floor.stretchLengthPx,10*62/.88);
+  assert.equal(floor.fitDiameterPx,2*62/.88);
+  const [lo,hi]=floor.frameWindowX;
+  assert.ok(Math.abs(floor.x+(lo-.5)*floor.stretchLengthPx-(x===0?0:(Math.max(0,x-4)-.5)*62))<1e-5);
+  assert.ok(Math.abs(floor.x+(hi-.5)*floor.stretchLengthPx-Math.min(12*62,(x+5.5)*62))<1e-5);
+  if(x===0||x===11)assert.ok(charge.frameWindowX[0]<.5&&charge.frameWindowX[1]>.5);
+ }
  const layers=groundPlanes(ground,key=>key);
  assert.equal(layers.length,2);
  for(const tiles of [1,4,8,12]){

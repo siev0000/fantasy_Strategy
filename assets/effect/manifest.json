@@ -294,7 +294,8 @@
       "frames": 20,
       "color": "#9bcaff",
       "core": "#ffffff",
-      "file": "sheets/火花放電.webp"
+      "file": "sheets/火花放電.webp",
+      "playback": "sheets/火花放電.playback.json"
     },
     {
       "id": "thunder-thunder-rain",

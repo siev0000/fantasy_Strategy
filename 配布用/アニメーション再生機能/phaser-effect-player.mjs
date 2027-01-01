@@ -582,7 +582,10 @@ export class PhaserEffectPlayer {
       const half=request.frameHalf;
       const cut=Math.floor(layout.frameHeight/2);
       const yOffset=half==="bottom"?cut:0;
-      image.setCrop(placement.cropX, placement.cropY+yOffset, layout.frameWidth,
+      const windowX=request.frameWindowX;
+      const left=windowX?Math.round((scaleX<0?1-windowX[1]:windowX[0])*layout.frameWidth):0;
+      const right=windowX?Math.round((scaleX<0?1-windowX[0]:windowX[1])*layout.frameWidth):layout.frameWidth;
+      image.setCrop(placement.cropX+left, placement.cropY+yOffset, right-left,
         half==="top"?cut:layout.frameHeight-yOffset);
       placeImage(image,placement.x,placement.y);
       applyColor(image, frameIndex, elapsedMs);

@@ -772,6 +772,7 @@ export async function playV39MapEffect(request = {}, context) {
       :undefined;
     const playback = targetPlayer.play({
       instances,beamHits,fanHeights:rayFan?.heights,
+      groundOriginX:surface&&sheet?.id==="thunder-spark-burst"?tileOrigin?.x:undefined,
       screenFocus:{target:context?.targetGeometry?.torso??position,caster:origin},
       areaTiming:playbackSettings.areaTiming,
       areaDelayMs:playbackSettings.areaDelayMs,
