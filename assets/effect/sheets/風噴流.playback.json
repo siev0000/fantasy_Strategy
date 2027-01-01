@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-466",
+  "file": "sheets/風噴流.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 19,
+  "columns": 19,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.17880000000000007,
+  "end": 0.8211999999999999,
+  "planes": [
+    "beam/風噴流.launch.webp",
+    "beam/風噴流.body.webp",
+    "beam/風噴流.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.47,
+    "arrival": 0.83,
+    "launchSize": 3.1,
+    "hitSize": 3.2
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.17,
+      "strength": 2.6,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 15
+    },
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 22.3,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 17
+    }
+  ]
+}

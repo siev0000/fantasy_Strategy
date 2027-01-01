@@ -1,0 +1,39 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-293",
+  "file": "sheets/水力.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 11,
+  "columns": 11,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.19200000000000006,
+  "end": 0.8079999999999999,
+  "planes": [
+    "beam/水力.launch.webp",
+    "beam/水力.body.webp",
+    "beam/水力.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.13,
+    "arrival": 0.53,
+    "launchSize": 2,
+    "hitSize": 2.4,
+    "projectileSize": 2.65
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.33,
+      "strength": 1.5,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 7
+    }
+  ]
+}

@@ -42,9 +42,11 @@ export function beamPlanes(base,lookup){
   // contains the fire and trail, while these offsets carry the centre.
   if(sheet.beam.projectileSize){
     const span=sheet.end-sheet.start;
+    // World-space height keeps a mirrored throw upright. Shorten nearby arcs.
+    const arc=Math.min((sheet.beam.arcHeight??0)*HEX_TILE_CONFIG.width,Math.abs(width)*span*.42);
     const frameOffsets=Array.from({length:sheet.frames},(_,i)=>{
       const u=Math.min(1,Math.max(0,(i/sheet.frames-launch)/(arrival-launch)));
-      return {x:dx*span*u,y:dy*span*u};
+      return {x:dx*span*u,y:dy*span*u-4*arc*u*(1-u)};
     });
     Object.assign(layers[0],start,{frameOffsets,fitDiameterPx:sheet.beam.projectileSize*HEX_TILE_CONFIG.width,
       stretchLengthPx:undefined,stretchAxis:undefined});

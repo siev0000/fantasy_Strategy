@@ -233,7 +233,7 @@ try{
   if(single)assert.ok(Math.abs(shot.fitDiameterPx*.68*.88/2-62)<1e-6);
   else assert.ok(layers[2].sourceFrameAdvance>layers[3].sourceFrameAdvance);
  }
- for(const name of ["放射熱線","冷気放射"])for(const facing of [1,-1]){
+ for(const name of ["放射熱線","冷気放射","神息"])for(const facing of [1,-1]){
   const tile=(d,z)=>({x:5+d*facing,y:0,z});
   const from=gachaEffectCenter(tile(0,0)),to=gachaEffectCenter(tile(1,0));
   const row=skillData.find(r=>r.名前===name);
@@ -246,6 +246,39 @@ try{
   assert.ok(parts[0].fitDiameterPx>parts[1].fitDiameterPx);
   assert.equal(parts[2].y,from.y);
   assert.equal(parts[3].x,to.x);
+ }
+ for(const facing of [1,-1]){
+  const tile=(d,z=0)=>({x:5+facing*d,y:0,z});
+  const from=gachaEffectCenter(tile(0)),to=gachaEffectCenter(tile(4));
+  for(const name of ["水力","川の鞭","風噴流","氷流の一撃","岩滑り","火山弾"]){
+   const skill=skillData.find(row=>row.名前===name);
+   const line=skill.範囲==="直線",burst=skill.範囲==="炸裂";
+   const torso={x:to.x,y:to.y-26};
+   const shot=await placement("魔法",from,torso,skill,{inspect:true,hitPoint:()=>torso},
+    {attackerTile:tile(0),aimedTile:tile(4),attackArea:line||burst,
+     effectRangeEnd:line?tile(4):undefined,effectAreaTiles:burst?[tile(3),tile(4),tile(5)]:[],
+     hitEntries:burst?[]:[{...tile(4),total:1}]});
+   const layers=beamPlanes(shot,key=>key);
+   assert.equal(layers.length,3,name);
+   const [body,launch,hit]=layers;
+   assert.equal(body.sequenceSources[0].src,"beam/"+name+".body.webp");
+   assert.ok(Math.abs(hit.x-to.x)<.001,name);
+   assert.ok(Math.abs(launch.x-from.x)<.2*62,name);
+   if(skill.高度==="地上"){
+    assert.equal(launch.y,hit.y);
+    assert(hit.y>to.y&&hit.y<to.y+31);
+    assert.ok(Math.abs(shot.angleDeg)<.001);
+   }else if(!burst)assert.equal(hit.y,torso.y);
+   if(burst){
+    assert.equal(hit.y,to.y);
+    const offsets=body.frameOffsets;
+    assert(offsets.some(o=>o.y< -62));
+    assert.ok(Math.abs(body.x+offsets.at(-1).x-hit.x)<.001);
+    assert.ok(Math.abs(body.y+offsets.at(-1).y-hit.y)<.001);
+    const sheet=body.sequenceSources[0].sheet;
+    assert.equal(readSheetPlayback({...sheet,beam:{...sheet.beam,arcHeight:-1}},sheet.file),null);
+   }
+  }
  }
  const pierced=await boltRequest(discharge,startBolt,far,targets);
  const split=beamPlanes(pierced,key=>key);

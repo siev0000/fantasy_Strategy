@@ -339,8 +339,8 @@ export async function playV39MapEffect(request = {}, context) {
     &&!support;
   const attackMagic=magic&&!support;
   // Fireball follows a path but bursts only once at the selected point.
-  const fireball=sheet?.id==="magic-cs-238"&&sheet.beam&&request.skillRow?.範囲==="炸裂";
-  const spellBeam=attackMagic&&sheet?.placement==="extend"&&origin&&(!request.radialArea||fireball);
+  const burstShot=sheet?.beam?.projectileSize&&request.skillRow?.範囲==="炸裂";
+  const spellBeam=attackMagic&&sheet?.placement==="extend"&&origin&&(!request.radialArea||burstShot);
   const segment=spellBeam&&resolveV39GachaAreaType(request.skillRow)==="segment"&&visualTiles.length>0;
   const directed=spellBeam||!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
   const aim=(breathAttack||attackMagic)?request.aimedTile:null;
@@ -438,6 +438,13 @@ export async function playV39MapEffect(request = {}, context) {
     }
     beamOrigin=resolveV39BreathOrigin(origin,endpoint,HEX_TILE_CONFIG.width,frontTile);
   }
+  // Ground streams and their contact marks run below the torso.
+  const floorPath=spellBeam&&fighter&&request.skillRow?.高度==="地上"&&request.skillRow.範囲==="直線";
+  const floorY=floorPath?gachaEffectCenter({x:0,z:0}).y+HEX_TILE_CONFIG.width*.22:0;
+  if(floorPath){
+    beamOrigin={x:origin.x,y:floorY};
+    endpoint={x:endpoint.x,y:floorY};
+  }
   const breathFit=breathAttack&&directed&&playbackSettings.breathStream&&beamOrigin&&tileOrigin&&(request.attackArea||fighter)
     ?fitV39BreathSheet(v39BreathSheetKey(requestedEffectName),beamOrigin,tileOrigin,endpoint,visualTiles.map(effectCenter),
       {gacha:!!fighter,singleTarget:!request.attackArea&&targetBody?.torso})
@@ -452,7 +459,7 @@ export async function playV39MapEffect(request = {}, context) {
   const beamFrom=segment?effectCenter(visualTiles[0]):breathFit?.from??beamOrigin;
   const beamTo=segment?effectCenter(visualTiles.at(-1)):rayFan?.tip??fanFit?.tip??breathFit?.to??endpoint;
   const mirror=!!fighter&&!support&&beamTo.x<beamFrom.x;
-  const beam=spit||bite||(request.radialArea&&!fireball)?null:directionalTransform(
+  const beam=spit||bite||(request.radialArea&&!burstShot)?null:directionalTransform(
     (from,to)=>spellBeam?spellBeamPose(sheet,from,to,segment):resolveV39EffectBeam(playbackSettings,from,to),
     beamFrom,beamTo,selectedPoint,mirror);
   const flight=projectile?{from:beamOrigin,durationMs:Math.min(effectDurationMs*0.75,420,
@@ -830,10 +837,13 @@ export async function playV39MapEffect(request = {}, context) {
     const beamHeight=fanFit&&fittedBeam?(fanFit.width+2*pad)/(sheet.end-sheet.start):beam?.height+2*pad;
     const free=!surface&&!fitHex&&!fitGrid&&!fittedBeam;
     const extraHeight=groundOnly?0:airOnly?pad:2*pad;
-    const beamHits=fittedBeam&&fireball?[beamTo]:fittedBeam&&sheet.beam
+    const beamHits=fittedBeam&&burstShot?[beamTo]:fittedBeam&&sheet.beam
       ?resolveV39HitTargets(request.hitEntries,context?.hitPoint)
         .filter(tile=>request.allowInFog===true||tileVisible(tile))
-        .map(tile=>tile.point??tileCenter(tile.x,tile.y))
+        .map(tile=>{
+          const point=tile.point??tileCenter(tile.x,tile.y);
+          return floorPath?{x:point.x,y:floorY}:point;
+        })
       :undefined;
     const playback = targetPlayer.play({
       instances,beamHits,fanHeights:rayFan?.heights,
@@ -871,7 +881,7 @@ export async function playV39MapEffect(request = {}, context) {
       grayscaleBase:requestValue(request,"grayscaleBase",playbackSettings.grayscaleBase) === true,
       brightnessPercent:requestValue(request,"brightnessPercent",playbackSettings.brightnessPercent),
       renderStyle:text(request.renderStyle, "soft"),
-      showPreviousFrameGhost:!flight&&!travel&&sheet?.id!=="magic-cs-271"&&request.showPreviousFrameGhost !== false,
+      showPreviousFrameGhost:!flight&&!travel&&!["magic-cs-271","magic-cs-293","magic-cs-295","magic-cs-489","magic-cs-490"].includes(sheet?.id)&&request.showPreviousFrameGhost !== false,
       totalDurationMs:hitDurationMs,
       shortEffectSpeedPercent:speedPercent,
       sequenceGapMs:number(request.sequenceGapMs,attackSequence?0:10),

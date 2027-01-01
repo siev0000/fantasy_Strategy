@@ -1,0 +1,39 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-489",
+  "file": "sheets/岩滑り.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 32,
+  "columns": 32,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.19200000000000006,
+  "end": 0.8079999999999999,
+  "planes": [
+    "beam/岩滑り.launch.webp",
+    "beam/岩滑り.body.webp",
+    "beam/岩滑り.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.28,
+    "arrival": 0.79,
+    "launchSize": 2.5,
+    "hitSize": 3,
+    "projectileSize": 3.3
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.32,
+      "strength": 4.8,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 27
+    }
+  ]
+}

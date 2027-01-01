@@ -1,0 +1,38 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-295",
+  "file": "sheets/川の鞭.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 17,
+  "columns": 17,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.18319999999999997,
+  "end": 0.8168,
+  "planes": [
+    "beam/川の鞭.launch.webp",
+    "beam/川の鞭.body.webp",
+    "beam/川の鞭.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.09,
+    "arrival": 0.61,
+    "launchSize": 1.8,
+    "hitSize": 2.4
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.33,
+      "strength": 2,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 12
+    }
+  ]
+}

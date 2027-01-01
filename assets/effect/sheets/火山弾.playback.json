@@ -1,0 +1,49 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-490",
+  "file": "sheets/火山弾.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 32,
+  "columns": 32,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.20079999999999998,
+  "end": 0.7992,
+  "planes": [
+    "beam/火山弾.launch.webp",
+    "beam/火山弾.body.webp",
+    "beam/火山弾.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.25,
+    "arrival": 0.69,
+    "launchSize": 2.7,
+    "hitSize": 4.7,
+    "projectileSize": 3.3,
+    "arcHeight": 1.55
+  },
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 22,
+      "color": "#fff6df",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 23
+    },
+    {
+      "type": "shake",
+      "seconds": 0.29,
+      "strength": 4,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 23
+    }
+  ]
+}

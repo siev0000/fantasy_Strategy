@@ -35,7 +35,8 @@ export function readSheetPlayback(data,file){
     const stem=file.slice("sheets/".length,-5);
     if(data.beam){
       const {launch,arrival,launchSize,hitSize}=data.beam;
-      const size=data.beam.projectileSize;
+      const {projectileSize:size,arcHeight}=data.beam;
+      if(arcHeight!==undefined&&(!size||!Number.isFinite(arcHeight)||arcHeight<=0||arcHeight>5))return null;
       if(size!==undefined&&(!Number.isFinite(size)||size<=0||size>8))return null;
       if(data.placement!=="extend"||!fraction(launch)||!fraction(arrival)||arrival<=launch||
         ![launchSize,hitSize].every(v=>Number.isFinite(v)&&v>0&&v<=8)||

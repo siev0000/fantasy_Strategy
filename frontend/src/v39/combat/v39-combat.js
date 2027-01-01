@@ -1007,7 +1007,8 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     }
   }
   const support=isV39SupportSkill(skillRow,attacker)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
-  const piercing=hasV39SkillEffect(skillRow,"貫通")&&!support;
+  const groundLine=type==="line"&&skillRow.高度==="地上";
+  const piercing=(hasV39SkillEffect(skillRow,"貫通")||groundLine&&skillRow.名前==="氷流の一撃")&&!support;
   // Only ordinary intervening units are transparent. The ray still checks 遮断 and structures.
   const passUnits=type==="single"&&attackRange>1&&!support&&hasV39SkillEffect(skillRow,"すり抜け");
   const splash=resolveSplashSpec(skillRow).value>0;
@@ -1041,7 +1042,10 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     }
     if(Math.abs(z-origin.z)>attackRange||
       (target.x===origin.x&&origin.z===z&&!canTargetOwnTile(skillRow,attacker,data)))return new Map();
-    target={...target,z};
+    // Resolve reach before projecting a ground path, so a high caster cannot
+    // gain reach. An airborne aim picks the direction, never a sloping ray.
+    if(groundLine)origin.z=0;
+    target={...target,z:groundLine?0:z};
     traceOptions.occupiesRay=(unit,point,from,to)=>{
       const t=(point.x-from.x)/(to.x-from.x);
       return levels(unit).includes(Math.round(from.z+(to.z-from.z)*t));

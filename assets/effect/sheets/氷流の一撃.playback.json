@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-302",
+  "file": "sheets/氷流の一撃.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 27,
+  "columns": 27,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.19640000000000002,
+  "end": 0.8036,
+  "planes": [
+    "beam/氷流の一撃.launch.webp",
+    "beam/氷流の一撃.body.webp",
+    "beam/氷流の一撃.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.34,
+    "arrival": 0.52,
+    "launchSize": 2.4,
+    "hitSize": 2.7
+  },
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 16,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 15
+    },
+    {
+      "type": "shake",
+      "seconds": 0.22,
+      "strength": 2,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 15
+    }
+  ]
+}

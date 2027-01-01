@@ -35,6 +35,22 @@ try{
       assert(a.cells.every(c=>Math.sign(c.x-4)===Math.sign(x-4)),name);
     }
   }
+  for(const name of ["氷流の一撃","岩滑り"]){
+    for(const dx of [-1,1]){
+      const ground=aim(name,0,4+4*dx);
+      const sky=aim(name,2,4+4*dx);
+      assert.deepEqual(sky.cells.map(c=>[c.x,c.z]),[1,2,3,4].map(d=>[4+d*dx,0]),name);
+      assert.equal(sky.geometry.effectRangeEnd.z,0);
+      assert.equal(sky.hit,false,name);
+      assert.equal(ground.hit,true,name);
+    }
+  }
+  // The first ground target does not consume the rest of the ice stream.
+  const through=aim("氷流の一撃",0,5);
+  assert.deepEqual(through.geometry.effectAreaTiles.map(c=>c.x),[5,6,7,8]);
+  const bomb=aim("火山弾",0,9);
+  assert.deepEqual(bomb.cells.map(c=>c.x),[8,8,9,9,10,10]);
+  assert.equal(bomb.geometry.aimedTile.x,9);
   const surge=aim("高潮");
   assert(surge.ground&&surge.cells.every(c=>!c.z&&c.x!==4));
   assert(surge.cells.some(c=>c.x<4)&&surge.cells.some(c=>c.x>6));
@@ -75,8 +91,10 @@ try{
   const combat=createV39CombatRuntime({getV39CombatMap:()=>data,getV39GameState:()=>m.state},document);
   const field=name=>combat.buildAreaScaleMap(data,actor,{x:9,y:10},row(name),0,m.state);
   assert.equal(field(fog.名前).size,19);
+  assert.equal(field("火山弾").size,7);
+  assert.equal(field("氷流の一撃").size,2);
   assert.equal(field("高潮").size,36);
   assert.equal(field("竜巻").size,19);
   assert.deepEqual([...field("津波").keys()],[...combat.buildAreaScaleMap(data,actor,{x:9,y:10},{...row("津波"),高さ:0},0,m.state).keys()]);
-  console.log("PASS 水・風・地18魔法の範囲・高さ、霧設置、六角マス、砂竜巻");
+  console.log("PASS 水・風・地の範囲・高さ、霧設置、六角マス、地上直線、火山弾");
 }finally{await vite.close();}
