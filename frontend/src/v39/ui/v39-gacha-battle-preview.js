@@ -1597,7 +1597,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       const area=match.previewArea(selected,attackRow,tile,altitude,start);
       if(!area.cells){report("射程内のマスを選んでください。");return;}
       const signature=areaConfirmationKey(area,area.aim);
-      if(attackPreview?.row!==attackRow||attackPreview.signature!==signature||!area.size){
+      if(attackPreview?.row!==attackRow||attackPreview.signature!==signature||(!area.size&&!area.forest)){
         attackPreview={row:attackRow,area,signature,path:[],start};
         report(areaConfirmationMessage(area));
         updateStage();

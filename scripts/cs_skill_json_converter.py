@@ -833,7 +833,7 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
     # Attack area type is not a blast shape.
     if "着弾範囲" in out:
         warn("blast shape/radius correction needs review: explicit landing area notation")
-    elif "炸裂" in out:
+    elif "炸裂" in out and skill_name != "春雷":  # 春雷の炸裂は森化だけに適用
         radius = out["炸裂"]
         # 両魔法の炸裂は指定地点からの半径。柱の高さ・高度制限には重ねて補正しない。
         radial_blast = (skill_name, out.get("範囲")) in {("天火", "柱"), ("雷円環", "炸裂")}
@@ -1019,7 +1019,7 @@ def is_fixed_defense(action, parsed):
 # 旧固定耐久・設置物と区別できる移行済みの付与魔法だけを換算する。
 DEFENSE_MAGIC = {
     "盾", "硬盾", "偏向膜", "吸収の帯", "弾力球", "命の泡", "魔法の守り", "三重の盾",
-    "波の盾", "水流の鎧", "海の外套", "聖盾", "白銀要塞",
+    "波の盾", "水流の鎧", "海の外套", "聖盾", "白銀要塞", "放電の盾",
 }
 DEFENSE_STATS = {"遠隔軽減", "切断耐性", "打撃耐性", "炎耐性", "雷耐性", "酸耐性", "光耐性"}
 
@@ -1030,9 +1030,15 @@ def calculate_defense_magic(name, parsed, detail, power_table):
     kind = parsed.get("効果")
     metadata = {"Rank", "攻撃手段", "特殊", "効果時間", "追加威力", "対象", "射程", "効果", "判定", "範囲"}
     allocation = {k: v for k, v in parsed.items() if k not in metadata}
+    allowed = DEFENSE_STATS | {"ガード"}
+    if name == "放電の盾":
+        allowed = {"ガード", "雷"}
+        if (kind != "盾" or allocation.keys() != allowed or parsed.get("対象") != "自身"
+                or parsed.get("射程") != 0 or parsed.get("効果時間") != "3t"):
+            raise ValueError("放電の盾は自身・射程0・盾・3t・ガードと雷の配分です")
     if (type(rank) is not int or not 1 <= rank <= 7 or parsed.get("攻撃手段") != "魔法"
             or kind not in ("盾", "障壁") or "ガード" not in allocation
-            or allocation.keys() - DEFENSE_STATS - {"ガード"}
+            or allocation.keys() - allowed
             or any(type(v) is not int or v <= 0 for v in allocation.values()) or sum(allocation.values()) != 100):
         raise ValueError(f"{name}: 盾・障壁はRankとガードを含む合計100の配分が必要です")
     duration = duration_multiplier(parsed.get("効果時間"))
@@ -1045,7 +1051,10 @@ def calculate_defense_magic(name, parsed, detail, power_table):
         guard = Decimal(base) * allocation["ガード"] * (2 if kind == "障壁" else 1) / 100
         power = {"ガード": int(guard.quantize(Decimal(1), rounding=ROUND_HALF_UP))}
     for key, share in allocation.items():
-        if key != "ガード":
+        if key == "雷":
+            # 接触ごとに発生する放電。持続バフや毎ターンの固定ダメージではない。
+            power[key] = int((Decimal(base) * share / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        elif key != "ガード":
             # 酸も他の属性耐性と同じ基準。耐久倍率は適用しない。
             table = BUFF_BASE["炎耐性" if key == "酸耐性" else key]
             power[key] = round_passive(buff_base(table, parsed) * duration * share / 100, key)

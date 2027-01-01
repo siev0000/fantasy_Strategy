@@ -25,6 +25,7 @@ export function areaConfirmationKey(area,aim){
   return [...area.cells].map(([key,cell])=>key+":"+(cell.blocked?0:cell.scale)).join("|");
 }
 export function areaConfirmationMessage(area){
+  if(area.forest)return `森化 ${area.size}マス・全体雷雨 / 同じマスで確定`;
   if(!area.size)return "遮蔽で届きません";
   const rates=new Set();
   for(const cell of area.cells.values())if(!cell.blocked)rates.add(Math.round(cell.scale*10000)/100);

@@ -108,6 +108,13 @@ export function inspectV39WeatherAt(map,weather,x,y) {
   const profile=ensureV39ClimateProfile(map),region=getV39ClimateRegion(profile,x,y);
   if(!region)return null;
   const current=weather?.profileId===profile.id?weather.regions?.[region.id]:null;
+  const storm=map.springThunder;
+  const turn=weather?.lastTurn??storm?.startedAtTurn;
+  if(storm&&turn<storm.expiresAtTurn)return {
+    regionId:region.id,climateTemperature:region.temperature,climateHumidity:region.humidity,...current,
+    windDirection:windDirection(profile,region,current),weather:"雷雨",weatherStartedTurn:storm.startedAtTurn,
+    dryness:0,wetTurns:Math.max(current?.wetTurns||0,turn-storm.startedAtTurn+1),springThunder:true
+  };
   const area=weather?.disasterAreas?.find(area=>area.tileKeys?.includes(`${x},${y}`));
   return {regionId:region.id,climateTemperature:region.temperature,climateHumidity:region.humidity,...current,windDirection:windDirection(profile,region,current),...(area?{weather:area.weather,humidity:area.humidity??current?.humidity,dryness:0,wetTurns:Math.max(current?.wetTurns||0,weather.lastTurn-area.startedAtTurn+1),weatherStartedTurn:area.startedAtTurn}:{} )};
 }
@@ -129,6 +136,8 @@ export function resolveV39DisasterWeather(rule,map,weather,point) {
   const methods=rule.occurrenceMethods||['自然'];
   if(!methods.some(method=>['自然','条件付き'].includes(method)))return {allowed:false,climateMultiplier:1,weatherMultiplier:1};
   const current=inspectV39WeatherAt(map,weather,point.x,point.y),condition=rule.occurrenceCondition||'',min=Math.max(1,rule.requiredConditionTurns||1),c=config.conditions;
+  // 春雷は戦闘処理で雷撃を解決するため、追加の落雷嵐は抽選しない。
+  if(current?.springThunder&&condition==="雷雨")return {allowed:false,climateMultiplier:1,weatherMultiplier:1,current};
   if(!condition)return {allowed:true,climateMultiplier:1,weatherMultiplier:1,current};
   let allowed=false;
   if(condition==='不浄')allowed=Number(map.purificationByTile?.[`${point.x},${point.y}`]??100)<=c.unholyPurification||map.fogMap?.[point.y]?.[point.x]?.kind==='death';

@@ -27,6 +27,7 @@ export function grantV39PersonalDefense(row, caster, turn) {
   const duration = parseV39TurnCount(row?.効果時間, V39_DEFENSE_BALANCE.personalDefaultTurns);
   const effect = { skillName:String(row?.名前 || kind), maximum, remaining:maximum,
     expiresAtTurn:turn + duration, refreshedAtTurn:turn, durationTurns:duration };
+  if (kind === "盾" && row.名前 === "放電の盾" && number(row.雷) > 0) effect.contactLightning = number(row.雷);
   return { [kind === "盾" ? "shield" : "barrier"]:maximum > 0 ? effect : null };
 }
 

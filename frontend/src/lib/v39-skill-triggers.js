@@ -1,4 +1,4 @@
-import {attackMethods} from "./v39-attack-methods.js";
+import {attackMethods,V39_ATTACK_METHOD_GROUPS} from "./v39-attack-methods.js";
 import {addCombatEffect,applyUndeadHit,prepareUndeadAction,onHitCurse,undeadSupport,recordBlood} from './v39-undead-effects.js';
 import {v39ConsumedGuardPatch,v39DefenseDamagePatch} from './v39-defense-rules.js';
 import {V39_FORCED_MOVEMENT_DEFAULTS} from './v39-forced-movement.js';
@@ -25,7 +25,7 @@ import { addV39Bleeding, reduceV39Bleeding, tickV39Bleeding } from './v39-bleedi
 import { applyV39PassiveCombatSkills, computeAttackDamage, isV39Riddle, resolveV39HarmfulEffectPower, resolveV39StateInfliction, resolveV39StaggerDamage, resolvesV39Knockdown, resolveAttackPower, resolveAttackRange, resolveSkillHealing, isV39FireSkill, isV39SupportSkill } from './v39-combat-engine.js';
 import { resolveSkillBasePower, resolveSkillBurnPower } from './skill-power.js';
 import {getV39UnitFootprintDistance,getV39AttackFootprint,v39MapHexDistance} from './v39-unit-footprint.js';
-import {isV39FenceMelee,isV39MovementDebuff} from './v39-combat-engine.js';
+import {isV39FenceMelee,isV39MovementDebuff,isV39WeaponAttackMethod} from './v39-combat-engine.js';
 import {traceV39AttackRay} from './v39-combat-ray.js';
 import { resolveV39CorpseLifetimeTurns } from './v39-corpse-lifetime.js';
 import {isV39CastAttackLocked} from './v39-casting-rules.js';
@@ -302,6 +302,26 @@ function executeEvents(ctx, events, random, {map,allowCounters=true}={}){
   }
 }
 
+function dischargeShield(ctx,defender,attacker,row,map,random){
+  const shield=defender?.shield;
+  if(!shield?.contactLightning||shield.expiresAtTurn<=ctx.turn)return;
+  const target=ctx.units.get(text(attacker.id));
+  const methods=attackMethods(row.攻撃手段);
+  const physical=row.装備攻撃||row.身体武器||isV39WeaponAttackMethod(row.攻撃手段)
+    ||methods.some(method=>method==='肉体'||V39_ATTACK_METHOD_GROUPS.肉体.includes(method));
+  if(!physical||!alive(target)||!isV39FenceMelee(row,attacker,map,ctx.state)
+    ||methods.includes('投擲')||getV39UnitFootprintDistance(defender,attacker,map,ctx.state)>1)return;
+  const action={名前:shield.skillName,行動:'A',攻撃タイプ:'魔法',攻撃手段:'魔法',判定:'魔力',雷:shield.contactLightning,
+    対象:'敵',効果:'必中',AP消費:0,__singleHit:true,__automaticAttack:true};
+  const damage=computeAttackDamage({attacker:defender,target,skillRow:action,isCounter:true,random,state:ctx.state,mapData:map});
+  const damaged={...ctx.setHp(target,hp(target)-damage.total,action.名前),
+    ...v39ConsumedGuardPatch(target,damage),...v39DefenseDamagePatch(target,damage)};
+  ctx.units.set(text(target.id),damaged);
+  const entry={...damage,targetId:target.id,targetName:target.name,x:target.x,y:target.y,beforeHp:hp(target),afterHp:hp(damaged)};
+  ctx.logs.push({kind:'trigger',event:'被弾',skill:action.名前,actorId:defender.id,targetId:target.id,
+    damage:damage.total,skillRow:action,attacker:defender,entry});
+}
+
 export function applyV39SkillTriggerCombat(before, after, attacker, row, entries, {random=Math.random,primaryId,spentHp=0,supportTargetIds=[],map,allowCounters=true,isCounter=false}={}){
   // Resolve the offensive context once, before checking whether any status can be applied.
   // Use the same actor and row for gates, scaling and effects; do not apply P twice.
@@ -344,7 +364,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     if(ability)abilities.add(ability);
   }
   const special=undeadSupport(row)!==undefined||row.名前==='限界無視'||row.系統==='血'||spentHp||row.__nextEffects?.length||row.__releaseHit||cursePower||row.__doomCurse||preparedCurse;
-  if(!preparations.length && !special && !slowTurns && !effects.includes('狂乱') && !canThaw && !knockdown && !blocksHealing && !controlPowers.length && !numericPowers.length && !dispelPower && !effects.includes('守護') && !abilities.size && !apDamage && !Number(row.回復) && !String(row.効果||'').includes('呪い回復') && !String(row.効果||'').includes('毒回復') && !resolveV39DrainRate(row) && !effects.includes('吸血') && !effects.includes('燃焼') && !(Number(row.毒)>0) && !(Number(row.燃焼)>0) && !(Number(row.拘束)>0) && !(Number(row.出血)>0) && !(Number(row.怯み)>0) && !all.some(unit=>unit.bleeding || getV39TriggeredSkills(unit).length))return {state:after,logs:[],events:[]};
+  if(!preparations.length && !special && !slowTurns && !effects.includes('狂乱') && !canThaw && !knockdown && !blocksHealing && !controlPowers.length && !numericPowers.length && !dispelPower && !effects.includes('守護') && !abilities.size && !apDamage && !Number(row.回復) && !String(row.効果||'').includes('呪い回復') && !String(row.効果||'').includes('毒回復') && !resolveV39DrainRate(row) && !effects.includes('吸血') && !effects.includes('燃焼') && !(Number(row.毒)>0) && !(Number(row.燃焼)>0) && !(Number(row.拘束)>0) && !(Number(row.出血)>0) && !(Number(row.怯み)>0) && !all.some(unit=>unit.bleeding || unit.shield?.contactLightning || getV39TriggeredSkills(unit).length))return {state:after,logs:[],events:[]};
   const ctx=context(after,map),old=context(before,map).units,events=[];
   if(special)prepareUndeadAction(ctx,before,attacker,row,primaryId,spentHp);
   const affected=new Set();
@@ -388,6 +408,7 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     const chainDamageType=entry.hitResults?.[0]?.chainDamageType;
     if(id!==attacker.id)drainDamage+=lost;
     const direct=!chainDamageType&&!entry.forcedMovementCollision&&!entry.friendly&&id!==text(attacker.id);
+    if(direct)dischargeShield(ctx,old.get(id),attacker,row,map,random);
     if(direct&&effects.includes('生命力吸収'))absorbed=true;
     if(Number(entry.afterHp)<=0){
       if(!alive(committed)&&!isV39RevenantDown(committed))event('撃破',attacker.id,id);

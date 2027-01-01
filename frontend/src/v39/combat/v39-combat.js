@@ -919,6 +919,18 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   const targetTile=range?.get(coordKey(target.x,target.y))||attackPointInRange(data,attacker,target,skillRow,state,attackRange,gaps);
   if(!targetTile||hasV39SkillEffect(skillRow,'組み付き')&&targetTile.distance!==1)return new Map();
   let origin={...targetTile.origin,id:attacker.id};
+  if(skillRow.名前==="春雷" && hasV39SkillEffect(skillRow,"森_変換")){
+    const forest=resolveV39TileTransformEffect({効果:"森_変換"},TERRAIN_DATA_ROWS);
+    const area=new Map(),cells=new Map();
+    for(const [key,{x,y}] of tilesWithin(data,target,Math.floor(skillRow.炸裂/10),{ignoreOcclusion:true})){
+      if(!validateV39TileTransformEffect(data,x,y,forest,TERRAIN_DATA_ROWS).ok)continue;
+      area.set(key,1);
+      cells.set(key,{x,y,z:data.gachaAltitude?0:undefined,scale:1});
+    }
+    // The highlighted tiles are the forest only. Rain strikes all enemies in this world.
+    return Object.assign(area,{forest,origin,cells,aim:target,impact:target,
+      footprintScale:unit=>isV39UnitInWorld(unit,state.activeWorldId)?1:undefined});
+  }
   const rangeDistance=point=>targetTile.bodyContact&&point.x===targetTile.x&&point.y===targetTile.y
     ?targetTile.distance:Math.max(v39MapHexDistance(data,origin,point),gaps?.get(point.x)??0);
   const rayLength=targetTile.bodyContact?Math.max(attackRange,v39MapHexDistance(data,origin,target)):attackRange;
@@ -2388,7 +2400,7 @@ function performAttack(target, session = attackSession, options = {}) {
   const apCost = options.apPaid?0:resolveAttackApCost(session.skillRow, attacker);
   const aimedTile = {x:target.x,y:target.y};
   const areaScale = buildAreaScaleMap(ctx.data, attacker, target, session.skillRow, session.defenseFacing || 0,state);
-  if (!areaScale.size) {
+  if (!areaScale.size && !areaScale.forest) {
     showToast("壁・結界・遮断で届きません");
     if (options.clearPending && !session?.releaseCast) clearPendingAction(player.id,text(attacker.id),"cast-target-blocked");
     return false;
@@ -2475,7 +2487,7 @@ function performAttack(target, session = attackSession, options = {}) {
   drawAttackArea(areaScale);
   const combatWallLog = [];
   const combatLog = damagePlacement?[]:combatWallLog;
-  if (!supportSkill) damagePlacedWalls(ctx.data, areaScale, attacker, session.skillRow, combatWallLog);
+  if (!supportSkill && !areaScale.forest) damagePlacedWalls(ctx.data, areaScale, attacker, session.skillRow, combatWallLog);
   if (window.__v39SuppressCombatEffects !== true) void window.playV39MapEffect?.({
     skillRow:session.skillRow, attacker,hitEntries:supportSkill&&!damagePlacement?[]:combatLog,
     motionTargets:supportSkill?supportTargets.map(unit=>({targetId:unit.id,x:unit.x,y:unit.y})):undefined,
@@ -2662,14 +2674,25 @@ function performAttack(target, session = attackSession, options = {}) {
   }
   // A cast changes the whole battle only on resolution. Damage above still uses its own area.
   if(weather)ctx.data.gachaWeather={kind:weather.kind,expiresAtTurn:attackTurn+weather.turns};
+  if(areaScale.forest){
+    for(const key of areaScale.keys()){
+      const [x,y]=key.split(",").map(Number);
+      applyV39TileTransformEffect(ctx.data,x,y,areaScale.forest,TERRAIN_DATA_ROWS);
+    }
+    ctx.data.springThunder={playerId:player.id,casterId:attacker.id,worldId:state.activeWorldId,
+      caster:{id:attacker.id,name:attacker.name,status:adjustedAttacker.status,level:attacker.level,x:attacker.x,y:attacker.y},
+      row:session.skillRow,startedAtTurn:attackTurn,nextTurn:attackTurn+1,
+      expiresAtTurn:attackTurn+parseV39TurnCount(session.skillRow.効果時間,3)};
+    window.updateV39FieldData?.(ctx.data,{reason:"tile-transform"});
+  }else if(weather)delete ctx.data.springThunder;
   placeV39SkillFog(ctx.data,areaScale,session.skillRow,currentV39TurnNumber(state));
-  if(!supportSkill)applyV39AttackGroundDamage(ctx.data,areaScale,attacker,session.skillRow,currentV39TurnNumber(state),state,window);
+  if(!supportSkill&&!areaScale.forest)applyV39AttackGroundDamage(ctx.data,areaScale,attacker,session.skillRow,currentV39TurnNumber(state),state,window);
   applyV39DeathBlade(ctx.data,attacker,combatLog);
   commitVillageCombatState(withSkillForcedMovement(state,{ ...clearDestroyedWallFacilities(state,ctx.data,resolvedPlayers), enemies:nextEnemies,neutralVillages:nextVillages },ctx.data,attacker,session.skillRow,combatLog,
     {primaryId:primary?.id,spentHp:hpCost,isCounter:options.isCounter,support:supportSkill,supportTargetIds:[...supportTargetIds],wallEntries:combatWallLog,terrainReports:areaScale.achievementTerrainReports,target}), { reason:"combat-attack" });
   commitV39AttackFacilityDamage(areaScale,window);
   const forestHealingReports=applyV39ForestHealing(ctx.data,areaScale,attacker,session.skillRow,window);
-  if(!supportSkill)applyV39AttackIgnition(ctx.data,areaScale,attacker,session.skillRow,currentV39TurnNumber(state),window);
+  if(!supportSkill&&!areaScale.forest)applyV39AttackIgnition(ctx.data,areaScale,attacker,session.skillRow,currentV39TurnNumber(state),window);
   for (const levelUp of expResult.levelUps) {
     window.dispatchEvent(new CustomEvent("v39:unit-level-up", { detail:levelUp }));
   }
@@ -3144,10 +3167,47 @@ function pruneCombatRuntime(turnNumber = currentV39TurnNumber(),ownerId) {
   if (changed) window.setV39GameState({ players }, { reason:"combat-timing-expired" });
 }
 
+// One tick per battle turn even when both sides have separate turn-start hooks.
+function advanceSpringThunder(result,map,turn){
+  const storm=map?.springThunder;
+  if(!storm)return;
+  if(turn>=storm.expiresAtTurn){delete map.springThunder;return;}
+  if(turn<storm.nextTurn)return;
+  const state=result.state;
+  if((state.activeWorldId??"surface")!==(storm.worldId??"surface"))return;
+  storm.nextTurn=turn+1;
+  const owner=state.players.find(player=>player.id===storm.playerId);
+  const attacker=owner?.factionState.units.find(unit=>unit.id===storm.casterId)??storm.caster;
+  const skillRow={...storm.row,__automaticAttack:true,__singleHit:true};
+  const entries=[];
+  function strike(target){
+    if(!isV39UnitInWorld(target,state.activeWorldId)||number(target.hp,target.currentHp)<=0)return target;
+    const damage=resolveAppliedAttackDamage({attacker,target,skillRow});
+    const next=applyDirectDamage(target,damage,skillRow);
+    const entry={...damage,targetId:target.id,x:target.x,y:target.y,beforeHp:target.hp,afterHp:next.hp};
+    entries.push(entry);
+    result.logs.push({kind:"periodic-damage",status:skillRow.名前,targetId:target.id,
+      damage:damage.total,beforeHp:entry.beforeHp,afterHp:entry.afterHp});
+    return next;
+  }
+  const after={...state,enemies:(state.enemies??[]).map(strike),
+    players:state.players.map(player=>player.id!==storm.playerId&&window.canV39AttackFaction?.(storm.playerId,player.id)===true
+      ?{...player,factionState:{...player.factionState,units:player.factionState.units.map(strike)}}:player),
+    neutralVillages:replaceNeutralVillageGuards(state,(guard,village)=>
+      isV39VillageHostileToPlayer(village,storm.playerId)?strike(guard):guard)};
+  if(!entries.length)return;
+  const triggered=applyV39SkillTriggerCombat(state,after,attacker,skillRow,entries,{map,allowCounters:false});
+  result.logs.push(...triggered.logs);
+  result.state=triggered.state;
+  result.changed=true;
+}
+
 function resolveTurnSkillTriggers(turnNumber,ownerId) {
   const state=window.getV39GameState?.({includeWorlds:false});
   if(!state)return null;
-  const result=advanceV39SkillTriggerTurn(state,turnNumber,{map:activeRuntime()?.data,ownerId});
+  const map=activeRuntime()?.data;
+  const result=advanceV39SkillTriggerTurn(state,turnNumber,{map,ownerId});
+  advanceSpringThunder(result,map,turnNumber);
   if(result.changed)window.setV39GameState({players:result.state.players,enemies:result.state.enemies,
     neutralVillages:result.state.neutralVillages},{reason:'skill-trigger-turn'});
   return result;

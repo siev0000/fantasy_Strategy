@@ -17,6 +17,21 @@ class MagicPublishTests(unittest.TestCase):
             self.assertNotIn("partial_removed_effects", info)
         return record
 
+    def test_discharge_power_is_separate_from_shield(self):
+        detail = "Rank:2 攻撃手段:魔法 対象:自身 雷+30 射程:0 効果:盾 ガード+70 判定:魔力 効果時間:3t"
+        row = self.convert("放電の盾", detail)
+        self.assertEqual((row["ガード"], row["雷"], row["効果"]), (84, 36, "盾"))
+        self.convert("盾", detail, held=True)
+        self.convert("放電の盾", detail.replace("自身", "敵"), held=True)
+
+    def test_spring_thunder_keeps_all_three_effects(self):
+        detail = "攻撃タイプ:魔法 Rank:7 攻撃手段:魔法 雷+80 打撃+20 射程:50 炸裂:50 効果:森_変換/天候_雷雨/感電 対象:地点 範囲:炸裂 効果時間:3t CT:10t 判定:魔力"
+        record, _ = partial_row_to_skill(1095, {2: "春雷", 5: "A", 7: 100, 8: detail, 15: 30},
+                                         {}, {}, TABLE, known_effects={"森_変換", "天候_雷雨", "感電"})
+        self.assertFalse(record.get("未完成"))
+        self.assertEqual(record["効果"], "森_変換/天候_雷雨/感電")
+        self.assertEqual((record["雷"], record["打撃"], record["炸裂"]), (81, 20, 50))
+
     def test_defense_scales_only_guard_and_rounds_last(self):
         for rank, shield, barrier in ((1, 63, 126), (4, 116, 231)):
             detail = f"Rank:{rank} 攻撃手段:魔法 効果時間:3t ガード+70 光耐性+30 効果:"
