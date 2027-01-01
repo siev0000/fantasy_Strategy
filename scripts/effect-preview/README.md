@@ -33,6 +33,14 @@ MyMapCreater がスキル一覧から選んだ行を createAreaPreview().resolve
 - placement は auto（既存設定）、contact（接近）、thrust（刺突）、extend（伸縮）、bite（口元）、travel（飛翔）、ground（接地）、column（柱）、impact（対象発動）。reach は接近後に残す距離をマスで指定。start・end は画像幅に対する根元と先端、または飛翔の始点と終点。anchorY は上端からの接地位置の比率。
 - JSON未同梱の既存シートには config/v39-sheet-placement.json の名称別設定を適用する。対象の範囲、高度、判定、実際の移動は戦闘データ側で決定する。前面・背面・ヒットは個別素材で、1枚に合成済みの部品を再生時に分離しない。
 
+## 直線攻撃の発射・本体・着弾
+
+放電と電弧放電はゲーム用ZIPの `sheets/` と `beam/` を一緒に配置する。設定は `placement: "extend"`。合成WebPと同じコマ数・FPSで、`planes` に `beam/名前.launch.webp`、`beam/名前.body.webp`、`beam/名前.hit.webp` の順で記録する。分離素材が揃わない場合は合成版を再生する。
+
+- 本体だけを start〜end の区間で伸縮する。発射・着弾は正方形の中央に描き、`beam.launchSize` と `beam.hitSize` で透明部分を含む一辺をマス指定する。
+- `beam.launch` と `beam.arrival` は全尺を1とする先端の出発・到達時点。一定速度で進む先端に合わせて、命中地点までの距離に応じて着弾の再生コマを進める。ミスや射程外には着弾を出さない。画面演出とコマ通知は本体が担当する。
+- 制作側で熱線などに追加するときは素材レコードの `beam` に上記4項目と `span`（原画上の始点から終点までの幅比）を設定する。GLSLの `uniform float uBeamPass;` は0が合成、1が発射、2が本体、3が着弾。実戦確認とゲーム用ZIPは同じ定義を参照する。複数レイヤーや旧シェーダーは合成版で出力する。
+
 ## 地表と立体の分離
 
 地震・大地震・氷震・地面衝撃はZIPの `sheets/` と `ground/` の両方を `assets/effect/` に配置する。設定の `planes` は地表用 `.floor.webp` と立体用 `.raised.webp` の順。どちらも合成版と同じフレーム数とFPS。合成版は六角形マップと分離ファイルが使えない場合のために残す。

@@ -1,0 +1,37 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "thunder-arc",
+  "file": "sheets/電弧放電.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 8,
+  "columns": 8,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.16560000000000002,
+  "end": 0.8344,
+  "planes": [
+    "beam/電弧放電.launch.webp",
+    "beam/電弧放電.body.webp",
+    "beam/電弧放電.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.08,
+    "arrival": 0.6,
+    "launchSize": 2.6,
+    "hitSize": 3.2
+  },
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.12,
+      "strength": 8.1,
+      "color": "#b8eaff",
+      "fadeOut": 0.12,
+      "count": 1,
+      "frame": 4
+    }
+  ]
+}

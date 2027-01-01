@@ -21,8 +21,13 @@ export function advance(ms,keepGoing){
   for(const timer of timers)if(!next||timer.at<next.at)next=timer;
   if(!next||next.at>end){if(Number.isFinite(end))time=end;return;}
   time=next.at;
-  if(next.interval)next.at+=next.interval;
-  else timers.delete(next);
-  next.callback();
+  // A seek stops on the body's frame callback. Finish the other tracks
+  // scheduled for that exact instant before asking whether to keep going.
+  for(const timer of timers){
+   if(timer.at!==time)continue;
+   if(timer.interval)timer.at+=timer.interval;
+   else timers.delete(timer);
+   timer.callback();
+  }
  }
 }

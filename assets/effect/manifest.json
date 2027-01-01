@@ -29,17 +29,18 @@
       "attribute": "雷",
       "variant": "single",
       "outputMode": "catalog",
-      "duration": 0.8,
+      "duration": 0.5,
       "loop": false,
       "width": 128,
       "height": 128,
       "fps": 12,
-      "columns": 10,
+      "columns": 6,
       "rows": 1,
-      "frames": 10,
+      "frames": 6,
       "color": "#72bcff",
       "core": "#ffffff",
-      "file": "sheets/放電.webp"
+      "file": "sheets/放電.webp",
+      "playback": "sheets/放電.playback.json"
     },
     {
       "id": "thunder-contact",
@@ -111,7 +112,8 @@
       "frames": 8,
       "color": "#75c8ff",
       "core": "#ffffff",
-      "file": "sheets/電弧放電.webp"
+      "file": "sheets/電弧放電.webp",
+      "playback": "sheets/電弧放電.playback.json"
     },
     {
       "id": "thunder-spark-shield",

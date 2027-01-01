@@ -3,8 +3,9 @@ import { normalizeV39EffectTransform } from './v39-effect-transform.js';
 
 import {battleScreenEffects} from './v39-screen-effects.js';
 import {groundPlanes} from './v39-ground-planes.js';
+import {beamPlanes} from './v39-beam-planes.js';
 
-const planeAssets=import.meta.glob("../../../assets/effect/ground/*.webp",{eager:true,query:"?url",import:"default"});
+const planeAssets=import.meta.glob(["../../../assets/effect/ground/*.webp","../../../assets/effect/beam/*.webp"],{eager:true,query:"?url",import:"default"});
 const planeSources=new Map(Object.entries(planeAssets).map(([path,url])=>[path.split("/effect/").at(-1),url]));
 
 export function resolveV39AreaEffectDelays(count, setting = {}, random = Math.random) {
@@ -56,7 +57,8 @@ export class V39AreaEffectPlayer extends PhaserEffectPlayer {
     if (this.destroyed || !this.scene) return false;
     this.stop();
     const { instances, ...base } = request;
-    let planes=!instances?.length&&groundPlanes(base,path=>planeSources.get(path));
+    const lookup=path=>planeSources.get(path);
+    let planes=!instances?.length&&(beamPlanes(base,lookup)||groundPlanes(base,lookup));
     if(planes){
       // Allocate texture keys in sequence, then start every layer together.
       const generation=this.requestId;

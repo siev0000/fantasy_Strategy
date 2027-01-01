@@ -1,5 +1,14 @@
 import {createServer} from 'vite';
 import assert from 'node:assert/strict';
+import * as clock from './effect-preview/battle-clock.mjs';
+{
+ const steps=[0,0,0];
+ steps.forEach((_,i)=>clock.repeat(()=>steps[i]++,80));
+ clock.advance(Infinity,()=>steps[0]<2);
+ assert.deepEqual(steps,[2,2,2],"Seeking must update body, launch, and hit together");
+ assert.equal(clock.now(),160);
+ clock.reset();
+}
 const vite=await createServer({root:'frontend',configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}});
 const {skillData}=await vite.ssrLoadModule('/src/lib/game-data-registry.js');
 globalThis.window={localStorage:{getItem:()=>null,setItem(){}},dispatchEvent(){},addEventListener(){}};
@@ -167,6 +176,36 @@ try{
  assert.equal(ground.stretchLengthPx,310);
  const {V39AreaEffectPlayer}=await vite.ssrLoadModule('/src/lib/v39-area-effect-player.js');
  const {groundPlanes}=await vite.ssrLoadModule('/src/lib/v39-ground-planes.js');
+ const {beamPlanes}=await vite.ssrLoadModule('/src/lib/v39-beam-planes.js');
+ const discharge=skillData.find(r=>r.名前==="電弧放電");
+ const near={x:70,y:50},far={x:275,y:50},startBolt={x:25,y:50};
+ const targets=[near,far,near,{x:90,y:50}].map((point,i)=>({x:i,y:0,point,hitResults:[{hit:i!==3}]}));
+ const boltRequest=(row,from,to,entries)=>placement("魔法",from,to,row,
+    {inspect:true,hitPoint:e=>e.point},{hitEntries:entries});
+ const pierced=await boltRequest(discharge,startBolt,far,targets);
+ const split=beamPlanes(pierced,key=>key);
+ assert.equal(split.length,4);
+ assert.equal(split[0].sequenceSources[0].src,"beam/電弧放電.body.webp");
+ assert.equal(split[1].x,startBolt.x+.18*62);
+ assert.equal(split[1].y,startBolt.y);
+ assert.deepEqual(split.slice(2).map(p=>p.x),[near.x,far.x]);
+ assert.ok(split[2].sourceFrameAdvance>split[3].sourceFrameAdvance);
+ assert.equal(split[3].sourceFrameAdvance,0);
+ assert.equal(beamPlanes(pierced,()=>null),null);
+ assert.equal(beamPlanes({...pierced,beamHits:[]},key=>key).length,2);
+ for(const [from,to] of [[a,b],[b,a],[a,{x:15,y:10}],[a,{x:77,y:80}]]){
+  const shot=await boltRequest(spark,from,to,[{x:1,y:0,total:1,point:to}]);
+  const layers=beamPlanes(shot,key=>key);
+  assert.equal(layers.length,3);
+  assert.equal(layers[2].stretchLengthPx,undefined);
+  assert.equal(layers[2].fitDiameterPx,3.2*62);
+  assert.equal(layers[1].fitDiameterPx,2.6*62);
+  assert.ok(Math.abs(Math.hypot(layers[1].x-from.x,layers[1].y-from.y)-.18*62)<1e-6);
+  assert.ok((layers[1].x-from.x)*(to.x-from.x)+(layers[1].y-from.y)*(to.y-from.y)>0);
+ }
+ const arcSheet=pierced.sequenceSources[0].sheet;
+ assert.equal(readSheetPlayback({...arcSheet,planes:arcSheet.planes.slice(1)},arcSheet.file),null);
+ assert.equal(readSheetPlayback({...arcSheet,beam:{...arcSheet.beam,hitSize:0}},arcSheet.file),null);
  const anchor=ground.sequenceSources[0].sheet.anchorY;
  assert.ok(Math.abs(ground.y+(anchor-.5)*ground.fitDiameterPx-68)<.001);
  const layers=groundPlanes(ground,key=>key);
@@ -215,6 +254,12 @@ try{
  try{
   areaPlayer.loadTexture=async src=>{loads.push(src);return "ok"};
   proto.play=async function(req){starts.push(req);return true};
+  await areaPlayer.play({...pierced,onFrame:()=>{}});
+  assert.equal(loads.length,3);
+  assert.equal(starts.length,4);
+  assert.equal(starts.filter(q=>q.onFrame).length,1);
+  assert.equal(starts[0].stretchLengthPx,pierced.stretchLengthPx);
+  starts.length=0;loads.length=0;
   await areaPlayer.play(ground);
   assert.equal(loads.length,2);
   assert.equal(starts.length,layers.length);

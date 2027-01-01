@@ -573,6 +573,11 @@ export class PhaserEffectPlayer {
 
     const applyFrame = (image, frameIndex, elapsedMs = elapsedTime()) => {
       if (!image?.scene || !image.frame?.data) return;
+      if(request.sourceFrameAdvance){
+        frameIndex+=request.sourceFrameAdvance;
+        image.setVisible(frameIndex<=range.end);
+        if(frameIndex>range.end)return;
+      }
       const placement = resolvePlacement(frameIndex,elapsedMs);
       image.setCrop(placement.cropX, placement.cropY, layout.frameWidth, layout.frameHeight);
       placeImage(image,placement.x,placement.y);

@@ -30,9 +30,15 @@ export function readSheetPlayback(data,file){
   if(data.reach!=null&&(!Number.isFinite(data.reach)||data.reach<.1||data.reach>8))return null;
   if(["thrust","extend","travel"].includes(data.placement)&&
     (!fraction(data.start)||!fraction(data.end)||data.end-data.start<.2))return null;
-  if(data.planes){
+  if(data.planes||data.beam){
+    if(!/^sheets\/[^/\\]+\.webp$/.test(file)||!Array.isArray(data.planes))return null;
     const stem=file.slice("sheets/".length,-5);
-    if(data.placement!=="ground"||!Array.isArray(data.planes)||data.planes.length!==2||
+    if(data.beam){
+      const {launch,arrival,launchSize,hitSize}=data.beam;
+      if(data.placement!=="extend"||!fraction(launch)||!fraction(arrival)||arrival<=launch||
+        ![launchSize,hitSize].every(v=>Number.isFinite(v)&&v>0&&v<=8)||
+        data.planes.length!==3||["launch","body","hit"].some((part,i)=>data.planes[i]!=="beam/"+stem+"."+part+".webp"))return null;
+    }else if(data.placement!=="ground"||data.planes.length!==2||
       data.planes[0]!=="ground/"+stem+".floor.webp"||data.planes[1]!=="ground/"+stem+".raised.webp")return null;
   }
   return data;

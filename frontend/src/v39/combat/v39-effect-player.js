@@ -762,8 +762,13 @@ export async function playV39MapEffect(request = {}, context) {
     const beamHeight=fanFit&&fittedBeam?(fanFit.width+2*pad)/(sheet.end-sheet.start):beam?.height+2*pad;
     const free=!surface&&!fitHex&&!fitGrid&&!fittedBeam;
     const extraHeight=groundOnly?0:airOnly?pad:2*pad;
+    const beamHits=fittedBeam&&sheet.beam
+      ?resolveV39HitTargets(request.hitEntries,context?.hitPoint)
+        .filter(tile=>request.allowInFog===true||tileVisible(tile))
+        .map(tile=>tile.point??tileCenter(tile.x,tile.y))
+      :undefined;
     const playback = targetPlayer.play({
-      instances,
+      instances,beamHits,
       screenFocus:{target:context?.targetGeometry?.torso??position,caster:origin},
       areaTiming:playbackSettings.areaTiming,
       areaDelayMs:playbackSettings.areaDelayMs,
