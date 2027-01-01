@@ -6,6 +6,7 @@ import { V39AreaEffectPlayer } from "../../lib/v39-area-effect-player.js";
 import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
 import {fitRayFan} from "../../lib/v39-beam-planes.js";
+import {V39_GACHA_LAYERS} from "../../lib/v39-gacha-field-rules.js";
 import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose,spellBeamPose,resolveV39DrawMargin} from "../../lib/v39-sheet-playback.js";
 import magicSheetManifest from "../../../../assets/effect/manifest.json";
 import { resolveV39EffectCatalogName, resolveV39EffectPlaybackSettings, setV39EffectSettingsCatalog } from "../../lib/v39-effect-settings.js";
@@ -362,6 +363,16 @@ export async function playV39MapEffect(request = {}, context) {
   const supportBody=support&&surfaceSheet?.fitTarget?(selfSupport?fighter:context?.targetGeometry):null;
   const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&(!support||supportBody)
     ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,supportBody||targetBody,drawMargin,groundOnly,airOnly):null;
+  if(surface&&sheet?.id==="thunder-blue-jet"&&Number.isFinite(aim?.z)){
+    // The blue jet opens to a fan. Fit its visible plume, not the transparent
+    // square. Preview cells already include any manually overridden height.
+    const tile=HEX_TILE_CONFIG.width;
+    const rise=context.sheet&&area?area.rise:Math.min(V39_GACHA_LAYERS-aim.z,number(request.skillRow?.高さ,4))*tile;
+    const base=context.sheet&&area?area.y+rise/2:effectCenter(aim).y+tile/2;
+    surface.height=(rise+pad)/.704;
+    surface.width=surface.width/.69;
+    surface.y=base-(sheet.anchorY-.5)*surface.height;
+  }
   const projectile=!surface&&sheet?.placement!=="impact"&&origin&&!request.radialArea&&(spit||attackMagic&&!directed)&&Math.hypot(endpoint.x-origin.x,endpoint.y-origin.y)>0;
   let beamOrigin=launch;
   if (!fighter&&!mouth&&origin&&!spellBeam&&(directed||projectile)) {

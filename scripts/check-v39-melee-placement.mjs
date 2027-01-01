@@ -235,6 +235,20 @@ try{
  assert.equal(readSheetPlayback({...arcSheet,beam:{...arcSheet.beam,hitSize:0}},arcSheet.file),null);
  const anchor=ground.sequenceSources[0].sheet.anchorY;
  assert.ok(Math.abs(ground.y+(anchor-.5)*ground.fitDiameterPx-68)<.001);
+ // The blue jet rises from the aimed altitude, even when combat only
+ // supplies the footprint. Never extend the visible fan past the sky.
+ const jetRow=skillData.find(row=>row.名前==="青色噴流");
+ for(const z of [0,2,4]){
+  const caster={x:0,y:0,z:0},target={x:3,y:0,z};
+  const cells=[2,3,4].map(x=>({...target,x}));
+  const jet=await placement("魔法",gachaEffectCenter(caster),gachaEffectCenter(target),jetRow,{inspect:true},
+   {attackArea:true,attackerTile:caster,aimedTile:target,radialArea:true,effectAreaTiles:cells});
+  const sheet=jet.sequenceSources[0].sheet;
+  assert.equal(sheet.id,"thunder-blue-jet");
+  assert.ok(Math.abs(jet.y+(sheet.anchorY-.5)*jet.fitDiameterPx-(68-z*62))<.001);
+  assert.ok(Math.abs(jet.fitDiameterPx*.704-(Math.min(4,5-z)+.5)*62)<.001);
+  assert.equal(cells.length,3);
+ }
  // A clipped circle must keep both its radius and a round charge on the caster tile.
  const burstRow=skillData.find(row=>row.名前==="火花放電");
  for(const x of [0,3,6,11]){

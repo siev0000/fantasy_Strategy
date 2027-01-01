@@ -349,7 +349,8 @@
       "frames": 30,
       "color": "#287dff",
       "core": "#ffffff",
-      "file": "sheets/青色噴流.webp"
+      "file": "sheets/青色噴流.webp",
+      "playback": "sheets/青色噴流.playback.json"
     },
     {
       "id": "thunder-ball-lightning",
@@ -493,7 +494,8 @@
       "frames": 28,
       "color": "#ff628d",
       "core": "#ffffff",
-      "file": "sheets/高層放電.webp"
+      "file": "sheets/高層放電.webp",
+      "playback": "sheets/高層放電.playback.json"
     },
     {
       "id": "thunder-divine",

@@ -1,0 +1,35 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "thunder-blue-jet",
+  "file": "sheets/青色噴流.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 30,
+  "columns": 30,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.8211999999999999,
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.16,
+      "strength": 29.1,
+      "color": "#b8eaff",
+      "fadeOut": 0.16,
+      "count": 1,
+      "frame": 15
+    },
+    {
+      "type": "shake",
+      "seconds": 0.23,
+      "strength": 3.6,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 15
+    }
+  ]
+}
