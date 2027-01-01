@@ -134,6 +134,12 @@ function renderBattleUnit(host,unit,animateAura=false,art=resolveUnitArtwork(uni
   return true;
 }
 
+function renderBattlePortrait(icon,unit){
+  const hasArtwork=renderBattleUnit(icon,unit);
+  // Keep aura layers in the portrait, separate from the AP badge.
+  if(!icon.firstElementChild)icon.textContent=hasArtwork?'':'◆';
+}
+
 export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   multiBattle=false,apOrder:requestedApOrder,testMagic=null,testAreas=null,terrain=null,terrainReport=null,showGrid=false,
   round,totalRounds,duel=null,enemyAi=false,onNext=null,onClear=null,onVictory=null,checkpoint=null,initialHistory=[],onCheckpoint=null,clearReward="",exploration=false,initialField,initialWeather,allowShrineFields=false,allowGroundEditing=false,backLabel=null,showDefeatTickets=false,fixedBgmScene=null
@@ -170,7 +176,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           <button type="button" data-v39-battle-log-open aria-controls="v39-gacha-battle-history" aria-expanded="false">ログ</button>
           ${renderV39IconButton({icon:"設定",label:"設定",fallback:"⚙",attributes:'data-v39-quick-settings data-v39-battle-settings-open aria-haspopup="dialog"'})}
         </div>`,
-        settings:false,helpTitle:"バトル",help:V39_SCREEN_HELP_COPY.gachaBattle
+        settings:false,helpTitle:"バトル",help:V39_SCREEN_HELP_COPY.gachaBattle(apOrder)
       })}
       <div class="v39-gacha-battle-hud">
         ${["味方","敵"].map((label,side)=>`${side?'<span class="v39-gacha-battle-vs">VS</span>':''}
@@ -181,7 +187,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
           </div>
         </section>`).join("")}
       </div>
-      ${apOrder?'<div class="v39-gacha-ap-order" aria-label="AP順"><button type="button" data-ap-actor></button><span data-ap-queue></span></div>':""}
+      ${apOrder?`<div class="v39-gacha-ap-order" role="group" aria-label="行動順">
+        <button type="button" data-ap-actor></button>
+        <span class="v39-ap-order-arrow" aria-hidden="true">▶</span>
+        <span data-ap-queue></span><small aria-hidden="true">AP</small>
+      </div>`:""}
       <div class="v39-gacha-battle-positions" data-v39-battle-positions role="img" aria-label="戦場での位置"></div>
       <div class="v39-gacha-battle-stage">
         <div class="v39-gacha-scenery" aria-hidden="true"><div data-layer="background"></div></div>
@@ -404,7 +414,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(settings.open&&battleSettingsLocked()&&!settings.querySelector("[data-settings-context]").hidden)settings.close();
     if(onVictory&&!victoryShown&&!busy&&finished())queueMicrotask(openVictoryWhenReady);
     if(apOrder){
-      actorButton.disabled=busy||finished();
+      actorButton.disabled=busy||finished()||!actorButton.firstElementChild;
+      for(const button of orderList.children)button.disabled=busy||finished();
       if(!busy&&panel.isConnected&&!finished()){
         const actor=match.apActor;
         const {side,id}=actor;
@@ -696,12 +707,43 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   actorButton?.addEventListener("click",()=>{
     if(!isBusy()&&!finished())selectFighter(match.apActor.side,match.apActor.id);
   });
+  orderList?.addEventListener("click",event=>{
+    const button=event.target.closest("button[data-unit-id]");
+    if(!button||isBusy()||finished())return;
+    selectFighter(Number(button.dataset.side),button.dataset.unitId,"status");
+  });
   function renderApOrder(){
-    const queue=match.apQueue(true);
+    const queue=finished()?[]:match.apQueue(true);
     const current=queue.find(row=>match.isApActor(row.side,row.id));
-    const label=row=>(row.side?"敵":"味方")+(multiBattle?row.index+1:"")+" "+row.name;
-    actorButton.textContent=current&&!finished()?"▶ "+label(current):finished()?"戦闘終了":"交代中";
-    orderList.textContent=finished()?"":"次 "+queue.map(row=>label(row)+(row.wait?"（あと"+row.wait+"AP）":"")).join(" → ");
+    function paint(button,row){
+      const actor=button===actorButton;
+      const unit=match.faction(row.side).units.find(member=>member.id===row.id);
+      if(!button.firstElementChild){
+        button.innerHTML='<span class="v39-gacha-battle-hud-icon" aria-hidden="true"></span>'
+          +(actor?'':'<small aria-hidden="true"></small>');
+      }
+      button.dataset.side=row.side;
+      button.dataset.unitId=row.id;
+      const name=(row.side?"敵":"味方")+(multiBattle?row.index+1:"")+" "+row.name;
+      const label=actor?"行動中 "+name+"の操作に戻る":name+" あと"+row.wait+"APで行動・詳細を表示";
+      button.title=label;
+      button.setAttribute("aria-label",label);
+      renderBattlePortrait(button.firstElementChild,unit);
+      if(!actor)button.lastElementChild.textContent=row.wait;
+    }
+    if(current)paint(actorButton,current);
+    else{
+      actorButton.textContent=finished()?"戦闘終了":"交代中";
+      actorButton.removeAttribute("aria-label");
+      actorButton.removeAttribute("title");
+    }
+    // Reuse the slots so updates preserve focus and horizontal scroll position.
+    while(orderList.childElementCount>queue.length)orderList.lastElementChild.remove();
+    queue.forEach((row,index)=>{
+      const button=orderList.children[index]??orderList.appendChild(document.createElement("button"));
+      button.type="button";
+      paint(button,row);
+    });
   }
   // Use the deployed map for the controls, overview and camera, including resumed battles.
   const tileCount=match.map.w;
@@ -1419,9 +1461,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     current.forEach((unit,index)=>{
       const {icon,name,hp}=hud[index];
       const values=getV39UnitCardVitals(unit,sustainAp[index].get(String(unit.id)));
-      // Setting textContent on the icon would remove the aura layers and sprite.
-      const hasArtwork=renderBattleUnit(icon,unit);
-      if(!icon.firstElementChild)icon.textContent=hasArtwork?'':'◆';
+      renderBattlePortrait(icon,unit);
       name.textContent=unit.name+(index===1&&unit.gachaRarity&&!duel?` ★${unit.gachaRarity}`:"");
       hp.innerHTML=renderV39CardVital('hp','HP',values.hp);
     });
@@ -1439,8 +1479,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       });
     }).join("");
     list.scrollTop=top;
-    syncControls();
     if(apOrder)renderApOrder();
+    syncControls();
     endTurn.textContent=apOrder?`T${match.turn()} 手番終了`:`T${match.turn()} 終了`;
     if(duel){
       if(!duel.connected)endTurn.textContent="再接続待ち";
@@ -1477,11 +1517,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     destinationSprite.hidden=true;
   }
 
-  function selectFighter(index,id) {
+  function selectFighter(index,id,tab) {
     if(multiBattle&&id&&match.selectUnit(index,id))saveCheckpoint();
     selectedReserveId="";
     selected=index;
-    activeTab=index===own||!duel&&!enemyAi?"basic":"status";
+    activeTab=tab??(index===own||!duel&&!enemyAi?"basic":"status");
     expandedSkill="";
     clearAction();
     render();
