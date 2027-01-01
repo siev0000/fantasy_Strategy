@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-500",
+  "file": "sheets/塁壁（発動）.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 36,
+  "columns": 36,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.786,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.36,
+      "strength": 4.9,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 23
+    }
+  ]
+}

@@ -71,7 +71,7 @@ import { isV39PlacedDefense, resolveV39DefenseKind, grantV39PersonalDefense, v39
   createV39DefenseStructure, isV39LineWall, placeV39Defense, v39DefenseCovers, resolveV39DefenseFootprint } from "../../lib/v39-defense-rules.js";
 import { hasV39CaveLineOfSight, isV39UnitInWorld } from "../../lib/v39-cave-spatial-rules.js";
 import { hasV39SkillEffect, traceV39AttackRay, v39HexRay,resolveV39ArcDeadZone } from "../../lib/v39-combat-ray.js";
-import {squareAttackEffectGeometry,areaCellKey,areaConfirmationKey,areaConfirmationMessage,areaPreviewColor,buildV39AttackCells,gachaTargetAltitude,matchesGachaAltitude} from "../../lib/v39-attack-area.js";
+import {squareAttackEffectGeometry,areaCellKey,areaConfirmationKey,areaConfirmationMessage,areaPreviewColor,buildV39AttackCells,pillarBaseLevel,gachaTargetAltitude,matchesGachaAltitude} from "../../lib/v39-attack-area.js";
 import {V39_GACHA_LAYERS} from "../../lib/v39-gacha-field-rules.js";
 import { V39_DEFENSE_BALANCE, V39_SIZ_STATUS_BALANCE } from "../../lib/v39-gameplay-balance.js";
 import { isV39UnitWaiting } from "../../lib/v39-unit-action-rules.js";
@@ -1072,7 +1072,8 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     result.cells=buildV39AttackCells({
       map:data,origin,aim:result.aim,segmentStart:target.segmentStart,range:attackRange,type:piercing&&type==="single"?"line":type,
       body:vertical?body.flatMap(tile=>levels(attacker).map(z=>({...tile,z}))):body,
-      splash:resolveSplashSpec(skillRow),height:skillRow.高さ,deadZone:hasV39SkillEffect(skillRow,"曲射")?arcDeadZone:-1,
+      splash:resolveSplashSpec(skillRow),height:skillRow.高さ,pillarBase:pillarBaseLevel(skillRow,result.aim),
+      deadZone:hasV39SkillEffect(skillRow,"曲射")?arcDeadZone:-1,
       edgeScale:resolveAttackRangeScale(skillRow,attacker,attackRange,data,state),
       neighbors:tile=>neighbors(data,tile.x,tile.y),
       within:(from,radius)=>tilesWithin(data,from,radius,{ignoreOcclusion:true})
@@ -1163,6 +1164,11 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     if(scale!==undefined&&gaps&&data.gachaVerticalGap(attacker,unit,state)>attackRange)return undefined;
     return scale;
   };
+  // 霧だけを設置する。範囲内のマスは残し、命中や反撃の対象を作らない。
+  if(skillRow.名前==="覆い隠す霧"&&skillRow.効果==="霧"){
+    result.footprintScale=()=>undefined;
+    return result;
+  }
   result.footprintScale=unit=>{
     if(concealed.has(unit.id))return undefined;
     if(!support&&charmSource(attacker)===unit.id)return undefined;

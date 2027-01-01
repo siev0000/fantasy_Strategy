@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-309",
+  "file": "sheets/津波.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 41,
+  "columns": 41,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.8520000000000001,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.33,
+      "strength": 4,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 20
+    }
+  ]
+}

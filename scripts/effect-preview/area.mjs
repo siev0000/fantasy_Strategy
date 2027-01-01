@@ -1,8 +1,9 @@
 import {createV39GachaMatch} from "../../frontend/src/v39/combat/v39-gacha-match.js";
 import {resolveAttackRange,resolveAttackRawRange,resolveSplashSpec,resolveV39GachaAreaType as resolveAreaType,isV39SupportSkill} from "../../frontend/src/lib/v39-combat-engine.js";
 import {areaPreviewColor,squareAttackEffectGeometry} from "../../frontend/src/lib/v39-attack-area.js";
-import {V39_SQUAD_MOVEMENT_BALANCE} from "../../frontend/src/lib/v39-gameplay-balance.js";
+import {V39_FOG_BALANCE,V39_SQUAD_MOVEMENT_BALANCE} from "../../frontend/src/lib/v39-gameplay-balance.js";
 
+import {isV39LineWall} from "../../frontend/src/lib/v39-defense-rules.js";
 import {isV39ExplicitSelfTarget} from "../../frontend/src/lib/v39-unit-guarding.js";
 
 import {getV39EffectAttributes} from "../../frontend/src/lib/v39-effect-attribute-settings.js";
@@ -63,20 +64,22 @@ export function createAreaPreview(){
     }:skill;
     const tiles=range(row);
     const splash=resolveSplashSpec(row).value;
-    const label=[splash&&(!row.範囲||row.範囲==="単体"||row.範囲==="炸裂")?"":row.範囲||"単体",
-      splash?"炸裂半径"+splash+"マス":"","射程"+tiles+"マス"].filter(Boolean).join(" ／ ");
+    const type=resolveAreaType(row);
+    const height=["pillar","front"].includes(type)&&row.高さ>0?row.高さ:0;
+    const fog=row.名前==="覆い隠す霧"&&row.効果==="霧";
+    const label=[fog?"地点設置・霧"+(row.効果時間||V39_FOG_BALANCE.defaultDurationTurns+"t"):splash&&(!row.範囲||row.範囲==="単体"||row.範囲==="炸裂")?"":row.範囲||"単体",
+      splash?"炸裂半径"+splash+"マス":"",height?"高さ"+height+"マス":"","射程"+tiles+"マス"].filter(Boolean).join(" ／ ");
     if(!manual&&isV39ExplicitSelfTarget(row)){
       const self={...caster,y:0};
       return {label:"自身",cells:[{...self,scale:1}],geometry:{aimedTile:self,attackArea:false},self:true,hit:false};
     }
-    if(!manual&&isV39SupportSkill(row,actor))return {...basic,label:"支援効果"};
-    const type=resolveAreaType(row);
+    if(!manual&&isV39SupportSkill(row,actor)&&!isV39LineWall(row))return {...basic,label:"支援効果"};
     const startTile=type==="segment"&&start?{...start,y:0}:undefined;
     let area=match.previewArea(0,row,target.x,target.z,startTile);
     // A retained formation can be wider than the next spell's reach. Retarget
     // only the preview aim, never the units or the game's actual range.
     let redirected=false;
-    if(!area.size&&!manual){
+    if(!area.size&&!manual&&!isV39LineWall(row)){
       const ground=type==="ground"||row.範囲==="円";
       const dx=target.x-caster.x,dz=target.z-caster.z;
       const distance=Math.max(Math.abs(dx),Math.abs(dz),1);
@@ -102,7 +105,7 @@ export function createAreaPreview(){
     if(!area.cells)return {...basic,label};
     const geometry=squareAttackEffectGeometry(area);
     const cells=Array.from(area.cells.values(),cell=>({...cell,color:areaPreviewColor(cell.scale,cell.blocked)}));
-    return {label,cells,geometry,redirected,ground:type==="ground",hit:area.footprintScale(enemy)>0};
+    return {label,cells,geometry,redirected,placementOnly:fog||isV39LineWall(row),pillar:type==="pillar",ground:type==="ground",hit:area.footprintScale(enemy)>0};
   }
-  return {resolve,range,isSegment:skill=>!!skill&&resolveAreaType(skill)==="segment"};
+  return {resolve,range,nativePillars:true,isSegment:skill=>!!skill&&resolveAreaType(skill)==="segment"};
 }

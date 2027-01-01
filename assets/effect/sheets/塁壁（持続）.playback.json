@@ -1,0 +1,14 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-500-sustain",
+  "file": "sheets/塁壁（持続）.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 36,
+  "columns": 36,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.786
+}

@@ -24,7 +24,7 @@ export function groundPlanes(base,lookup){
     const h=2*tile/.88;
     return [place(urls[0],base.x,width/.88,h,0),place(urls[1],base.x,width/.88,h,1)];
   }
-  if(split&&(sheet.id==="thunder-spark-burst"||sheet.id==="magic-cs-287")){
+  if(split&&(sheet.id==="thunder-spark-burst"||sheet.id==="magic-cs-287"||sheet.id==="magic-cs-508")){
     // The visible area can end at the board edge. Crop both layers at
     // those bounds without changing the scale on either side of the caster.
     const x=base.groundOriginX??base.x;
@@ -38,8 +38,8 @@ export function groundPlanes(base,lookup){
       if(start>0||end<1)layer.frameWindowX=[start,end];
       return layer;
     };
-    if(sheet.id==="magic-cs-287"){
-      // Ice fragments rise once at the aim, even at a clipped field edge.
+    if(sheet.id==="magic-cs-287"||sheet.id==="magic-cs-508"){
+      // Debris rises once at the aim, even at a clipped field edge.
       const size=Math.min(2*radius,3.6*tile);
       return [atOrigin(urls[0],2*radius,2.2*tile,0),atOrigin(urls[1],size,size,1)];
     }

@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-450",
+  "file": "sheets/上昇烈風.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 12,
+  "columns": 12,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.786,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.28,
+      "strength": 1.4,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 5
+    }
+  ]
+}

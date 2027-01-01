@@ -743,8 +743,10 @@ export function resolveAttackRangeScale(skillRow, unit, distance, mapData = null
   return raw>=step||area?remainder/step:1;
 }
 
+// 原本の次回出力までは旧「小放射」の霧だけを指定地点への設置として読む。
+const legacyMist=row=>row?.名前==="覆い隠す霧"&&row.範囲==="小放射"&&row.炸裂==null&&row.効果==="霧";
 export function resolveSplashSpec(skillRow) {
-  const raw = toSafeNumber(skillRow?.炸裂, 0);
+  const raw = legacyMist(skillRow)?20:toSafeNumber(skillRow?.炸裂, 0);
   const value = Math.max(0, raw ?? 0)/V39_SQUAD_MOVEMENT_BALANCE.moveStatPerTile;
   const fullRadius = Math.floor(value);
   const fractionalRatio = Math.max(0, value - fullRadius);
@@ -773,7 +775,9 @@ export function resolveAreaType(skillRow) {
   if (isV39LineWall(skillRow)) return "segment";
   if (isV39PlacedDefense(resolveV39DefenseKind(skillRow))) return "single";
   const area = text(skillRow?.範囲).replace(/\s+/g, "");
-  if (area==="柱" && hasV39SkillEffect(skillRow,"竜巻") && !skillRow.効果時間) return "pillar";
+  if (legacyMist(skillRow)) return "single";
+  if (area==="円" && skillRow.名前==="高潮") return "ground";
+  if (area==="柱" && (Number(skillRow.高さ)>0 || hasV39SkillEffect(skillRow,"竜巻") && !skillRow.効果時間)) return "pillar";
   if (!area || ["-", "なし", "無し", "単体"].includes(area)) return "single";
   const configured = text(findGameDataRow("範囲", "範囲タイプ", area)?.処理タイプ);
   if (["single", "line", "fan", "circle", "around", "front", "all"].includes(configured)) return configured;

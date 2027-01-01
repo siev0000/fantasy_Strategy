@@ -5,6 +5,8 @@ import { resolveV39AttackEffectCount,resolveV39HitTargets } from '../../lib/v39-
 import { V39AreaEffectPlayer } from "../../lib/v39-area-effect-player.js";
 import effectList320 from "../../../../assets/effect/320×240/effect_list.json";
 import effectListAnimation1 from "../../../../assets/effect/アニメーション1/effect_list.json";
+import {isV39LineWall} from "../../lib/v39-defense-rules.js";
+import {pillarBaseLevel} from "../../lib/v39-attack-area.js";
 import {fitRayFan} from "../../lib/v39-beam-planes.js";
 import {V39_GACHA_LAYERS} from "../../lib/v39-gacha-field-rules.js";
 import {readSheetPlayback,bundledSheetPlayback,contactPose,surfacePose,spellBeamPose,resolveV39DrawMargin} from "../../lib/v39-sheet-playback.js";
@@ -243,11 +245,18 @@ function requestValue(request, key, fallback) {
 
 // Reflect the complete local transform, so a leftward shot stays upright. The duel
 // stage mirrors both fighters and effects together, independently of this direction.
-// Width and height occupied by the mature flame at the default material size.
-const firePillars={
+// Visible width and height of the mature plume at the default material size.
+const pillarInk={
+  "magic-cs-450":[.64,.78],"magic-cs-456":[.84,.53],"magic-cs-464":[.64,.68],
+  "magic-cs-465":[.86,.73],"magic-cs-481":[.61,.70],"magic-cs-484":[.90,.71],
+  "magic-cs-498":[.86,.68],"magic-cs-505":[.93,.66],"magic-cs-358":[.47,.65],
+  "thunder-gigantic-jet":[.55,.8008],
   "magic-cs-248":[.55,.66],"magic-cs-249":[.50,.74],"magic-cs-254":[.84,.66],"magic-cs-255":[.75,.73],
   "magic-cs-258":[.84,.69],"magic-cs-259":[.84,.73],"magic-cs-260":[.72,.76],"magic-cs-262":[.74,.72]
 };
+// Height from the contact line to the crest, in fractions of a frame.
+const frontInk={"magic-cs-305":.70,"magic-cs-309":.73,"magic-cs-310":.82,
+  "magic-cs-453":.65,"magic-cs-499":.71,"magic-cs-506":.30,"magic-cs-513":.57};
 function directionalTransform(resolve,origin,target,position,mirror){
   if(!mirror)return resolve(origin,target,position);
   const reflect=point=>({x:-point.x,y:point.y});
@@ -368,7 +377,7 @@ export async function playV39MapEffect(request = {}, context) {
   const airOnly=!groundOnly&&!!fighter&&request.skillRow?.高度==="空中"&&visualTiles.some(t=>t.z===1);
   const surfaceSheet=request.skillRow?.範囲==="円"&&(!sheet||sheet.placement==="auto")?{placement:"ground",anchorY:.7}:sheet;
   const supportBody=support&&surfaceSheet?.fitTarget?(selfSupport?fighter:context?.targetGeometry):null;
-  const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&(!support||supportBody)
+  const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&(!support||supportBody||isV39LineWall(request.skillRow))
     ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,supportBody||targetBody,drawMargin,groundOnly,airOnly):null;
   // The advancing front stays on the floor, even for a leftward cast.
   const fireFront=surface&&sheet?.id==="magic-cs-251"&&area;
@@ -388,13 +397,22 @@ export async function playV39MapEffect(request = {}, context) {
     surface.height=(area.rise+pad)/.68;
     surface.y=foot-(sheet.anchorY-.5)*surface.height;
   }
-  const plume=surface&&firePillars[sheet?.id];
+  const crest=surface&&area&&frontInk[sheet?.id];
+  if(crest&&request.skillRow?.範囲==="前方"&&request.skillRow.高さ>0){
+    surface.height=area.rise/crest;
+    surface.y=area.y+area.rise/2-(sheet.anchorY-.5)*surface.height;
+  }
+  const plume=surface&&pillarInk[sheet?.id];
   if(plume&&Number.isFinite(aim?.z)&&request.skillRow?.範囲==="柱"){
     // The content fills only part of each WebP. Keep the ground contact
     // fixed when fitting an upright column, including the six-level volcano.
     const tile=HEX_TILE_CONFIG.width;
-    const rise=context.sheet&&area?area.rise:Math.min(V39_GACHA_LAYERS,number(request.skillRow.高さ,1))*tile;
-    const base=context.sheet&&area?area.y+rise/2:gachaEffectCenter({...aim,z:0}).y+tile/2;
+    const bottom=pillarBaseLevel(request.skillRow,aim);
+    // A legacy game request may contain the footprint alone. Preview overrides
+    // and full vertical cells already supply the actual base and visible rise.
+    const fitted=area&&(context.sheet||area.rise>tile);
+    const rise=fitted?area.rise:Math.min(V39_GACHA_LAYERS-bottom,number(request.skillRow.高さ,1))*tile;
+    const base=fitted?area.y+rise/2:gachaEffectCenter({...aim,z:bottom}).y+tile/2;
     surface.width=((area?.span??tile)+pad)/plume[0];
     surface.height=(rise+pad)/plume[1];
     surface.y=base-(sheet.anchorY-.5)*surface.height;
@@ -820,7 +838,7 @@ export async function playV39MapEffect(request = {}, context) {
     const playback = targetPlayer.play({
       instances,beamHits,fanHeights:rayFan?.heights,
       groundOriginX:surface&&sheet?.id==="thunder-spark-burst"?tileOrigin?.x:
-        surface&&sheet?.id==="magic-cs-287"&&aim?effectCenter(aim).x:undefined,
+        surface&&["magic-cs-287","magic-cs-508"].includes(sheet?.id)&&aim?effectCenter(aim).x:undefined,
       frostHeight:targetBody&&["magic-cs-266","magic-cs-284"].includes(sheet?.id)?targetBody.spriteHeight:undefined,
       screenFocus:{target:context?.targetGeometry?.torso??position,caster:origin},
       areaTiming:playbackSettings.areaTiming,

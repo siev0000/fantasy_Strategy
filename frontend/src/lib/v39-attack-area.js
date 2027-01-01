@@ -62,7 +62,9 @@ function addRow(center,distance,width,adjacent,depth,add){
   }
 }
 
-export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type,splash,height,deadZone,edgeScale,
+export const pillarBaseLevel=(row,aim)=>["上昇烈風","青色噴流","巨大雷噴流"].includes(row?.名前)?aim?.z??0:0;
+
+export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type,splash,height,pillarBase=0,deadZone,edgeScale,
   neighbors,within}){
   const vertical=origin.z!==undefined;
   const distance=vertical?(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))
@@ -95,7 +97,7 @@ export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type
   if(radial){
     const occupied=new Set(body.map(areaCellKey));
     for(const part of body)disk(part,range,(tile,d)=>{
-      if(type==="ground"&&tile.z!==0)return;
+      if(vertical&&type==="ground"&&tile.z!==0)return;
       if(!occupied.has(areaCellKey(tile)))add(tile,1,part,d);
     });
   }else if(vertical&&["column","row","segment"].includes(type)){
@@ -109,6 +111,14 @@ export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type
       const from=body.reduce((best,part)=>distance(part,tile)<distance(best,tile)?part:best);
       add(tile,1,from);
     }
+  }else if(vertical&&type==="front"&&height>0){
+    // 前方の高さは地表から数える。六角マスの幅3と照準の傾きから独立させる。
+    const dx=Math.sign(aim.x-origin.x);
+    for(let d=1;dx&&d<=range;d++){
+      for(let z=0;z<Math.min(height,V39_GACHA_LAYERS);z++){
+        add({x:origin.x+dx*d,y:0,z},1,origin,d,z===0);
+      }
+    }
   }else if(["fan","front","line"].includes(type)){
     const line=vertical?squareRay(origin,aim,range):v39HexRay(map,origin,aim,range);
     for(const [index,center] of line.entries()){
@@ -118,11 +128,11 @@ export function buildV39AttackCells({map,origin,body,aim,segmentStart,range,type
     }
   }
   if(vertical&&type==="pillar"){
-    // Ground-based column. Each height uses the same horizontal blast falloff.
+    // Each layer uses the same horizontal blast falloff.
     const radius=Math.ceil(splash.value);
     for(let x=Math.max(0,aim.x-radius);x<=Math.min(map.w-1,aim.x+radius);x++){
       const ratio=Math.min(1,splash.value-Math.abs(aim.x-x)+1);
-      for(let z=0;z<Math.min(height,V39_GACHA_LAYERS);z++){
+      for(let z=pillarBase;z<Math.min(pillarBase+Number(height),V39_GACHA_LAYERS);z++){
         add({x,y:0,z},ratio,origin,depth(aim));
       }
     }

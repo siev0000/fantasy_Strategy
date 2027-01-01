@@ -1,0 +1,37 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-481",
+  "file": "sheets/噴気孔.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 26,
+  "columns": 26,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.7595999999999999,
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 16.8,
+      "color": "#fff6df",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 9
+    },
+    {
+      "type": "shake",
+      "seconds": 0.38,
+      "strength": 3.8,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 2,
+      "interval": 0.41,
+      "trend": "down",
+      "frame": 9
+    }
+  ]
+}

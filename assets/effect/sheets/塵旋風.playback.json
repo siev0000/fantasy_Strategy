@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-456",
+  "file": "sheets/塵旋風.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 28,
+  "columns": 28,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.786,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.28,
+      "strength": 1.8,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 13
+    }
+  ]
+}

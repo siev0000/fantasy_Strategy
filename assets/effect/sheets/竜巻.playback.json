@@ -1,0 +1,28 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-464",
+  "file": "sheets/竜巻.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 40,
+  "columns": 40,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.8344,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.32,
+      "strength": 3.6,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 2,
+      "interval": 0.42,
+      "trend": "up",
+      "frame": 15
+    }
+  ]
+}

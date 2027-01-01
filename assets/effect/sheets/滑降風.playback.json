@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-453",
+  "file": "sheets/滑降風.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 13,
+  "columns": 13,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.7464,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.28,
+      "strength": 1.8,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 7
+    }
+  ]
+}

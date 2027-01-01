@@ -1,0 +1,14 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-292",
+  "file": "sheets/覆い隠す霧.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 19,
+  "columns": 19,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.8608
+}

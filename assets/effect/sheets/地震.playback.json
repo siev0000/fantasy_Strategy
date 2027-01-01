@@ -1,0 +1,19 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-508",
+  "file": "sheets/地震.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 40,
+  "columns": 40,
+  "fps": 12,
+  "side": "combined",
+  "placement": "ground",
+  "anchorY": 0.6804,
+  "planes": [
+    "ground/地震.floor.webp",
+    "ground/地震.raised.webp"
+  ],
+  "shakePreset": "地震"
+}
