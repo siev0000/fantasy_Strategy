@@ -1,0 +1,30 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-287",
+  "file": "sheets/氷震.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 40,
+  "columns": 40,
+  "fps": 12,
+  "side": "combined",
+  "placement": "ground",
+  "anchorY": 0.61,
+  "planes": [
+    "ground/氷震.floor.webp",
+    "ground/氷震.raised.webp"
+  ],
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.36,
+      "strength": 5.5,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 17
+    }
+  ]
+}

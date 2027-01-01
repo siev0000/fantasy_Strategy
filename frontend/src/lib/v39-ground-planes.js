@@ -24,7 +24,7 @@ export function groundPlanes(base,lookup){
     const h=2*tile/.88;
     return [place(urls[0],base.x,width/.88,h,0),place(urls[1],base.x,width/.88,h,1)];
   }
-  if(split&&sheet.id==="thunder-spark-burst"){
+  if(split&&(sheet.id==="thunder-spark-burst"||sheet.id==="magic-cs-287")){
     // The visible area can end at the board edge. Crop both layers at
     // those bounds without changing the scale on either side of the caster.
     const x=base.groundOriginX??base.x;
@@ -32,16 +32,21 @@ export function groundPlanes(base,lookup){
     // A hostile-only area omits the caster's tile, even at the very edge.
     const left=Math.min(base.x-width/2,x-tile/2);
     const right=Math.max(base.x+width/2,x+tile/2);
-    const atCaster=(src,w,h,depth)=>{
+    const atOrigin=(src,w,h,depth)=>{
       const layer=place(src,x,w,h,depth);
       const start=Math.max(0,.5+(left-x)/w),end=Math.min(1,.5+(right-x)/w);
       if(start>0||end<1)layer.frameWindowX=[start,end];
       return layer;
     };
+    if(sheet.id==="magic-cs-287"){
+      // Ice fragments rise once at the aim, even at a clipped field edge.
+      const size=Math.min(2*radius,3.6*tile);
+      return [atOrigin(urls[0],2*radius,2.2*tile,0),atOrigin(urls[1],size,size,1)];
+    }
     // At 88% authoring scale the floor image spans ±.44 in X and
     // -.22 … +.44 below the anchor. The charge and sparks use square pixels.
-    return [atCaster(urls[0],2*radius/.88,2*tile/.88,0),
-      atCaster(urls[1],3*tile,3*tile,1)];
+    return [atOrigin(urls[0],2*radius/.88,2*tile/.88,0),
+      atOrigin(urls[1],3*tile,3*tile,1)];
   }
   if(split){
     // The ink of a quake spans about 45% of its transparent square sheet.

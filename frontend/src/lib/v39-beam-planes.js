@@ -64,7 +64,9 @@ export function beamPlanes(base,lookup){
     const u=((point.x-start.x)*dx+(point.y-start.y)*dy)/(width*width*(sheet.end-sheet.start));
     const progress=Math.max(0,Math.min(1,u));
     const advance=Math.round((1-progress)*(arrival-launch)*sheet.frames);
-    local(point,urls[2],hitSize,advance);
+    // Single-target frost stays upright and scales with the struck sprite.
+    const scale=base.frostHeight>0?base.frostHeight/(1.7*HEX_TILE_CONFIG.width):1;
+    local(point,urls[2],hitSize*scale,advance);
   }
   return layers;
 }

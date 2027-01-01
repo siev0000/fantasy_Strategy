@@ -1,0 +1,39 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-271",
+  "file": "sheets/氷柱弾.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 5,
+  "columns": 5,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.20959999999999995,
+  "end": 0.7904,
+  "planes": [
+    "beam/氷柱弾.launch.webp",
+    "beam/氷柱弾.body.webp",
+    "beam/氷柱弾.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.04,
+    "arrival": 0.53,
+    "launchSize": 1.65,
+    "hitSize": 2.25,
+    "projectileSize": 2.55
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.13,
+      "strength": 1,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 3
+    }
+  ]
+}

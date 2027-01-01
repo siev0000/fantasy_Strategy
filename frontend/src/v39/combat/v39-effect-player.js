@@ -819,7 +819,9 @@ export async function playV39MapEffect(request = {}, context) {
       :undefined;
     const playback = targetPlayer.play({
       instances,beamHits,fanHeights:rayFan?.heights,
-      groundOriginX:surface&&sheet?.id==="thunder-spark-burst"?tileOrigin?.x:undefined,
+      groundOriginX:surface&&sheet?.id==="thunder-spark-burst"?tileOrigin?.x:
+        surface&&sheet?.id==="magic-cs-287"&&aim?effectCenter(aim).x:undefined,
+      frostHeight:targetBody&&["magic-cs-266","magic-cs-284"].includes(sheet?.id)?targetBody.spriteHeight:undefined,
       screenFocus:{target:context?.targetGeometry?.torso??position,caster:origin},
       areaTiming:playbackSettings.areaTiming,
       areaDelayMs:playbackSettings.areaDelayMs,
@@ -851,7 +853,7 @@ export async function playV39MapEffect(request = {}, context) {
       grayscaleBase:requestValue(request,"grayscaleBase",playbackSettings.grayscaleBase) === true,
       brightnessPercent:requestValue(request,"brightnessPercent",playbackSettings.brightnessPercent),
       renderStyle:text(request.renderStyle, "soft"),
-      showPreviousFrameGhost:!flight&&!travel&&request.showPreviousFrameGhost !== false,
+      showPreviousFrameGhost:!flight&&!travel&&sheet?.id!=="magic-cs-271"&&request.showPreviousFrameGhost !== false,
       totalDurationMs:hitDurationMs,
       shortEffectSpeedPercent:speedPercent,
       sequenceGapMs:number(request.sequenceGapMs,attackSequence?0:10),

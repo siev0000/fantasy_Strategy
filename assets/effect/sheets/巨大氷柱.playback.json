@@ -1,0 +1,30 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-285",
+  "file": "sheets/巨大氷柱.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 34,
+  "columns": 34,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.764,
+  "fitTarget": {
+    "width": 3.1,
+    "height": 2.68
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.32,
+      "strength": 5.4,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 10
+    }
+  ]
+}

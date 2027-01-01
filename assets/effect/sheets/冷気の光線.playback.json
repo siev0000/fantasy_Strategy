@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-266",
+  "file": "sheets/冷気の光線.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 12,
+  "columns": 12,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.19200000000000006,
+  "end": 0.8079999999999999,
+  "planes": [
+    "beam/冷気の光線.launch.webp",
+    "beam/冷気の光線.body.webp",
+    "beam/冷気の光線.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.05,
+    "arrival": 0.25,
+    "launchSize": 2.1,
+    "hitSize": 2.8
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.17,
+      "strength": 1,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 4
+    },
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 8.6,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 6
+    }
+  ]
+}

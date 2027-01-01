@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-284",
+  "file": "sheets/凍結光線.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 32,
+  "columns": 32,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.19200000000000006,
+  "end": 0.8079999999999999,
+  "planes": [
+    "beam/凍結光線.launch.webp",
+    "beam/凍結光線.body.webp",
+    "beam/凍結光線.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.35,
+    "arrival": 0.46,
+    "launchSize": 3.2,
+    "hitSize": 3
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.17,
+      "strength": 2.4,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 17
+    },
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 20.2,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 18
+    }
+  ]
+}

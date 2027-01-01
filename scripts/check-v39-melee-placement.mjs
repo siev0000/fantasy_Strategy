@@ -194,6 +194,27 @@ try{
   assert.ok(Math.abs(orb.x+orb.frameOffsets.at(-1).x-hit.x)<.001);
   assert.equal(orb.fitDiameterPx,3.1*62);
  }
+ for(const name of ["冷気の光線","凍結光線","氷柱弾"]){
+  const row=skillData.find(r=>r.名前===name);
+  const cast=await placement("魔法",a,b,row,{inspect:true,hitPoint:()=>b,
+    targetGeometry:{torso:b,spriteHeight:136,spriteWidth:66}},{hitEntries:[{x:2,y:0,total:1}]});
+  const layers=beamPlanes(cast,key=>key);
+  assert.equal(layers.length,3,name);
+  assert.equal(layers[2].x,b.x);
+  assert.equal(layers[2].angleDeg,0);
+  if(name==="氷柱弾"){
+   assert.equal(cast.showPreviousFrameGhost,false);
+   assert.equal(layers[0].frameOffsets.length,5);
+  }else assert.ok(layers[2].fitDiameterPx>2.8*62);
+ }
+ for(const name of ["海中氷柱","巨大氷柱"]){
+  const cast=await placement("魔法",a,b,skillData.find(r=>r.名前===name),
+    {inspect:true,targetGeometry:{torso:b,spriteHeight:108,spriteWidth:70}});
+  assert.ok(cast.fitDiameterPx>108*2.5,name);
+  assert.equal(cast.x,b.x);
+  const sheet=cast.sequenceSources[0].sheet;
+  assert.ok(Math.abs(cast.y+(sheet.anchorY-.5)*cast.fitDiameterPx-b.y-54)<.01);
+ }
  const discharge=skillData.find(r=>r.名前==="電弧放電");
  const near={x:70,y:50},far={x:275,y:50},startBolt={x:25,y:50};
  const targets=[near,far,near,{x:90,y:50}].map((point,i)=>({x:i,y:0,point,hitResults:[{hit:i!==3}]}));
@@ -212,10 +233,10 @@ try{
   if(single)assert.ok(Math.abs(shot.fitDiameterPx*.68*.88/2-62)<1e-6);
   else assert.ok(layers[2].sourceFrameAdvance>layers[3].sourceFrameAdvance);
  }
- for(const facing of [1,-1]){
+ for(const name of ["放射熱線","冷気放射"])for(const facing of [1,-1]){
   const tile=(d,z)=>({x:5+d*facing,y:0,z});
   const from=gachaEffectCenter(tile(0,0)),to=gachaEffectCenter(tile(1,0));
-  const row=skillData.find(r=>r.名前==="放射熱線");
+  const row=skillData.find(r=>r.名前===name);
   const fan=await placement("魔法",from,to,row,{inspect:true,hitPoint:()=>to},
    {attackerTile:tile(0,0),aimedTile:tile(1,0),attackArea:true,effectAreaTiles:[tile(1,0),tile(5,2)],
     effectRangeEnd:tile(1,0),hitEntries:[{...tile(1,0),total:1}]});
@@ -300,6 +321,17 @@ try{
   }
  }
  // A clipped circle must keep both its radius and a round charge on the caster tile.
+ for(const x of [0,5,11]){
+  const cell=x=>({x,y:0,z:0}),aim=cell(x),caster=cell(x<5?x+4:x-4);
+  const cells=Array.from({length:12},(_,i)=>cell(i)).filter(t=>Math.abs(t.x-x)<=2);
+  const cast=await placement("魔法",gachaEffectCenter(caster),gachaEffectCenter(aim),
+   skillData.find(row=>row.名前==="氷震"),{inspect:true},
+   {attackArea:true,attackerTile:caster,aimedTile:aim,effectAreaTiles:cells});
+  const parts=groundPlanes(cast,key=>key);
+  assert.equal(parts.length,2);
+  for(const part of parts)assert.equal(part.x,gachaEffectCenter(aim).x);
+  assert.equal(!!parts[0].frameWindowX,x!==5);
+ }
  const burstRow=skillData.find(row=>row.名前==="火花放電");
  for(const x of [0,3,6,11]){
   const cell=x=>({x,y:0,z:0}),caster=cell(x);
