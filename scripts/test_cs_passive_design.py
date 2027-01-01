@@ -91,7 +91,7 @@ class DefensePreparationTests(unittest.TestCase):
         self.assertEqual((record["攻撃"], record["魔力"], record["怯み"]), (16, 16, 8))
         self.assertNotIn("準備", record)
 
-    def test_body_values_and_petrification_remain_held(self):
+    def test_body_values_remain_held(self):
         for part, shares in (("尾", "毒+100 効果:速度ダメージ"), ("翼", "飛行+50 貫通+50")):
             record, info = self.convert_row(
                 f"Tier:2 対象:自身 攻撃手段:{part} {part}+50 {shares} 効果時間:3t", "A", 40)
@@ -99,8 +99,17 @@ class DefensePreparationTests(unittest.TestCase):
             audit = info["held_active_buff_design"]
             self.assertEqual(audit["fixed_body"], {part: 50})
             self.assertEqual(sum(audit["allocation"].values()), 100)
-        record, info = self.convert_row("攻撃タイプ:独立 Tier:2 攻撃手段:眼 呪い+100 判定:魔力 効果:石化", "A", 40)
-        self.assertTrue(record["未完成"])
+
+    def test_petrification_requires_curse_power(self):
+        detail = "攻撃タイプ:独立 Tier:2 攻撃手段:眼 呪い+100 判定:魔力 効果:石化"
+        record, info = self.convert_row(detail, "A", 40)
+        self.assertNotIn("未完成", record)
+        self.assertEqual((record["行動"], record["効果"], record["呪い"]), ("A", "石化", 50))
+        self.assertEqual(info["design_power"]["allocation"], {"呪い": 100})
+        self.assertNotIn("partial_removed_effects", info)
+
+        held, info = self.convert_row(detail.replace("呪い+100", "魔法+100"), "A", 40)
+        self.assertTrue(held["未完成"])
         self.assertIn("石化", info["partial_hold"])
 
 
@@ -216,29 +225,78 @@ class PassiveDesignTests(unittest.TestCase):
                     parsed = {"Tier": tier, field: 100}
                     if field in CONDITION_INCLUDED:
                         parsed["攻撃手段"] = "剣"
+                    if field == "威力":
+                        # BASE の威力列は判定を指定した場合の基準。
+                        parsed["判定"] = "攻撃"
                     result, _ = calculate_passive_design(parsed)
                     self.assertEqual(result[field], base)
         result, _ = self.calculate("Tier:3 攻撃手段:弓 射程+100")
         self.assertEqual(result["射程補正"], 20)
 
-    def test_sword_line_fixed_cutting_power(self):
+    def test_passive_power_reference_modes(self):
+        # 11.1の基準を変換器とは独立に検証する。判定と追加威力の併記は最後に丸める。
+        for reference, bases in (
+            ("", (6, 9, 12, 15)),
+            ("追加威力:早業", (4, 6, 8, 10)),
+            ("判定:攻撃", (2, 3, 4, 5)),
+            ("判定:攻撃 追加威力:早業", ("1.6", "2.4", "3.2", "4")),
+            ("判定:攻撃 追加威力:Lv", ("1.4", "2.1", "2.8", "3.5")),
+        ):
+            for tier, base in enumerate(bases, 1):
+                with self.subTest(reference=reference, tier=tier):
+                    _, audit = self.calculate(f"Tier:{tier} 攻撃手段:剣 威力+100 {reference}")
+                    self.assertEqual(Decimal(audit["unrounded"]["威力"]), Decimal(base))
+
+    def test_weapon_and_damage_type_mastery_allocations(self):
         cases = [
-            ("剣使い", "Tier:2 攻撃手段:剣 切断+50 命中+50", {"切断": 2, "命中": 18}),
-            ("剣聖", "Tier:3 攻撃手段:剣 切断+40 命中+30 早業+30", {"切断": 2, "命中": 16, "早業": 35}),
-            ("極斬", "Tier:4 条件系統:切断 切断+50 耐性貫通+50", {"切断": 3, "耐性貫通": 10}),
-            ("剣神", "Tier:4 攻撃手段:剣 切断+50 命中+25 Cr率+25", {"切断": 3, "命中": 18, "Cr率": 7}),
+            ("剣使い", "Tier:2 攻撃手段:剣 威力+50 ガード+50 追加威力:早業",
+             {"威力": 4, "ガード": 2}),
+            ("剣聖", "Tier:3 攻撃手段:剣 威力+40 ガード+40 命中+20 追加威力:早業",
+             {"威力": 4, "ガード": 2, "命中": 12}),
+            ("極斬", "Tier:4 条件系統:切断 切断+50 耐性貫通+50 追加威力:早業",
+             {"切断": 6, "耐性貫通": 10}),
+            ("剣神", "Tier:4 攻撃手段:剣 威力+40 ガード+40 Cr率+20 追加威力:早業",
+             {"威力": 6, "ガード": 3, "Cr率": 6}),
+            ("槍使い", "Tier:2 攻撃手段:槍 威力+50 ガード+50 追加威力:早業",
+             {"威力": 4, "ガード": 2}),
+            ("槍聖", "Tier:3 攻撃手段:槍 威力+40 ガード+40 命中+20 追加威力:早業",
+             {"威力": 4, "ガード": 2, "命中": 12}),
+            ("槍神", "Tier:4 攻撃手段:槍 威力+40 ガード+40 Cr率+20 追加威力:早業",
+             {"威力": 6, "ガード": 3, "Cr率": 6}),
+            ("極刺", "Tier:4 条件系統:貫通 貫通+50 耐性貫通+50 追加威力:早業",
+             {"貫通": 6, "耐性貫通": 10}),
+            ("打撃武器の扱い", "Tier:2 攻撃手段:鈍器 威力+50 ガード+50 追加威力:早業",
+             {"威力": 4, "ガード": 2}),
+            ("打撃の極み", "Tier:2 条件系統:打撃 打撃+50 耐性貫通+50 追加威力:早業",
+             {"打撃": 4, "耐性貫通": 5}),
+            ("極打", "Tier:4 条件系統:打撃 打撃+50 耐性貫通+50 追加威力:早業",
+             {"打撃": 6, "耐性貫通": 10}),
         ]
         for name, detail, expected in cases:
             with self.subTest(name=name):
                 result, audit = self.calculate(detail)
                 self.assertEqual(audit["values"], expected)
                 self.assertIsNone(audit["grant_scope"])
-                self.assertNotIn("威力", result)
+                self.assertEqual(result["追加威力"], "早業")
+                if "攻撃手段" in result:
+                    self.assertNotIn("切断", result)
+                    self.assertIn("ガード", result)
+                else:
+                    self.assertNotIn("威力", result)
+                    self.assertIn(result["条件系統"], expected)
                 row = {2: name, 5: "P", 8: detail}
                 record, _ = row_to_skill(4, row, {}, passive_design_preview=True)
+                fields = parse_data_field(record["詳細"])[0]
                 for field, value in expected.items():
                     self.assertEqual(record[field], value)
-                    self.assertEqual(parse_data_field(record["詳細"])[0][field], value)
+                    self.assertEqual(fields[field], value)
+                self.assertEqual(fields["追加威力"], "早業")
+
+    def test_sword_line_fixed_cutting_power(self):
+        # 旧形式の剣条件付き切断と現行の武器熟練は別の入力。
+        result, audit = self.calculate("Tier:2 攻撃手段:剣 切断+50 命中+50")
+        self.assertEqual(audit["values"], {"切断": 5, "命中": 18})
+        self.assertNotIn("威力", result)
         for method, expected in (("牙", 25), ("肉体", 15)):
             result, audit = self.calculate(f"Tier:2 攻撃手段:{method} 条件系統:切断 切断+100")
             self.assertEqual(result["切断"], expected)
@@ -254,25 +312,7 @@ class PassiveDesignTests(unittest.TestCase):
                          {"命中": 30, "速度": 30, "索敵": 60, "看破": 60})
         self.assertEqual(record["索敵"], 60)
 
-    def test_spear_and_blow_mastery_allocations(self):
-        cases = [
-            ("槍使い", "Tier:2 攻撃手段:槍 威力+50 ガード+50", {"威力": 2, "ガード": 2}),
-            ("槍聖", "Tier:3 攻撃手段:槍 威力+40 ガード+40 命中+20", {"威力": 2, "ガード": 2, "命中": 12}),
-            ("槍神", "Tier:4 攻撃手段:槍 威力+40 ガード+40 Cr率+20", {"威力": 3, "ガード": 3, "Cr率": 6}),
-            ("極刺", "Tier:4 条件系統:貫通 貫通+50 耐性貫通+50", {"貫通": 3, "耐性貫通": 10}),
-            ("打撃武器の扱い", "Tier:2 攻撃手段:鈍器 威力+50 ガード+50", {"威力": 2, "ガード": 2}),
-            ("打撃の極み", "Tier:2 条件系統:打撃 打撃+50 耐性貫通+50", {"打撃": 2, "耐性貫通": 5}),
-            ("極打", "Tier:4 条件系統:打撃 打撃+50 耐性貫通+50", {"打撃": 3, "耐性貫通": 10}),
-        ]
-        for name, detail, expected in cases:
-            with self.subTest(name=name):
-                _, audit = self.calculate(detail)
-                self.assertEqual(audit["values"], expected)
-                self.assertIsNone(audit["grant_scope"])
-                record, _ = row_to_skill(4, {2: name, 5: "P", 8: detail}, {}, passive_design_preview=True)
-                for field, value in expected.items():
-                    self.assertEqual(record[field], value)
-                    self.assertEqual(parse_data_field(record["詳細"])[0][field], value)
+    def test_spear_and_blow_grant_scope(self):
         for system in ("貫通", "打撃"):
             for method, expected in (("牙", 25), ("肉体", 15)):
                 result, audit = self.calculate(f"Tier:2 攻撃手段:{method} 条件系統:{system} {system}+100")
@@ -356,6 +396,13 @@ class PassiveDesignTests(unittest.TestCase):
         out, _ = self.calculate("Tier:1 攻撃+140 速度-20 防御-20")
         self.assertEqual((out["攻撃"], out["速度"], out["防御"]), (14, -2, -2))
 
+    def test_signed_allocation_must_have_a_real_cost(self):
+        # Tier1の耐性貫通は基準2。20配分では0.4が丸めで消え、ペナルティにならない。
+        with self.assertRaisesRegex(ValueError, "ペナルティが丸めで消失: 耐性貫通"):
+            self.calculate("Tier:1 攻撃+120 耐性貫通-20")
+        result, _ = self.calculate("Tier:1 攻撃+120 攻撃手段:剣 速度-20")
+        self.assertEqual((result["攻撃"], result["速度"]), (25, -4))
+
     def test_signed_invalid(self):
         for detail in (
             "Tier:1 攻撃+151 速度-51",
@@ -364,7 +411,6 @@ class PassiveDesignTests(unittest.TestCase):
             "Tier:1 攻撃+100 命中+50 速度-50",
             "Tier:1 攻撃+130 命中+10 速度-40",
             "Tier:1 攻撃+150 速度-10 防御-40",
-            "Tier:1 攻撃+120 攻撃手段:剣 威力-20",
         ):
             with self.subTest(detail=detail), self.assertRaises(ValueError):
                 self.calculate(detail)
@@ -401,7 +447,7 @@ class PassiveDesignTests(unittest.TestCase):
         self.assertEqual(out["変装"], 80)
         self.assertEqual(Decimal(audit["condition_multiplier"]), 2)
         out, _ = self.calculate("Tier:3 攻撃手段:剣 威力+100")
-        self.assertEqual(out["威力"], 4)
+        self.assertEqual(out["威力"], 12)
         out, _ = self.calculate("Tier:3 攻撃手段:剣 攻撃+100")
         self.assertEqual(out["攻撃"], 40)
         out, _ = self.calculate("Tier:3 条件:骨武装生成/浮遊骨武装 攻撃+50 精神+50",
