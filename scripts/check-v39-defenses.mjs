@@ -1,23 +1,24 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { chromium } from "file:///C:/Users/skkt3/.codex/skills/develop-web-game/node_modules/playwright/index.mjs";
+import {startTestBrowser} from './v39-test-browser.mjs';
 
 const skills = JSON.parse(readFileSync("data/source/export/json/テストスキル.json", "utf8"));
 const out = "output/web-game/defenses";
 mkdirSync(out,{recursive:true});
-const browser = await chromium.launch();
+const browser = await startTestBrowser();
 try {
   for (const width of [1100,390]) {
-    const page = await browser.newPage({viewport:{width,height:844}}), errors=[];
-    page.on("pageerror", error => errors.push(error.stack || String(error)));
-    await page.goto("http://127.0.0.1:3000",{waitUntil:"networkidle"});
+    const {page,errors}=await browser.openPage(width);
+    await page.evaluate(()=>window.openV39PlayModeSelection());
     await page.locator("[data-v39-cave-test]").click();
     await page.getByRole("button",{name:"探索ゲーム",exact:true}).click();
+    await page.locator(".cave-settings input").fill("defense-regression");
     await page.getByRole("button",{name:"探索開始",exact:true}).click();
-    await page.waitForTimeout(700);
+    await page.waitForFunction(()=>window.__v39FieldRuntime?.mapData?.isUnderground);
+    await page.evaluate(()=>window.waitForV39MapRenderSettled());
     const report = await page.evaluate(async skills => {
       window.__v39SuppressCombatEffects = true;
-      window.setV39TestMode(true);
+      await window.setV39TestMode(true);
       const map = window.__v39FieldRuntime.mapData;
       map.grid = map.grid.map(row=>row.map(()=>"洞窟"));
       map.heightLevelMap = map.grid.map(row=>row.map(()=>0));
@@ -35,8 +36,9 @@ try {
       const row=name=>skills.find(skill=>skill.名前===name);
       const cast=(name,x,y)=>window.executeV39FactionCombatAction({playerId:player.id,
         attackerId:units[0].id,target:{x,y},skillRow:row(name)});
-      const attack=(name="試験攻撃",power=100,count=2)=>window.executeV39EnemyCombatAction({enemyId:enemy.id,
-        targetUnitId:units[1].id,skillRow:{名前:name,行動:"A",攻撃手段:"テスト",物理:power,
+      // 力場には属性耐性がないため、障壁60に対して20×2の消費を独立に確認できる。
+      const attack=(name="試験攻撃",power=20,count=2)=>window.executeV39EnemyCombatAction({enemyId:enemy.id,
+        targetUnitId:units[1].id,skillRow:{名前:name,行動:"A",攻撃手段:"テスト",効果:"必中",力場:power,
           攻撃回数:count,射程:100,AP消費:0},apPaid:true});
       const target=()=>window.getV39ActiveFactionState().units[1];
       const result={};
@@ -46,36 +48,32 @@ try {
       result.expectedShield=Math.floor(40*(1+caster.status.精神/100));
       result.apAfterShield=caster.ap;
       result.repeatShield=cast("TEST_盾",11,10);
-      const savedRandom=Math.random;
-      try {
-        Math.random=savedRandom;
-        result.shieldAttack=attack();
-        result.shieldConsumed=target().shield.maximum-target().shield.remaining;
-        result.barrierCast=cast("TEST_障壁",11,10);
-        result.barrierAttack=attack("障壁確認",20,2);
-        result.barrierRemaining=target().barrier?.remaining;
-        result.barrierSecond=attack("障壁破壊",100,1);
-        result.barrierRemoved=target().barrier===null;
-      } finally {Math.random=savedRandom;}
+      result.shieldAttack=attack();
+      result.shieldConsumed=target().shield.maximum-target().shield.remaining;
+      result.barrierCast=cast("TEST_障壁",11,10);
+      result.barrierAttack=attack("障壁確認",20,2);
+      result.barrierRemaining=target().barrier?.remaining;
+      result.barrierSecond=attack("障壁破壊",100,1);
+      result.barrierRemoved=target().barrier===null;
       for (const [name,count] of [["TEST_結界1",1],["TEST_結界3",3],["TEST_結界7",7],["TEST_結界19",19]]) {
         result[name]={cast:cast(name,11,10),count:map.defenseStructures.at(-1)?.tiles.length,expected:count};
       }
       const fields=map.defenseStructures.filter(item=>item.kind==="結界");
       const beforeFields=fields.reduce((sum,item)=>sum+item.hp,0);
-      try {Math.random=savedRandom; result.fieldAttack=attack("結界確認",100,2);}
-      finally {Math.random=savedRandom;}
+      result.fieldAttack=attack("結界確認",100,2);
       result.fieldConsumed=beforeFields-fields.reduce((sum,item)=>sum+item.hp,0);
       // 結界は射線を遮るため、壁の破壊試験とは分離する。
       map.defenseStructures=[];
       const factionForWall=window.getV39ActiveFactionState();
       window.updateV39ActiveFactionState({units:factionForWall.units.map(unit=>unit.id===units[1].id ? {...unit,y:11}:unit)});
       result.wallCast=cast("TEST_障壁付き壁",12,10);
-      result.wallBlocked=!Number.isFinite(window.resolveV39UnitMovementStepCost?.(map,11,10,12,10,caster));
+      const canPass=unit=>Number.isFinite(window.resolveV39UnitMovementStepCost(map,11,10,12,10,unit));
+      result.wallBlocked=!canPass(enemy);
+      result.ownerCanPass=canPass(caster);
       const wall=map.defenseStructures.at(-1);
       const oldHp=wall.hp;
-      try {Math.random=savedRandom;result.wallAttack=window.executeV39FactionCombatAction({playerId:player.id,
-        attackerId:units[0].id,target:{x:12,y:10},skillRow:row("TEST_防御確認攻撃")});}
-      finally {Math.random=savedRandom;}
+      result.wallAttack=window.executeV39FactionCombatAction({playerId:player.id,
+        attackerId:units[0].id,target:{x:12,y:10},skillRow:{...row("TEST_防御確認攻撃"),効果:"必中"}});
       result.wallDamage=oldHp-wall.hp;
       map.defenseStructures=[...fields,...map.defenseStructures];
       result.missBarrier = window.computeV39AttackDamage({attacker:enemy,
@@ -105,21 +103,27 @@ try {
     assert.equal(report.shieldMaximum,report.expectedShield);
     assert.equal(report.apAfterShield,95);
     assert.equal(report.repeatShield,false);
-    assert.ok(report.shieldConsumed>0,JSON.stringify(report));
+    assert.equal(report.shieldAttack,true);
+    assert.equal(report.shieldConsumed,Math.min(40,report.shieldMaximum));
     assert.equal(report.barrierCast,true);
+    assert.equal(report.barrierAttack,true);
     assert.equal(report.barrierRemaining,20);
+    assert.equal(report.barrierSecond,true);
     assert.equal(report.barrierRemoved,true);
     for(const name of ["TEST_結界1","TEST_結界3","TEST_結界7","TEST_結界19"]) {
       assert.equal(report[name].cast,true,name);
       assert.equal(report[name].count,report[name].expected,name);
     }
+    assert.equal(report.fieldAttack,true);
     assert.ok(report.fieldConsumed>0);
     assert.equal(report.wallCast,true);
+    assert.equal(report.wallAttack,true);
     assert.ok(report.wallDamage>0);
     assert.equal(report.restoredShield,report.shieldMaximumAfterTurn);
     assert.ok(report.savedStructures>=2);
     assert.equal(report.turnAdvanced,true);
     assert.equal(report.wallBlocked,true);
+    assert.equal(report.ownerCanPass,true);
     assert.equal(report.missBarrier,60);
     assert.equal(report.enemyShield,true);
     assert.equal(report.enemyShieldMaximum,80);
@@ -174,9 +178,11 @@ try {
       camera.setZoom(1.35);camera.centerOn(11*62+31,10*56+37);
     },{skills,id:report.casterId});
     const saveCheck=await page.evaluate(async()=>{
+      await window.waitForV39MapRenderSettled();
       const before=window.exportV39SaveJson();
       const saved=JSON.parse(before);
       await window.importV39SaveJson(before);
+      await window.waitForV39MapRenderSettled();
       return {before:saved.field.mapData.defenseStructures.length,
         after:window.__v39FieldRuntime.mapData.defenseStructures.length,
         shield:window.getV39ActiveFactionState().units.some(unit=>unit.shield?.maximum>0)};
@@ -256,16 +262,17 @@ try {
       const settlement={id:'defense-test-base',settlementId:'defense-test-base',name:'防壁確認村',
         placed:true,x:10,y:10,population:50,populationByRace:{只人:50},scaleKey:'village',
         foodStockByType:{食料:10000},materialStockByType:{木材:1000,石材:1000},
-        buildings:[],tileFacilityMap:{},constructionQueue:[{id:'facility-test',facilityName:'防壁',
+        buildings:[],tileFacilityMap:{},wallConstructionQueue:[{id:'facility-test',facilityName:'防壁',
+          edge:{from:{x:12,y:10},to:{x:11,y:10}},
           tileKey:'12,10',remainingTurns:1,totalTurns:1,startedTurn:state.timeline.turnNumber-1}]};
       window.setV39GameState({players:[{...player,factionState:{...player.factionState,
         units:player.factionState.units.filter(unit=>unit.id===id),settlements:[settlement],selectedSettlementId:settlement.id}}],settlements:[settlement],
         territoryOwnerByTile:{'10,10':player.id,'12,10':player.id}});
       window.dispatchEvent(new CustomEvent('v39:turn-stage-economy'));
-      const wall=map.defenseStructures.find(row=>row.facilityName==='防壁');
+      const wall=map.defenseStructures.find(row=>row.wallFacilityName==='防壁');
       const builtHp=wall?.hp;
       const attack=window.executeV39FactionCombatAction({playerId:player.id,attackerId:id,target:{x:12,y:10},
-        skillRow:{...skills.find(row=>row.名前==='TEST_防御確認攻撃'),名前:'TEST_施設破壊',物理:10000}});
+        skillRow:{...skills.find(row=>row.名前==='TEST_防御確認攻撃'),名前:'TEST_施設破壊',効果:'必中',物理:10000}});
       const current=window.getV39GameState();
       return {builtHp,attack,hp:wall?.hp,global:current.facilitiesByTile['12,10']||[],
         facilities:current.players[0].factionState.settlements[0].tileFacilityMap['12,10']||[]};

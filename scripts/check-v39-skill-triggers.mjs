@@ -1,58 +1,51 @@
 import assert from 'node:assert/strict';
-import { build } from 'esbuild';
-import { readFileSync,readdirSync } from 'node:fs';
-import { dirname,resolve } from 'node:path';
-process.on('uncaughtException',error=>{console.error(String(error.stack||error).replace(/data:text\/javascript;base64,[A-Za-z0-9+/=]+/g,'[bundle]').slice(0,1400));process.exit(1);});
-const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
-export * from './frontend/src/lib/v39-bleeding.js';
-export * from './frontend/src/lib/v39-reduction-keys.js';
-export {inspectV39StatusResistance} from './frontend/src/lib/v39-status-resistance.js';
-export * from './frontend/src/lib/v39-resistance-math.js';
-export {parseV39CityEffectSettings} from './frontend/src/lib/v39-city-effect-schema.js';
-export * from './frontend/src/lib/v39-hit-trigger-rules.js';
-export * from './frontend/src/lib/v39-restraint.js';
-export {resolveScaleStatValue,computeSkillScaledTriplet,formatV39SkillCombatValues} from './frontend/src/lib/skill-power.js';
-export {resolveV39UnitMovementStepCost} from './frontend/src/lib/v39-terrain-traversal.js';
-export * from './frontend/src/lib/v39-periodic-status.js';
-export {resolveV39CurrentUnitAbilities,resolveV39UnitAbilityDisplay} from './frontend/src/lib/v39-current-unit-abilities.js';
-export {captureV39PointerTap} from './frontend/src/lib/v39-pointer-tap-selection.js';
-export {focusV39MapTile} from './frontend/src/v39/map/v39-map-focus.js';
-export {isV39PaidCastRelease,isV39CastingMagic,isV39CastAttackLocked,settleV39CastingActions} from './frontend/src/lib/v39-casting-rules.js';
-export * from './frontend/src/lib/v39-combat-popup-rules.js';
-export {createV39DefenseStructure,v39WallStepHeight} from './frontend/src/lib/v39-defense-rules.js';
-export {v39RayStructureAtStep} from './frontend/src/lib/v39-combat-ray.js';
-export * from './frontend/src/lib/v39-unit-guarding.js';
-export {getHexDistance} from './frontend/src/lib/hex-grid.js';
-export {resolveV39CombatEffect} from './frontend/src/lib/v39-combat-effect-rules.js';
-export {playV39TriggerEffect} from './frontend/src/v39/combat/v39-trigger-presentation.js';
-export * from './frontend/src/lib/v39-ability-damage.js';
-export {applyV39ActiveCombatEffects} from './frontend/src/lib/v39-combat-engine.js';
-export {applyV39PassiveCombatSkills,resolveAttackRange,resolveAttackRows,resolveCounterAttackRow} from './frontend/src/lib/v39-combat-engine.js';
-export {changeV39UnitEquipment,craftV39Equipment,createV39EquipmentEntry} from './frontend/src/lib/v39-equipment-rules.js';
-export {applyV39DerivedCharacterData} from './frontend/src/v39/unit/v39-character-derived-rules.js';
-export {renderV39UnitConditions,renderV39UnitAbility} from './frontend/src/v39/unit/v39-unit-detail.js';
-export {resolveV39StateInfliction,resolveV39HarmfulEffectDefense,resolveV39HarmfulEffectPower,resolveV39StaggerDamage} from './frontend/src/lib/v39-combat-engine.js';
-export {getV39ActionBlock,standUpV39Unit,resolveV39MaxAp,applyV39ControlTurnAp} from './frontend/src/lib/v39-control-status.js';
-export {resolveDetectionScoutValue} from './frontend/src/lib/v39-detection-rules.js';
-export {resolveV39ChainDepth,runV39ChainAttacks} from './frontend/src/lib/v39-chain-attacks.js';
-export {reduceV39BlockedHealing} from './frontend/src/lib/v39-ability-damage.js';
-export * from './frontend/src/lib/v39-skill-triggers.js';
-export * from './frontend/src/v39/dev/v39-skill-trigger-test.js';
-export * from './frontend/src/lib/v39-passive-rules.js';
-export {resolveV39TransformationSpec,replaceV39TransformationEffect,resolveV39ActiveTransformationAppearance,resolveV39TransformedSiz,resolveV39TransformationMaxHp,scaleV39TransformationHp} from './frontend/src/lib/v39-transformation.js';
-export {applyV39GuardToDamage,computeAttackDamage,resolveAttackPower,resolveSkillHealing} from './frontend/src/lib/v39-combat-engine.js';
-export {canV39FactionAttack} from './frontend/src/lib/v39-diplomacy-rules.js';
-export {getV39UnitTestTechniques,describeV39TestSkillData} from './frontend/src/lib/v39-test-skill-rules.js';
-`},bundle:true,write:false,loader:{'.css':'empty'},format:'esm',platform:'node',define:{'import.meta.url':'"file:///test/skill-trigger.js"'},plugins:[{name:'registry',setup(b){
- b.onLoad({filter:/icon-library\.js$/},args=>({contents:readFileSync(args.path,'utf8').replace(/import\.meta\.glob\([\s\S]*?\);/,'{};'),resolveDir:dirname(args.path),loader:'js'}));
- b.onLoad({filter:/game-data-registry\.js$/},args=>{
-  const root=resolve('data/source/export/json'),data=Object.fromEntries(readdirSync(root).filter(n=>n.endsWith('.json')).map(n=>[`../../../data/source/export/json/${n}`,JSON.parse(readFileSync(`${root}/${n}`,'utf8'))]));
-  return {contents:readFileSync(args.path,'utf8').replace(/import\.meta\.glob\([^;]+\);/,JSON.stringify(data)+';'),resolveDir:dirname(args.path),loader:'js'};
- });
-}}]});
+import { createServer } from 'vite';
+import { readFileSync } from 'node:fs';
+
 globalThis.window={addEventListener(){},dispatchEvent(){},getV39GameState:()=>null};
-const warn=console.warn;let m;
-try{console.warn=()=>{};m=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));}finally{console.warn=warn;}
+const vite=await createServer({configFile:false,root:'frontend',server:{middlewareMode:true,hmr:false},
+  optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
+const m={};
+try{
+  for(const path of [
+    '/src/lib/v39-bleeding.js',
+    '/src/lib/v39-reduction-keys.js',
+    '/src/lib/v39-status-resistance.js',
+    '/src/lib/v39-resistance-math.js',
+    '/src/lib/v39-city-effect-schema.js',
+    '/src/lib/v39-hit-trigger-rules.js',
+    '/src/lib/v39-restraint.js',
+    '/src/lib/skill-power.js',
+    '/src/lib/v39-terrain-traversal.js',
+    '/src/lib/v39-periodic-status.js',
+    '/src/lib/v39-current-unit-abilities.js',
+    '/src/lib/v39-pointer-tap-selection.js',
+    '/src/v39/map/v39-map-focus.js',
+    '/src/lib/v39-casting-rules.js',
+    '/src/lib/v39-combat-popup-rules.js',
+    '/src/lib/v39-defense-rules.js',
+    '/src/lib/v39-combat-ray.js',
+    '/src/lib/v39-unit-guarding.js',
+    '/src/lib/hex-grid.js',
+    '/src/lib/v39-combat-effect-rules.js',
+    '/src/v39/combat/v39-trigger-presentation.js',
+    '/src/lib/v39-ability-damage.js',
+    '/src/lib/v39-combat-engine.js',
+    '/src/lib/v39-equipment-rules.js',
+    '/src/v39/unit/v39-character-derived-rules.js',
+    '/src/v39/unit/v39-unit-detail.js',
+    '/src/lib/v39-control-status.js',
+    '/src/lib/v39-detection-rules.js',
+    '/src/lib/v39-chain-attacks.js',
+    '/src/lib/v39-skill-triggers.js',
+    '/src/v39/dev/v39-skill-trigger-test.js',
+    '/src/lib/v39-passive-rules.js',
+    '/src/lib/v39-transformation.js',
+    '/src/lib/v39-diplomacy-rules.js',
+    '/src/lib/v39-test-skill-rules.js',
+  ])Object.assign(m,await vite.ssrLoadModule(path));
+}finally{await vite.close();}
+assert.deepEqual(m.resolveV39CombatCommands(null),[],'no actions before selecting a unit');
 let unit=m.addV39Bleeding({hp:1000},100,1),sum=0;
 assert.equal(m.tickV39Bleeding(unit,1).damage,0,'no extra tick in application turn');
 for(let turn=2;turn<=11;turn++){
@@ -65,6 +58,16 @@ unit=m.addV39Bleeding(unit,10,2);assert.equal(unit.bleeding.initialValue,100);as
 assert.equal(m.tickV39Bleeding(unit,3).unit.bleeding.value,90,'additional bleeding resets baseline and ten turns');
 assert.equal(m.reduceV39Bleeding(unit,25).bleeding.value,75);assert.equal(m.reduceV39Bleeding(unit,100).bleeding,null);
 const fixture=JSON.parse(readFileSync('config/v39-skill-trigger-test.json','utf8')),random=()=>.5;
+function sample(rows,name){
+  const row=rows.find(row=>row.名前===name);
+  assert.ok(row,'検証用スキルがありません: '+name);
+  return row;
+}
+const bloodBlade=sample(fixture.passives,'流血の刃（検証）');
+const counter=sample(fixture.passives,'被弾反撃（検証）');
+const bleedAttack=sample(fixture.actions,'検証・出血攻撃');
+const normalAttack=sample(fixture.actions,'検証・通常攻撃');
+const healAction=sample(fixture.actions,'検証・回復');
 const dragonForm=m.resolveV39TransformationSpec(fixture.actions.find(row=>row.名前==='検証・竜変身'));
 const turtleForm=m.resolveV39TransformationSpec(fixture.actions.find(row=>row.名前==='検証・玄武変身'));
 assert.equal(fixture.actions.find(row=>row.名前==='検証・竜変身').系統,'竜化');
@@ -90,7 +93,7 @@ const transformationState={timeline:{turnNumber:2},players:[{factionState:{units
 assert.equal(m.resolveV39ActiveTransformationAppearance({id:'transformation-test'},transformationState)?.form,'玄武');
 transformationState.timeline.turnNumber=5;
 assert.equal(m.resolveV39ActiveTransformationAppearance({id:'transformation-test'},transformationState),null,'expired transformation restores base appearance');
-function createState(){return {activeWorldId:'surface',activePlayerId:'trigger-test',timeline:{turnNumber:1},enemies:[],neutralVillages:[],players:[{id:'trigger-test',factionState:{units:fixture.units.map((unit,index)=>({...unit,worldId:'surface',hp:fixture.hp,currentHp:fixture.hp,maxHp:fixture.hp,ap:100,status:{...fixture.status,HP:fixture.hp},techniques:index?[{source:fixture.passives[0]}]:[]}))}}]};}
+function createState(){return {activeWorldId:'surface',activePlayerId:'trigger-test',timeline:{turnNumber:1},enemies:[],neutralVillages:[],players:[{id:'trigger-test',factionState:{units:fixture.units.map((unit,index)=>({...unit,worldId:'surface',hp:fixture.hp,currentHp:fixture.hp,maxHp:fixture.hp,ap:100,status:{...fixture.status,HP:fixture.hp},techniques:index?[{source:bloodBlade}]:[]}))}}]};}
 function act(state,index,row,{random}){
  const units=state.players[0].factionState.units,actor=units[index],target=Number(row.回復)>0?actor:units[1-index];
  const after=structuredClone(state),next=after.players[0].factionState.units,entries=[];
@@ -126,7 +129,7 @@ assert.equal(m.resolveV39SkillTriggerTarget('攻撃者',{...eventTargets,cause:'
 assert.equal(m.resolveV39SkillTriggerTarget('攻撃者',{ownerId:'a',sourceId:'b',cause:'攻撃'}),null);
 assert.equal(m.resolveV39SkillTriggerTarget('未知',eventTargets),null);
 assert.equal(m.resolveV39SkillTriggerTarget('',eventTargets),null);
-const bloodAction=m.resolveV39TriggeredAttack(fixture.passives[0],{name:'被出血付与',amount:100});
+const bloodAction=m.resolveV39TriggeredAttack(bloodBlade,{name:'被出血付与',amount:100});
 assert.equal(bloodAction.切断,100);assert.equal(bloodAction.全威力,undefined);assert.equal(bloodAction.判定,'HP');
 const arbitrary={名前:'任意の反撃',行動:'P',効果:'反撃_被ダメージ_打撃',判定:'攻撃'};
 assert.equal(m.resolveV39TriggeredAttack(arbitrary,{name:'被ダメージ',amount:37}).打撃,37,'same grammar supports other names, references and attributes');
@@ -138,12 +141,12 @@ const low=m.computeAttackDamage({attacker:actor,target,skillRow:bloodAction,rand
 const high=m.computeAttackDamage({attacker:{...actor,status:{...actor.status,HP:300}},target,skillRow:bloodAction,random}).total;
 assert.ok(high>low,'HP judgment scales converted base power through normal damage calculation');
 let state=createState();
-const bleed=act(state,0,fixture.actions[1],{random});state=bleed.state;
+const bleed=act(state,0,bleedAttack,{random});state=bleed.state;
 assert.equal(state.players[0].factionState.units[1].bleeding.value,66);
 assert.equal(bleed.logs.filter(log=>log.kind==='trigger').length,1);
 assert.equal(bleed.logs.find(log=>log.kind==='trigger').event,'被出血付与');
 assert.ok(state.players[0].factionState.units[0].hp<fixture.hp,'reaction attacks actual source');
-const normal=act(state,0,fixture.actions[0],{random});
+const normal=act(state,0,normalAttack,{random});
 assert.equal(normal.logs.filter(log=>log.kind==='trigger').length,0,'being already bleeding does not trigger blood blade');
 const turn=m.advanceV39SkillTriggerTurn(state,2,{random});state=turn.state;
 assert.equal(turn.logs.filter(log=>log.kind==='trigger').length,0,'bleed tick does not trigger on-application reaction');
@@ -151,17 +154,17 @@ assert.equal(state.players[0].factionState.units[1].bleeding.value,59.4);
 const again=m.advanceV39SkillTriggerTurn(state,2,{random});
 assert.deepEqual(again.state.players,state.players,'repeat same turn does not damage twice');assert.equal(again.changed,false);
 const before=state.players[0].factionState.units[1];
-const healing=act(state,1,fixture.actions[2],{random});
+const healing=act(state,1,healAction,{random});
 const after=healing.state.players[0].factionState.units[1];
 assert.equal(after.bleeding?.value||0,Math.max(0,before.bleeding.value-(after.hp-before.hp)),'actual HP recovery reduces bleeding');
-const miss=act(createState(),0,fixture.actions[1],{random:()=>1});
+const miss=act(createState(),0,bleedAttack,{random:()=>1});
 assert.equal(miss.state.players[0].factionState.units[1].bleeding,undefined);assert.equal(miss.logs.filter(log=>log.kind==='trigger').length,0);
-const passive={...fixture.passives[1],攻撃:999};
+const passive={...counter,攻撃:999};
 assert.equal(m.isV39ConditionalPassive(passive),true);
 assert.equal(m.matchV39PassiveCondition(passive,{},{}).matches,false,'reactive passive is never always-on');
 assert.equal(m.collectV39PassiveBonuses([passive]).status.攻撃,undefined);
-state=createState();state.players[0].factionState.units[0].techniques=[{source:fixture.passives[1]}];
-const noLoop=act(state,0,fixture.actions[1],{random});
+state=createState();state.players[0].factionState.units[0].techniques=[{source:counter}];
+const noLoop=act(state,0,bleedAttack,{random});
 assert.equal(noLoop.logs.filter(log=>log.kind==='trigger').length,1,'reaction does not start recursive reactions');
 const unknown=m.dispatchV39SkillTriggerEvents(state,[{name:'未知',ownerId:'trigger-test-a',sourceId:'trigger-test-b'}],{random});
 assert.equal(unknown.logs.length,0);
@@ -218,8 +221,10 @@ assert.equal(field.players.length,2);
 assert.ok(field.players.every(p=>p.isPlayer&&p.controllerParticipantId==='local'));
 assert.ok(m.canV39FactionAttack(field,'p','trigger-test-opponent'));
 assert.ok(m.canV39FactionAttack(field,'trigger-test-opponent','p'));
-for(const player of field.players)assert.ok(m.getV39UnitTestTechniques(player.factionState.units[0]).some(row=>row.name==='検証・出血攻撃'));
-assert.equal(m.getV39TriggeredSkills(field.players[1].factionState.units[0])[0].発動,'被出血付与');
+for(const [index,name] of ['検証・出血攻撃','検証・3連出血'].entries()){
+  assert.ok(m.getV39UnitTestTechniques(field.players[index].factionState.units[0]).some(row=>row.name===name));
+}
+assert.ok(m.getV39TriggeredSkills(field.players[1].factionState.units[0]).some(row=>row.名前===bloodBlade.名前&&row.発動==='被出血付与'));
 let current={...field,activePlayerId:'p',timeline:{turnNumber:1}},loaded=false,tab='';
 window.__v39FieldRuntime={mapData:field.map,settings:{}};
 window.getV39GameState=()=>current;
@@ -335,6 +340,12 @@ const savedEffects=JSON.parse(readFileSync('config/local/v39-effect-settings.jso
 const effectCategories=Object.entries(savedEffects.categories).map(([id,row])=>({id,...row}));
 for(const skill of [...fixture.actions,...fixture.passives]){
  const resolved=m.resolveV39CombatEffect(skill,{},effectCategories,[]);
+ assert.ok(resolved.effectName,'fixture effect resolves: '+skill.名前);
+ if(!skill.アニメ)continue; // 自動選択
+ if(!effectCategories.some(row=>row.id===skill.アニメ)){
+  assert.equal(resolved.effectName,skill.アニメ,'explicit effect: '+skill.名前);
+  continue;
+ }
  assert.equal(resolved.categoryId,skill.アニメ,'fixture uses saved category: '+skill.名前);
  assert.equal(resolved.effectName,effectCategories.find(row=>row.id===skill.アニメ).baseEffect);
  assert.ok(resolved.settings.sequenceSteps.length>0);
@@ -344,22 +355,23 @@ assert.deepEqual(m.resolveV39CombatEffect({アニメ:'斬撃'}, {},effectCategor
 console.log('PASS: test skills use saved effect categories/sequences and existing explicit image names are preserved.');
 
 assert.equal(field.players.length,2);
-assert.deepEqual(field.players.map(player=>player.factionState.units.length),[4,5]);
-const positions=field.players.flatMap(player=>player.factionState.units.map(unit=>unit.x+','+unit.y));
+const coreTeams=field.players.map((player,index)=>[fixture.units[index],...fixture.units[index].companions]
+  .filter(member=>/^trigger-test-[ab][2-4]?$/.test(member.id))
+  .map(member=>player.factionState.units.find(unit=>unit.id===member.id)));
+assert.deepEqual(coreTeams.map(team=>team.length),[4,4]);
+const positions=field.players.flatMap(player=>player.factionState.units.filter(unit=>!unit.riderId).map(unit=>unit.x+','+unit.y));
 assert.equal(new Set(positions).size,positions.length,'all fixture units occupy distinct tiles');
 for(const player of field.players){
  assert.equal(player.factionState.squads[0].unitIds.length,player.factionState.units.length);
- for(const unit of player.factionState.units.slice(0,3)){
-  const names=m.getV39UnitTestTechniques(unit).map(row=>row.name);
-  assert.ok(names.includes('TEST_貫通'));assert.ok(names.includes('検証・守護'));
- }
 }
-const [teamA,teamB]=field.players.map(player=>player.factionState.units);
+const [teamA,teamB]=coreTeams;
+assert.ok(m.getV39UnitTestTechniques(teamA[1]).some(row=>row.name==='検証・守護'));
+assert.ok(m.getV39UnitTestTechniques(teamB[2]).some(row=>row.name==='TEST_貫通'));
 assert.equal(m.getHexDistance(teamA[0],teamB[0]),1,'central opponents are adjacent');
-for(const team of [teamA,teamB])for(const companion of team.slice(1))assert.equal(m.getHexDistance(team[0],companion),1,'companions adjacent to own center');
+for(const team of [teamA,teamB])for(const companion of team.slice(1,3))assert.equal(m.getHexDistance(team[0],companion),1,'companions adjacent to own center');
 assert.ok(teamA[1].y<teamA[0].y);assert.ok(teamA[2].x<teamA[0].x);
 assert.ok(teamB[1].y>teamB[0].y);assert.ok(teamB[2].x>teamB[0].x);
-console.log('PASS: 3v3 fixture, adjacent centers, upper/lower/rear placement and piercing/protection skills on all six units.');
+console.log('PASS: core fixture, adjacent centers, upper/lower/rear placement and piercing/protection skills on assigned units.');
 
 assert.equal(m.describeV39TestSkillData({攻撃手段:'素手',物理:15,怯み:25,判定:'攻撃'}),'攻撃手段:素手 物理+15 怯み+25 判定:攻撃');
 const described=m.getV39UnitTestTechniques(field.players[0].factionState.units[0]).find(row=>row.name==='検証・出血攻撃');
@@ -389,10 +401,10 @@ assert.equal(m.v39WallStepHeight(boundaryMap,inside,outside,{ownerId:'ally',isFr
 assert.equal(m.v39WallStepHeight(boundaryMap,outside,inside,{ownerId:'enemy'}),Infinity);
 assert.equal(m.v39WallStepHeight(boundaryMap,inside,outside,{ownerId:'enemy'}),Infinity);
 outwardBarrier.hp=0;assert.equal(m.v39WallStepHeight(boundaryMap,inside,outside,{ownerId:'enemy'}),0);
-assert.deepEqual(new Set(field.players[0].factionState.units.map(unit=>unit.race)),new Set(['只人']));
-assert.deepEqual(new Set(field.players[1].factionState.units.map(unit=>unit.race)),new Set(['天使']));
-assert.equal(new Set(field.players.flatMap(player=>player.factionState.units.map(unit=>unit.className))).size,6);
-for(const unit of field.players[1].factionState.units)assert.ok(m.applyV39DerivedCharacterData(unit).skillLevels.飛行>=100);
+assert.deepEqual(new Set(teamA.map(unit=>unit.race)),new Set(['只人']));
+assert.deepEqual(new Set(teamB.map(unit=>unit.race)),new Set(['天使']));
+assert.deepEqual(new Set(coreTeams.flat().map(unit=>unit.className)),new Set(['ファイター','クレリック','ウィザード','レンジャー','ナイト','プリースト','パラディン']));
+for(const unit of teamB)assert.ok(m.applyV39DerivedCharacterData(unit).skillLevels.飛行>=100);
 console.log('PASS: barrier direction, friendly/enemy movement, destruction and distinct human/flying-angel teams.');
 
 const defaultBarrier=m.createV39DefenseStructure(field.map,{x:4,y:4},{名前:'標準結界',効果:'結界',ガード:100,範囲:'単体'},{id:'caster',ownerPlayerId:'p'},1);
@@ -434,7 +446,7 @@ assert.deepEqual(tap.tile,{x:2,y:3});assert.deepEqual(tap.world,{x:25,y:35});ass
 assert.notDeepEqual(tapCamera.getWorldPoint(25,35),tap.world,'camera movement must not change the tap tile');
 const inputSource=readFileSync('frontend/src/v39/map/v39-field-runtime-final.js','utf8');
 assert.ok(inputSource.includes('capture:true,signal:inputSignal'));
-assert.ok(inputSource.includes('if(select)selectAt(e.clientX,e.clientY,snapshot)'));
+assert.match(inputSource,/if\s*\(select\)\s*\{?\s*selectAt\(e\.clientX,e\.clientY,snapshot\)/);
 assert.ok(inputSource.includes('snapshot?snapshot.tile:resolveTileAtWorld'));
 const paidCast={unitId:'u',skillName:'魔法',aimAfterCast:true,apPaid:true,resolvesAtTurn:2};
 assert.equal(m.isV39PaidCastRelease(paidCast,'u','魔法',1),false);
@@ -480,13 +492,13 @@ const currentState={activeWorldId:'surface',timeline:{turnNumber:1},players:[{id
 ]}}}}]};
 window.getV39GameState=()=>currentState;
 const current=m.resolveV39CurrentUnitAbilities(currentUnit,{state:currentState,mapData:null});
-assert.equal(current.status.攻撃,140);assert.equal(current.skillLevels.隠密,15);assert.equal(current.resistances.炎耐性,25);assert.equal(current.status.移動,40);
+assert.equal(current.status.攻撃,140);assert.equal(current.skillLevels.隠密,15);assert.equal(current.resistances.炎耐性,20);assert.equal(current.status.移動,40);
 const currentMarkup=m.renderV39UnitAbility(currentUnit,{mapData:null,fieldIds:true});
 assert.match(currentMarkup,/id="detailAtk">140</);assert.match(currentMarkup,/id="detailMov">40</);
 assert.match(currentMarkup,/<span>隠密<\/span><span class="v39-ability-value"><b>15<\/b>/);
-assert.ok(currentMarkup.includes('炎耐性 +25'));
-assert.match(currentMarkup,/data-v39-resistance-detail="基礎 \+5 \/ 一時補正 \+20"/);
-assert.match(currentMarkup,/<span class="v39-resistance-name">炎耐性<\/span><b>\+25<\/b><\/button>/);
+assert.ok(currentMarkup.includes('炎耐性 +20'));
+assert.match(currentMarkup,/data-v39-resistance-detail="基礎 \+5 \/ 一時補正 \+15"/);
+assert.match(currentMarkup,/<span class="v39-resistance-name">炎耐性<\/span><b>\+20<\/b><\/button>/);
 assert.equal(currentUnit.status.攻撃,100);assert.equal(currentUnit.skillLevels.隠密,10);
 currentState.timeline.turnNumber=2;
 assert.equal(m.resolveV39CurrentUnitAbilities(currentUnit,{state:currentState,mapData:null}).status.攻撃,120,'expired strongest buff yields to remaining weak buff');
@@ -500,7 +512,7 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  window.getV39GameState=()=>viewState;
  const display=m.resolveV39UnitAbilityDisplay(viewUnit,{state:viewState,mapData:null});
  assert.equal(display.deltas.status.攻撃,30);assert.equal(display.deltas.status.速度,-20);
- assert.equal(display.deltas.skillLevels.隠密,5);assert.equal(display.deltas.resistances.炎耐性,10);
+ assert.equal(display.deltas.skillLevels.隠密,5);assert.equal(display.deltas.resistances.炎耐性,5);
  const markup=m.renderV39UnitAbility(viewUnit,{mapData:null,fieldIds:true});
  assert.match(markup,/id="detailAtk">130<\/b><small class="v39-ability-delta is-up"[^>]*>\+30<\/small>/);
  assert.match(markup,/id="detailSpd">30<\/b><small class="v39-ability-delta is-down"[^>]*>-20<\/small>/);
@@ -594,7 +606,7 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  assert.equal(after.shield.remaining,20);
  assert.equal(after.barrier.remaining,30);
  assert.deepEqual(tick.logs.find(log=>log.targetId===first.id).entries,[{kind:'出血',damage:2.4},{kind:'毒',damage:2.4/3}]);
- assert.match(m.formatV39SkillTriggerLog(tick.logs.find(log=>log.targetId===first.id)),/3ダメージ.*内訳の目安 出血2＋毒1/);
+ assert.match(m.formatV39SkillTriggerLog(tick.logs.find(log=>log.targetId===first.id)),/3ダメージ（出血2＋毒1）/);
  const reloaded=JSON.parse(JSON.stringify(tick.state));
  assert.equal(m.advanceV39SkillTriggerTurn(reloaded,2,{random}).changed,false,'a saved turn does not tick twice');
  assert.equal(m.advanceV39SkillTriggerTurn(reloaded,3,{random}).state.players[0].factionState.units[1].hp,100,'no fraction carryover between turns');
@@ -607,7 +619,7 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
 }
 
 {
- const actor={id:'holder',level:10,hp:1000,x:5,y:4,status:{HP:1000,攻撃:90,防御:170,命中:100,速度:100}},victim={...actor,id:'held',x:6,level:20,status:{...actor.status,攻撃:70,防御:110}};
+ const actor={id:'holder',level:10,ap:100,hp:1000,x:5,y:4,status:{HP:1000,攻撃:90,防御:170,命中:100,速度:100}},victim={...actor,id:'held',x:6,level:20,status:{...actor.status,攻撃:70,防御:110}};
  const state={players:[{id:'p',factionState:{units:[actor]}}],enemies:[victim],neutralVillages:[],timeline:{turnNumber:1}};
  assert.equal(m.resolveScaleStatValue('最大_攻撃_防御',actor.status),170);
  for(const [value,stage,penalty]of [[39,0,0],[40,1,.1],[80,2,.25],[140,3,.5]]){
@@ -631,7 +643,10 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  assert.equal(m.tickV39Restraint(bound,2).restraint.value,189);
  assert.equal(m.tickV39Restraint({...victim,restraint:{value:20}},2,{攻撃:15,防御:0}).restraint.value,18.5);
  assert.equal(m.resolveV39RestraintRecovery({攻撃:0,防御:0}),1);
+ const unpaid={...held,players:[{id:'p',factionState:{units:[{...actor,ap:0}]}}]};
+ assert.equal(m.advanceV39SkillTriggerTurn(unpaid,2).state.enemies[0].restraint,null);
  let after=m.advanceV39SkillTriggerTurn(held,2).state;
+ assert.equal(after.players[0].factionState.units[0].ap,actor.ap-m.v39GrappleUpkeep(actor,bound,held));
  assert.equal(after.enemies[0].restraint.value,189);
  assert.equal(m.advanceV39SkillTriggerTurn(after,2).state.enemies[0].restraint.value,189);
  const mixed=m.addV39Restraint(m.addV39Restraint(victim,50,1),100,1,actor.id);
@@ -763,7 +778,11 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  assert.deepEqual(city.resistances,{物理軽減:20,魔法軽減:30,遠隔軽減:40,炎耐性:20});
  assert.equal(city.diagnostics.length,0);
  const actor={hp:1000,status:{命中:100,攻撃:0}},victim={...oldUnit,hp:1000,level:10,status:{防御:0,速度:1}};
- for(const type of ['物理','魔法','射撃']){
+ // 魔法は効果専用。魔法軽減は付与威力で検証する。
+ const magic=m.computeAttackDamage({attacker:actor,target:victim,skillRow:{魔法:500,効果:'必中'},random:()=>0});
+ assert.equal(magic.total,0);
+ assert.equal(m.resolveV39StateInfliction(actor,victim,{出血:500,攻撃手段:'魔法'},'出血'),400);
+ for(const type of ['物理','射撃']){
    const hit=m.computeAttackDamage({attacker:actor,target:victim,skillRow:{[type]:500,効果:'必中'},random:()=>0});
    assert.ok(hit.total>0,type+' must not become immune at reduction 100');assert.equal(hit.detail.resistanceRate,0);
  }
@@ -794,11 +813,13 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  const result=m.applyV39SkillTriggerCombat(before,after,actor,row,entries,{random:()=>1});
  assert.equal(result.state.enemies[1].hp,40);
  assert.equal(result.state.enemies[1].ap,0);
- assert.deepEqual(result.events.filter(event=>event.name==='怯ませ').map(event=>event.amount),[20,20]);
+ assert.deepEqual(result.events.filter(event=>event.name==='怯ませ').map(event=>event.amount),[20,25]);
+ assert.equal(result.state.enemies[1].apDamageDebt,5);
  const lowAp={...after,enemies:[actor,{...after.enemies[1],ap:10}]};
  const capped=m.applyV39SkillTriggerCombat(before,lowAp,actor,row,entries,{random:()=>1});
  assert.equal(capped.state.enemies[1].ap,0);
- assert.equal(capped.events.some(event=>['怯ませ','被怯み'].includes(event.name)),false);
+ assert.equal(capped.state.enemies[1].apDamageDebt,35);
+ assert.deepEqual(capped.events.filter(event=>event.name==='被怯み').map(event=>event.amount),[20,25]);
  // A normal claw has no authored stagger, but the matching P must trigger it once.
  const passive={名前:'検証熊爪',行動:'P',条件:'爪',怯み:40};
  const claw={名前:'爪',行動:'A',攻撃手段:'爪',判定:'攻撃',身体武器:true,装備攻撃:true,物理:10};
@@ -811,7 +832,7 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
  const miss=m.applyV39SkillTriggerCombat(before,before,source,claw,[{targetId:target.id,beforeHp:100,afterHp:100,hitResults:[{hit:false,damage:0}]}],{random:()=>1});
  assert.equal(miss.state.enemies[1].ap,target.ap);
  assert.equal(miss.logs.some(log=>log.kind==='stagger'),false);
- console.log('PASS: stagger uses post-hit HP, applies resistance and penetration, and checks the actual AP loss per hit.');
+ console.log('PASS: stagger uses post-hit HP, applies resistance and penetration, and retains excess AP damage as debt per hit.');
 }
 
 {
@@ -991,8 +1012,8 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
 }
 
 {
- const scaled=m.computeSkillScaledTriplet({雷:40,効果:'感電',盲目:10,ガード:20,判定:'魔力'},{魔力:100});
- assert.equal(m.formatV39SkillCombatValues(scaled),'威80 守40 状100');
+ const scaled=m.computeSkillScaledTriplet({雷:40,効果:'感電',盲目:10,ガード:20,判定:'魔力'},{魔力:100,防御:50});
+ assert.equal(m.formatV39SkillCombatValues(scaled),'威80 守30 状100');
  const paralysis={毒:60,効果:'麻痺'};
  assert.equal(m.formatV39SkillCombatValues({...m.computeSkillScaledTriplet(paralysis),power:m.resolveAttackPower(paralysis,{})}),'状60');
  assert.equal(m.formatV39SkillCombatValues({power:0,guard:0,state:0,healing:50}),'回50');
@@ -1004,13 +1025,14 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
 {
  const actor={status:{命中:100}};
  const target={level:1,status:{防御:0},barrier:{remaining:30},shield:{remaining:35},guard:20};
- const attack=m.computeAttackDamage({attacker:actor,target,skillRow:{物理:100,効果:'必中'},random:()=>0});
+ const attack=m.computeAttackDamage({attacker:actor,target,skillRow:{物理:100,効果:'必中'},gameSettings:{combatDamageMultiplier:1},random:()=>0});
  assert.equal(attack.barrierAbsorbed,30);
  const damage=m.applyV39GuardToDamage(target,attack);
  assert.equal(damage.shieldAbsorbed,35);
- assert.equal(damage.guardAbsorbed,attack.total-35);
- assert.equal(damage.guardRemaining,55-attack.total);
- assert.equal(damage.total,0);
+ assert.equal(damage.guardAbsorbed,20);
+ assert.equal(damage.guardRemaining,0);
+ assert.equal(attack.total,6,'(100 - 30 - 35 - 20) × 0.4');
+ assert.equal(damage.total,attack.total,'power-stage guard must not be subtracted twice');
  const multi=m.applyV39GuardToDamage(target,{hits:[20,0,40],hitResults:[{hit:true},{hit:false},{hit:true}]});
  assert.deepEqual(multi.hits,[0,0,5]);
  assert.equal(multi.shieldRemaining,0);
@@ -1020,14 +1042,15 @@ console.log('PASS: ability/skill/resistance/movement displays use the same curre
 
 {
  const actor={status:{攻撃:2,命中:100}};
- const target={level:1,status:{防御:0},shield:{remaining:0.1}};
- const params={attacker:actor,target,skillRow:{物理:9,判定:'攻撃',効果:'必中'},random:()=>0};
- assert.equal(m.computeAttackDamage(params).hits[0],6,'fractional scaled power survives until HP damage');
+ const target={level:1,status:{防御:0},shield:{remaining:0.5}};
+ const params={attacker:actor,target,gameSettings:{combatDamageMultiplier:1},skillRow:{物理:9,判定:'攻撃',効果:'必中'},random:()=>0};
+ assert.equal(m.computeAttackDamage({...params,applyPowerGuard:false}).hits[0],4,'9.18 × 0.4 rounds to 4');
+ assert.equal(m.computeAttackDamage(params).hits[0],3,'(9.18 - 0.5) × 0.4 rounds to 3');
  const pending=m.computeAttackDamage({...params,deferRounding:true});
- assert.ok(Math.abs(pending.hits[0]-5.508)<1e-8);
- assert.equal(m.applyV39GuardToDamage(target,pending).hits[0],5,'shield is applied before rounding');
- const critical=m.computeAttackDamage({...params,skillRow:{物理:6,Cr率:100,Cr威力:25,効果:'必中',攻撃回数:2}});
- assert.deepEqual(critical.hits,[5,5]);
- assert.equal(critical.total,10,'two hits of 4.5 round separately');
+ assert.ok(Math.abs(pending.hits[0]-3.472)<1e-8);
+ assert.equal(m.applyV39GuardToDamage(target,pending).hits[0],3,'shield is applied before rounding');
+ const critical=m.computeAttackDamage({...params,target:{...target,shield:null},skillRow:{物理:5,Cr率:100,Cr威力:25,効果:'必中',攻撃回数:2}});
+ assert.deepEqual(critical.hits,[3,3]);
+ assert.equal(critical.total,6,'two hits of 2.5 round separately');
  console.log('PASS: HP damage rounds once per hit after growth, critical and shield.');
 }

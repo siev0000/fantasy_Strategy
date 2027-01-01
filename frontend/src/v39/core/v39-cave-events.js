@@ -1,3 +1,4 @@
+import { loadV39SharedImageTexture } from "../map/v39-shared-image-texture.js";
 import { V39_CAVE_EVENT_BALANCE as balance } from "../../lib/v39-gameplay-balance.js";
 import { buildV39UnitEntity } from "../../lib/v39-unit-creation-rules.js";
 import { getV39EquipmentCatalog, createV39EquipmentEntry } from "../../lib/v39-equipment-rules.js";
@@ -238,7 +239,11 @@ function drawNpc(){
   }
   else{
     marker=scene.add.text(0,0,"⚒",{fontSize:`${hex.width*.55}px`,color:"#ffdc8c"}).setOrigin(.5);
-    if(artwork&&!scene.v39NpcLoading){scene.v39NpcLoading=true;scene.load.image(artwork.textureKey,artwork.src);scene.load.once("complete",()=>{scene.v39NpcLoading=false;drawNpc();});if(!scene.load.isLoading())scene.load.start();}
+    if(artwork&&!scene.v39NpcLoading){
+      scene.v39NpcLoading=true;
+      loadV39SharedImageTexture(scene,artwork.textureKey,artwork.src,drawNpc)
+        .finally(()=>{scene.v39NpcLoading=false;});
+    }
   }
   marker.setInteractive();marker.on("pointerdown",()=>{
     if(!context().near){window.showV39TurnBanner?.("鍛冶師の隣へ移動してください");return;}

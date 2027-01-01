@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
-import {chromium} from 'file:///C:/Users/skkt3/.codex/skills/develop-web-game/node_modules/playwright/index.mjs';
+import {startTestBrowser} from './v39-test-browser.mjs';
 const out='output/web-game/weather';mkdirSync(out,{recursive:true});
-const browser=await chromium.launch();
+const browser=await startTestBrowser();
 try{
   for(const width of [320,390,1100]){
-    const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
-    page.on('pageerror',e=>errors.push(String(e.stack)));
-    await page.goto('http://127.0.0.1:3024',{waitUntil:'networkidle'});
+    const {page,errors}=await browser.openPage(width);
     const pure=await page.evaluate(async()=>{
       const m=await import('/src/lib/v39-weather.js'),{resolveV39DisasterRule:rule}=await import('/src/lib/v39-disaster-rules.js');
       const map={w:24,h:24,grid:Array.from({length:24},(_,y)=>Array.from({length:24},(_,x)=>y<12?(x<12?'森':'砂漠'):(x<12?'雪原':'湖'))),heightLevelMap:Array.from({length:24},(_,y)=>Array(24).fill(y<12?0:4))};
@@ -38,7 +36,7 @@ try{
     for(const key of ['dryBefore','thunderBefore','social','unknown'])assert.equal(pure[key],false,key);
     assert.equal(pure.cave,null);assert.equal(pure.largeRegions,81);
     assert(pure.oceanTemperature<=31,'sea depth must not heat the air');
-    await page.evaluate(async()=>{window.closeV39PlayModeSelection();await window.setV39TestMode(true);window.startV39DisasterTest();await window.waitForV39MapRenderSettled();});
+    await page.evaluate(async()=>{window.startV39DisasterTest();await window.waitForV39MapRenderSettled();});
     await page.waitForFunction(()=>!window.isV39MapInputLocked());
     await page.evaluate(()=>{window.activateV39FooterTab('test');window.dispatchEvent(new CustomEvent('v39:tile-selected',{detail:{x:4,y:4}}));});
     await page.locator('[data-test-tab="environment"]').click();

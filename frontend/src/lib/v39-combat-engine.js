@@ -376,6 +376,7 @@ export function prepareV39AttackRow(unit,row){
 }
 
 export function resolveV39CombatCommands(unit){
+  if(!unit)return [];
   const rows=resolveAttackRows(unit);
   return [...(unit.attackPreparations?.length?rows.map(row=>prepareV39AttackRow(unit,row)):rows),...preparationCommands(unit)];
 }
