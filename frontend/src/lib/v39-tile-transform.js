@@ -1,5 +1,8 @@
 const text = (value) => String(value ?? "").trim();
 
+// 春雷などの複合効果は個別の範囲・発動処理を使う。
+export const isV39GachaForestTransform = row => text(row?.効果) === "森_変換";
+
 function buildTerrainRowMap(terrainRows = []) {
   const map = new Map();
   for (const row of Array.isArray(terrainRows) ? terrainRows : []) {

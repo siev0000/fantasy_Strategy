@@ -612,11 +612,12 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     displayedWeather=gachaWeatherAt(match.map);
     sky.show(skyLayers,periodSelect.value,displayedWeather);
   }
-  function updateLayers() {
+  function updateLayers(resetTerrain) {
     stopEnvironmentAnimations();
     const name=fieldSelect.value;
     const selection=field.visuals?.[name];
-    match.setField(selection?.combatField??name);
+    // 時間帯・天候の描画更新や中断再開で、変換済みの地形を上書きしない。
+    if(resetTerrain)match.setField(selection?.combatField??name);
     // 未抽選の旧セーブでは地形設定を使う。洞窟で抽選した「なし」は null のまま扱う。
     const baseWeather=name===initialField&&initialWeather!==undefined?initialWeather:selection?.weather??null;
     match.map.gachaBaseWeather=weatherSelect.value==="auto"?baseWeather:weatherSelect.value==="none"?null:weatherSelect.value;
@@ -698,11 +699,11 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     if(select===fieldSelect)syncBattleBgm();
     if(select===fieldSelect)groundEditor?.sync();
     clearAction();
-    updateLayers();
+    updateLayers(select===fieldSelect);
     render();
     saveCheckpoint();
   });
-  updateLayers();
+  updateLayers(savedField!==fieldSelect.value||checkpoint?.match?.map?.grid?.[0]?.length!==match.map.w);
   const firstSide=match.prepareStart();
   actorButton?.addEventListener("click",()=>{
     if(!isBusy()&&!finished())selectFighter(match.apActor.side,match.apActor.id);

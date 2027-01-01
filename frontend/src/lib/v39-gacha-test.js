@@ -8,6 +8,7 @@ import {gachaBodySize} from "./v39-gacha-field-rules.js";
 import {classData,getGameDataRows} from "./game-data-registry.js";
 import {describeV39TestSkillData,getV39TestSkillRows} from "./v39-test-skill-rules.js";
 import {getV39MagicSkillRows} from "./v39-magic-skill-list.js";
+import {isV39GachaForestTransform} from "./v39-tile-transform.js";
 import {normalizeV39WeaponGenerationSkill} from "./v39-generated-weapon.js";
 import {isV39DamagePlacement,touchesV39DamageZone} from "./v39-gacha-damage-zones.js";
 import {applyV39TerrainModifiers} from "./v39-terrain-modifiers.js";
@@ -47,9 +48,9 @@ export const V39_GACHA_AREA_TESTS=[
 
 export function getV39GachaTestMagic(){
   const extra=getV39TestSkillRows().filter(row=>row.名前==="検証・扇形放電");
-  // Field-only actions need a destination world, a terrain editor or a revival host.
+  // 森への単独変換は召喚戦場の地上マスでも処理できる。
   return new Set(getV39MagicSkillRows().concat(extra)
-    .filter(row=>!/_変換$|^(転移|蘇生|召喚|呼集|合体)(?:_|$)/.test(row.効果))
+    .filter(row=>isV39GachaForestTransform(row)||!/_変換$|^(転移|蘇生|召喚|呼集|合体)(?:_|$)/.test(row.効果))
     // Keep selection identity separate from a learned copy of the same skill.
     .map(row=>gachaWeatherCommand({...normalizeV39WeaponGenerationSkill(row)})));
 }

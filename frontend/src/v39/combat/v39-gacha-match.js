@@ -746,7 +746,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     if(skillRow&&resolveV39ChargeSpec(skillRow)&&!v39GrappleAttackTarget(active(side),skillRow,state,map))return charge(side,skillRow,tile,shares,targetUnitId);
     const aim=skillRow&&range(side,skillRow).get(`${tile},0`);
     if(!aim)return false;
-    if(z!==undefined&&(!Number.isInteger(z)||z<0||z>=V39_GACHA_LAYERS))return false;
+    if(z!==undefined&&(!Number.isInteger(z)||z<0||z>=V39_GACHA_LAYERS||aim.targetLevels&&!aim.targetLevels.has(z)))return false;
     return combat.executeFactionAttack({playerId:playerKeys[side],attackerId:active(side).id,skillRow,target:{x:tile,y:0,z,segmentStart},shares,targetUnitId,defenseFacing:aim.defenseFacing,weatherChoice});
   }
 

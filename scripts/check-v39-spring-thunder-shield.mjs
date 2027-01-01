@@ -94,7 +94,45 @@ try {
   s.nextTurn();
   assert(!s.active(0).shield);
   assert.equal(strike('素手'),0);
-  console.log('春雷・放電の盾 OK');
+  const {getV39GachaTestMagic,buildV39GachaBattleTest}=await load('v39-gacha-test');
+  const testMagic=getV39GachaTestMagic();
+  const forest=[...testMagic].find(row=>row.名前==='森羅');
+  assert.equal(forest.効果,'森_変換');
+  assert(![...testMagic].some(row=>row.名前==='急成長'));
+  const battle=createV39GachaMatch([build('wolf','ウルフ')],'wolf',build('enemy','ウルフ'),()=>{},{testMagic,apOrder:true});
+  battle.prepareStart();
+  const ground=battle.map.grid[0].slice(),tile=battle.footprint(battle.active(0)).at(-1).x+1;
+  const cost=battle.groundStepCosts(0).right;
+  assert.deepEqual([...battle.range(0,forest).get(tile+',0').targetLevels],[0]);
+  assert(!battle.attack(0,forest,tile,undefined,undefined,1));
+  assert(battle.attack(0,forest,tile));
+  assert.equal(battle.active(0).ap,40);
+  assert.deepEqual(battle.map.grid[0],ground);
+  for(let i=0;i<12;i++)if(battle.nextTurn().side===0)break;
+  assert(battle.attack(0,battle.actions(0)[0],tile));
+  ground[tile]='森';
+  assert.deepEqual(battle.map.grid[0],ground);
+  assert(!battle.range(0,forest).has(tile+',0'));
+  assert(battle.groundStepCosts(0).right>cost);
+  assert.deepEqual(start(battle.snapshot()).map.grid[0],ground);
+
+  // 習得済みの術者が足元を変換。地形パッシブをその場で再判定する。
+  const {techniqueFromRow}=await vite.ssrLoadModule('/src/v39/unit/v39-character-derived-rules.js');
+  const {applyV39TerrainModifiers}=await load('v39-terrain-modifiers');
+  const {allies,opponents}=buildV39GachaBattleTest('terrain',false);
+  const hawk=allies[0];
+  hawk.techniques.unshift(techniqueFromRow(forest.名前,forest));
+  const learned=createV39GachaMatch(allies,hawk.id,opponents[0],()=>{});
+  const skill=learned.actions(0).find(row=>row.名前==='森羅'),own=learned.active(0).x;
+  const modifiers=()=>applyV39TerrainModifiers(learned.active(0),learned.map,learned.state);
+  assert(modifiers().passiveContextSkillNames.includes('平地の適用Ⅰ'));
+  assert(learned.attack(0,skill,own));
+  learned.nextTurn();
+  assert(learned.attack(0,skill,own));
+  assert.equal(modifiers().terrainModifierSource,'森');
+  assert(modifiers().passiveContextSkillNames.includes('森の適用Ⅰ'));
+  assert(!modifiers().passiveContextSkillNames.includes('平地の適用Ⅰ'));
+  console.log('春雷・放電の盾・森羅 OK');
 }finally{
   Math.random=originalRandom;
   await vite.close();

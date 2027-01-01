@@ -119,6 +119,7 @@ import {
 } from "../../lib/v39-unit-experience.js";
 import {
   applyV39TileTransformEffect,
+  isV39GachaForestTransform,
   resolveV39TileTransformEffect,
   validateV39TileTransformEffect
 } from "../../lib/v39-tile-transform.js";
@@ -1462,6 +1463,7 @@ function renderActionPanel() {
 }
 
 function canTargetOwnTile(skillRow, unit, data) {
+  if(data.gachaAltitude&&isV39GachaForestTransform(skillRow))return true;
   return isV39SelfTargetSkill(skillRow) || isV39SupportSkill(skillRow, terrainAdjusted(unit)) || (data.defenseStructures || [])
     .some(wall => wall.kind === "壁" && wall.hp > 0 && v39DefenseCovers(wall,unit));
 }
@@ -3570,6 +3572,16 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
   }
   const tiles=attackRangeTiles(map,unit,row,state);
   if(requiresV39Grapple(row)||v39GrappleAttackTarget(unit,row,state,map))return tiles;
+  // 地形変換はユニットの有無にかかわらず、変更できる地上マスだけを選べる。
+  if(map.gachaAltitude&&isV39GachaForestTransform(row)){
+    const transform=resolveV39TileTransformEffect(row,TERRAIN_DATA_ROWS);
+    if(map.gachaAltitude(unit)>resolveAttackRange(row,unit,map,state))return new Map();
+    for(const [key,tile] of tiles){
+      if(!validateV39TileTransformEffect(map,tile.x,tile.y,transform,TERRAIN_DATA_ROWS).ok)tiles.delete(key);
+      else tile.targetLevels=new Set([0]);
+    }
+    return tiles;
+  }
   if(map.gachaAltitude&&gachaTargetAltitude(row)&&!isAreaAttack(row,unit)){
     const levelsByTile=new Map();
     const allies=state.players.find(player=>player.factionState.units.some(member=>member.id===unit.id))?.factionState.units;
