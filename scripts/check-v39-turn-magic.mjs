@@ -10,7 +10,8 @@ try {
   const load=name=>vite.ssrLoadModule('/src/lib/'+name+'.js');
   const {createV39GachaMatch}=await vite.ssrLoadModule('/src/v39/combat/v39-gacha-match.js');
   const {buildV39UnitEntity}=await load('v39-unit-creation-rules');
-  const {getV39GachaTestMagic,V39_GACHA_AREA_TESTS}=await load('v39-gacha-test');
+  const {getV39GachaTestMagic,V39_GACHA_AREA_TESTS,buildV39GachaBattleTest}=await load('v39-gacha-test');
+  const {perceivedTarget,illusionCheck}=await load('v39-illusion');
   const {createV39CombatRuntime}=await vite.ssrLoadModule('/src/v39/combat/v39-combat.js');
   const {addV39ControlStatus,charmSource}=await load('v39-control-status');
   const build=id=>buildV39UnitEntity({id,race:'ウルフ',className:'ウルフ',raceOnly:true,level:10,isNamed:false});
@@ -22,6 +23,69 @@ try {
   });
   const start=(options={})=>createV39GachaMatch([build('a')],'a',build('b'),()=>{},{testMagic,...options});
   Math.random=()=>.2;
+  const observer={status:{精神:40},skillLevels:{看破:50,索敵:80}};
+  assert.equal(illusionCheck(100,observer,()=>.5).chance,.5);
+  assert.equal(illusionCheck(0,observer,()=>0).fooled,false);
+  for(const multiBattle of [false,true]){
+    const {allies,opponents}=buildV39GachaBattleTest('illusion',multiBattle);
+    const logs=[];
+    const options={multiBattle,apOrder:true,onCombatLog:e=>logs.push(e)};
+    const test=createV39GachaMatch(allies,allies[0].id,opponents,()=>{},options);
+    test.prepareStart();
+    const at=Math.floor(test.map.w/2);
+    const skill=test.actions(0).find(s=>s.名前==='検証・幻影');
+    assert.ok(skill?.幻影,'検証・幻影');
+    Math.random=()=>.001;
+    assert.ok(test.attack(0,skill,at));
+    const caster=test.active(0),viewer=test.active(1);
+    assert.equal(perceivedTarget(test.map,viewer,caster,test.turn()).x,at);
+    assert.equal(test.deployed(0).length,multiBattle?3:1);
+    const second=test.deployed(1)[1];
+    if(second)assert.equal(perceivedTarget(test.map,second,caster,test.turn()).x,at);
+    test.nextTurn();
+    const resumed=createV39GachaMatch(allies,allies[0].id,opponents,()=>{},{...options,savedMatch:test.snapshot()});
+    assert.equal(resumed.apActor.id,viewer.id);
+    const decoy=perceivedTarget(resumed.map,viewer,caster,resumed.turn());
+    assert.equal(decoy.x,at);
+    const shot=resumed.actions(1).find(s=>s.名前==='検証・通常攻撃');
+    if(!multiBattle){
+      const aiLogs=[];
+      const ai=createV39GachaMatch(allies,allies[0].id,opponents,()=>{},{...options,savedMatch:resumed.snapshot(),onCombatLog:e=>aiLogs.push(e)});
+      const aiUnit=ai.active(1);
+      aiUnit.techniques=aiUnit.derivedCharacter.techniques=aiUnit.techniques.filter(t=>t.name===shot.名前);
+      await ai.opponentTurn(()=>false);
+      assert.equal(aiLogs[0]?.illusionReveal?.sourceId,caster.id);
+    }
+    const overlap=createV39GachaMatch(allies,allies[0].id,opponents,()=>{},{...options,savedMatch:resumed.snapshot()});
+    overlap.map.hallucinationZones[0].illusion.x=viewer.x;
+    assert.ok(overlap.attack(1,shot,viewer.x));
+    assert.equal(logs.at(-1).illusionReveal?.sourceId,caster.id);
+    assert.equal(overlap.active(1).hp,viewer.hp);
+    const splash=resumed.actions(1).find(s=>s.名前==='TEST_炸裂');
+    assert.ok(resumed.usesArea(1,splash));
+    assert.ok(resumed.previewArea(1,splash,caster.x,0).footprintScale(caster)>0);
+    assert.equal(resumed.previewArea(1,shot,caster.x,0).footprintScale(caster),undefined);
+    assert.equal(resumed.previewArea(1,shot,at,0).illusion?.sourceId,caster.id);
+    assert.equal(perceivedTarget(resumed.map,viewer,caster,resumed.turn()).x,at);
+    const areaMatch=createV39GachaMatch(allies,allies[0].id,opponents,()=>{},{...options,savedMatch:resumed.snapshot()});
+    assert.ok(areaMatch.attack(1,splash,caster.x,undefined,undefined,0));
+    assert.ok(logs.at(-1).entries.some(entry=>entry.targetId===caster.id));
+    assert.equal(perceivedTarget(areaMatch.map,viewer,caster,areaMatch.turn()).x,at);
+    const ap=resumed.active(1).ap;
+    assert.ok(resumed.attack(1,shot,at));
+    assert.ok(resumed.active(1).ap<ap);
+    assert.equal(resumed.active(0).hp,caster.hp);
+    assert.equal(resumed.active(0).x,caster.x);
+    assert.equal(logs.at(-1).illusionReveal?.sourceId,caster.id);
+    assert.equal(perceivedTarget(resumed.map,viewer,caster,resumed.turn()),caster);
+    if(second)assert.equal(perceivedTarget(resumed.map,second,caster,resumed.turn()).x,at);
+    for(let i=0;i<12;i++){
+      resumed.nextTurn();
+      if(resumed.apActor.id===viewer.id)break;
+    }
+    assert.equal(resumed.map.hallucinationZones[0].illusion.observers[viewer.id],'broken');
+    Math.random=()=>.2;
+  }
   const setup=(options={})=>{
     const m=start(options);
     if(options.apOrder)m.prepareStart();
@@ -42,6 +106,7 @@ try {
     if(row===rainbow)cast(m,row,6);
     else assert.ok(m.attack(0,row,6));
     const n=hallucination(m);
+    assert.equal(!!m.map.hallucinationZones[0].illusion,row===rainbow);
     assert.ok(n>0);
     const restored=start({savedMatch:m.snapshot()});
     restored.nextTurn();
@@ -56,6 +121,17 @@ try {
     assert.equal(restored.active(1).hp,20000);
     assert.equal(restored.map.hallucinationZones,undefined);
   }
+  const reroll=setup();
+  Math.random=()=>.999;
+  cast(reroll,rainbow,6);
+  assert.equal(reroll.map.hallucinationZones[0].illusion.observers.b,'seen');
+  Math.random=()=>.001;
+  reroll.nextTurn();
+  assert.equal(reroll.map.hallucinationZones[0].illusion.observers.b,'fooled');
+  reroll.active(1).x=10;
+  reroll.nextTurn();
+  assert.equal(perceivedTarget(reroll.map,reroll.active(1),reroll.active(0),reroll.turn()),reroll.active(0));
+  Math.random=()=>.2;
   const fast=setup({apOrder:true});
   assert.ok(fast.attack(0,zone,6));
   const first=hallucination(fast);
@@ -143,14 +219,18 @@ try {
   const {registerTurnMagic}=await load('v39-turn-magic');
   const area=runtime.buildAreaScaleMap(data,actor,target,rainbow,0,state);
   const ownerId=state.players[0].id;
-  const placed=registerTurnMagic(data,actor,ownerId,rainbow,area,1);
+  const placed=registerTurnMagic(data,actor,ownerId,rainbow,area,1,{x:12,y:10});
+  Math.random=()=>.001;
   runtime.turnMagic({placed});
   const foe=()=>state.players[1].factionState.units[0];
   assert.ok(foe().numericStatuses.幻覚>0);
+  assert.equal(perceivedTarget(data,foe(),actor,1).x,12);
+  assert.equal(runtime.buildAreaScaleMap(data,foe(),{x:12,y:10},bite,0,state).illusion?.id,placed.id);
+  Math.random=()=>.2;
   registerTurnMagic(data,actor,ownerId,crown,null,1);
   runtime.turnMagic({end:true,ownerId});
   assert.ok(foe().hp<20000);
-  console.log('PASS: turn magic, AP order, charm, automatic hits, area and resume');
+  console.log('PASS: turn magic, observer-specific illusions, real splash hits, AP order, charm, automatic hits and resume');
 } finally {
   Math.random=originalRandom;
   await vite.close();

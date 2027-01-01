@@ -128,7 +128,11 @@ const terrainTeam=withPassives=>races.map(race=>({
   race,
   skills:[...weatherTests.map(row=>row.名前),"極渦",rainPassive.名前,...placements,...(withPassives?passives:[])]
 }));
+const illusionTeam=["スライム","ホーク","ウルフ"].map(race=>({
+  race,skills:["検証・幻影","検証・通常攻撃","TEST_炸裂","検証・幻覚設置","虹の幻影"]
+}));
 export const V39_GACHA_BATTLE_TESTS={
+  illusion:{label:"幻影検証",allies:illusionTeam,opponents:illusionTeam},
   defense:{label:"壁・柵・結界の検証",allies:[defender,attacker,target],opponents:[attacker,defender,target]},
   terrain:{label:"地形検証",allies:terrainTeam(true),opponents:terrainTeam(false)},
   flight:{label:"大型・飛行の検証",...config.flightTest},
@@ -186,7 +190,7 @@ export function buildV39GachaBattleTest(kind,multiBattle,formationIndex){
       return techniqueFromRow(name,row.行動==="P"||row.対象?row:{...row,対象:row.効果==="結界"?"地点":"相手"});
     });
     const techniques=[...extras,...unit.techniques.filter(skill=>!skills.includes(skill.name))];
-    return {...unit,techniques,derivedCharacter:{...unit.derivedCharacter,techniques}};
+    return {...unit,...(kind==="illusion"?{illusionTest:true}:{}),techniques,derivedCharacter:{...unit.derivedCharacter,techniques}};
   });
   return {allies:fighters.slice(0,allies.length),opponents:fighters.slice(allies.length)};
 }

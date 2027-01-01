@@ -1,5 +1,6 @@
 import {buildV39ChargeTravelFrames,buildV39UnitMotionFrames,getV39UnitMotion,playV39DomUnitMotion,stopV39DomUnitMotion} from "../../lib/v39-unit-motion.js";
 import field from "../../../../config/v39-gacha-field.json";
+import {perceivedTarget} from "../../lib/v39-illusion.js";
 import {resolveUnitArtwork} from "../../lib/map-entity-artwork.js";
 import {resolveV39UnitAttributeAura} from "../../lib/v39-unit-attribute-aura.js";
 import {renderV39AuraLayers} from "../unit/v39-attribute-aura-view.js";
@@ -258,6 +259,8 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
   const selectionFrame=world.querySelector(".v39-gacha-selection-frame");
   const lift=(tile,width=1,level=0)=>terrain?.height(tile,width,level)??0;
   const destinationSprite=world.querySelector(".v39-gacha-move-preview");
+  const illusionSprites=new Map();
+  const pendingReveals=new Map();
   const defenseLayer=world.querySelector(".v39-gacha-defenses:not([data-placement-layer])");
   const placementLayer=world.querySelector("[data-placement-layer]");
   const defenseInfoBar=stage.querySelector(".v39-gacha-defense-info");
@@ -558,6 +561,14 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(!animation)movingPath=null;
     },
     onCombatLog(entry,turn){
+      if(entry.illusionReveal)pendingReveals.set(entry.illusionReveal.id,new Set([entry.attackerId]));
+      for(const hit of entry.entries??[]){
+        if(!hit.illusionCheck)continue;
+        if(!pendingReveals.has(hit.illusionId))pendingReveals.set(hit.illusionId,new Set());
+        const waiting=pendingReveals.get(hit.illusionId);
+        if(hit.illusionCheck.fooled)waiting.delete(hit.targetId);
+        else waiting.add(hit.targetId);
+      }
       const actor=match.state.players.flatMap(p=>p.factionState.units).find(u=>u.id===entry.attackerId);
       const row=gachaBattleLog(entry,turn,actor?.name);
       effects.presentLog({...entry,summary:row.short},{state:match.state,mapData:match.map});
@@ -1236,9 +1247,61 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
     return {body,siz,shape,...gachaBodySize(siz,shape)};
   }
 
+  function dissolveIllusion(sprite){
+    if(!sprite.animate||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
+    for(const [offset,hue] of [[-36,290],[-15,190],[15,105],[36,40]]){
+      const trail=sprite.cloneNode(true);
+      world.append(trail);
+      const animation=trail.animate([
+        {opacity:.8,translate:"0 0",filter:`sepia(1) saturate(6) hue-rotate(${hue}deg) brightness(1.4)`},
+        {opacity:0,translate:`${offset}% -28%`,filter:`sepia(1) saturate(6) hue-rotate(${hue+60}deg) blur(3px)`}
+      ],{duration:540,easing:"ease-out"});
+      animation.onfinish=animation.oncancel=()=>trail.remove();
+    }
+  }
+
+  function drawIllusions(fighters,observer,subjects){
+    const shown=new Set();
+    for(const zone of match.map.hallucinationZones??[]){
+      if(!zone.illusion||zone.expiresAtTurn<=match.turn())continue;
+      const source=fighters.find(f=>f.unit.id===zone.sourceId&&living(f.unit));
+      if(!source||source.unit.illusionId===zone.id)continue;
+      const {x,y,z}=zone.illusion;
+      const {tile,width}=fighterFootprint(source.unit,{x,y});
+      const model={...source,tile,width,hover:z+lift(tile,width,z)};
+      subjects.push(model);
+      shown.add(zone.id);
+      let sprite=illusionSprites.get(zone.id);
+      if(!sprite){
+        sprite=destinationSprite.cloneNode(false);
+        sprite.hidden=false;
+        sprite.dataset.previewSide=String(source.side);
+        sprite.innerHTML='<span class="v39-gacha-battle-image"></span>';
+        world.append(sprite);
+        illusionSprites.set(zone.id,sprite);
+      }
+      positionBattleUnit(sprite,model);
+      renderBattleUnit(sprite.firstElementChild,source.unit,false,source.art,source.bounds);
+      if(pendingReveals.get(zone.id)?.delete(observer?.id)){
+        dissolveIllusion(sprite);
+      }
+    }
+    for(const [id,node] of illusionSprites)if(!shown.has(id)){
+      node.remove();
+      illusionSprites.delete(id);
+    }
+    for(const id of pendingReveals.keys())if(!match.map.hallucinationZones?.some(z=>z.id===id))pendingReveals.delete(id);
+  }
+
   function updateStage() {
     updateApHud(movePreview);
-    const teams=[visibleTeam(0),visibleTeam(1)];
+    // 敵の詳細を閲覧しても、操作中の本人から見える位置を保つ。
+    const actor=match.apActor;
+    const observer=actor&&(!(enemyAi||duel)||actor.side===own)
+      ?match.faction(actor.side).units.find(u=>u.id===actor.id)
+      :match.active(enemyAi||duel?own:selected);
+    const teams=[visibleTeam(0),visibleTeam(1)].map(team=>
+      team.map(unit=>perceivedTarget(match.map,observer,unit,match.turn())));
     updatePositionGauge(teams);
     if(!stage.clientWidth||!stage.clientHeight)return;
     for(const {element,width,height} of environmentLayers){
@@ -1251,7 +1314,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       if(!team.length)team.push(match.active(side));
       return team.map(unit=>{
         const {body,siz,shape,height:bodyHeight}=battleBody(side,unit);
-        const footprint=fighterFootprint(body);
+        const footprint=fighterFootprint(body,unit.illusionId?unit:body);
         const art=resolveUnitArtwork(unit),bounds=frameBounds(art);
         const size=fitGachaFighterImage(siz,shape,bounds?.aspect);
         const level=living(unit)?match.map.gachaAltitude(unit):0;
@@ -1272,7 +1335,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       });
     wallVisuals=wallVisuals.filter(wall=>wall.expiresAtTurn>match.turn());
     for(const zone of [...match.map.damageZones,...(match.map.hallucinationZones??[])]){
-      if(zone.expiresAtTurn<=match.turn())continue;
+      if(zone.expiresAtTurn<=match.turn()||zone.illusion?.observers[observer?.id]==="fooled")continue;
       const tile=zone.columns[0],width=zone.columns.at(-1)-tile+1;
       defenses.push({structure:zone,tile,width,visual:true,imageSize:0});
     }
@@ -1280,6 +1343,7 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       defenses.push({structure:wall,tile:wall.tile,width:wall.width,visual:true,imageSize:0});
     }
     const cameraSubjects=[...fighters,...defenses];
+    drawIllusions(fighters,observer,cameraSubjects);
     const selectedFighter=selectedOnField(fighters);
     const mover=moveMode&&selectedFighter;
     selectionFrame.hidden=!selectedFighter||!living(selectedFighter.unit)||!!moveMode||!!attackRow;

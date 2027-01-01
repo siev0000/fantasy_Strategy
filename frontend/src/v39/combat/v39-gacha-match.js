@@ -1,4 +1,5 @@
 import {getV39UnitMotion} from "../../lib/v39-unit-motion.js";
+import {perceivedTarget} from '../../lib/v39-illusion.js';
 import {AP_INTERVAL,AP_IDLE_WAIT,createGachaApOrder,recoverAp,settlePersonalCast,shiftPersonalTimers} from './v39-gacha-ap-order.js';
 import {clearAttackPreparations} from "../../lib/v39-attack-preparation.js";
 import {matchesGachaAltitude} from "../../lib/v39-attack-area.js";
@@ -87,7 +88,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   const opponents=Array.isArray(enemy)?enemy:[enemy];
   const map={w:gachaFieldTiles(multiBattle,savedMatch?.map?.w),h:1,worldWrapEnabled:false,defenseStructures:[],damageZones:[],
     gachaAltitudes:{},gachaBodyShape:bodyShape,gachaWeatherChange,
-    gachaAltitude(unit){return this.gachaAltitudes[unit?.mountId||unit?.id]??0;},
+    gachaAltitude(unit){return unit?.illusionAltitude??this.gachaAltitudes[unit?.mountId||unit?.id]??0;},
     isGachaAirborne(unit){return this.gachaAltitude(unit)>0;},
     gachaVerticalGap(a,b,snapshot=state){
       const z1=this.gachaAltitude(a),z2=this.gachaAltitude(b);
@@ -189,7 +190,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   }
   function targetsFor(side,snapshot=state){
     const actor=active(side,snapshot);
-    const targets=deployed(1-side,snapshot).filter(alive);
+    const targets=deployed(1-side,snapshot).filter(alive).map(target=>perceivedTarget(map,actor,target,turn()));
     targets.sort((a,b)=>Math.abs(actor.x-a.x)-Math.abs(actor.x-b.x));
     return targets;
   }
@@ -498,7 +499,8 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
     const unit=active(side,snapshot);
     rows=rows.filter(row=>resolveV39ChargeSpec(row)&&!requiresV39Grapple(row)&&!v39GrappleAttackTarget(unit,row,snapshot,map));
     const targets=(targetUnitId?[faction(1-side,snapshot).units.find(member=>member.id===targetUnitId)]
-      .filter(member=>alive(member)&&member.worldId===worldId):targetsFor(side,snapshot)).filter(t=>t.id!==charmSource(unit));
+      .filter(member=>alive(member)&&member.worldId===worldId).map(target=>perceivedTarget(map,unit,target,turn()))
+      :targetsFor(side,snapshot)).filter(t=>t.id!==charmSource(unit));
     const plans=new Map();
     if(!rows.length||!alive(unit)||!targets.length)return plans;
     const minimums=new Map(rows.map(row=>[row,v39MinimumChargeDistance(row)]));
@@ -624,7 +626,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       const owner=faction(side);
       const spare=(side?map.w-boundary:boundary)-total;
       const front=V39_GACHA_FRONT_GAP;
-      const spacing=team.length>1?Math.min(1,Math.floor((spare-front)/(team.length-1))):0;
+      const spacing=team.length>1&&!roster[0]?.illusionTest?Math.min(1,Math.floor((spare-front)/(team.length-1))):0;
       let distance=front;
       const anchors=new Map();
       team.forEach((unit,index)=>{
@@ -644,6 +646,19 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
   function prepareStart({randomTie=false}={}){
     if(firstSide!==null)return firstSide;
     if(multiBattle)deployTeams();
+    if(roster[0]?.illusionTest){
+      // 初手で双方から届く空きマスを中央に残し、隊列ごと移動。
+      for(const side of [0,1]){
+        const edge=footprint(active(side)).at(side?0:-1).x;
+        const offset=Math.floor(map.w/2)+(side?1:-1)-edge;
+        const owner=faction(side);
+        writeFaction(side,{...owner,units:owner.units.map(unit=>{
+          if(unit.worldId!==worldId)return unit;
+          const x=unit.x+offset;
+          return {...unit,x,position:[x,unit.y]};
+        })});
+      }
+    }
     if(clock){
       for(const side of [0,1]){
         const owner=faction(side);
@@ -658,7 +673,7 @@ export function createV39GachaMatch(roster,selectedId,enemy,report,{playEffect,o
       firstSide=difference>0||(randomTie&&difference===0&&Math.random()<.5)?1:0;
     }
     select(firstSide);
-    if(multiBattle)return firstSide;
+    if(multiBattle||roster[0]?.illusionTest)return firstSide;
     const fighters=[active(0),active(1)];
     const widths=fighters.map(unit=>footprint(unit).length);
     const spare=map.w-widths[0]-widths[1];

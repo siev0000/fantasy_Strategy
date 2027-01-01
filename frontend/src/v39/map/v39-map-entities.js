@@ -1,4 +1,5 @@
 import {ensureArtworkSheetFrame} from '../../lib/artwork-sheet-frame.js';
+import {perceivedTarget} from '../../lib/v39-illusion.js';
 import {getV39ConstructionPlanPreviews} from '../../lib/v39-construction-plan-preview.js';
 import {isV39VillageHostileToPlayer} from '../../lib/v39-village-hostility.js';
 import {resolveV39WallEdgeSegment,collectV39JoinedWallPairs,resolveV39JoinedWallSegment,resolveV39SmoothedFootprintOutline} from '../../lib/v39-wall-edges.js';
@@ -186,6 +187,52 @@ function structureSignature(faction, state) {
 
 const unitTileKey = unit => `${unit.x},${unit.y}`;
 
+// 描画用の座標だけを置き換え、差分更新にも同じ座標を渡す。
+function illusionView(state,faction,worldId){
+  const map=window.__v39FieldRuntime?.mapData;
+  if(!map?.hallucinationZones?.some(z=>z.illusion))return state;
+  const observer=faction.units.find(u=>u.id===faction.selectedUnitId);
+  const turn=state.timeline?.turnNumber??1;
+  const project=u=>perceivedTarget(map,observer,u,turn);
+  const players=state.players.map(player=>player.factionState===faction?player:
+    {...player,factionState:{...player.factionState,units:(player.factionState?.units??[]).map(project)}});
+  const enemies=(state.enemies??[]).map(project);
+  const images=[];
+  for(const zone of map.hallucinationZones){
+    if(!zone.illusion||zone.expiresAtTurn<=turn)continue;
+    const units=zone.ownerId==null?enemies:players.find(p=>p.id===zone.ownerId)?.factionState.units;
+    const unit=units?.find(u=>u.id===zone.sourceId);
+    if(!unit||unit.illusionId===zone.id||(unit.worldId||'surface')!==worldId||!(Number(unit.hp??unit.currentHp)>0))continue;
+    const {x,y,observers}=zone.illusion;
+    if(!isTestMode()&&zone.ownerId!==state.activePlayerId&&(!window.isV39TileInCurrentVision?.(x,y)||!window.isV39EntityDetected?.(unit)))continue;
+    images.push({x,y,id:zone.id,unit,enemy:zone.ownerId==null,observers,viewer:observer?.id,verdict:observers[observer?.id]});
+  }
+  return {...state,players,enemies,illusionImages:images};
+}
+
+const revealedMarkers=new WeakMap();
+function drawIllusionMarker(scene,container,image){
+  const center=tileCenter(image.x,image.y);
+  const marker=scene.add.container(center.x,center.y).setAlpha(.4).setName("v39-illusion");
+  const draw=image.enemy?addEnemyArtwork:addUnitArtwork;
+  draw(scene,marker,image.unit,tileRelativePx(MAP_ENTITY_SIZE_RULES.unit.diameterTiles));
+  container.add(marker.setData('unitTile',unitTileKey(image)));
+  const body=marker.list.find(item=>item.type==='Image');
+  if(!body||!image.verdict||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  if(!revealedMarkers.has(image.observers))revealedMarkers.set(image.observers,new Map());
+  const played=revealedMarkers.get(image.observers);
+  if(played.get(image.viewer)===image.verdict)return;
+  played.set(image.viewer,image.verdict);
+  for(const [offset,color] of [[-.4,0xae76ff],[-.2,0x6eeaff],[.2,0x7affad],[.4,0xffb662]]){
+    const trail=scene.add.image(0,0,body.texture.key,body.frame.name)
+      .setScale(body.scaleX,body.scaleY).setFlipX(body.flipX).setTint(color);
+    marker.add(trail);
+    scene.tweens.add({targets:trail,x:offset*body.displayWidth,y:-.28*body.displayHeight,
+      alpha:0,duration:540,ease:'Quad.easeOut',onComplete:()=>trail.destroy()});
+    trail.once('destroy',()=>scene.tweens?.killTweensOf(trail));
+  }
+}
+
 function changedUnitTiles(state, faction) {
   const tiles = new Map();
   const add = (unit, signature) => {
@@ -205,6 +252,7 @@ function changedUnitTiles(state, faction) {
   for (const player of state.players || []) appendUnits(player.factionState?.units,
     [player.id,resolveV39PlayerColor(state,player.id)], player.factionState?.combatRuntime, player.id === state.activePlayerId);
   appendUnits(state.enemies, "enemy");
+  for(const image of state.illusionImages??[])add(image,["illusion",image.id,image.verdict,visualUnitSignature(image.unit,state)]);
   for (const village of state.neutralVillages || []) appendUnits(village.defenseUnits,
     ["village",village.id,isV39VillageHostileToPlayer(village,state.activePlayerId)]);
   for (const group of state.wandererGroups || []) add(group, ["wanderer",group.id,group.discoveredByPlayerIds,window.isV39TileInCurrentVision?.(group.x,group.y)]);
@@ -1195,7 +1243,8 @@ function renderEntityLayers() {
     lastStructureSignature = signature;
     markerStats.structureRebuilds++;
   }
-  const dirty = changedUnitTiles(state,faction);
+  const view=illusionView(state,faction,worldId);
+  const dirty = changedUnitTiles(view,faction);
   const onDirtyTile = unit => dirty.has(unitTileKey(unit));
   if (dirty.size) {
     const removed = new Set(unitContainer.list.filter(marker => dirty.has(marker.getData("unitTile"))));
@@ -1203,9 +1252,10 @@ function renderEntityLayers() {
     for (const marker of removed) marker.destroy();
     const start = unitContainer.list.length;
     drawUnits(scene, unitContainer, (faction.units || []).filter(onDirtyTile), faction.selectedUnitId,worldId,resolveV39PlayerColor(state,state.activePlayerId));
-    drawForeignUnits(scene, unitContainer, state.players,state.activePlayerId,worldId,onDirtyTile);
+    drawForeignUnits(scene, unitContainer, view.players,state.activePlayerId,worldId,onDirtyTile);
     drawNeutralVillageUnits(scene, unitContainer,state.neutralVillages,worldId,onDirtyTile);
-    drawEnemies(scene,unitContainer,(state.enemies || []).filter(onDirtyTile),worldId);
+    drawEnemies(scene,unitContainer,(view.enemies || []).filter(onDirtyTile),worldId);
+    for(const image of view.illusionImages??[])if(onDirtyTile(image))drawIllusionMarker(scene,unitContainer,image);
     drawWanderers(scene,unitContainer,(state.wandererGroups || []).filter(onDirtyTile),state.activePlayerId);
     markerStats.unitTilesUpdated += dirty.size;
     markerStats.unitMarkersCreated += unitContainer.list.length - start;

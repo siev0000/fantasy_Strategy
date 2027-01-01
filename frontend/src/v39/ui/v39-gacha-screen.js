@@ -502,8 +502,8 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
       <label class="v39-gacha-menu-toggle">先発<select data-v39-gacha-test-fighter></select></label>
       <p>選んだ先発と編成中の仲間で、AIと1戦します。</p>
     </div>
-    <div data-test-options="defense terrain flight large">
-      <div data-test-options="defense terrain flight">${renderBattleMode()}</div>
+    <div data-test-options="defense terrain flight large illusion">
+      <div data-test-options="defense terrain flight illusion">${renderBattleMode()}</div>
       <p data-test-options="large" hidden>戦闘方式　複数戦（3対3固定）</p>
       <label class="v39-gacha-menu-toggle" data-test-options="large" hidden>編成
         <select data-large-formation>
@@ -519,7 +519,8 @@ function renderBattleTests({V39_GACHA_BATTLE_TESTS,testTerrain}){
       <optgroup label="神域">${fieldConfig.shrineNames.map(name=>`<option value="${escapeHtml(name)}">${escapeHtml(fieldConfig.visuals[name].label??name)}</option>`).join("")}</optgroup>
     </select></label>
     ${testTerrain.controls}
-    <div data-test-options="defense terrain flight large" data-test-teams aria-live="polite"></div>
+    <div data-test-options="defense terrain flight large illusion" data-test-teams aria-live="polite"></div>
+    <p data-test-options="illusion" hidden>「検証・幻影」を敵の隣の空きマスに設置。敵を手動操作すると、誤認中は幻影だけが見えます。「検証・通常攻撃」で空振りすると看破します。範囲攻撃は本体の位置で判定します。</p>
     <p data-test-options="terrain" hidden>両軍ともホークが先発です。「基本」→「移動」で上昇・着地し、地形補正の変化を確認できます。味方だけ平地・森・山岳の適用Ⅰを所持します。⚙で地形を変更できます。両軍とも炎の壁・毒の領域・定常波・常闇の檻を使用できます。設置時と通過時は1倍、滞在中は手番終了・開始時に各1.5倍です。</p>
     <div data-test-options="defense">
       <p>防御役で壁・柵・結界を設置します。「骨壁」は柵です。手動では戦場の敵を選んで単体・貫通・炸裂を撃ち比べられます。編成や報酬には反映されません。</p>

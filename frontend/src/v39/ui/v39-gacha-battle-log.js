@@ -22,8 +22,10 @@ export function gachaBattleLog(detail,turn,actorName){
   for(const hit of landed)for(const grant of hit.grants??[])if(grant.source)passives.add(grant.source);
   const count=names.length||actionResult.supportCount||0;
   const result=damage>0?`${damage}ダメージ`
+    :targets.some(e=>e.illusionCheck)?targets.filter(e=>e.illusionCheck).map(e=>e.targetName+(e.illusionCheck.fooled?'：誤認':'：看破')).join('・')
     :actionResult.placed?'設置'
     :detail.castStarted?detail.castLabel||'詠唱開始'
+    :detail.illusionReveal?'幻影に空振り・看破'
     :detail.obstruction?'遮断'
     :actionResult.support?actionResult.support
     :hits.length&&!landed.length?'回避'

@@ -1,3 +1,4 @@
+import {illusionCheck} from './v39-illusion.js';
 import {getV39UnitFootprint,getV39UnitFootprintDistance} from './v39-unit-footprint.js';
 import {isV39UnitInWorld} from './v39-cave-spatial-rules.js';
 import {resolveV39CurrentUnitAbilities} from './v39-current-unit-abilities.js';
@@ -9,7 +10,7 @@ import {resolveSkillBasePower} from './skill-power.js';
 export const isHallucinationZone=row=>row?.効果==='設置'&&Number(row.幻覚)>0&&parseV39TurnCount(row.効果時間)>0&&resolveSkillBasePower(row)===0;
 export const isAutomaticAttack=row=>row?.効果==='自動攻撃'&&row.対象==='自身';
 
-export function registerTurnMagic(map,attacker,ownerId,row,area,turn){
+export function registerTurnMagic(map,attacker,ownerId,row,area,turn,aim=area?.impact){
   const duration=parseV39TurnCount(row.効果時間);
   const sourceId=attacker.id;
   if(isAutomaticAttack(row)){
@@ -26,6 +27,9 @@ export function registerTurnMagic(map,attacker,ownerId,row,area,turn){
     const zones=map.hallucinationZones??=[];
     const zone={id:'hallucination-'+turn+'-'+sourceId+'-'+zones.length,name:row.名前,kind:'幻覚',row,sourceId,ownerId,
       sourceName:attacker.name,sourceStatus:attacker.status,columns,cells,expiresAtTurn:turn+duration};
+    if(aim&&(row.名前==='虹の幻影'||row.幻影===true)){
+      zone.illusion={x:aim.x,y:aim.y,z:aim.z??0,observers:{}};
+    }
     zones.push(zone);
     return zone;
   }
@@ -92,12 +96,23 @@ export function resolveTurnMagic(state,map,{ownerId,actorId,end=false,placed,hos
       const target=current(id);
       if(!alive(target)||(!placed&&!acting(target))||!foes(zone.ownerId,target)||charmSource(caster)===id)continue;
       const scale=scaleAt(zone,target,map,state);
-      if(!scale)continue;
+      const observers=zone.illusion?.observers;
+      if(!scale){
+        if(observers?.[id]==='fooled')delete observers[id];
+        continue;
+      }
       const receiver=resolveV39CurrentUnitAbilities(target,{state,mapData:map});
+      let check;
+      if(observers&&observers[id]!=='broken'){
+        // 同じ精神・看破で二重に軽減しない。幻覚の蓄積と誤認判定は別。
+        const power=resolveV39HarmfulEffectPower(caster,receiver,zone.row,zone.row.幻覚*scale,'幻覚',{defense:0,judgement:'魔力'});
+        check=illusionCheck(power,receiver);
+        observers[id]=check.fooled?'fooled':'seen';
+      }
       const defense=Number(receiver.status?.精神??0)+Number(receiver.skillLevels?.看破??receiver.status?.看破??0);
       const amount=resolveV39HarmfulEffectPower(caster,receiver,zone.row,zone.row.幻覚*scale,'幻覚',{defense});
       if(amount>0)updates.set(id,addV39NumericStatus(target,'幻覚',amount));
-      entries.push({targetId:id,targetName:target.name,x:target.x,y:target.y,total:0,amount,status:'幻覚',
+      entries.push({targetId:id,targetName:target.name,x:target.x,y:target.y,total:0,amount,status:'幻覚',illusionCheck:check,illusionId:check&&zone.id,
         beforeHp:target.hp,afterHp:target.hp,maxHp:target.maxHp,hitResults:[]});
     }
     if(entries.length)log(caster,zone.row,entries);

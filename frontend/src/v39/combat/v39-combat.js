@@ -53,6 +53,7 @@ import {canV39UnitLeaveOrganicCorpse} from '../../lib/v39-corpse-types.js';
 import {v39HazardRecoveryMultiplier} from '../../lib/v39-hazard-zones.js';
 import {isV39DamagePlacement,placeV39DamageZone,touchesV39DamageZone} from '../../lib/v39-gacha-damage-zones.js';
 import {isAutomaticAttack,isHallucinationZone,registerTurnMagic,resolveTurnMagic} from '../../lib/v39-turn-magic.js';
+import {perceivedTarget,exposeIllusion} from '../../lib/v39-illusion.js';
 import {resolveV39CorpseLifetimeTurns} from '../../lib/v39-corpse-lifetime.js';
 import { placeV39SkillFog } from "../../lib/v39-fog-rules.js";
 import {placeV39PeriodZone} from "../../lib/v39-period-zones.js";
@@ -731,7 +732,8 @@ function attackTargetFootprint(data,attacker,target,row,state) {
 function meleeBodyTargets(data,attacker,row,state) {
   if(!data?.canReachMeleeBody||!usesContactRange(data,attacker,row,state))return [];
   const targets=[];
-  for(const unit of combatRayUnits(state)){
+  for(const real of combatRayUnits(state)){
+    const unit=perceivedTarget(data,attacker,real,currentV39TurnNumber(state));
     if(unit.id===attacker.id||unit.y!==attacker.y||number(unit.hp,unit.currentHp)<=0||!data.canReachMeleeBody(attacker,unit,state))continue;
     const towardRight=attacker.x<unit.x;
     const origin=getV39UnitFootprint(attacker,data,state).at(towardRight?-1:0);
@@ -745,9 +747,10 @@ function meleeBodyTargets(data,attacker,row,state) {
 
 // Summon battles forbid stacking, so each occupied column has one target height.
 function columnHeightGaps(data,attacker,state){
-  if(!data?.gachaVerticalGap||!Object.keys(data.gachaAltitudes).length)return null;
+  if(!data?.gachaVerticalGap||!Object.keys(data.gachaAltitudes).length&&!data.hallucinationZones?.length)return null;
   const gaps=new Map();
-  for(const unit of combatRayUnits(state)){
+  for(const real of combatRayUnits(state)){
+    const unit=perceivedTarget(data,attacker,real,currentV39TurnNumber(state));
     if(number(unit.hp,unit.currentHp)<=0)continue;
     const gap=data.gachaVerticalGap(attacker,unit,state);
     // A column is selectable if its nearest layer is in reach. Resolve each occupant below.
@@ -802,6 +805,7 @@ function attackTargetTile(data,attacker,target,row,state) {
   const held=v39GrappleAttackTarget(attacker,row,state,data);
   if(held)return held.id===target.id?grappleTiles(data,attacker,held,state).values().next().value:undefined;
   if(requiresV39Grapple(row))return;
+  if(!isV39SupportSkill(row,attacker))target=perceivedTarget(data,attacker,target,currentV39TurnNumber(state));
   if(data.gachaAltitude&&!matchesGachaAltitude(row,data.gachaAltitude(target)))return;
   const range=resolveAttackRange(row,attacker,data,state);
   if(data.gachaVerticalGap?.(attacker,target,state)>range)return;
@@ -977,7 +981,23 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   const village=state?.neutralVillages?.find(row=>row.defenseUnits?.some(unit=>unit.id===attacker.id));
   const friendlyIds=new Set((owner?.factionState?.units || village?.defenseUnits || []).map(unit=>unit.id));
   const ignoreFriendly=unit=>friendlyIds.has(unit.id) || (!!attacker.nestId && unit.nestId===attacker.nestId);
+  // 幻影は単体の照準だけを引き受ける。射線を塞がず、範囲内の実体も移動しない。
+  const direct=!shared&&data.hallucinationZones?.length&&!isV39SupportSkill(skillRow,attacker)
+    &&!isHallucinationZone(skillRow)&&!isV39DamagePlacement(skillRow)&&!resolveV39DefenseKind(skillRow);
+  const concealed=new Set();
+  let decoy;
   for (const unit of combatRayUnits(state)) {
+    if(direct){
+      const apparent=perceivedTarget(data,attacker,unit,turn);
+      if(apparent!==unit){
+        concealed.add(unit.id);
+        if(charmSource(attacker)!==unit.id&&(!altitude||matchesGachaAltitude(skillRow,data.gachaAltitude(apparent)))
+          &&attackTargetFootprint(data,attacker,apparent,skillRow,state).some(p=>p.x===target.x&&p.y===target.y)){
+          decoy=data.hallucinationZones.find(zone=>zone.id===apparent.illusionId);
+        }
+        continue;
+      }
+    }
     if(altitude&&number(unit.hp,unit.currentHp)<=0)continue;
     if(gaps&&data.gachaVerticalGap(attacker,unit,state)>attackRange)continue;
     for(const tile of attackTargetFootprint(data,attacker,unit,skillRow,state)){
@@ -1027,7 +1047,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
       return levels(unit).includes(Math.round(from.z+(to.z-from.z)*t));
     };
   }
-  if(altitude&&!shared&&!units.get(coordKey(target.x,target.y))?.some(unit=>
+  if(altitude&&!shared&&!decoy&&!units.get(coordKey(target.x,target.y))?.some(unit=>
     (support||!ignoreFriendly(unit))&&matchesGachaAltitude(skillRow,data.gachaAltitude(unit))))return new Map();
   let ray=traceV39AttackRay(data,origin,target,units,{...traceOptions,length:piercing?rayLength:null});
   if(!vertical&&coordKey(ray.impact.x,ray.impact.y)!==coordKey(target.x,target.y)){
@@ -1122,6 +1142,11 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
   result.impact=ray.impact;
   result.ray=ray;
   result.origin=origin;
+  if(decoy&&ray.impact.x===target.x&&ray.impact.y===target.y&&!ray.structure){
+    result.illusion=decoy;
+    result.footprintScale=unit=>unit.illusionId===decoy.id?1:undefined;
+    return result;
+  }
   const contactRange=usesContactRange(data,attacker,skillRow,state);
   const footprintScale=unit=>{
     if(altitude&&!matchesGachaAltitude(skillRow,data.gachaAltitude(unit)))return undefined;
@@ -1139,6 +1164,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
     return scale;
   };
   result.footprintScale=unit=>{
+    if(concealed.has(unit.id))return undefined;
     if(!support&&charmSource(attacker)===unit.id)return undefined;
     const own=footprintScale(unit);
     if(support||!unit.mountId&&!unit.riderId)return own;
@@ -1473,6 +1499,17 @@ function renderActionPanel() {
     else button.removeAttribute("title");
   }
 
+}
+
+// 足元に置かれた幻影も選べるようにし、ほかの自マスは従来どおり対象外にする。
+function filterOwnTiles(tiles,data,actor,row,state){
+  if(canTargetOwnTile(row,actor,data))return;
+  const images=data.hallucinationZones?.length&&!isAreaAttack(row,actor,state,data)
+    ?combatRayUnits(state).map(u=>perceivedTarget(data,actor,u,currentV39TurnNumber(state)))
+      .filter(u=>u.illusionId&&u.id!==charmSource(actor)):[];
+  for(const tile of getV39UnitFootprint(actor,data,state)){
+    if(!images.some(u=>v39UnitOccupiesTile(u,tile,data,state)))tiles.delete(coordKey(tile.x,tile.y));
+  }
 }
 
 function canTargetOwnTile(skillRow, unit, data) {
@@ -1883,7 +1920,7 @@ function startAttack() {
   if(movementAttack&&!rangeTiles.size){showToast(charging?v39ChargeUnavailableMessage(skillRow):'攻撃可能な対象がいません。経路・射程・APを確認してください');return false;}
   if(fusion&&!rangeTiles.size){showToast('範囲内に融合できる分裂体がいません');return false;}
   if(testClone&&!rangeTiles.size){showToast('分身を置ける隣のマスがありません');return false;}
-  if (!canTargetOwnTile(skillRow,unit,ctx.data))for(const tile of getV39UnitFootprint(unit,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
+  filterOwnTiles(rangeTiles,ctx.data,unit,skillRow,state);
   const support=isV39SupportSkill(skillRow,unit)||!!resolveV39TileTransformEffect(skillRow,TERRAIN_DATA_ROWS);
   for (const tile of rangeTiles.values()) tile.rangeScale=support ? 1 : resolveAttackRangeScale(skillRow,unit,tile.distance,ctx.data,state);
   attackSession = { playerId:state.activePlayerId,worldId:state.activeWorldId,turnNumber:state.timeline.turnNumber,
@@ -2458,9 +2495,7 @@ function performAttack(target, session = attackSession, options = {}) {
     return false;
   }
   const heightAim=ctx.data.gachaAltitude&&Number.isInteger(target.z)&&isAreaAttack(session.skillRow,attacker,state,ctx.data);
-  if(!heightAim&&!canTargetOwnTile(session.skillRow,attacker,ctx.data)){
-    for(const tile of getV39UnitFootprint(attacker,ctx.data,state))rangeTiles.delete(coordKey(tile.x,tile.y));
-  }
+  if(!heightAim)filterOwnTiles(rangeTiles,ctx.data,attacker,session.skillRow,state);
   if (!rangeTiles.has(targetKey)) {
     showToast(corpseTargetSkill?"対象位置に射程内の死体がありません":"射程外です");
     if (options.clearPending && !session?.releaseCast) clearPendingAction(player.id, text(attacker.id), "cast-target-invalid");
@@ -2786,7 +2821,8 @@ function performAttack(target, session = attackSession, options = {}) {
   const ownBlocker = stoppedByUnit && player.factionState.units.find(unit =>
     isV39UnitInWorld(unit,state.activeWorldId) && number(unit.hp,unit.currentHp) > 0
     && v39UnitOccupiesTile(unit,target,ctx.data,state));
-  const obstruction = stoppedByUnit ? {
+  const revealed=exposeIllusion(areaScale.illusion,attacker);
+  const obstruction = revealed ? {...revealed,message:"看破",reason:"幻影に空振り・看破"} : stoppedByUnit ? {
     x:target.x, y:target.y,
     message:"射線遮断",
     reason:ownBlocker ? `味方（${text(ownBlocker.name)}）の遮断で停止・対象に未到達` : "射線上のユニットで停止・ダメージ対象なし"
@@ -2796,7 +2832,7 @@ function performAttack(target, session = attackSession, options = {}) {
   const expText = attackerExp > 0 ? ` / EXP+${attackerExp}` : "";
   const weatherText=weather?`天候：${weather.kind}（${weather.turns}T）`:"";
   if(illusion||isAutomaticAttack(session.skillRow)){
-    const placed=registerTurnMagic(ctx.data,adjustedAttacker,player.id,session.skillRow,areaScale,attackTurn);
+    const placed=registerTurnMagic(ctx.data,adjustedAttacker,player.id,session.skillRow,areaScale,attackTurn,target);
     if(placed)turnMagic({placed});
   }
   const resultText = weather?.weatherOnly
@@ -2821,6 +2857,7 @@ function performAttack(target, session = attackSession, options = {}) {
       apCost,
       target,
       entries:combatLog,
+      illusionReveal:revealed,
       obstruction,
       actionResult:{
         placed:illusion||!!damagePlacement||isV39PlacedDefense(defenseKind),
@@ -2830,7 +2867,7 @@ function performAttack(target, session = attackSession, options = {}) {
       experience:{ pool:expResult.expPool, awards:expResult.awards, levelUps:expResult.levelUps }
     }
   }));
-  if (!supportSkill && !options.isCounter) window.dispatchEvent(new CustomEvent("v39:attack-resolved", {
+  if (!supportSkill && !options.isCounter && !revealed) window.dispatchEvent(new CustomEvent("v39:attack-resolved", {
     detail:{ attackerSide:"player", attackerId:text(attacker.id), target, skillRow:session.skillRow, entries:combatLog }
   }));
   if (options.clearPending) window.dispatchEvent(new CustomEvent("v39:cast-ended", { detail:{ playerId:player.id, unitId:text(attacker.id), reason:"resolved" } }));
@@ -2857,7 +2894,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if (!isCounter && remainingV39Turns(resolveV39AttackCooldownDeadline(state.enemyCombatRuntime?.cooldownsByEnemyId?.[text(attacker.id)],skillRow),currentV39TurnNumber(state)) > 0) return false;
   if(!canV39UseGrappleAttack(attacker,skillRow,state,ctx.data,targetUnit.id))return false;
   if(!isCounter&&!requiresV39Grapple(skillRow)&&resolveV39ChargeSpec(skillRow)){
-    const move=planV39ChargeAgainstUnit(state,ctx.data,attacker,skillRow,targetUnit);
+    const move=planV39ChargeAgainstUnit(state,ctx.data,attacker,skillRow,perceivedTarget(ctx.data,attacker,targetUnit,currentV39TurnNumber(state)));
     if(!move)return false;
     state=move.state;
     attacker=move.unit;
@@ -2869,7 +2906,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   if (!apPaid && currentAp(attacker) < apCost) return false;
   const defenseKind = resolveV39DefenseKind(skillRow);
   if (defenseKind || hasV39SkillEffect(skillRow,"遮断") || isAutomaticAttack(skillRow) || isHallucinationZone(skillRow)) {
-    const area=buildAreaScaleMap(ctx.data,attacker,targetTile,skillRow);
+    const area=buildAreaScaleMap(ctx.data,attacker,targetTile,skillRow,0,state);
     if (!area.size) return false;
     const turn = currentV39TurnNumber(state);
     if (isV39PlacedDefense(defenseKind)) {
@@ -2888,7 +2925,7 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
         [attacker.id]:{ ...state.enemyCombatRuntime?.cooldownsByEnemyId?.[attacker.id],
           [text(skillRow.名前)]:resolveV39DeadlineTurn(turn,cooldownDurationTurns(skillRow)) } } }
     }, { reason:"enemy-defense" });
-    const placed=registerTurnMagic(ctx.data,attacker,null,skillRow,area,turn);
+    const placed=registerTurnMagic(ctx.data,attacker,null,skillRow,area,turn,targetTile);
     if(placed)turnMagic({placed});
     window.dispatchEvent(new CustomEvent("v39:combat-log", { detail:{
       summary:`${attacker.name}：${skillRow.名前} / ${defenseKind || skillRow.効果 || "遮断"}付与`, attackerId:attacker.id,
@@ -3031,9 +3068,11 @@ function performEnemyAttack({ enemyId, targetUnitId, skillRow, apPaid = false, i
   applyV39AttackIgnition(ctx.data,areaScale,attacker,skillRow,currentV39TurnNumber(state));
   const total = combatLog.reduce((sum, entry) => sum+entry.total, 0);
   const hits = combatLog.flatMap((entry) => (entry.hitResults || []).map(row => formatV39CombatHit(entry,row)));
-  const summary = `${text(attacker.name)} Lv${integer(attacker.level, 1)}：${text(skillRow?.名前)} / 合計${total+(areaScale.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""} / AP-${apCost}${areaScale.groundSummary||''}`;
-  window.dispatchEvent(new CustomEvent("v39:combat-log", { detail:{ summary, attackerName:`${text(attacker.name)} Lv${integer(attacker.level, 1)}`, attackerId:text(attacker.id), skillName:text(skillRow?.名前), apCost, target:{ x:targetUnit.x, y:targetUnit.y }, entries:combatLog, enemyAction:true } }));
-  if (!isCounter) window.dispatchEvent(new CustomEvent("v39:attack-resolved", {
+  const revealed=exposeIllusion(areaScale.illusion,attacker);
+  const outcome=revealed?'幻影に空振り・看破':`合計${total+(areaScale.groundDamageTotal||0)}${hits.length ? ` (対ユニット ${hits.join(",")})` : ""}`;
+  const summary = `${text(attacker.name)} Lv${integer(attacker.level, 1)}：${text(skillRow?.名前)} / ${outcome} / AP-${apCost}${areaScale.groundSummary||''}`;
+  window.dispatchEvent(new CustomEvent("v39:combat-log", { detail:{ summary, attackerName:`${text(attacker.name)} Lv${integer(attacker.level, 1)}`, attackerId:text(attacker.id), skillName:text(skillRow?.名前), apCost, target:{ x:targetUnit.x, y:targetUnit.y }, entries:combatLog, illusionReveal:revealed, enemyAction:true } }));
+  if (!isCounter&&!revealed) window.dispatchEvent(new CustomEvent("v39:attack-resolved", {
     detail:{ attackerSide:"enemy", targetSide:state.enemies.some(unit=>unit.id===targetUnit.id) ? "enemy"
       : neutralVillageGuards(state).some(unit=>unit.id===targetUnit.id) ? "neutral-village" : "player",
       attackerId:text(attacker.id), targetUnitId:text(targetUnit.id), target:{ x:targetUnit.x, y:targetUnit.y }, skillRow, entries:combatLog }
@@ -3308,7 +3347,8 @@ function turnMagic(options){
         beforeHp:target.hp,afterHp:next.hp,maxHp:target.maxHp}};
     },
     log(attacker,row,entries){
-      const details=entries.map(e=>e.targetName+' '+(e.status?e.status+' '+(e.amount||'耐性軽減'):e.total)).join('、');
+      const details=entries.map(e=>e.targetName+' '+(e.status?e.status+' '+(e.amount||'耐性軽減'):e.total)
+        +(e.illusionCheck?`（${e.illusionCheck.fooled?'誤認':'看破'}・誤認率${Math.round(e.illusionCheck.chance*100)}%）`:'')).join('、');
       window.dispatchEvent(new CustomEvent('v39:combat-log',{detail:{
         summary:row.名前+' / '+details,skillName:row.名前,attackerId:attacker.id,attackerName:attacker.name,entries
       }}));
@@ -3373,7 +3413,7 @@ function executeFactionAttack({ playerId, attackerId, targetUnitId, target, skil
     }
     const map=activeRuntime()?.data;
     const fieldCharge=map&&!map.getGachaSquadState&&caster&&targetUnit&&!requiresV39Grapple(skillRow)&&resolveV39ChargeSpec(skillRow);
-    const chargeTile=fieldCharge?planV39ChargeAgainstUnit(state,map,caster,skillRow,targetUnit)?.tile:null;
+    const chargeTile=fieldCharge?planV39ChargeAgainstUnit(state,map,caster,skillRow,perceivedTarget(map,caster,targetUnit,currentV39TurnNumber(state)))?.tile:null;
     if(fieldCharge&&!chargeTile)return false;
     const targetAtFootprint=!fieldCharge&&map&&caster&&targetUnit&&skillRow&&!isV39SlimeFusion(skillRow)
       ? attackTargetTile(map,caster,targetUnit,pending?.skillRow||skillRow,state) : null;
@@ -3451,7 +3491,7 @@ function runFrenzyActions(playerId,id,turn,map){
     const row=resolveAttackRows(actor).find(skill=>!usedFree.has(skill.名前)&&!resolveV39RetreatPercent(skill)
       && !isV39ExplicitSelfTarget(skill)&&!isV39CorpseTargetSkill(skill)&&canPreviewAttack(faction,actor,skill,state)
       && (resolveV39ChargeSpec(skill)&&!requiresV39Grapple(skill)
-        ?planV39ChargeAgainstUnit(state,map,actor,skill,target):attackTargetTile(map,actor,target,skill,state)));
+        ?planV39ChargeAgainstUnit(state,map,actor,skill,perceivedTarget(map,actor,target,currentV39TurnNumber(state))):attackTargetTile(map,actor,target,skill,state)));
     if(row){
       if(resolveAttackApCost(row,actor)<=0)usedFree.add(row.名前);
       if(!executeFactionAttack({playerId,attackerId:id,targetUnitId:target.id,skillRow:row}))return;
@@ -3652,7 +3692,8 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
     const levelsByTile=new Map();
     const allies=state.players.find(player=>player.factionState.units.some(member=>member.id===unit.id))?.factionState.units;
     const support=isV39SupportSkill(row,unit);
-    for(const target of combatRayUnits(state)){
+    for(const real of combatRayUnits(state)){
+      const target=support?real:perceivedTarget(map,unit,real,currentV39TurnNumber(state));
       if(weaponBuff&&!allies?.includes(target))continue;
       const base=map.gachaAltitude(target);
       if(!support&&allies?.includes(target)||number(target.hp,target.currentHp)<=0||!matchesGachaAltitude(row,base))continue;
@@ -3681,7 +3722,7 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
     const key=coordKey(unit.x,unit.y);
     return tiles.has(key)?new Map([[key,tiles.get(key)]]):new Map();
   }
-  if(!(map.gachaAltitude&&isAreaAttack(row,unit))&&!canTargetOwnTile(row,unit,map))for(const tile of getV39UnitFootprint(unit,map,state))tiles.delete(coordKey(tile.x,tile.y));
+  if(!(map.gachaAltitude&&isAreaAttack(row,unit)))filterOwnTiles(tiles,map,unit,row,state);
   return tiles;
 }
 
