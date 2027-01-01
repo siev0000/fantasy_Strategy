@@ -1,0 +1,48 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-245",
+  "file": "sheets/電漿球.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 26,
+  "columns": 26,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.19640000000000002,
+  "end": 0.8036,
+  "planes": [
+    "beam/電漿球.launch.webp",
+    "beam/電漿球.body.webp",
+    "beam/電漿球.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.45,
+    "arrival": 0.55,
+    "launchSize": 2.6,
+    "hitSize": 4.2,
+    "projectileSize": 2.6
+  },
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 17.6,
+      "color": "#fff6df",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 18
+    },
+    {
+      "type": "shake",
+      "seconds": 0.29,
+      "strength": 3.2,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 18
+    }
+  ]
+}

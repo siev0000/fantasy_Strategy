@@ -38,6 +38,17 @@ export function beamPlanes(base,lookup){
   const layers=base.fanHeights
     ?base.fanHeights.map((fitDiameterPx,i)=>({sequenceSources:body,fitDiameterPx,frameHalf:i?"bottom":"top"}))
     :[{sequenceSources:body}];
+  // A projectile crosses the span at its authored size. Its local WebP
+  // contains the fire and trail, while these offsets carry the centre.
+  if(sheet.beam.projectileSize){
+    const span=sheet.end-sheet.start;
+    const frameOffsets=Array.from({length:sheet.frames},(_,i)=>{
+      const u=Math.min(1,Math.max(0,(i/sheet.frames-launch)/(arrival-launch)));
+      return {x:dx*span*u,y:dy*span*u};
+    });
+    Object.assign(layers[0],start,{frameOffsets,fitDiameterPx:sheet.beam.projectileSize*HEX_TILE_CONFIG.width,
+      stretchLengthPx:undefined,stretchAxis:undefined});
+  }
   function local(point,src,size,advance=0){
     layers.push({
       x:point.x,y:point.y,angleDeg:0,fitDiameterPx:size*HEX_TILE_CONFIG.width,

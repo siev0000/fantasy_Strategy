@@ -243,6 +243,11 @@ function requestValue(request, key, fallback) {
 
 // Reflect the complete local transform, so a leftward shot stays upright. The duel
 // stage mirrors both fighters and effects together, independently of this direction.
+// Width and height occupied by the mature flame at the default material size.
+const firePillars={
+  "magic-cs-248":[.55,.66],"magic-cs-249":[.50,.74],"magic-cs-254":[.84,.66],"magic-cs-255":[.75,.73],
+  "magic-cs-258":[.78,.63],"magic-cs-259":[.64,.60],"magic-cs-260":[.72,.76],"magic-cs-262":[.74,.72]
+};
 function directionalTransform(resolve,origin,target,position,mirror){
   if(!mirror)return resolve(origin,target,position);
   const reflect=point=>({x:-point.x,y:point.y});
@@ -324,7 +329,9 @@ export async function playV39MapEffect(request = {}, context) {
   const bite=fighter&&(method==="牙"||sheet?.placement==="bite")&&!area&&!(request.skillRow.射程>0||request.skillRow.射程補正>0)
     &&!support;
   const attackMagic=magic&&!support;
-  const spellBeam=attackMagic&&sheet?.placement==="extend"&&origin&&!request.radialArea;
+  // Fireball follows a path but bursts only once at the selected point.
+  const fireball=sheet?.id==="magic-cs-238"&&sheet.beam&&request.skillRow?.範囲==="炸裂";
+  const spellBeam=attackMagic&&sheet?.placement==="extend"&&origin&&(!request.radialArea||fireball);
   const segment=spellBeam&&resolveV39GachaAreaType(request.skillRow)==="segment"&&visualTiles.length>0;
   const directed=spellBeam||!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
   const aim=(breathAttack||attackMagic)?request.aimedTile:null;
@@ -363,6 +370,35 @@ export async function playV39MapEffect(request = {}, context) {
   const supportBody=support&&surfaceSheet?.fitTarget?(selfSupport?fighter:context?.targetGeometry):null;
   const surface=fighter&&["ground","column"].includes(surfaceSheet?.placement)&&!directed&&(!support||supportBody)
     ?surfacePose(surfaceSheet,area,aim?effectCenter(aim):position,supportBody||targetBody,drawMargin,groundOnly,airOnly):null;
+  // The advancing front stays on the floor, even for a leftward cast.
+  const fireFront=surface&&sheet?.id==="magic-cs-251"&&area;
+  if(fireFront){
+    surface.width=area.span/.68;
+    surface.height=HEX_TILE_CONFIG.width*1.75;
+    surface.y=gachaEffectCenter({x:0,z:0}).y+HEX_TILE_CONFIG.width/2-(sheet.anchorY-.5)*surface.height;
+  }
+  if(surface&&area&&sheet?.id==="magic-cs-263"){
+    // The two tilted shock fronts stay centred in the airborne blast volume.
+    surface.width=(area.span+pad)/.73;
+    surface.height=(area.rise+pad)/.72;
+    surface.y=area.y;
+  }
+  if(surface&&area&&sheet?.id==="magic-cs-261"){
+    const foot=surface.y+(sheet.anchorY-.5)*surface.height;
+    surface.height=(area.rise+pad)/.68;
+    surface.y=foot-(sheet.anchorY-.5)*surface.height;
+  }
+  const plume=surface&&firePillars[sheet?.id];
+  if(plume&&Number.isFinite(aim?.z)&&request.skillRow?.範囲==="柱"){
+    // The content fills only part of each WebP. Keep the ground contact
+    // fixed when fitting an upright column, including the six-level volcano.
+    const tile=HEX_TILE_CONFIG.width;
+    const rise=context.sheet&&area?area.rise:Math.min(V39_GACHA_LAYERS,number(request.skillRow.高さ,1))*tile;
+    const base=context.sheet&&area?area.y+rise/2:gachaEffectCenter({...aim,z:0}).y+tile/2;
+    surface.width=((area?.span??tile)+pad)/plume[0];
+    surface.height=(rise+pad)/plume[1];
+    surface.y=base-(sheet.anchorY-.5)*surface.height;
+  }
   if(surface&&sheet?.id==="thunder-blue-jet"&&Number.isFinite(aim?.z)){
     // The blue jet opens to a fan. Fit its visible plume, not the transparent
     // square. Preview cells already include any manually overridden height.
@@ -398,7 +434,7 @@ export async function playV39MapEffect(request = {}, context) {
   const beamFrom=segment?effectCenter(visualTiles[0]):breathFit?.from??beamOrigin;
   const beamTo=segment?effectCenter(visualTiles.at(-1)):rayFan?.tip??fanFit?.tip??breathFit?.to??endpoint;
   const mirror=!!fighter&&!support&&beamTo.x<beamFrom.x;
-  const beam=spit||bite||request.radialArea?null:directionalTransform(
+  const beam=spit||bite||(request.radialArea&&!fireball)?null:directionalTransform(
     (from,to)=>spellBeam?spellBeamPose(sheet,from,to,segment):resolveV39EffectBeam(playbackSettings,from,to),
     beamFrom,beamTo,selectedPoint,mirror);
   const flight=projectile?{from:beamOrigin,durationMs:Math.min(effectDurationMs*0.75,420,
@@ -776,7 +812,7 @@ export async function playV39MapEffect(request = {}, context) {
     const beamHeight=fanFit&&fittedBeam?(fanFit.width+2*pad)/(sheet.end-sheet.start):beam?.height+2*pad;
     const free=!surface&&!fitHex&&!fitGrid&&!fittedBeam;
     const extraHeight=groundOnly?0:airOnly?pad:2*pad;
-    const beamHits=fittedBeam&&sheet.beam
+    const beamHits=fittedBeam&&fireball?[beamTo]:fittedBeam&&sheet.beam
       ?resolveV39HitTargets(request.hitEntries,context?.hitPoint)
         .filter(tile=>request.allowInFog===true||tileVisible(tile))
         .map(tile=>tile.point??tileCenter(tile.x,tile.y))
@@ -789,7 +825,7 @@ export async function playV39MapEffect(request = {}, context) {
       areaDelayMs:playbackSettings.areaDelayMs,
       x:transform.x,
       y:transform.y-(fitGrid&&airOnly?pad/2:0),
-      sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional||touchSpell)?mirrorSource(source):source),
+      sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional||touchSpell||fireFront)?mirrorSource(source):source),
       scalePercent,
       powerScale:surface||fitGrid||fittedBeam||breathFit?.diameter?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),

@@ -1,0 +1,51 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-262",
+  "file": "sheets/地底噴火.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 48,
+  "columns": 48,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.786,
+  "screenEffects": [
+    {
+      "type": "dark",
+      "seconds": 0.32,
+      "strength": 49,
+      "fadeIn": 0.16,
+      "fadeOut": 0.09,
+      "count": 1,
+      "frame": 12
+    },
+    {
+      "type": "flash",
+      "seconds": 0.21,
+      "strength": 50.3,
+      "color": "#ffecaa",
+      "fadeOut": 0.21,
+      "count": 1,
+      "frame": 16
+    },
+    {
+      "type": "shake",
+      "seconds": 0.38,
+      "strength": 7.9,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 16
+    },
+    {
+      "type": "stop",
+      "seconds": 0.07,
+      "strength": 100,
+      "count": 1,
+      "frame": 16
+    }
+  ]
+}

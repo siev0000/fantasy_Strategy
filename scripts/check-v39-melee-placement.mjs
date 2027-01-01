@@ -177,6 +177,23 @@ try{
  const {V39AreaEffectPlayer}=await vite.ssrLoadModule('/src/lib/v39-area-effect-player.js');
  const {groundPlanes}=await vite.ssrLoadModule('/src/lib/v39-ground-planes.js');
  const {beamPlanes}=await vite.ssrLoadModule('/src/lib/v39-beam-planes.js');
+ // One burst per landing, even with multiple victims. The sphere travels
+ // without being stretched, in both directions, including on a miss.
+ for(const facing of [1,-1]){
+  const from={x:5,y:0,z:0},to={x:5+4*facing,y:0,z:0};
+  const row={...skillData.find(r=>r.名前==="火球"),範囲:"炸裂",炸裂:10,対象:"地点"};
+  const end=gachaEffectCenter(to);
+  const shot=await placement("魔法",gachaEffectCenter(from),end,row,{inspect:true},
+   {attackerTile:from,aimedTile:to,attackArea:true,radialArea:true,effectAreaTiles:[to,{...to,z:1}],hitEntries:[]});
+  const parts=beamPlanes(shot,key=>key);
+  assert.equal(parts.length,3);
+  const [orb,launch,hit]=parts;
+  assert.equal(orb.stretchLengthPx,undefined);
+  assert.equal(orb.x,launch.x);
+  assert.ok(Math.abs(hit.x-end.x)<.001);
+  assert.ok(Math.abs(orb.x+orb.frameOffsets.at(-1).x-hit.x)<.001);
+  assert.equal(orb.fitDiameterPx,3.1*62);
+ }
  const discharge=skillData.find(r=>r.名前==="電弧放電");
  const near={x:70,y:50},far={x:275,y:50},startBolt={x:25,y:50};
  const targets=[near,far,near,{x:90,y:50}].map((point,i)=>({x:i,y:0,point,hitResults:[{hit:i!==3}]}));
@@ -235,6 +252,19 @@ try{
  assert.equal(readSheetPlayback({...arcSheet,beam:{...arcSheet.beam,hitSize:0}},arcSheet.file),null);
  const anchor=ground.sequenceSources[0].sheet.anchorY;
  assert.ok(Math.abs(ground.y+(anchor-.5)*ground.fitDiameterPx-68)<.001);
+ // Fire pillars use their authored height even if the input footprint
+ // contains only the base. Transparent sheet padding must not lift the root.
+ for(const [name,w,h] of [["火災旋風",.55,.66],["炎の嵐",.84,.66],["核火山",.72,.76]]){
+  const row=skillData.find(r=>r.名前===name);
+  const caster={x:0,y:0,z:0},target={x:3,y:0,z:0};
+  const cells=[2,3,4].map(x=>({...target,x}));
+  const shot=await placement("魔法",gachaEffectCenter(caster),gachaEffectCenter(target),row,{inspect:true},
+   {attackArea:true,attackerTile:caster,aimedTile:target,radialArea:true,effectAreaTiles:cells});
+  const sheet=shot.sequenceSources[0].sheet;
+  assert.ok(Math.abs(shot.y+(sheet.anchorY-.5)*shot.fitDiameterPx-68)<.001,name);
+  assert.ok(Math.abs(shot.fitDiameterPx*h-(Math.min(5,row.高さ)+.5)*62)<.001,name);
+  assert.ok(Math.abs(shot.stretchLengthPx*w-3.5*62)<.001,name);
+ }
  // The blue jet rises from the aimed altitude, even when combat only
  // supplies the footprint. Never extend the visible fan past the sky.
  const jetRow=skillData.find(row=>row.名前==="青色噴流");

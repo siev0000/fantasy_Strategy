@@ -2223,7 +2223,8 @@
       "frames": 10,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/火炎.webp"
+      "file": "sheets/火炎.webp",
+      "playback": "sheets/火炎.playback.json"
     },
     {
       "id": "magic-cs-235",
@@ -2259,7 +2260,8 @@
       "frames": 15,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/炎噴流.webp"
+      "file": "sheets/炎噴流.webp",
+      "playback": "sheets/炎噴流.playback.json"
     },
     {
       "id": "magic-cs-237",
@@ -2295,7 +2297,8 @@
       "frames": 16,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/火球.webp"
+      "file": "sheets/火球.webp",
+      "playback": "sheets/火球.playback.json"
     },
     {
       "id": "magic-cs-239",
@@ -2476,7 +2479,8 @@
       "frames": 26,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/電漿球.webp"
+      "file": "sheets/電漿球.webp",
+      "playback": "sheets/電漿球.playback.json"
     },
     {
       "id": "magic-cs-246",
@@ -2512,7 +2516,8 @@
       "frames": 24,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/火炎放射.webp"
+      "file": "sheets/火炎放射.webp",
+      "playback": "sheets/火炎放射.playback.json"
     },
     {
       "id": "magic-cs-248",
@@ -2530,7 +2535,8 @@
       "frames": 34,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/火災旋風.webp"
+      "file": "sheets/火災旋風.webp",
+      "playback": "sheets/火災旋風.playback.json"
     },
     {
       "id": "magic-cs-249",
@@ -2548,7 +2554,8 @@
       "frames": 31,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/噴火.webp"
+      "file": "sheets/噴火.webp",
+      "playback": "sheets/噴火.playback.json"
     },
     {
       "id": "magic-cs-250",
@@ -2585,7 +2592,8 @@
       "frames": 32,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/火勢前線.webp"
+      "file": "sheets/火勢前線.webp",
+      "playback": "sheets/火勢前線.playback.json"
     },
     {
       "id": "magic-cs-252",
@@ -2639,7 +2647,8 @@
       "frames": 38,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/炎の嵐.webp"
+      "file": "sheets/炎の嵐.webp",
+      "playback": "sheets/炎の嵐.playback.json"
     },
     {
       "id": "magic-cs-255",
@@ -2657,7 +2666,8 @@
       "frames": 39,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/大噴火.webp"
+      "file": "sheets/大噴火.webp",
+      "playback": "sheets/大噴火.playback.json"
     },
     {
       "id": "magic-cs-256",
@@ -2712,7 +2722,8 @@
       "frames": 41,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/獄炎.webp"
+      "file": "sheets/獄炎.webp",
+      "playback": "sheets/獄炎.playback.json"
     },
     {
       "id": "magic-cs-259",
@@ -2730,7 +2741,8 @@
       "frames": 41,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/聖炎.webp"
+      "file": "sheets/聖炎.webp",
+      "playback": "sheets/聖炎.playback.json"
     },
     {
       "id": "magic-cs-260",
@@ -2748,7 +2760,8 @@
       "frames": 44,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/核火山.webp"
+      "file": "sheets/核火山.webp",
+      "playback": "sheets/核火山.playback.json"
     },
     {
       "id": "magic-cs-261",
@@ -2766,7 +2779,8 @@
       "frames": 42,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/核爆発.webp"
+      "file": "sheets/核爆発.webp",
+      "playback": "sheets/核爆発.playback.json"
     },
     {
       "id": "magic-cs-262",
@@ -2784,7 +2798,8 @@
       "frames": 48,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/地底噴火.webp"
+      "file": "sheets/地底噴火.webp",
+      "playback": "sheets/地底噴火.playback.json"
     },
     {
       "id": "magic-cs-263",
@@ -2802,7 +2817,8 @@
       "frames": 49,
       "color": "#ff8634",
       "core": "#ffffff",
-      "file": "sheets/新星爆発.webp"
+      "file": "sheets/新星爆発.webp",
+      "playback": "sheets/新星爆発.playback.json"
     },
     {
       "id": "magic-cs-265",

@@ -1,0 +1,51 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-261",
+  "file": "sheets/核爆発.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 42,
+  "columns": 42,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.6496,
+  "screenEffects": [
+    {
+      "type": "dark",
+      "seconds": 0.32,
+      "strength": 44.6,
+      "fadeIn": 0.16,
+      "fadeOut": 0.09,
+      "count": 1,
+      "frame": 13
+    },
+    {
+      "type": "flash",
+      "seconds": 0.21,
+      "strength": 45.9,
+      "color": "#ffecaa",
+      "fadeOut": 0.21,
+      "count": 1,
+      "frame": 17
+    },
+    {
+      "type": "shake",
+      "seconds": 0.38,
+      "strength": 7.2,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 17
+    },
+    {
+      "type": "stop",
+      "seconds": 0.07,
+      "strength": 100,
+      "count": 1,
+      "frame": 17
+    }
+  ]
+}

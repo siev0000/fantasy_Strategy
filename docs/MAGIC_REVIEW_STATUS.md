@@ -18,8 +18,8 @@
 
 | 状態 | 件数 |
 |---|---:|
-| [〇 決定済み](#decided-spells) | 303 |
-| [〇 問題なし](#checked-spells) | 85 |
+| [〇 決定済み](#decided-spells) | 305 |
+| [〇 問題なし](#checked-spells) | 83 |
 | [未確認](#open-spells) | 0 |
 | [照合](#check-spells) | 0 |
 | [保留](#deferred-spells) | 0 |
@@ -251,6 +251,8 @@
 | 〇 決定済み | 氷 | 地吹雪 | [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) ／ [Rank・MP](ALL_TASKS_UNIFIED_GACHA.md#magic-rank-mp-15) ／ [射程・範囲](ALL_TASKS_UNIFIED_GACHA.md#legacy-magic-range) |
 | 〇 決定済み | 氷 | 氷震 | [氷震](ALL_TASKS_UNIFIED_GACHA.md#icequake) |
 | 〇 決定済み | 氷 | 極渦 | [手段・Rank・消費](ALL_TASKS_UNIFIED_GACHA.md#magic-method-13) ／ [射程・範囲](ALL_TASKS_UNIFIED_GACHA.md#legacy-magic-range) |
+| 〇 決定済み | 炎 | 火炎 | 射程10・放射 ／ [次回の原本更新](ALL_TASKS_UNIFIED_GACHA.md#fire-review-3) |
+| 〇 決定済み | 炎 | 火球 | 射程20・着弾地点で炸裂10 ／ [次回の原本更新](ALL_TASKS_UNIFIED_GACHA.md#fire-review-3) |
 | 〇 決定済み | 炎 | 燃焼点 | [MP](ALL_TASKS_UNIFIED_GACHA.md#magic-mp-15) |
 | 〇 決定済み | 炎 | 炎の雨 | [Rank](ALL_TASKS_UNIFIED_GACHA.md#spell-rank-changes) ／ [上下方向](ALL_TASKS_UNIFIED_GACHA.md#spell-direction-19) ／ [射程・着弾](ALL_TASKS_UNIFIED_GACHA.md#spell-range-14) |
 | 〇 決定済み | 炎 | 熱線 | [直線・個別指定](ALL_TASKS_UNIFIED_GACHA.md#magic-lines) |
@@ -416,9 +418,7 @@
 | 〇 問題なし | 氷 | 吹雪 | 戦場 |
 | 〇 問題なし | 氷 | 冷気の光線 | 射程20・敵。範囲省略（単体扱い） |
 | 〇 問題なし | 氷 | 氷柱弾 | 射程20・敵。範囲省略（単体扱い） |
-| 〇 問題なし | 炎 | 火球 | 射程20・敵・周囲 |
 | 〇 問題なし | 炎 | 爆燃 | 現状維持 ／ [範囲](ALL_TASKS_UNIFIED_GACHA.md#spell-range-20) |
-| 〇 問題なし | 炎 | 火炎 | 射程10・敵。範囲省略（単体扱い） |
 | 〇 問題なし | 炎/光/回復 | 生命の金炎 | 射程10・周囲 |
 | 〇 問題なし | 炎/回復 | 再誕の炎 | 自身 |
 | 〇 問題なし | 重力 | 重歪 | 射程10・敵単体 |
@@ -514,7 +514,7 @@
 | 本文未完成 | 毒 | 毒化 | Lv3 |
 | 本文未完成 | 毒 | 致死毒 | Lv5 |
 | 本文未完成 | 氷 | 極夜 | Lv6 |
-| 本文未完成 | 炎 | 炎噴流 | Lv2 |
+| 本文未完成 | 炎 | 炎噴流 | [射程20・直線は確定](ALL_TASKS_UNIFIED_GACHA.md#fire-review-3) ／ Lv2 |
 | 本文未完成 | 炎 | 煙幕 | Lv2 |
 | 本文未完成 | 炎 | 炎環 | Lv3 |
 | 本文未完成 | 闇 | 闇幕 | Lv2 |

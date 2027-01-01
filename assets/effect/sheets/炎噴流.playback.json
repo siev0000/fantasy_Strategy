@@ -1,0 +1,47 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-236",
+  "file": "sheets/炎噴流.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 15,
+  "columns": 15,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.18319999999999997,
+  "end": 0.8168,
+  "planes": [
+    "beam/炎噴流.launch.webp",
+    "beam/炎噴流.body.webp",
+    "beam/炎噴流.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.015,
+    "arrival": 0.51,
+    "launchSize": 2.2,
+    "hitSize": 2.4
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.17,
+      "strength": 1.3,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 7
+    },
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 11.2,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 8
+    }
+  ]
+}

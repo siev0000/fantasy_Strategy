@@ -1,0 +1,35 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-258",
+  "file": "sheets/獄炎.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 41,
+  "columns": 41,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.7243999999999999,
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 27.3,
+      "color": "#fff6df",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 24
+    },
+    {
+      "type": "shake",
+      "seconds": 0.29,
+      "strength": 5,
+      "axis": "xy",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 25
+    }
+  ]
+}

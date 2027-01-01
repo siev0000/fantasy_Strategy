@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-248",
+  "file": "sheets/火災旋風.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 34,
+  "columns": 34,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.7816000000000001,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.28,
+      "strength": 2.3,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 17
+    }
+  ]
+}
