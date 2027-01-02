@@ -139,7 +139,7 @@ def condition_multiplier(parsed, known_conditions=(), *, known_terrains=(), acti
     factor = Decimal(1)
     if parsed.get("攻撃手段"):
         factor = attack_method_multiplier(parsed["攻撃手段"])
-    if parsed.get("条件系統"):
+    if parsed.get("条件系統") or (action == "P" and parsed.get("条件属性") == "精神攻撃"):
         factor = max(factor, Decimal(2))
     condition = parsed.get("条件")
     if condition:
@@ -155,6 +155,8 @@ def condition_multiplier(parsed, known_conditions=(), *, known_terrains=(), acti
                     scoped = Decimal("1.2")
                 else:
                     scoped = Decimal(1)
+            elif name in ("杖使用時", "斧槍使用時"):
+                scoped = Decimal("2.5")
             elif name in STATES:
                 scoped = Decimal(2)
             elif name in known_terrains:
@@ -278,6 +280,8 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if drawback not in (Decimal(1), Decimal("1.1"), Decimal("1.25"), Decimal("1.5")) or (action != "A" and drawback != 1):
         raise ValueError("未分類のデメリット倍率")
     meta = META | {"効果時間", "CT"} if action == "A" else META
+    if action == "P" and parsed.get("条件属性") == "精神攻撃":
+        meta = meta | {"条件属性"}
     ranked_magic = action == "A" and "Rank" in parsed
     if ranked_magic:
         if "Tier" in parsed or type(parsed["Rank"]) is not int or not 1 <= parsed["Rank"] <= 7:
@@ -385,7 +389,13 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
         meta = meta | {"判定", "追加威力"}
         # 単体の装備武器への属性付与は術者の判定を保存し、付与先の武器攻撃に加える。
         weapon_buff = magic_scope == "single" and is_weapon_enchantment(parsed)
-        if not weapon_buff:
+        # 自分の肉体への属性付与と眼の射程・威力は body-enhancements で処理する。
+        body_buff = (parsed.get("対象") == "自身" and not parsed.get("効果") and (
+            (parsed.get("攻撃手段") == "肉体" and parsed.get("効果時間") == "4t"
+             and any(set(parsed) == {"Tier", "対象", "攻撃手段", "効果時間", key, key+"耐性", weak+"耐性"}
+                     for key in ("炎", "氷", "雷") for weak in ("炎", "氷") if weak != key))
+            or (parsed.get("攻撃手段") == "眼" and set(parsed) == {"Tier", "対象", "攻撃手段", "効果時間", "射程補正", "威力"})))
+        if not weapon_buff and not body_buff:
             scope_review = " / ".join(filter(None, (scope_review, "時限威力・属性付与の戦闘接続確認待ち")))
             if not allow_unresolved_buff_scope:
                 raise ValueError(scope_review)
@@ -497,7 +507,9 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     if penalties and drawback != 1:
         raise ValueError("負の配分とデメリット倍率の併用は個別確認（二重計上防止）")
     bonus = 1 + BONUS_PER_EXTRA * max(0, count - 1)
-    if count > 1 and any(Decimal(value) * bonus * (Decimal(1) if magic_scope else target_rate) > Decimal(positive_budget) * Decimal("0.75") for value in positive.values()):
+    # 速度を代償とする攻撃・貫通Qは後段の実値上限で75%に収める。
+    capped_q = action == "Q" and positive.keys() == {"攻撃", "耐性貫通"} and penalties.keys() == {"速度"}
+    if count > 1 and not capped_q and any(Decimal(value) * bonus * (Decimal(1) if magic_scope else target_rate) > Decimal(positive_budget) * Decimal("0.75") for value in positive.values()):
         raise ValueError(f"{label}複数配分: 特化型の75%を超える配分")
     hp_bonus = {}
     if hp_cost:
