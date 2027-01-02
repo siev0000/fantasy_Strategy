@@ -1,10 +1,10 @@
-import {attackMethods,hasAttackMethod} from "./v39-attack-methods.js";
+import {attackMethods,matchesAttackMethod} from "./v39-attack-methods.js";
 import {resolveV39SkillAttackCount,resolveV39AttackCountSpec} from './v39-attack-count-rules.mjs';
 import {DAMAGE_TYPE_FIELDS} from '../constants/unitCommon.js';
 import {isV39ExplicitSelfTarget} from './v39-unit-guarding.js';
 import {resolveScaleStatValue,resolveSkillBasePower} from './skill-power.js';
 
-const methods=new Set(['素手','牙','爪','角','翼','尾','針','肉体']);
+const methods=new Set(['素手','牙','爪','角','翼','尾','針','肉体','眼','蹴り','毛皮','装甲','接触']);
 const actionStats=['攻撃','命中','Cr率','Cr威力','耐性貫通'];
 const stateFields=['拘束','出血','体幹','怯み'];
 const bonuses=[...DAMAGE_TYPE_FIELDS,...stateFields];
@@ -24,7 +24,7 @@ function matchingRows(unit,action,state){
   const effects=unit?.timedWeaponEnhancements??state?.players?.find(p=>p.factionState?.combatRuntime?.activeEffectsByUnitId?.[unit?.id])
     ?.factionState.combatRuntime.activeEffectsByUnitId[unit.id]??[];
   return effects.filter(effect=>!effect.expiresAtTurn||!state||effect.expiresAtTurn>state.timeline?.turnNumber)
-    .map(effect=>effect.skillRow).filter(row=>isBodyEnhancement(row)&&attackMethods(row.攻撃手段).some(part=>methods.has(part)&&hasAttackMethod(action,part)));
+    .map(effect=>effect.skillRow).filter(row=>isBodyEnhancement(row)&&attackMethods(row.攻撃手段).some(part=>methods.has(part)&&matchesAttackMethod(part,action)));
 }
 
 export function bodyRangeBonus(unit,action,state){
