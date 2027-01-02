@@ -690,7 +690,7 @@ def is_immediate_heal_allocation(action, parsed):
 
 
 # 効果時間だけでは、攻撃自体の持続と付随する状態・天候の持続を区別できない。
-ONGOING_MAGIC_PERCENT = (100, 65, 45, 35, 31, 25)
+ONGOING_MAGIC_PERCENT = (100, 65, 45, 35, 31, 25, 22)
 FIXED_ONGOING_MAGIC = {"雷雲": {"雷"}, "雷雨": {"雷", "打撃"}, "暈": {"光", "盲目"}}
 ONGOING_MAGIC = frozenset({
     "白銀の嵐", "春雷", "巨大積乱雲", "毒霧", "砂地獄", "氷霧", "天地混沌", "大嵐", "黒穴",
@@ -1688,7 +1688,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     unsupported.update(effect_tokens & {"自動攻撃", "魅了"})
     if action == "A" and not trigger and parsed.get("攻撃タイプ") == "魔法":
         if (parsed.get("効果") == "自動攻撃" and parsed.get("対象") == "自身"
-                and re.fullmatch(r"[1-6][tT]?", str(parsed.get("効果時間", "")))
+                and re.fullmatch(r"[1-7][tT]?", str(parsed.get("効果時間", "")))
                 and any((_power_number(parsed.get(k)) or 0) > 0 for k in ("切断", "貫通", "打撃"))):
             unsupported.discard("自動攻撃")
         if (parsed.get("効果") == "魅了" and parsed.get("対象") == "敵単体"
