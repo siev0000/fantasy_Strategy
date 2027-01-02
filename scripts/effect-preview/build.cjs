@@ -23,6 +23,8 @@ const plugin={name:"preview",setup(build){
   if(!timed&&!file.startsWith(path.join(root,"frontend")))return;
   let contents=fs.readFileSync(file,"utf8");
   // Import the isolated match without mounting any game UI in the editor.
+  // The editor submits commands directly and never opens the in-game spell picker.
+  if(file.endsWith("v39-magic-list-dialog.js"))return {contents:"export function openV39MagicListDialog(){}"};
   if(file.endsWith("v39-combat.js"))contents=contents.replace("createV39CombatRuntime(window,document).install();","");
   if(file.endsWith("v39-notification-rail.js"))contents=contents.replace(/^install\(\);/m,"");
   if(timed){
