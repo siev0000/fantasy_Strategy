@@ -1350,8 +1350,20 @@ def row_to_skill(
                     del budget_data["APP"]
                 if part == "尾" and parsed.get("効果") == "速度ダメージ" and "毒" in parsed:
                     del budget_data["効果"]
-            if name in CLASS_EFFECTS or name == "地獄の旋律":
+            if name == "不浄な尾" and partial_body and part == "尾" and parsed.get("尾リーチ") == 20:
+                del budget_data["尾リーチ"]
+            if name in ("力を祈る","閃光の気功") and action == "A" and parsed.get("待機") == "1t":
+                budget_data = {k:v for k,v in parsed.items() if k != "待機"}
+            if name in CLASS_EFFECTS or name in ("地獄の旋律","安定の音","天使の演奏隊","我が神の名のもとに","勝利を授ける"):
                 fixed = {"効果", "範囲", "射程", "炸裂"}
+                if name in ("安定の音","天使の演奏隊") and parsed.get("条件") == "天使の角笛" and parsed.get("攻撃手段") == "楽器":
+                    fixed.update(("条件","攻撃手段"))
+                if parsed.get("効果") == "変身_霊体" and parsed.get("変身体分類") == "霊体":
+                    fixed.add("変身体分類")
+                if name == "勝利を授ける":
+                    fixed.update(("最低ダメージ","全技能"))
+                if name == "我が神の名のもとに":
+                    fixed.add("判定")
                 if name == "地獄の旋律":
                     fixed.add("APP")
                 if parsed.get("効果") == "変身":
@@ -1367,7 +1379,7 @@ def row_to_skill(
                 action=action, hp_cost=hp_cost, ap=_json_scalar(row.get(7)) if preparation else None,
                 allow_unresolved_buff_scope=allow_unresolved_buff_scope,
             )
-            if name in CLASS_EFFECTS or name == "地獄の旋律":
+            if name in CLASS_EFFECTS or name in ("地獄の旋律","安定の音","天使の演奏隊","力を祈る","閃光の気功","我が神の名のもとに","勝利を授ける"):
                 if name == "悪臭":
                     audit["allocation"] = {k+"低下": v for k,v in audit["allocation"].items()}
                     calculated = {k+"低下": calculated[k] for k in ("命中","速度")}
@@ -1380,7 +1392,7 @@ def row_to_skill(
                 audit["fixed_body"] = {part: parsed[part]}
                 if "APP" in parsed and "APP" not in budget_data:
                     audit["fixed_modifiers"] = {"APP": parsed["APP"]}
-            if name in ("悪魔の翼", "地獄の棘尾", "悪魔の諸相:鋭利な断爪"):
+            if name in ("天界の護り手", "太陽の守り", "閃光の気功", "不浄な尾", "悪魔の翼", "地獄の棘尾", "悪魔の諸相:鋭利な断爪"):
                 audit.pop("scope_review", None)
             audit["source"] = detail
             tokens = []
@@ -1560,6 +1572,8 @@ def counter_events():
 
 # Only these reviewed class effects may cross the partial-publication gate.
 CLASS_EFFECTS = {
+    "流水加速": "流水加速", "光の盾": "光盾", "天界の護り手": "遮断/麻痺",
+    "星幽体": "変身_霊体", "猫の霧": "変身_霊体", "肉体安定": "肉体安定",
     "分解の凝視": "分解", "不能の凝視": "APダメージ",
     "限られた願い": "限られた願い", "呪言・従え": "精神支配", "天上なる言葉": "支配/朦朧化",
     "守護の光輪": "守護領域", "天国の帳": "守護領域", "天界の領域": "守護領域/敵転移禁止",
@@ -1577,7 +1591,7 @@ CLASS_EFFECTS = {
     **{f"獄{k}の大悪魔化": "変身" for k in "炎氷雷"},
     **{k+"の牢獄": "転移禁止/移動半減" for k in ("地獄","獄炎","獄氷","獄雷")},
 }
-FIXED_CLASS_EFFECTS = {"空間接続", "空間接続の極意", "影化の熟練", "魂の滋養", "飽くなき食欲",
+FIXED_CLASS_EFFECTS = {"流水加速", "空間接続", "空間接続の極意", "影化の熟練", "魂の滋養", "飽くなき食欲",
                        "転移禁止領域/移動半減領域", "浄化の波動", "全浄化", "不意打ち"}
 
 

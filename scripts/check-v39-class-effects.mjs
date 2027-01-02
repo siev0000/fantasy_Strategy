@@ -133,6 +133,40 @@ try {
     assert.ok(match.attack(0,action,6));
     assert.ok(wall.hp<5000,kind);
   }
+  const instruments=['安定の音','聖域の音','破壊の音','癒しの音','天使の演奏隊','月の角笛'];
+  for(const name of '悪魔の衣 死を除く眼 堕落の武装 悪魔の舌 分析の魔眼 見抜の凝視 空間の囲い 空間把握の眼 空間回避 天使の角笛 安定の音 聖域の音 破壊の音 癒しの音 天使の演奏隊 月の角笛 天の軌跡 盾の規範 太陽の波動放出 太陽の守り 太陽の天使 星幽体 肉体安定 閃光の気功 放出速度強化 堕落の意思 悪魔の視界 悪魔の疾走 欺きの眼 不浄な肉体 不浄な尾 悪魔の法衣 悪魔の知恵 幸運の猫 力を祈る 敏捷 聖なる鎧 癒しの手 英雄の筋力 猫の霧 巨大化の歪み 光の盾 流水加速 水星の加護 天界の護り手 勝利の槍 我が神の名のもとに 勝利を授ける 光の粒子 火星の輝き 堕落の吐息'.split(' ')){
+    const row=r(name);
+    assert.ok(row&&!row.未完成,name);
+    if(row.行動==='P')continue;
+    const m=setup(name,...(row.条件==='天使の角笛'?['天使の角笛']:[]));
+    if(row.攻撃タイプ==='加算')m.active(0).equipment=[{slot:'武器1',name:'槍',attackAp:30,range:2,power:20,source:{装備名:'槍',武器分類:'近接',攻撃属性:'貫通',威力:20}}];
+    const use=(skill,tile)=>{const cmd=m.actions(0).find(s=>s.名前===skill);return cmd&&m.attack(0,cmd,tile)};
+    if(instruments.includes(name)){
+      assert.equal(row.攻撃手段,'楽器');
+      assert.equal(engine.hasV39SkillWeapon(m.active(0),row),false);
+      assert.ok(use('天使の角笛',4));
+      assert.equal(engine.hasV39SkillWeapon(m.active(0),row),true);
+    }
+    const tile=row.対象==='敵'||row.対象==='敵単体'?6:4;
+    assert.ok(use(name,tile),name);
+    if(m.state.players[0].factionState.combatRuntime.pendingActionsByUnitId?.a){
+      m.nextTurn();
+      assert.ok(use(name,tile),name);
+    }
+    const u=m.active(0);
+    if(name==='流水加速')assert.equal(u.ap,260);
+    if(name==='光の盾')assert.equal(u.guard,30);
+    if(name==='天使の角笛'){
+      assert.equal(row.攻撃手段,'楽器');
+      assert.ok(u.generatedWeapon.enchantAttackFields.音>0);
+    }
+    if(['勝利の槍','勝利を授ける'].includes(name))assert.equal(row.最低ダメージ,10);
+    if(['聖なる鎧','英雄の筋力','勝利を授ける','天使の演奏隊','月の角笛','火星の輝き'].includes(name)){
+      assert.equal(row.CT,'30t');
+      assert.equal(m.state.players[0].factionState.combatRuntime.cooldownsByUnitId.a[name],m.turn()+30,name);
+    }
+    if(['星幽体','猫の霧'].includes(name))assert.equal(current(u,{state:m.state,mapData:m.map}).bodyType,'霊体');
+  }
   const fx=await load('v39-class-effects');
   const {wishChoices}=engine;
   const m=setup('限られた願い');

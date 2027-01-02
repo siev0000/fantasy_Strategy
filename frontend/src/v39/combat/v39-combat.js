@@ -2804,7 +2804,7 @@ function performAttack(target, session = attackSession, options = {}) {
     const targetUnit=player.factionState.units.find(unit=>text(unit.id)===unitId);
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
     const baseMaxHp=number(previousTransformation?.baseMaxHp,targetUnit?.maxHp);
-    const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:resolveScaleStatValue(session.skillRow.判定 || "HP",adjustedAttacker),additionalPowerValue:resolveScaleStatValue(session.skillRow.追加威力,adjustedAttacker)}:{}) };
+    const nextEffect={ skillName:text(session.skillRow?.名前),stackGroup:transformation?'transformation':activeDurationTurns===1?'oneTurn':'persistent', expiresAtTurn:sustained?Number.MAX_SAFE_INTEGER:resolveV39DeadlineTurn(currentV39TurnNumber(state), activeDurationTurns), modifiers:timedModifiers, ...(bodyEnhancement?{skillRow:session.skillRow}:{}), ...(session.skillRow?.条件==='搭乗'?{boardingOnly:true}:{}), ...(sustained?{sustained:true,sustainOwnerId:text(attacker.id),skillRow:session.skillRow}:{durationTurns:activeDurationTurns}), ...(transformation?{bodyType:transformation.bodyType,appearance:transformation.appearance,form:transformation.form,system:text(session.skillRow?.系統),sizeSpec:transformation.sizeSpec,baseMaxHp}:{}), ...(isV39TimedWeaponEnhancement(session.skillRow)?{skillRow:session.skillRow,judgeValue:resolveScaleStatValue(session.skillRow.判定 || "HP",adjustedAttacker),additionalPowerValue:resolveScaleStatValue(session.skillRow.追加威力,adjustedAttacker)}:{}) };
     if(isV39ElementalWeaponBuff(session.skillRow)){
       nextEffect.weaponGrants=elementalWeaponGrants(session.skillRow,adjustedAttacker);
     }
@@ -2845,7 +2845,8 @@ function performAttack(target, session = attackSession, options = {}) {
           : number(unit?.hp, unit?.currentHp);
         const paidHp = own ? hp-hpCost : hp;
         if (!own && !supportTarget && !guardTarget) return unit;
-        const ap = own && !options.apPaid ? Math.max(0, currentAp(unit) - apCost) : currentAp(unit);
+        const paidAp = own && !options.apPaid ? Math.max(0, currentAp(unit) - apCost) : currentAp(unit);
+        const ap=own&&session.skillRow.効果==='流水加速'?paidAp+number(session.skillRow.AP回復):paidAp;
         const transformationEffect=transformation&&supportTarget?activeEffectsByUnitId[text(unit.id)]?.find(effect=>effect.stackGroup==='transformation'):null;
         const healedUnit={...unit,hp:paidHp,currentHp:paidHp};
         const sizedUnit=transformationEffect
@@ -2858,7 +2859,7 @@ function performAttack(target, session = attackSession, options = {}) {
           ...(own&&fieldSkill?{fieldSequence:(unit.fieldSequence||0)+1}:{}),
           ...(own&&hasClassEffect(session.skillRow,'戦闘中1回')?{onceClassSkills:[...(unit.onceClassSkills||[]),session.skillRow.名前]}:{}),
           ...(own ? { lastActionTurn:currentV39TurnNumber() } : {}),
-          ...guardStatePatch(unit, null, guardTarget ? grantedGuard : 0),
+          ...guardStatePatch(unit, null, own&&session.skillRow.効果==='光盾'?30:guardTarget ? grantedGuard : 0),
           ...(supportTarget ? grantV39PersonalDefense(session.skillRow, attacker, currentV39TurnNumber(state)) : {}),
           ...(supportTarget && hasV39SkillEffect(session.skillRow,"遮断") ? {
             rayBlockExpiresAtTurn:resolveV39DeadlineTurn(currentV39TurnNumber(state),parseV39TurnCount(session.skillRow.効果時間,V39_DEFENSE_BALANCE.rayBlockDefaultTurns))

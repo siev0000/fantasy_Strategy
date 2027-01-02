@@ -153,6 +153,9 @@ export function resolveV39EquipmentActionRows(unit, learnedNames = new Set()) {
 }
 
 export function hasV39SkillWeapon(unit, row) {
+  if(row?.条件==="天使の角笛"&&row.行動==="A"){
+    return getV39EffectiveEquipment(unit).some(item=>item?.generated&&item.name==="天使の角笛"&&["武器1","武器2"].includes(item.slot));
+  }
   if (row?.条件 === "悪魔の刃装備中") {
     return getV39EffectiveEquipment(unit).some(item => item?.generated &&
       ["武器1","武器2"].includes(item.slot) && ["悪魔の刃","悪魔の刃（アークデヴィル）"].includes(item.name));
@@ -285,7 +288,7 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
     for(const row of attacker.squadWeaponSupport||[])grants.set(row.名前,row);
     for(const effect of attacker.timedWeaponEnhancements||[]){
       const row=effect.skillRow;
-      if((isV39SquadAction(row)||row?.効果==='破滅の武装')&&hasAttackMethod(row,"武器"))grants.set(row.名前,row);
+      if((isV39SquadAction(row)||['太陽の守り','天界の護り手'].includes(row?.名前)||row?.効果==='破滅の武装')&&hasAttackMethod(row,"武器"))grants.set(row.名前,row);
     }
     if(grants.size){
       action={...action,__squadWeaponApplied:true};
@@ -296,6 +299,10 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
           if(toSafeNumber(action.全威力,null)!==null)action.全威力=number(action.全威力)+number(row[key]);
         }
         action.__timedWeaponFlatPower=number(action.__timedWeaponFlatPower)+number(row.威力);
+        if(row.名前==='天界の護り手'){
+          action.呪い=number(action.呪い)+number(row.呪い);
+          action.効果=[...new Set([...(action.効果||'').split('/').filter(Boolean),'麻痺'])].join('/');
+        }
         if(row.効果==='破滅の武装'){
           action.呪い=number(action.呪い)+number(row.呪い);
           action.__doomCurse=number(row.呪い);
@@ -562,6 +569,7 @@ export function resolveSkillTimedModifiers(skillRow,unit) {
   if(skillRow?.効果==='悪臭')return {速度:-skillRow.速度低下,命中:-skillRow.命中低下};
   if(skillRow?.効果==='空間接続'&&classPassive(unit,'空間接続の極意'))return {};
   const fields=[...new Set([...TIMED_EFFECT_FIELDS,'回避','装甲','再生','APP','飛行','SIZ'])];
+  if(skillRow?.全技能)skillRow={...skillRow,...Object.fromEntries(SKILL_LEVEL_FIELDS.map(k=>[k,number(skillRow[k])+number(skillRow.全技能)]))};
   if(skillRow?.条件==='搭乗')fields.push('攻撃回数');
   return Object.fromEntries(fields
     .filter(key=>!isMethodStat(skillRow,key))
@@ -583,7 +591,7 @@ export function elementalWeaponGrants(row,caster){
 
 export function isV39TimedWeaponEnhancement(skillRow) {
   if(isV39ElementalWeaponBuff(skillRow))return true;
-  if(skillRow?.効果==='破滅の武装')return true;
+  if(['太陽の守り','天界の護り手'].includes(skillRow?.名前)||skillRow?.効果==='破滅の武装')return true;
   if(isV39SquadAction(skillRow))return hasAttackMethod(skillRow,"武器");
   return hasAttackMethod(skillRow,'武器') && (number(skillRow?.物理)>0
     || ["add","fixed","multiply"].includes(resolveV39AttackCountSpec(skillRow).kind))
@@ -652,7 +660,7 @@ export function isV39SupportSkill(skillRow, attacker) {
   if(support!==undefined)return support;
   if(isV39MovementDebuff(skillRow))return false;
   if(hasV39SkillEffect(skillRow,'狂乱')&&['自身','自分','味方'].includes(text(skillRow.対象)))return true;
-  if(isV39SquadAction(skillRow))return true;
+  if(isV39SquadAction(skillRow)||skillRow?.効果==='流水加速')return true;
   return isBodyEnhancement(skillRow) || isV39WeaponGeneration(skillRow) || isV39TimedWeaponEnhancement(skillRow) || !!resolveV39TransformationSpec(skillRow) || (hasV39SkillEffect(skillRow,"魂回収") && resolveAttackPower(skillRow,attacker)<=0) || hasV39SkillEffect(skillRow,"アンデッド化") || hasV39SkillEffect(skillRow,"遮断") || hasV39SkillEffect(skillRow,"守護") || !!resolveV39DefenseKind(skillRow) || !!resolveV39RevivalSpec(skillRow)
     || resolveSkillHealing(skillRow, attacker) > 0
     || (resolveAttackPower(skillRow, attacker) <= 0

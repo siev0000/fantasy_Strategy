@@ -10,7 +10,7 @@ export const usesV39GeneratedWeaponFollowUp = row => includesEffect(row,"生成�
 export function normalizeV39WeaponGenerationSkill(row) {
   if (!isV39WeaponGeneration(row)) return row;
   const legacy = row.名前 === "魔力の剣" && row.行動 === "S";
-  return {...row,行動:"A",攻撃手段:"魔法",対象:"自身",効果時間:row.武器配置==="手持ち" && /^\d+t$/.test(row.効果時間) ? row.効果時間 : "持続",判定:row.判定 || "魔力",
+  return {...row,行動:"A",攻撃手段:row.攻撃手段==="楽器"?"楽器":"魔法",対象:"自身",効果時間:row.武器配置==="手持ち" && /^\d+t$/.test(row.効果時間) ? row.効果時間 : "持続",判定:row.判定 || "魔力",
     AP消費:legacy || row.AP消費 == null ? 20 : row.AP消費};
 }
 
@@ -25,7 +25,7 @@ export function createV39GeneratedWeapon(row, caster, slot) {
     key,Math.max(0,Number(((Number(row[key]) || 0)*multiplier).toFixed(6)))
   ]));
   const type=row.武器配置==="手持ち" && !String(row.武器種).includes("/") && row.武器種;
-  const extra=type ? {type,enchantAttackFields:Object.fromEntries(["光","闇","疲労"]
+  const extra=type ? {type,enchantAttackFields:Object.fromEntries(["光","闇","疲労","音"]
     .filter(key=>Number(row[key]))
     .map(key=>[key,Math.max(0,Number((Number(row[key])*multiplier).toFixed(6)))]))} : {};
   return {...extra,name:row.名前,系統:row.系統,slot,damage,activationAp:Math.max(0,Number(row.AP消費)||0),

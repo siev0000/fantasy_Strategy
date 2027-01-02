@@ -56,6 +56,8 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
   }
   if(temporaryEffects&&classPassive(unit,'自在な空間'))active.skillLevels={...active.skillLevels,
     騙す:n(active.skillLevels?.騙す)+25,早業:n(active.skillLevels?.早業)+25};
+  const particle=temporaryEffects&&unit.attackPreparations?.find(q=>q.名前==='光の粒子');
+  if(particle)active.skillLevels={...active.skillLevels,飛行:n(active.skillLevels?.飛行)+n(particle.飛行)};
   active.spatialConnection=currentEffects.some(e=>e.skillName==='空間接続');
   active.activeTransformationSystem=transformation?.system||'';
   active.bodyType=resolveV39BodyType(transformation?.bodyType)??resolveV39UnitBaseBodyType(unit);

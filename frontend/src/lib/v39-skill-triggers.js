@@ -645,6 +645,11 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
     const poisonHealing=effects.includes('毒回復')||effects.includes('毒')&&effects.includes('回復');
     if(healing>0){
       let reduced=unit;
+      if(effects.includes('肉体安定')){
+        reduced=recoverV39NumericStatus(reduced,'麻痺',Number.MAX_SAFE_INTEGER);
+        reduced=recoverAbilityDamage(reduced,Number.MAX_SAFE_INTEGER,{poison:true});
+        reduced=recoverV39PeriodicPoison(reduced,Number.MAX_SAFE_INTEGER);
+      }
       if(effects.includes('全浄化'))reduced={...clearV39WeakerStatuses(reduced,Number.MAX_SAFE_INTEGER),
         controlStatuses:{},numericStatuses:{},mindControl:null,stunnedUntil:0,spaceLockUntil:0,timeStopUntil:0,
         preparationLosses:{},periodicDamage:[],knockedDown:false,healingBlockedUntil:0};
