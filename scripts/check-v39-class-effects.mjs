@@ -58,6 +58,23 @@ try {
       if(row.行動==='Q')assert.ok(u.attackPreparations.some(q=>q.名前===name));
     }
   }
+  for(const name of ['浄化の波動','星の調和','天使の祝福']){
+    const heal=setup(name,'軽傷治癒・範囲');
+    const use=skill=>heal.attack(0,heal.actions(0).find(row=>row.名前===skill),4);
+    Object.assign(heal.active(0),{currentHp:25,hp:25,abilityPoison:{攻撃:10},abilityCurses:{防御:10}});
+    assert.ok(use(name));
+    assert.ok(use('軽傷治癒・範囲'));
+    if(heal.state.players[0].factionState.combatRuntime.pendingActionsByUnitId?.a){
+      heal.nextTurn();
+      assert.ok(use('軽傷治癒・範囲'));
+    }
+    if(name==='天使の祝福'){
+      assert.ok(heal.state.players[0].factionState.combatRuntime.activeEffectsByUnitId.a?.some(e=>e.skillName===name));
+    }else{
+      assert.deepEqual(heal.active(0).abilityPoison,{});
+      assert.deepEqual(heal.active(0).abilityCurses,{});
+    }
+  }
   const soul=setup('魂吸の魔眼','飽くなき食欲','魂の滋養');
   const gaze=soul.actions(0).find(r=>r.名前==='魂吸の魔眼');
   soul.active(0).hp=soul.active(0).currentHp=5;

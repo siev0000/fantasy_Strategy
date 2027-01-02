@@ -649,7 +649,9 @@ export function applyV39SkillTriggerCombat(before, after, attacker, row, entries
         controlStatuses:{},numericStatuses:{},mindControl:null,stunnedUntil:0,spaceLockUntil:0,timeStopUntil:0,
         preparationLosses:{},periodicDamage:[],knockedDown:false,healingBlockedUntil:0};
       if(effects.includes('全浄化')||effects.includes('浄化の波動')){
-        reduced=recoverV39PeriodicPoison(recoverAbilityDamage(reduced,Number.MAX_SAFE_INTEGER,{poison:true,curse:true}),Number.MAX_SAFE_INTEGER);
+        reduced=recoverAbilityDamage(reduced,Number.MAX_SAFE_INTEGER,{curse:true});
+        reduced=recoverAbilityDamage(reduced,Number.MAX_SAFE_INTEGER,{poison:true});
+        reduced=recoverV39PeriodicPoison(reduced,Number.MAX_SAFE_INTEGER);
       }
       if(poisonHealing)reduced=recoverV39PeriodicPoison(recoverAbilityDamage(reduced,healing,{poison:true}),healing);
       if(curseHealing)reduced=recoverAbilityDamage(reduced,healing,{curse:true});

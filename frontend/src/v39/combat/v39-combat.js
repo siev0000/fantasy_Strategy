@@ -535,7 +535,7 @@ function applyDamageZones(snapshot,map,{previous,side,placed,log,phase="通過"}
 
 function healingMagicPurification(unit,row){
   if(!(Number(row.回復)>0&&(row.Rank||String(row.攻撃手段).includes('魔法'))))return '';
-  const active=unit.attackPreparations||[];
+  const active=row.healingPreparations??unit.attackPreparations??[];
   if(active.some(q=>q.効果==='全浄化'))return '全浄化';
   return active.some(q=>q.効果==='浄化の波動')?'浄化の波動':'';
 }
@@ -2178,11 +2178,14 @@ function queueCombatCast(session,attacker,player,state,target=null){
   }
   const startedTurn = currentV39TurnNumber(state);
   const maintenanceNotice=hasCastAttackLock(session.skillRow)?` / 維持AP-${V39_CAST_MAINTENANCE_AP}/T`:'';
+  const source=session.skillRow.__preparationSource??session.skillRow;
+  const healingPreparations=Number(source.回復)>0&&(source.Rank||String(source.攻撃手段).includes('魔法'))
+    ?(attacker.attackPreparations||[]).filter(q=>q.条件==='回復魔法'):[];
   const pending = {
     playerId:player.id,
     unitId:text(attacker.id),
     skillName:text(session.skillRow?.名前),
-    skillRow:session.skillRow.__preparationSource??session.skillRow,
+    skillRow:healingPreparations.length?{...source,healingPreparations}:source,
     ...(requiresV39Grapple(session.skillRow)?{grappleTargetId:v39GrappleTarget(attacker,state,activeRuntime()?.data)?.id}:{}),
     target:target?{ x:integer(target.x), y:integer(target.y) }:null,
     aimAfterCast:apRemaining>0||isV39CastingMagic(session.skillRow),
@@ -2786,7 +2789,7 @@ function performAttack(target, session = attackSession, options = {}) {
   const activeDurationTurns = effectDurationTurns(session.skillRow);
   const bodyEnhancement=isBodyEnhancement(session.skillRow);
   const healingPreparations=Number(session.skillRow.回復)>0&&(session.skillRow.Rank||String(session.skillRow.攻撃手段).includes('魔法'))
-    ?(attacker.attackPreparations||[]).filter(q=>q.条件==='回復魔法'):[];
+    ?(session.skillRow.healingPreparations??attacker.attackPreparations??[]).filter(q=>q.条件==='回復魔法'):[];
   const blessing=healingPreparations.find(q=>q.効果==='天使の祝福');
   if(blessing)for(const recipient of supportTargets){
     const id=recipient.id;
