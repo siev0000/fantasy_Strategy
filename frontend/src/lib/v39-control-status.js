@@ -204,6 +204,10 @@ export function isV39Frenzied(unit,turn){
 }
 
 export function getV39ActionBlock(unit, turn, action, row) {
+  if(unit?.mindControl?.until>turn&&!Object.hasOwn(unit,'controlledFrom')&&unit.hp>0)return '支配';
+  if(unit?.stunnedUntil>turn)return '朦朧化';
+  if(unit?.sealedUntil>turn)return '魂封印';
+  if(unit?.timeStopUntil>turn)return '時間停止';
   if (isV39RevenantDown(unit)) return '不滅再生中';
   if (action !== 'passive' && hasV39ControlStatus(unit,'石化',turn)) return '石化';
   if (unit?.knockedDown && action !== 'passive') return '転倒';

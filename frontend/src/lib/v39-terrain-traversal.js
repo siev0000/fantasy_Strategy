@@ -1,4 +1,5 @@
 import {isV39GrappleMovementBlocked} from './v39-restraint.js';
+import {reducedMovement} from './v39-class-effects.js';
 import {timedMovementBonus} from './v39-timed-modifiers.js';
 import {preparationLossModifiers} from './v39-ability-damage.js';
 import {getHexDistance} from './hex-grid.js';
@@ -153,6 +154,7 @@ export function resolveV39UnitMovementStepCost(mapData, fromX, fromY, toX, toY, 
   const loss=unit?.preparationLosses||unit?.abilityDamage?preparationLossModifiers(unit).移動:0;
   const bonus=timedMovementBonus(state,unit?.id)+(loss||0);
   if(bonus)unit={...unit,status:{...unit.status,移動:Math.max(0,resolveV39UnitMovementValue(unit,{minimum:0})+bonus)}};
+  if(unit&&reducedMovement(state,{...unit,x:fromXValue,y:fromYValue}))unit={...unit,status:{...unit.status,移動:resolveV39UnitMovementValue(unit,{minimum:0})/2}};
   if(unit)unit=applyV39CityAura({...unit,x:fromXValue,y:fromYValue},state,resolveV39TileTerrainName(mapData,fromXValue,fromYValue));
   // Only summon battles distinguish having flight from actually being airborne.
   if(unit&&mapData?.gachaMovementFlight){

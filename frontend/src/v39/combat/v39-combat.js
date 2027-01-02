@@ -20,6 +20,8 @@ import {applyV39ControlTurnAp,getV39ActionBlock,isV39Frenzied,resolveV39MaxAp,st
 import {reduceV39BlockedHealing} from '../../lib/v39-ability-damage.js';
 import {runV39ChainAttacks} from '../../lib/v39-chain-attacks.js';
 import {attachV39HitStatusPopups} from '../../lib/v39-combat-popup-rules.js';
+import {resolveV39StatusResistance} from '../../lib/v39-status-resistance.js';
+import {teleportBlocked,classPassive,createClassField,hasClassEffect,isClassField,rewardSoulKills,surviveClassHit,spatialActive} from '../../lib/v39-class-effects.js';
 import {resolveV39TransformationSpec,replaceV39TransformationEffect,resolveV39TransformationMaxHp,resolveV39TransformedSiz,resolveV39TransformationSizeBonus,scaleV39TransformationHp} from '../../lib/v39-transformation.js';
 import {cancelV39SustainedEffect,isV39SustainedSkill,isV39SustainedTornado,moveV39SustainedTornado,v39TornadoTiles} from '../../lib/v39-sustained-effects.js';
 import {applyV39ForcedMovement} from '../../lib/v39-forced-movement.js';
@@ -94,7 +96,7 @@ import {
   resolveActionSkillRows,
   hasV39SkillWeapon,
   resolveV39CounterPassives,
-  resolveAttackRows,resolveV39CombatCommands,prepareV39AttackRow,
+  resolveAttackRows,resolveV39CombatCommands,prepareV39AttackRow,wishChoices,
   resolveCounterAttackRow,
   resolveV39InstantDeath,
   resolveSkillHealing,
@@ -179,6 +181,15 @@ function spendSupportSkillCounters(unit, attacker, row, turn) {
 function withSkillForcedMovement(state,patch,map,attacker,skillRow,combatLog,achievementInfo={}){
   const chain=achievementInfo.support?null:resolveV39AttackChain(skillRow,attacker,achievementInfo);
   if(chain)patch=applyChainAttacks(state,patch,map,attacker,skillRow,combatLog,chain,achievementInfo.isCounter);
+  if(skillRow.時空){
+    const units=[...patch.enemies??state.enemies??[],...(patch.players??state.players).flatMap(p=>p.factionState.units)];
+    for(const hit of combatLog){
+      const target=units.find(u=>u.id===hit.targetId);
+      if(!target||!(hit.hitCount||hit.hitResults?.some(h=>h.hit)))continue;
+      hit.spaceResult=resolveV39StatusResistance({attacker:terrainAdjusted(attacker),target:terrainAdjusted(target),
+        skillRow,valueKey:'時空',resistanceKey:'時空耐性',mapData:map});
+    }
+  }
   const result=applyV39SkillForcedMovement({...state,...patch},map,attacker,skillRow,combatLog);
   for(const entry of result.damageEntries)combatLog.push({...entry,targetId:entry.unitId,targetName:entry.name,hitCount:1,hitResults:[{hit:true,damage:entry.damage}],friendly:false,forcedMovementCollision:true});
   for(const entry of result.entries)window.appendV39ActivityLog?.([state.activePlayerId],'戦闘',`${entry.name}: ${entry.source}で${entry.distance}マス移動 (${entry.to.x},${entry.to.y})`,entry);
@@ -214,6 +225,14 @@ function withSkillForcedMovement(state,patch,map,attacker,skillRow,combatLog,ach
   const followed=applyGeneratedWeaponFollowUp(triggered.state,attacker,skillRow,combatLog,achievementInfo.target);
   const splitState=applyForcedSlimeSplits(followed,map,combatLog);
   const counterState=settleCombatSkillCounters(state,splitState,attacker,skillRow,combatLog,achievementInfo);
+  const kills=new Set(combatLog.filter(h=>!h.friendly&&h.beforeHp>0&&h.afterHp<=0&&h.targetId!==attacker.id).map(h=>h.targetId));
+  if(kills.size){
+    const all=combatRayUnits(counterState);
+    for(const u of all)if(u.hp>0||isV39RevenantDown(u))kills.delete(u.id);
+    const reward=u=>u.id===attacker.id?rewardSoulKills(u,kills.size):u;
+    counterState.players=counterState.players.map(p=>({...p,factionState:{...p.factionState,units:p.factionState.units.map(reward)}}));
+    counterState.enemies=counterState.enemies.map(reward);
+  }
   const recorded=recordV39CombatAchievements(state,counterState,attacker,
     [...combatLog,...(achievementInfo.wallEntries||[])],{...achievementInfo,skillRow});
   return {...patch,players:recorded.players,enemies:recorded.enemies,neutralVillages:recorded.neutralVillages,
@@ -347,7 +366,7 @@ function resolveHitDamage({ attacker, target, skillRow, scale = 1, powerScale = 
     isCounter
   });
   if (onlyDamageType || !isV39TestInstantDeathSkill(skillRow)) {
-    const death=!onlyDamageType&&(Number(skillRow?.呪い)>0||baseDamage.detail.damageType==='力場')&&hasV39SkillEffect(skillRow,'即死')
+    const death=!onlyDamageType&&(hasClassEffect(skillRow,'昇天')||(Number(skillRow?.呪い)>0||baseDamage.detail.damageType==='力場')&&hasV39SkillEffect(skillRow,'即死'))
       ?resolveV39InstantDeath(adjustedAttacker,adjustedTarget,skillRow,applyV39GuardToDamage(target,baseDamage),powerScale)
       :null;
     if(death){
@@ -514,15 +533,25 @@ function applyDamageZones(snapshot,map,{previous,side,placed,log,phase="通過"}
   }}))};
 }
 
+function healingMagicPurification(unit,row){
+  if(!(Number(row.回復)>0&&(row.Rank||String(row.攻撃手段).includes('魔法'))))return '';
+  const active=unit.attackPreparations||[];
+  if(active.some(q=>q.効果==='全浄化'))return '全浄化';
+  return active.some(q=>q.効果==='浄化の波動')?'浄化の波動':'';
+}
+
 function applyDirectDamage(unit, damage, skillRow, { directTarget = false } = {}) {
   if (!damage) return unit;
-  const remaining = number(unit?.hp, unit?.currentHp)-damage.total;
+  const rawRemaining=number(unit?.hp, unit?.currentHp)-damage.total;
+  const protection=rawRemaining<=0?surviveClassHit(window.getV39GameState?.({includeWorlds:false}),unit,skillRow,rawRemaining):{};
+  const remaining=protection.hp??rawRemaining;
   const down = damage.revenantDown ?? v39RevenantDownPatch(unit,remaining);
   const hp = Math.max(0, remaining);
   const newlyDead = !down && hp <= 0 && text(unit?.state) !== "死亡";
   const deathTurn = currentV39TurnNumber();
   return {
     ...unit,
+    ...protection,
     hp,
     currentHp:hp,
     state:hp <= 0 ? "死亡" : text(unit?.state, "生存"),
@@ -1190,6 +1219,7 @@ function buildAreaScaleMap(data, attacker, target, skillRow, facing = 0, state =
 }
 
 function unitAreaScale(area, unit) {
+  if(unit.sealedUntil>currentV39TurnNumber())return undefined;
   if(area.guardAssignments){const hits=area.guardAssignments.get(unit.id)||[];return hits.length?hits:undefined;}
   return area.footprintScale?.(unit);
 }
@@ -1384,6 +1414,7 @@ function resolveRevivalTarget(player, target, revivalSpec) {
   );
   if (!unit) return { ok:false, reason:"対象位置に死亡した味方がいません" };
   if(!canV39UnitLeaveOrganicCorpse(unit))return {ok:false,reason:'アンデッドの残骸は通常の蘇生対象にできません'};
+  if(unit.revivalBlockedUntil>currentV39TurnNumber())return {ok:false,reason:'蘇生無効の効果中です'};
   if(unit.soulCollected)return {ok:false,reason:'魂が回収された死体は蘇生できません'};
   const levelBefore = Math.max(1, integer(unit?.level, integer(unit?.Lv, 1)));
   const levelAfter = levelBefore - revivalSpec.levelLoss;
@@ -1397,6 +1428,8 @@ function isAttackBlockedByCast(state,unit,row) {
 
 function attackTimingBlock(unit,row,timing,cast) {
   const cost=resolveAttackApCost(row,unit);
+  if(unit.onceClassSkills?.includes(row?.名前))return '戦闘中に使用済みです';
+  if(row?.preparation?.条件==='空間接続中'&&!spatialActive(window.getV39GameState?.(),unit))return '空間接続中のみ使用できます';
   if(row?.行動==="Q"){
     if(unit.attackPreparations?.some(q=>q.名前===row.名前))return "このターンは発動済みです";
     if(timing.pending)return "詠唱・構え中です";
@@ -1854,13 +1887,13 @@ function movementPreview(state,map,unit,row,target){
   return {actor,snapshot,path,label};
 }
 
-function startAttack() {
+function startAttack(choice=null) {
   if(window.isV39TerritoryPlanning?.()){window.showV39TurnBanner?.('計画を確定して戦闘・探索へ進んでください');return false;}
   if(window.isV39MapInputLocked?.())return false;
   const ctx = activeRuntime();
   const faction = activeFaction();
   const unit = selectedUnit(faction);
-  let skillRow = selectedAttackRow(unit);
+  let skillRow = choice?.wishSource?wishChoices(unit).find(r=>r.名前===choice.名前):selectedAttackRow(unit);
   if (attackSession) {
     cancelAttack();
     return false;
@@ -1876,6 +1909,15 @@ function startAttack() {
     showToast("このキャラクターは別のマップにいます");return false;
   }
   const turn=currentV39TurnNumber(state);
+  if(skillRow.効果==='限られた願い'){
+    import('../ui/v39-magic-list-dialog.js').then(({openV39MagicListDialog})=>{
+      openV39MagicListDialog(document.body,unit,{rows:wishChoices(unit),state,mapData:ctx.data,wish:true,
+        canUse:row=>canPreviewAttack(faction,unit,row,state),
+        select:row=>{if(selectedUnit(activeFaction())?.id===unit.id)startAttack(row);}
+      });
+    });
+    return true;
+  }
   const counterBlock=getV39SkillCounterBlock(unit,skillRow);
   const grappleTargetId=requiresV39Grapple(skillRow)?v39GrappleTarget(unit,state,ctx.data)?.id:undefined;
   if(requiresV39Grapple(skillRow)&&!grappleTargetId){
@@ -2447,6 +2489,7 @@ function performAttack(target, session = attackSession, options = {}) {
     if (options.clearPending && !session?.releaseCast) clearPendingAction(text(session?.playerId), text(session?.unitId), "cast-cancelled");
     return false;
   }
+  if(session.skillRow.効果==='限られた願い')return false;
   if(session.skillRow.行動==="Q"){
     return !options.isCounter&&target?.x===attacker.x&&target?.y===attacker.y
       &&activatePreparation(state,player,attacker,session.skillName);
@@ -2461,6 +2504,10 @@ function performAttack(target, session = attackSession, options = {}) {
     const {gachaChargePowerMultiplier,chargeEvasionPercent}=session.skillRow;
     session={...session,skillRow:gachaChargePowerMultiplier==null?pending.skillRow
       :{...pending.skillRow,gachaChargePowerMultiplier,chargeEvasionPercent}};
+  }
+  if(attacker.onceClassSkills?.includes(session.skillRow.名前))return false;
+  if(session.skillRow.名前==='影化（シャドウ）'&&classPassive(attacker,'影化の熟練（シャドウ）')){
+    session={...session,skillRow:{...session.skillRow,MP消費:0,ST消費:0,効果時間:'9t'}};
   }
   if(!options.isCounter&&attacker.attackPreparations?.length){
     session={...session,skillRow:prepareV39AttackRow(attacker,session.skillRow)};
@@ -2571,9 +2618,25 @@ function performAttack(target, session = attackSession, options = {}) {
   const squadAction=isV39SquadAction(session.skillRow);
   let supportTargets = squadAction?getV39SquadTargets(attacker,session.skillRow,state):supportSkill&&!damagePlacement&&!illusion&&!forestRestoration&&defenseKind!=="柵"
     ? corpseTargetSkill&&resolveSkillHealing(session.skillRow,adjustedAttacker)>0?[attacker]
-      :player.factionState.units.filter(unit => (!isV39ExplicitSelfTarget(session.skillRow)||unit.id===attacker.id)
+      :player.factionState.units.filter(unit => !(unit.sealedUntil>currentV39TurnNumber(state))&&(!isV39ExplicitSelfTarget(session.skillRow)||unit.id===attacker.id)
         && isV39UnitInWorld(unit,state.activeWorldId) && number(unit?.hp, unit?.currentHp) > 0 && areaScale.footprintScale(unit)!==undefined)
     : [];
+  if(healingMagicPurification(attacker,session.skillRow)){
+    const cleanse=healingMagicPurification(attacker,session.skillRow);
+    session={...session,skillRow:{...session.skillRow,効果:[session.skillRow.効果,cleanse].filter(Boolean).join('/')}};
+  }
+  const fieldSkill=isClassField(session.skillRow);
+  if(fieldSkill||session.skillRow.pointTeleport)supportTargets=[attacker];
+  if(session.skillRow.pointTeleport){
+    const occupied=collectV39MovementOccupancy(state,[attacker.id],ctx.data).stopBlocked;
+    const tiles=getV39UnitFootprint(attacker,ctx.data,state,target);
+    if(teleportBlocked(state,attacker,target)||!isV39FootprintOnMap(tiles,ctx.data)||tiles.some(t=>
+       occupied.has(coordKey(t.x,t.y))||!canUnitEnterV39Tile(ctx.data,t.x,t.y,attacker)
+       ||window.isV39TileInCurrentVision?.(t.x,t.y)===false)){
+      showToast('転移先が見えないか、移動できない場所です');
+      return false;
+    }
+  }
   if(isV39ElementalWeaponBuff(session.skillRow)){
     // 同じ列の地上と空中に味方がいても、選択した1体だけに付与する。
     const recipient=supportTargets.find(unit=>{
@@ -2716,16 +2779,24 @@ function performAttack(target, session = attackSession, options = {}) {
   const attackTurn = currentV39TurnNumber(state);
   if (cooldownTurns > 0) cooldownsByUnitId[text(attacker.id)] = {
     ...(cooldownsByUnitId[text(attacker.id)] || {}),
-    [text(session.skillRow?.名前)]:resolveV39DeadlineTurn(attackTurn, cooldownTurns),
+    [session.skillRow.wishSource?"限られた願い":text(session.skillRow?.名前)]:resolveV39DeadlineTurn(attackTurn, cooldownTurns),
     ...(!options.isCounter ? bodyAttackTurnCooldown(session.skillRow,attackTurn) : {})
   };
   const activeEffectsByUnitId = { ...(runtime.activeEffectsByUnitId || {}) };
   const activeDurationTurns = effectDurationTurns(session.skillRow);
   const bodyEnhancement=isBodyEnhancement(session.skillRow);
+  const healingPreparations=Number(session.skillRow.回復)>0&&(session.skillRow.Rank||String(session.skillRow.攻撃手段).includes('魔法'))
+    ?(attacker.attackPreparations||[]).filter(q=>q.条件==='回復魔法'):[];
+  const blessing=healingPreparations.find(q=>q.効果==='天使の祝福');
+  if(blessing)for(const recipient of supportTargets){
+    const id=recipient.id;
+    activeEffectsByUnitId[id]=[...(activeEffectsByUnitId[id]||[]).filter(e=>e.skillName!==blessing.名前),
+      {skillName:blessing.名前,stackGroup:'persistent',modifiers:resolveSkillTimedModifiers(blessing,adjustedAttacker),expiresAtTurn:attackTurn+3}];
+  }
   const healing = hasV39SkillEffect(session.skillRow,'状態解除')?0:resolveSkillHealing(session.skillRow, adjustedAttacker);
   const grantedGuard = hasV39SkillEffect(session.skillRow,'守護')?0:resolveSkillGuard(session.skillRow, adjustedAttacker, { isCounter:!!options.isCounter });
   const supportTargetIds = new Set(supportTargets.map(unit => text(unit.id)));
-  if (supportSkill && activeDurationTurns > 0 && (bodyEnhancement || Object.keys(timedModifiers).length || isV39TimedWeaponEnhancement(session.skillRow) || transformation)) for (const unitId of supportTargetIds) {
+  if (supportSkill && activeDurationTurns > 0 && (fieldSkill || session.skillRow.効果==='空間接続' || bodyEnhancement || Object.keys(timedModifiers).length || isV39TimedWeaponEnhancement(session.skillRow) || transformation)) for (const unitId of supportTargetIds) {
     const active = Array.isArray(activeEffectsByUnitId[unitId]) ? activeEffectsByUnitId[unitId] : [];
     const targetUnit=player.factionState.units.find(unit=>text(unit.id)===unitId);
     const previousTransformation=active.find(effect=>effect?.stackGroup==='transformation');
@@ -2737,6 +2808,12 @@ function performAttack(target, session = attackSession, options = {}) {
     if(squadAction&&hasAttackMethod(session.skillRow,"武器")){
       nextEffect.skillRow=scaleV39SquadSupport(session.skillRow,adjustedAttacker);
     }
+    if(fieldSkill){
+      const field=createClassField(session.skillRow,attacker,nextEffect.expiresAtTurn,timedModifiers,(attacker.fieldSequence||0)+1);
+      activeEffectsByUnitId[unitId]=[...active.filter(e=>e.stackGroup!==field.stackGroup),field];
+      continue;
+    }
+    if(hasClassEffect(session.skillRow,'存在超越')||session.skillRow.効果==='空間接続')nextEffect.skillRow=session.skillRow;
     if(transformation?.bodyType)nextEffect.bodyType=transformation.bodyType;
     activeEffectsByUnitId[unitId] = transformation?replaceV39TransformationEffect(active,nextEffect):[...active.filter(effect=>text(effect?.skillName)!==nextEffect.skillName),nextEffect];
   }
@@ -2774,6 +2851,9 @@ function performAttack(target, session = attackSession, options = {}) {
           :healedUnit;
         return {
           ...sizedUnit, ap, currentAp:ap,
+          ...(own&&session.skillRow.pointTeleport?{x:target.x,y:target.y}:{}),
+          ...(own&&fieldSkill?{fieldSequence:(unit.fieldSequence||0)+1}:{}),
+          ...(own&&hasClassEffect(session.skillRow,'戦闘中1回')?{onceClassSkills:[...(unit.onceClassSkills||[]),session.skillRow.名前]}:{}),
           ...(own ? { lastActionTurn:currentV39TurnNumber() } : {}),
           ...guardStatePatch(unit, null, guardTarget ? grantedGuard : 0),
           ...(supportTarget ? grantV39PersonalDefense(session.skillRow, attacker, currentV39TurnNumber(state)) : {}),
@@ -3576,7 +3656,7 @@ function install() {
     if(!pending?.aimAfterCast)return;
     event.preventDefault();event.stopPropagation();cancelAttack('cast-control');
     if(button.hasAttribute('data-v39-cast-cancel')){clearPendingAction(state.activePlayerId,unit.id,'cast-user-cancelled');showToast('解除しました（AP返還なし）');}
-    else {selectedSkillName=pending.skillName;startAttack();}
+    else {selectedSkillName=pending.skillName;startAttack(pending.skillRow);}
   });
   window.addEventListener('v39:combat-log',event=>{
     const detail=event.detail||{};
@@ -3746,6 +3826,7 @@ function targetableTiles(map,unit,row,state,targetUnitId) {
 }
 
 function canPreviewAttack(faction,unit,row,state,{releaseCast=false}={}) {
+  if(unit.onceClassSkills?.includes(row.名前))return false;
   if(requiresV39Grapple(row)&&!canV39UseGrappleAttack(unit,row,state,activeRuntime()?.data))return false;
   const turn=currentV39TurnNumber(state);
   const timing=unitRuntimeState(faction,unit,row,turn);

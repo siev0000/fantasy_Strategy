@@ -19,7 +19,7 @@ export function inspectV39ForcedMovement(unit,request,map){
   const power=Math.max(0,Number(request.power)||0);
   const reduction=resolveV39ResistanceReduction(power,unit.level??unit.status?.Lv,resistance);
   const defense=Math.max(0,Number(adjusted.status?.[rule.defenseKey||'防御'])||0);
-  const effectivePower=resolveV39DefenseReducedPower(reduction.reducedPower,defense)*(1-reduction.resistanceRate);
+  const effectivePower=request.spacePower??resolveV39DefenseReducedPower(reduction.reducedPower,defense)*(1-reduction.resistanceRate);
   const rawDistance=effectivePower/rule.powerPerTile;
   const distance=effectivePower>0?Math.max(0,Math.min(rule.maximumDistance,Math.round(rawDistance))):0;
   return {power,resistance,...reduction,defense,effectivePower,rawDistance,distance};

@@ -24,8 +24,9 @@ class DemonicShifterTests(unittest.TestCase):
     def test_fixed_app_does_not_change_budget_or_amplify_wing(self):
         row = self.make_row("悪魔の翼", self.wing)
         record, info = partial_row_to_skill(3923, row, {}, {}, None)
-        self.assertTrue(record["未完成"])
-        audit = info["held_active_buff_design"]
+        self.assertNotIn("未完成", record)
+        self.assertEqual((record["翼"], record["APP"]), (50, -100))
+        audit = info["active_buff_design"]
         self.assertEqual(audit["fixed_body"], {"翼": 50})
         self.assertEqual(audit["fixed_modifiers"], {"APP": -100})
         self.assertEqual(audit["allocation"], {"飛行": 50, "貫通": 50})
@@ -37,7 +38,7 @@ class DemonicShifterTests(unittest.TestCase):
         self.assertEqual(preview["詳細"].count("APP-100"), 1)
         old = {**row, 8: self.wing.replace(" APP-100", "")}
         _, previous = partial_row_to_skill(3923, old, {}, {}, None)
-        self.assertEqual(audit["values"], previous["held_active_buff_design"]["values"])
+        self.assertEqual(audit["values"], previous["active_buff_design"]["values"])
 
     def test_other_app_penalties_still_count(self):
         for name, detail in [("別の翼", self.wing), ("悪魔の翼", self.wing.replace("翼", "尾")),

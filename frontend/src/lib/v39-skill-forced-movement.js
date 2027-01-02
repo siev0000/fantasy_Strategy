@@ -9,7 +9,7 @@ export function resolveV39SkillForcedMovement(skillRow,attacker,map){
   if(!effect)return null;
   const actor=applyV39TerrainModifiers(attacker,map);
   const adjusted=applyV39PassiveCombatSkills(actor,skillRow);
-  const amount=numeric(adjusted.skillRow.体幹);
+  const amount=numeric(adjusted.skillRow.時空??adjusted.skillRow.体幹);
   const power=amount==null?resolveAttackPower(skillRow,actor):computeSkillScaledTriplet({...adjusted.skillRow,全威力:amount},adjusted.attacker).power;
   if(power<=0)return null;
   return {power,direction:defaults.effects[effect]||defaults.direction,origin:{x:attacker.x,y:attacker.y},source:skillRow.名前||'強制移動'};
@@ -25,7 +25,8 @@ export function applyV39SkillForcedMovement(state,map,attacker,skillRow,hitEntri
       : entry.hitCount>0||entry.total>0;
     if(!id||id===attacker.id||seen.has(id)||!hit)continue;
     seen.add(id);
-    requests.push({...spec,power:spec.power*Math.max(0,Number(entry.detail?.scale??1)||0),targetIds:[id],worldId:state.activeWorldId||'surface',turn:state.timeline?.turnNumber});
+    if(skillRow.時空&&!entry.spaceResult?.applied)continue;
+    requests.push({...spec,spacePower:entry.spaceResult?.effectivePower,power:spec.power*Math.max(0,Number(entry.detail?.scale??1)||0),targetIds:[id],worldId:state.activeWorldId||'surface',turn:state.timeline?.turnNumber});
   }
   return applyV39ForcedMovement(state,map,requests,random);
 }

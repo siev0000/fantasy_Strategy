@@ -21,6 +21,8 @@ import { getV39UnitTestSkillRows } from "./v39-test-skill-rules.js";
 import { isV39LineWall, isV39PlacedDefense, resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
 import {resolveV39DamageMultiplier} from './v39-combat-settings.js';
 import { hasV39SkillEffect } from "./v39-combat-ray.js";
+import {classFields,classPassive,isClassField,hasClassEffect,spatialActive} from './v39-class-effects.js';
+import {isSpatialMelee} from './v39-attack-preparation.js';
 import {bodyRangeBonus,enhanceBodyAttack,isBodyEnhancement,isMethodStat,percentChange} from './v39-body-enhancements.js';
 import {resolveV39TransformationSpec} from './v39-transformation.js';
 import {resolveV39TransformedSiz,resolveV39TransformationSizeBonus} from './v39-transformation.js';
@@ -84,7 +86,11 @@ export function resolveActionSkillRows(unit,passives=getV39PassiveRows(unit)) {
   }
   rows.push(...resolveV39EquipmentActionRows(unit,names));
   const muto=passives.some(p=>p.名前==="無刀");
-  return rows.flatMap(row=>{
+  return rows.map(row=>{
+    if(['影渡り','短距離転移'].includes(row.効果))return {...row,対象:'地点',pointTeleport:true};
+    if(row.名前==='影化（シャドウ）'&&classPassive(unit,'影化の熟練（シャドウ）'))return {...row,MP消費:0,ST消費:0,効果時間:'9t'};
+    return row;
+  }).flatMap(row=>{
     if(!muto||!canUseUnarmed(row))return hasV39SkillWeapon(unit,row)?[row]:[];
     const alternate=unarmedVariant(row);
     return equippedWeaponForMethod(unit,row.攻撃手段)?[row,alternate]:[alternate];
@@ -252,8 +258,13 @@ export function applyV39PassiveCombatSkills(attacker,skillRow,options={}) {
   // Preserve the authored damage components before P and body enhancements merge into the action.
   const intrinsicPower=Object.fromEntries([...DAMAGE_SUM_KEYS,"威力","全威力"].map(key=>[key,skillRow[key]]));
   const original=passiveActionContext(attacker,skillRow);
+  if(isSpatialMelee(original)&&spatialActive(options.state??globalThis.window?.getV39GameState?.(),attacker))attacker={...attacker,spatialConnection:true};
   const preparations=options.isCounter||options.skipPreparations?[]:
     attackPreparations(attacker,options.originalAction??original,base,additive);
+  if(attacker.spatialConnection&&isSpatialMelee(original)){
+    const boost=classPassive(attacker,'空間強化');
+    if(boost)preparations.push(boost);
+  }
   const result=resolveV39PassiveContext(attacker,original,options);
   const enhanced=enhanceBodyAttack(result.unit,result.action);
   let action=additive?{...enhanced.action,__intrinsicAttackPower:intrinsicPower}:enhanced.action;
@@ -389,6 +400,16 @@ export function prepareV39AttackRow(unit,row){
   return mergePreparationAction(row,attackPreparations(unit,row));
 }
 
+export function wishChoices(unit){
+  const wish=(unit?.techniques||[]).map(t=>t.source||t).find(r=>r.効果==='限られた願い');
+  if(!wish?.選択魔法)return [];
+  const allowed=new Set(wish.選択魔法);
+  return getGameDataRows('スキル一覧').filter(r=>allowed.has(r.名前)&&r.行動==='A'&&!r.未完成&&r.Rank>0&&r.Rank<=5
+    &&!/専用|個体固有/.test(r.取得条件||'')&&hasV39SkillWeapon(unit,r)).map(r=>prepareV39AttackRow(unit,{
+      ...r,名前:'願い・'+r.名前,wishSource:r.名前,MP消費:Math.ceil(number(r.MP消費)*1.5),CT:wish.CT,
+      ...(['短距離転移','影渡り'].includes(r.効果)?{対象:'地点',pointTeleport:true}:{})
+    }));
+}
 export function resolveV39CombatCommands(unit){
   if(!unit)return [];
   const rows=resolveAttackRows(unit);
@@ -410,7 +431,7 @@ export function resolveAttackRows(unit) {
     if(innate&&!bodyWeapons.some(row=>row.名前===method))bodyWeapons.push(innate);
   }
   const bodyNames = new Set(bodyWeapons.map(row => row.名前));
-  return [...weapons, ...bodyWeapons, ...resolveActionSkillRows(unit,passives).filter(row => !bodyNames.has(row.名前) && !/^(召喚|呼集)_|^転移(?:_|$)/.test(text(row.効果)))];
+  return [...weapons, ...bodyWeapons, ...resolveActionSkillRows(unit,passives).filter(row => !bodyNames.has(row.名前) && !/^(召喚|呼集)_|^転移(?:門|_|$)/.test(text(row.効果)))];
 }
 
 // 隣接していても射撃・魔法は柵を通す。武器指定の技は実際の武器も参照する。
@@ -480,6 +501,7 @@ export function resolveEquipmentMagicApCost(unit) {
 
 export function resolveAttackApCost(skillRow, attacker = null) {
   if(skillRow?.行動==="Q")return Math.max(0,number(skillRow.AP消費));
+  if(skillRow?.効果==='限られた願い')return 0;
   if (skillRow?.範囲検証) return skillRow.AP消費;
   if (skillRow?.反撃 === true) return skillRow.AP消費;
   if (attacker) skillRow=applyV39PassiveCombatSkills(attacker,skillRow).skillRow;
@@ -536,7 +558,9 @@ export function resolveSkillGuard(skillRow, attacker, options = {}) {
 export function resolveSkillTimedModifiers(skillRow,unit) {
   if(isV39SquadAction(skillRow))skillRow=scaleV39SquadSupport(skillRow,unit);
   skillRow=normalizeV39ReductionFields(normalizeScoutModifiers(skillRow));
-  const fields=[...TIMED_EFFECT_FIELDS,'回避','装甲'];
+  if(skillRow?.効果==='悪臭')return {速度:-skillRow.速度低下,命中:-skillRow.命中低下};
+  if(skillRow?.効果==='空間接続'&&classPassive(unit,'空間接続の極意'))return {};
+  const fields=[...new Set([...TIMED_EFFECT_FIELDS,'回避','装甲','再生','APP','飛行','SIZ'])];
   if(skillRow?.条件==='搭乗')fields.push('攻撃回数');
   return Object.fromEntries(fields
     .filter(key=>!isMethodStat(skillRow,key))
@@ -620,6 +644,7 @@ export function isV39MovementDebuff(row){
 }
 
 export function isV39SupportSkill(skillRow, attacker) {
+  if(skillRow?.pointTeleport||isClassField(skillRow)||skillRow?.効果==="空間接続")return true;
   if(skillRow?.効果==="自動攻撃"&&skillRow.対象==="自身")return true;
   if(skillRow?.行動==="Q")return true;
   const support=undeadSupport(skillRow);
@@ -704,7 +729,8 @@ function primaryWeaponRow(unit) {
 export function resolveAttackRawRange(skillRow, unit, state) {
   if(skillRow?.行動==="Q")return 0;
   if(isBodyEnhancement(skillRow))return 0;
-  const preparationBonus=attackPreparations(unit,skillRow).reduce((sum,row)=>sum+number(row.射程補正),0);
+  const connection=isSpatialMelee(skillRow)&&spatialActive(state??globalThis.window?.getV39GameState?.(),unit);
+  const preparationBonus=attackPreparations(unit,skillRow).reduce((sum,row)=>sum+number(row.射程補正),connection?20:0);
   if(skillRow?.範囲検証)return Math.max(0,number(skillRow.射程)+preparationBonus);
   const weapon=skillWeaponRow(skillRow,unit);
   const explicit = toSafeNumber(skillRow?.射程, null);
@@ -996,9 +1022,10 @@ export function resolveV39HarmfulEffectPower(attacker,target,row,basePower,effec
 export const V39_INSTANT_DEATH_HP_THRESHOLD = 0.30;
 
 export function resolveV39InstantDeath(attacker,target,row,damage,powerScale=1){
-  if(!hasV39SkillEffect(row,'即死'))return null;
+  const ascend=hasClassEffect(row,'昇天');
+  if(!ascend&&!hasV39SkillEffect(row,'即死'))return null;
   const forceField=damage.detail?.damageType==='力場';
-  const base=number(row?.呪い)*powerScale;
+  const base=number(ascend?row.光:row?.呪い)*powerScale;
   if(base<=0&&!forceField)return null;
   const curseDamage=base>0
     ?resolveV39HarmfulEffectPower(attacker,target,row,base,'即死',{defense:number(target?.status?.精神)})
@@ -1089,7 +1116,9 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const ranged=sourceType==="射撃"||isV39Shot(adjusted.skillRow);
   const stormShotPowerLoss=ranged?resolveV39StormShotPowerLoss(fieldMap,adjusted.attacker,target):0;
   const coldWaveShotPowerLoss=ranged?resolveV39ColdWaveShotPowerLoss(fieldMap,adjusted.attacker,target):0;
-  const noDirectDamage=(!onlyDamageType&&abilityDamageTarget(adjusted.skillRow.__preparationSource??adjusted.skillRow))||periodicOnly;
+  const source=adjusted.skillRow.__preparationSource??adjusted.skillRow.__bodySource??adjusted.skillRow;
+  // 魂吸の魔眼 deals dark damage in addition to its HP curse.
+  const noDirectDamage=(!onlyDamageType&&source.名前!=='魂吸の魔眼'&&abilityDamageTarget(source))||periodicOnly;
   const grants=onlyDamageType?null:adjusted.skillRow.__attackGrants;
   const components=damageType?null:new Map();
   const basePower=noDirectDamage?0:resolveAttackPower(adjusted.skillRow,adjusted.attacker,{damageType,onlyDamageType,unrounded:true,resolvedContext:true,components})*areaScale*powerScale;
@@ -1171,7 +1200,7 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
   const evasion = Math.max(1, (number(target?.status?.速度, 1)+number(target?.status?.回避)) * (target?.knockedDown ? 0.75 : 1)*targetDiseaseScale*chargeEvasionMultiplier);
   const surprise=landedAttack?landedAttack.detail.surprise:
     hasV39SkillEffect(adjusted.skillRow,"不意打ち")?resolveSurpriseAttack(adjusted.attacker,target,targetContext.rows,random):null;
-  const guaranteedHit=surprise?.success||hasV39SkillEffect(skillRow,"必中")||
+  const guaranteedHit=(hasClassEffect(skillRow,'領域内必中')&&classFields(state,attacker,target).get('天界の領域')?.ally)||surprise?.success||hasV39SkillEffect(skillRow,"必中")||
     (['ブレス','吐息'].some(part=>hasAttackMethod(skillRow,part))&&v39BiteTarget(attacker,skillRow,state,fieldMap)?.id===target.id);
   const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75));
   const hits = [];

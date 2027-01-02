@@ -1,3 +1,4 @@
+import {classPassive} from './v39-class-effects.js';
 import {DAMAGE_TYPE_FIELDS,SKILL_STATE_KEYS,SKILL_LEVEL_FIELDS} from "../constants/unitCommon.js";
 import {hasAttackMethod,matchesAttackMethod,isV39Shot} from "./v39-attack-methods.js";
 import {collectAttackGrants} from "./v39-attack-grants.js";
@@ -8,7 +9,7 @@ import {resolveV39ChargeSpec} from "./v39-charge-rules.js";
 
 const grants=[...DAMAGE_TYPE_FIELDS,...SKILL_STATE_KEYS.filter(key=>key!=="精神"),"燃焼","体幹","呪い","威力","全威力"];
 const modifiers=["命中","Cr率","Cr威力"];
-const attackStats=["攻撃","精神","耐性貫通","速度"];
+const attackStats=["SIZ","攻撃","精神","耐性貫通","速度"];
 const lossKeys=new Set(["攻撃","防御","魔力","精神","速度","命中","再生","移動","装甲","物理軽減","魔法軽減","遠隔軽減","Cr率耐性","Cr威力耐性",...SKILL_LEVEL_FIELDS]);
 const lossEffects=new Set(["腐敗促進","凍える指先","壊死の傷痕","魂魄侵食","毒血付与"]);
 const fields=[...grants,...modifiers,...attackStats,"射程補正","回復量低下",...[...lossKeys].map(key=>key+"ダメージ")];
@@ -25,7 +26,7 @@ export function hasPendingPreparationAllocation(row){
 }
 
 const areas=new Set(["単体","放射","扇","直線","前方","円","周囲","全体","ライン"]);
-const attackEffects=new Set(["吸血","ドレイン","恐怖","睡眠","APダメージ","組み付き","突撃","貫通","転倒","打ち倒し","燃焼","回復阻害","吹き飛ばし"]);
+const attackEffects=new Set(["不意打ち","凍結","天使の祝福","浄化の波動","全浄化","吸血","ドレイン","恐怖","睡眠","APダメージ","組み付き","突撃","貫通","転倒","打ち倒し","燃焼","回復阻害","吹き飛ばし"]);
 const effectName=token=>token.split("_")[0];
 function addsSplash(row){
   if(row.炸裂方式)return row.炸裂方式==="加算";
@@ -74,7 +75,9 @@ export function preparationEffects(row,skill){
 export function preparationCommands(unit){
   const commands=new Map();
   for(const skill of [...(unit?.techniques??[]),...getV39UnitTestSkillRows(unit)]){
-    const command=preparationCommand(skill?.source??skill);
+    let row=skill?.source??skill;
+    if(row.名前==='転移空間接続（アークデヴィル）'&&classPassive(unit,'自在な空間'))row={...row,ST消費:0,射程補正:30};
+    const command=preparationCommand(row);
     if(command&&!commands.has(command.名前))commands.set(command.名前,command);
   }
   return [...commands.values()];
@@ -87,6 +90,10 @@ export function clearAttackPreparations(unit){
 }
 
 // すべて元の技・実際に使う武器で照合。別のQやPで増えた成分は判定に含めない。
+export function isSpatialMelee(row){
+  if(!row||isV39Shot(row)||Number(row.Rank)||row.攻撃タイプ==='魔法'||hasAttackMethod(row,'魔法')||['自身','味方','自分'].includes(row.対象))return false;
+  return !!(row.装備攻撃||row.身体武器||matchesAttackMethod('肉体',row)||['武器','剣','槍','斧','斧槍','刀','槌','短剣'].includes(row.攻撃手段));
+}
 export function matchingPreparations(unit,action,base,weapon){
   if(!unit?.attackPreparations?.length||action.行動!=="A"||action.反撃||action.生成武器追撃
     ||action.__automaticAttack||["自分","自身","味方"].includes(action.対象)
@@ -101,7 +108,7 @@ export function matchingPreparations(unit,action,base,weapon){
   return unit.attackPreparations.filter(q=>
     (q.効果!=="毒血付与"||action.装備元?.generated&&action.装備元.系統==="血")
     &&(!q.攻撃手段||matchesAttackMethod(q.攻撃手段,action)||hasAttackMethod(q,"武器")&&weapon)
-    &&(!q.条件||q.条件===action.名前||q.条件==="物理攻撃"&&["物理","打撃","切断","貫通","射撃"].some(hasAttribute))
+    &&(!q.条件||q.条件==="近接攻撃"&&isSpatialMelee(action)||q.条件==="空間接続中"&&unit.spatialConnection&&isSpatialMelee(action)||q.条件===action.名前||q.条件==="物理攻撃"&&["物理","打撃","切断","貫通","射撃"].some(hasAttribute))
     &&(!q.条件系統||systems.includes(q.条件系統)||hasAttribute(q.条件系統)
       ||q.条件系統==="貫通"&&isV39Shot(action))
     &&(!q.条件範囲||q.条件範囲===originalArea)

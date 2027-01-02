@@ -1,3 +1,5 @@
+import {V39_BODY_WEAPON_BALANCE} from './v39-gameplay-balance.js';
+import {classModifiers,classPassive} from './v39-class-effects.js';
 import {undeadCombatEffects} from './v39-undead-effects.js';
 import {applyV39RestraintPenalties} from './v39-restraint.js';
 import {hasV39ControlStatus} from './v39-control-status.js';
@@ -18,6 +20,13 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
   const temporaryEffects=options.temporaryEffects!==false;
   const turn=n(state?.timeline?.turnNumber);
   const {effects:currentEffects,weapons,transformation,limit}=collectV39CurrentEffects(state,unit.id,turn,temporaryEffects);
+  if(temporaryEffects){
+    if(unit.transcendenceSpent){
+      const index=currentEffects.findIndex(e=>e.skillName==='存在超越（ヘヴンエンジェル）');
+      if(index>=0)currentEffects.splice(index,1);
+    }
+    currentEffects.push(...classModifiers(state,unit,currentEffects));
+  }
   if(temporaryEffects&&hasV39ControlStatus(unit,'狂乱',turn)){
     const delta=(key,percent)=>Math.round(n(unit.status?.[key])*percent/100);
     currentEffects.push({stackGroup:'狂乱',modifiers:{
@@ -38,6 +47,16 @@ export function resolveV39CurrentUnitAbilities(unit,options={}){
     if(values[key]<0&&key!=='APP')values[key]=0;
   }
   active.releaseHit=!!limit?.releaseHit;
+  for(const part of ['爪','翼','角','尾']){
+    const amount=Math.max(0,...weapons.map(e=>Number(e.skillRow?.[part])||0));
+    if(!amount)continue;
+    const levels=active.bodyWeaponLevels??unit.derivedCharacter?.bodyWeaponLevels??{};
+    active.bodyWeaponLevels={...levels,[part]:n(levels[part])+amount/V39_BODY_WEAPON_BALANCE.levelDivisor};
+    if(part==='翼')active.hasWingAttack=true;
+  }
+  if(temporaryEffects&&classPassive(unit,'自在な空間'))active.skillLevels={...active.skillLevels,
+    騙す:n(active.skillLevels?.騙す)+25,早業:n(active.skillLevels?.早業)+25};
+  active.spatialConnection=currentEffects.some(e=>e.skillName==='空間接続');
   active.activeTransformationSystem=transformation?.system||'';
   active.bodyType=resolveV39BodyType(transformation?.bodyType)??resolveV39UnitBaseBodyType(unit);
   active.bodyShape=resolveV39UnitBodyShape(unit);

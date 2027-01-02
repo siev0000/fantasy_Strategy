@@ -1,3 +1,4 @@
+import {controlView,restoreControlPatch} from '../../lib/v39-mind-control.js';
 import {reconcileV39RestraintLinks} from '../../lib/v39-restraint.js';
 import {dispatchV39CombatPopupChanges} from '../../lib/v39-combat-popup-rules.js';
 import {normalizeV39OperationTimeline} from '../../lib/v39-operation-phases.js';
@@ -328,7 +329,7 @@ function cloneSessionParticipants(value) {
 let state = normalizeState(EMPTY_STATE);
 
 function getState({ includeWorlds = true } = {}) {
-  return {
+  const snapshot={
     ...state,
     teleportGates:cloneJson(state.teleportGates,[]),
     // Omitted world data must not become an empty replacement when a snapshot is spread into a patch.
@@ -367,10 +368,11 @@ function getState({ includeWorlds = true } = {}) {
     gameSettings: { ...state.gameSettings },
     timeline: { ...state.timeline }
   };
+  return includeWorlds?snapshot:controlView(snapshot);
 }
 
 function getActivePlayer() {
-  const player = state.players.find(row => row.id === state.activePlayerId) || state.players[0] || null;
+  const player = controlView(state).players.find(row => row.id === state.activePlayerId) || state.players[0] || null;
   return player ? clonePlayer(player) : null;
 }
 
@@ -435,6 +437,7 @@ function notifyNamedUnits(changes, turn) {
 }
 
 function setState(patch = {}, options = {}) {
+  patch=restoreControlPatch(state,patch);
   const next = { ...state };
   if(Object.prototype.hasOwnProperty.call(patch,'teleportGates'))next.teleportGates=normalizeEntityArray(cloneJson(patch.teleportGates,[]));
   if (Object.prototype.hasOwnProperty.call(patch, "activeWorldId")) next.activeWorldId = String(patch.activeWorldId || "surface");
@@ -920,6 +923,11 @@ function startLocalSession(playerCount, options = {}) {
 
 function updateActiveFactionState(patch = {}, options = {}) {
   const activeId = state.activePlayerId;
+  if(patch.units?.some(u=>Object.hasOwn(u,'controlledFrom'))){
+    const players=state.players.map(p=>p.id===activeId?{...p,factionState:{...p.factionState,...patch}}:p);
+    setState({players},options);
+    return getActiveFactionState();
+  }
   if (patch && Object.hasOwn(patch, "selectedUnitId") && Object.keys(patch).length === 1) {
     // 選択だけで陣営全体のユニットや拠点を再計算しない。
     const selectedUnitId = String(patch.selectedUnitId || "");

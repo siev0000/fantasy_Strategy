@@ -23,12 +23,14 @@ function matchingRows(unit,action,state){
   if(!attackMethods(action?.攻撃手段).some(part=>methods.has(part))||isV39ExplicitSelfTarget(action)||action.対象==='味方')return [];
   const effects=unit?.timedWeaponEnhancements??state?.players?.find(p=>p.factionState?.combatRuntime?.activeEffectsByUnitId?.[unit?.id])
     ?.factionState.combatRuntime.activeEffectsByUnitId[unit.id]??[];
-  return effects.filter(effect=>!effect.expiresAtTurn||!state||effect.expiresAtTurn>state.timeline?.turnNumber)
+  const rows=effects.filter(effect=>!effect.expiresAtTurn||!state||effect.expiresAtTurn>state.timeline?.turnNumber)
     .map(effect=>effect.skillRow).filter(row=>isBodyEnhancement(row)&&attackMethods(row.攻撃手段).some(part=>methods.has(part)&&matchesAttackMethod(part,action)));
+  return rows.filter(r=>!rows.some(other=>other.重複不可&&other.重複不可===r.名前));
+
 }
 
 export function bodyRangeBonus(unit,action,state){
-  return matchingRows(unit,action,state).reduce((sum,row)=>sum+(Number(row.射程補正)||0),0);
+  return matchingRows(unit,action,state).reduce((sum,row)=>sum+(Number(row.射程補正)||0)+(Number(row[action.攻撃手段+"リーチ"])||0),0);
 }
 
 export function enhanceBodyAttack(unit,action,state){
@@ -37,6 +39,8 @@ export function enhanceBodyAttack(unit,action,state){
   const status={...unit.status},skill={...action};
   let power=0;
   for(const row of rows){
+    if(row.効果==='速度ダメージ')skill.__bodySource=action;
+    if(['速度ダメージ','麻痺'].includes(row.効果))skill.効果=[...new Set([skill.効果,row.効果].filter(Boolean))].join('/');
     const scale=1+resolveScaleStatValue(row.追加威力,unit)/500;
     for(const key of actionStats){
       if(row[key]==null)continue;

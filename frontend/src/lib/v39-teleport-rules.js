@@ -1,3 +1,4 @@
+import {teleportBlocked} from './v39-class-effects.js';
 import balance from '../../../config/v39-teleport.json';
 import {getHexDistance,getHexNeighborCoords} from './hex-grid.js';
 import {getFactionSettlements} from './settlement-state.js';
@@ -18,6 +19,7 @@ const alive=u=>u&&Number(u.hp??u.currentHp)>0&&u.state!=='死亡';
 const pos=u=>`${u.x},${u.y}`;
 const terrain=(map,tile)=>map?.grid?.[tile?.y]?.[tile?.x];
 export function parseV39TeleportEffect(row){
+  if(row?.効果==='転移門')return {terrain:null};
   const match=String(row?.効果||'').match(/^転移(?:_([^_\s/]+))?$/);
   return match?{terrain:match[1]||null}:null;
 }
@@ -89,7 +91,7 @@ function placements(state,map,target,units,worldId,requiredTerrain,from,range){
   }
   const walls=new Set((map.defenseStructures||[]).filter(w=>w.kind==='壁'&&w.hp>0&&!w.edge).flatMap(w=>w.tiles||[]).map(pos));
   for(const wall of walls)occupied.add(wall);
-  const options=units.map(u=>tiles.filter(t=>distance(map,from,t)<=range&&terrain(map,t)&&
+  const options=units.map(u=>tiles.filter(t=>!teleportBlocked(state,u,t)&&distance(map,from,t)<=range&&terrain(map,t)&&
     (!requiredTerrain||terrain(map,t)===requiredTerrain)&&canPlaceV39UnitFootprint(map,u,t,state,occupied)));
   // Assign scarce terrain-compatible slots first; never stack the arriving party.
   const order=units.map((u,i)=>i).sort((a,b)=>options[a].length-options[b].length),assigned=new Map();
@@ -115,6 +117,7 @@ export function inspectV39Teleport(state,playerId,unitId,skillName,targetId,map,
   const members=mode==='other'?[victim?.unit].filter(Boolean):party(player?.factionState,unit,mode),turn=Number(state.timeline?.turnNumber)||1;
   const range=entry?resolveAttackRange(entry.row,unit,map):0,cost=entry?resolveAttackApCost(entry.row,unit):0;
   if(!alive(unit)||(!resolving&&!controllable(state,playerId,unit)))reasons.push('操作中の生存ユニットが必要です');
+  if(members.some(u=>teleportBlocked(state,u,target)))reasons.push('転移が封鎖されています');
   if(!entry||!target)reasons.push('スキルまたは転移先を選択してください');
   if(entry?.row.条件&&entry.row.条件!==entry.spec.terrain)reasons.push('未対応の転移条件があります');
   if(forced!==(mode==='other'))reasons.push(forced?'相手を選択してください':'このスキルは自身・部隊用です');
@@ -196,6 +199,7 @@ export function inspectV39TeleportGateUse(state,playerId,unitId,gateId,map,mode=
   const from=gate&&unit?(pos(unit)===pos(gate.a)?gate.a:pos(unit)===pos(gate.b)?gate.b:null):null;
   const target=from===gate?.a?gate?.b:gate?.a;
   if(!controllable(state,playerId,unit))reasons.push('操作中の生存ユニットが必要です');
+  if(members.some(u=>teleportBlocked(state,u,target)))reasons.push('転移が封鎖されています');
   if(!gate||!from)reasons.push('転移門のマスへ移動してください');
   if(members.some(u=>isV39UnitWaiting(u,turn)||u.pendingTeleport||u.pendingWorldExit||Number(u.ap??u.currentAp)<balance.gateUseAp))reasons.push(`全員にAP${balance.gateUseAp}が必要です（待機・準備中は利用不可）`);
   if(members.some(u=>world(u)!==world(unit)||distance(map,unit,u)>balance.gatherRadius))reasons.push('部隊を門の周囲へ集合させてください');

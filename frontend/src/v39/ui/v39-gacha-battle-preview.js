@@ -39,6 +39,7 @@ import {renderV39DetailTabs,renderV39UnitAbility,renderV39UnitEquipment} from ".
 import {isV39CorpseTargetSkill,isV39ExplicitSelfTarget} from '../../lib/v39-unit-guarding.js';
 import {isV39SlimeSplit,isV39SlimeFusion,settleV39BattleSplits} from '../../lib/v39-slime-split.js';
 import {openV39SplitDialog,openV39ReabsorbDialog} from './v39-split-dialog.js';
+import {wishChoices} from '../../lib/v39-combat-engine.js';
 import {openV39MagicListDialog} from "./v39-magic-list-dialog.js";
 import {readV39SkillSelection} from "../unit/v39-skill-selection.js";
 import {renderV39MoveConfirmation} from "../unit/v39-move-confirmation.js";
@@ -1808,6 +1809,22 @@ export function createV39GachaBattlePreview(roster,selectedId,enemy,onBack,{
       clearAction();
       if(attackName&&!selection.card.classList.contains("unavailable")&&!wasSelected&&!finished()&&!reserveUnit()){
         attackRow=attackActions().find(row=>row.名前===attackName)||null;
+        if(attackRow?.効果==='限られた願い'){
+          const side=selected,unit=match.active(side);
+          clearAction();
+          openV39MagicListDialog(panel,unit,{rows:wishChoices(unit),state:match.state,mapData:match.map,wish:true,
+            canUse:row=>match.canAim(side,row),
+            select(row){
+              if(closed||isBusy()||finished()||selected!==side||match.active(side).id!==unit.id||!canControl(side)||!match.canAim(side,row))return;
+              if(previewPreparation(row))return;
+              attackRow=row;
+              if(startLineWallCast(row))return;
+              if(isV39ExplicitSelfTarget(row)||gachaWeatherChange(row)?.weatherOnly)return useSelectedSkill(unit.x);
+              showDetail();updateStage();
+            }
+          });
+          return;
+        }
         if(previewPreparation(attackRow))return;
         if(startLineWallCast(attackRow))return;
         if(attackRow?.行動!=="Q"&&(isV39ExplicitSelfTarget(attackRow)||isV39SlimeFusion(attackRow)))return useSelectedSkill(match.active(selected).x);

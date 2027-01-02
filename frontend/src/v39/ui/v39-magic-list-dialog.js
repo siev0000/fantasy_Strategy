@@ -13,8 +13,8 @@ const prioritySpells=[
 const priority=new Map(prioritySpells.map((name,index)=>[name,index]));
 const cardOrder=card=>priority.get(card.dataset.v39TechniqueName)??priority.size;
 
-export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,select,areaTest=false}){
-  const title=areaTest?"範囲検証":"魔法リスト";
+export function openV39MagicListDialog(panel,unit,{rows,state,mapData,canUse,select,areaTest=false,wish=false}){
+  const title=wish?"限られた願い（MP150%・CT30ターン）":areaTest?"範囲検証":"魔法リスト";
   const dialog=document.createElement("dialog");
   dialog.className="v39-gacha-battle-settings v39-magic-list";
   dialog.setAttribute("aria-label",title);

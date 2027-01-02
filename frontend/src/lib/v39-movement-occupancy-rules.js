@@ -1,3 +1,4 @@
+import {shadowActive} from './v39-class-effects.js';
 import { getV39DiplomacyRelation, hasV39ActiveTreaty, canV39EnterFactionTerritory } from "./v39-diplomacy-rules.js";
 import {getV39UnitFootprint,v39FootprintKey} from './v39-unit-footprint.js';
 
@@ -7,6 +8,7 @@ const alive=unit=>unit?.state!=="死亡"&&Number(unit?.hp??unit?.currentHp)>0;
 export function collectV39MovementOccupancy(state, excludedIds=[], mapData=null, { isVisible=null }={}) {
   const excluded=new Set(excludedIds),blocked=new Set(),stopBlocked=new Set(),blockersByTile=new Map();
   const movers=(state.players?.find(p=>p.id===state.activePlayerId)?.factionState?.units||[]).filter(u=>excluded.has(u.id));
+  const passUnits=movers.length===1&&shadowActive(state,movers[0]);
   const mover=mapData?.gachaVerticalGap&&movers.find(unit=>!unit.mountId);
   const altitude=mapData?.gachaAltitude?Math.max(0,...[...excluded].map(id=>mapData.gachaAltitude({id}))):0;
   const world=state?.activeWorldId||"surface",turn=state?.timeline?.turnNumber||1;
@@ -15,7 +17,7 @@ export function collectV39MovementOccupancy(state, excludedIds=[], mapData=null,
     if(!friendly&&isVisible&&!isVisible(unit))return;
     // The mount represents the pair. Only allies on disjoint layers can share a column.
     if(mover&&friendly&&(unit.mountId||mapData.gachaVerticalGap(mover,unit,state)>0))return;
-    const blocksPassage=!friendly&&(!altitude||altitude<mapData.gachaAltitude(unit)+mapData.gachaBodyHeight(unit,state));
+    const blocksPassage=!passUnits&&!friendly&&(!altitude||altitude<mapData.gachaAltitude(unit)+mapData.gachaBodyHeight(unit,state));
     for(const point of getV39UnitFootprint(unit,mapData,state)){
       const tile=v39FootprintKey(point);
       stopBlocked.add(tile);

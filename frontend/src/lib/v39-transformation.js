@@ -7,7 +7,7 @@ const text=value=>String(value??'').trim();
 const positive=value=>Number.isFinite(Number(value))&&Number(value)>0?Number(value):null;
 
 export function resolveV39TransformationSpec(skillRow={}) {
-  if(!['変身','竜化'].includes(text(skillRow.系統)))return null;
+  if(!['変身','竜化'].includes(text(skillRow.系統))&&skillRow.効果!=='変身')return null;
   const token=text(skillRow.効果).split(/[\s,:：;；/／|｜、]+/u).find(value=>value==='変身'||value.startsWith('変身_'));
   if(!token)return null;
   const form=token==='変身'?'':token.slice(3);
@@ -16,7 +16,7 @@ export function resolveV39TransformationSpec(skillRow={}) {
   const appearance=form&&fileName&&Number.isInteger(slotNumber)&&slotNumber>=1&&slotNumber<=12
     ?{form,fileName,slotNumber}:null;
   const fixed=positive(skillRow.変身SIZ);
-  const multiplier=positive(skillRow.変身SIZ倍率);
+  const multiplier=skillRow.SIZ倍==='100%'||skillRow.SIZ倍==='+100%'?2:positive(skillRow.変身SIZ倍率);
   const sizeSpec=fixed&&multiplier?null:fixed?{mode:'fixed',value:fixed}:multiplier?{mode:'multiplier',value:multiplier}:null;
   return {form,appearance,sizeSpec,bodyType:resolveV39BodyType(skillRow.変身体分類)};
 }

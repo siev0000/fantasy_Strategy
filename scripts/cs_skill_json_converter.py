@@ -529,11 +529,13 @@ INVALID_STAT_KEYS = ALL_STAT_DAMAGE_EFFECTS | {
 
 def check_stat_effects(parsed):
     invalid = INVALID_STAT_KEYS.intersection(parsed)
+    if parsed.get("効果") == "悪臭":
+        invalid = invalid - {"命中低下", "速度低下"}
     if invalid:
         raise ValueError("能力ダメージは配分せず効果:に指定してください: " + ", ".join(sorted(invalid)))
 
 DESIGN_FIELDS = frozenset(ATTACK_POWER_FIELDS) | frozenset(
-    "威力 回復 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
+    "威力 回復 時空 精神攻撃 盲目 怯み 出血 拘束 幻覚 疲労 呪い 麻痺 燃焼 体幹 ガード".split()
 )
 WEATHER_CONFIG = json.loads((Path(__file__).resolve().parents[1] / "config" / "v39-gacha-weather.json").read_text(encoding="utf-8"))
 WEATHERS = set(WEATHER_CONFIG["profiles"]) | set(WEATHER_CONFIG["aliases"])
@@ -1149,7 +1151,7 @@ def row_to_skill(
     check_stat_effects(parsed)
     main_effects = set(re.split(r"[/／]", str(parsed.get("効果", ""))))
     all_effects = main_effects | set(re.split(r"[/／]", _clean_text(row.get(9))))
-    check_surprise_effects(action, all_effects, main_effects)
+    check_surprise_effects("A" if action == "Q" and name in ("死角接続", "転移空間接続（アークデヴィル）") else action, all_effects, main_effects)
     if "謎掛け" in all_effects:
         if (action != "A" or parsed.get("攻撃タイプ") != "魔法" or parsed.get("判定") != "魔力"
                 or "謎掛け" not in main_effects or (_power_number(parsed.get("幻覚")) or 0) <= 0
@@ -1251,7 +1253,8 @@ def row_to_skill(
         if action not in ("A", "P") or parsed.get("対象") not in ("自身", "他部隊員", "部隊全員"):
             raise ValueError("部隊支援はA/P、対象は自身・他部隊員・部隊全員")
         if action == "A" and not re.fullmatch(r"[1-9]\d*[tT]", str(parsed.get("効果時間", ""))):
-            raise ValueError("部隊支援Aには効果時間:3tなどのターン数が必要")
+            if parsed.get("効果時間") != "持続" or name not in ("不屈の指揮", "聖戦の指揮", "聖戦の声", "天軍の加護"):
+                raise ValueError("部隊支援Aにはターン数または持続が必要")
         if any(parsed.get(key) not in (None, "指揮") for key in ("判定", "追加威力")):
             raise ValueError("部隊支援の判定・追加威力は指揮のみ対応")
         if parsed.get("攻撃手段") not in (None, "武器") or "攻撃タイプ" in parsed:
@@ -1270,6 +1273,8 @@ def row_to_skill(
         (active_buff_design_preview and action == "A" and "攻撃タイプ" not in parsed and "効果時間" in parsed)
     )
     preparation = is_preparation_allocation(action, parsed)
+    if parsed.get("効果") in FIXED_CLASS_EFFECTS and (name in CLASS_EFFECTS or name in ("死角接続", "転移空間接続（アークデヴィル）")):
+        numeric_buff = preparation = False
     if action == "Q" and parsed.get("効果") in PREPARATION_LOSS_EFFECTS:
         # Same effect names also occur in A data. Never run both allocation paths.
         special = None
@@ -1345,11 +1350,28 @@ def row_to_skill(
                     del budget_data["APP"]
                 if part == "尾" and parsed.get("効果") == "速度ダメージ" and "毒" in parsed:
                     del budget_data["効果"]
+            if name in CLASS_EFFECTS or name == "地獄の旋律":
+                fixed = {"効果", "範囲", "射程", "炸裂"}
+                if name == "地獄の旋律":
+                    fixed.add("APP")
+                if parsed.get("効果") == "変身":
+                    fixed.update(("SIZ倍", "角", "爪", "尾", "爪リーチ", "翼リーチ", "尾リーチ", "攻撃手段", "重複不可", name[1]))
+                budget_data = {k:v for k,v in parsed.items() if k not in fixed}
+                if name == "悪臭":
+                    budget_data["命中"] = budget_data.pop("命中低下")
+                    budget_data["速度"] = budget_data.pop("速度低下")
+                if parsed.get("対象") in ("味方", "敵"):
+                    budget_data["対象"] = "自身"
             calculated, audit = calculate_passive_design(
                 budget_data, known_passive_conditions, known_terrains=known_passive_terrains,
                 action=action, hp_cost=hp_cost, ap=_json_scalar(row.get(7)) if preparation else None,
                 allow_unresolved_buff_scope=allow_unresolved_buff_scope,
             )
+            if name in CLASS_EFFECTS or name == "地獄の旋律":
+                if name == "悪臭":
+                    audit["allocation"] = {k+"低下": v for k,v in audit["allocation"].items()}
+                    calculated = {k+"低下": calculated[k] for k in ("命中","速度")}
+                calculated = {**parsed, **{k: calculated[k] for k in audit["allocation"]}}
             if action == "P" and "APP" in parsed and "APP" not in budget_data:
                 calculated["APP"] = parsed["APP"]
                 audit["fixed_modifiers"] = {"APP": parsed["APP"]}
@@ -1358,7 +1380,8 @@ def row_to_skill(
                 audit["fixed_body"] = {part: parsed[part]}
                 if "APP" in parsed and "APP" not in budget_data:
                     audit["fixed_modifiers"] = {"APP": parsed["APP"]}
-                audit["scope_review"] = "部位変身の身体武器・攻撃付与の戦闘接続待ち"
+            if name in ("悪魔の翼", "地獄の棘尾", "悪魔の諸相:鋭利な断爪"):
+                audit.pop("scope_review", None)
             audit["source"] = detail
             tokens = []
             seen = set()
@@ -1535,6 +1558,28 @@ def counter_events():
     return json.loads(config.read_text(encoding="utf-8"))["events"]
 
 
+# Only these reviewed class effects may cross the partial-publication gate.
+CLASS_EFFECTS = {
+    "限られた願い": "限られた願い", "呪言・従え": "精神支配", "天上なる言葉": "支配/朦朧化",
+    "守護の光輪": "守護領域", "天国の帳": "守護領域", "天界の領域": "守護領域/敵転移禁止",
+    "天上の場": "守護領域/致死ダメージ保護", "天界の裁き": "領域内必中", "天国への門": "昇天",
+    "天使の祝福": "天使の祝福", "浄化の波動": "浄化の波動", "星の調和": "全浄化",
+    "存在超越（ヘヴンエンジェル）": "存在超越/戦闘中1回", "悪臭": "悪臭",
+    "影渡り": "影渡り", "影化の熟練（シャドウ）": "影化の熟練", "影化（シャドウ）": "変身_影/ユニット通過",
+    "魂の滋養": "魂の滋養", "飽くなき食欲": "飽くなき食欲", "魂削りの掌": "精神ダメージ/怯み",
+    "魂吸の魔眼": "HPダメージ/ドレイン/蘇生無効2", "獄雷を落とす金棒": "怯み",
+    "空間接続": "空間接続", "空間接続の極意": "空間接続の極意", "次元移動": "短距離転移",
+    "転移門": "転移門", "転移空間封鎖": "転移禁止領域/移動半減領域",
+    "歪みの揺れ": "吹き飛ばし/転倒", "凍りつく湖": "時間停止", "暗黒の霊魂棺": "魂封印",
+    "大叫喚地獄": "拘束ダメージ", "凍結の魔眼": "凍結", "悪魔の諸相:鋭利な断爪": "麻痺",
+    "大悪魔の現身": "変身_ピット・フィーンド/戦闘中1回",
+    **{f"獄{k}の大悪魔化": "変身" for k in "炎氷雷"},
+    **{k+"の牢獄": "転移禁止/移動半減" for k in ("地獄","獄炎","獄氷","獄雷")},
+}
+FIXED_CLASS_EFFECTS = {"空間接続", "空間接続の極意", "影化の熟練", "魂の滋養", "飽くなき食欲",
+                       "転移禁止領域/移動半減領域", "浄化の波動", "全浄化", "不意打ち"}
+
+
 def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                          known_passive_conditions=(), known_passive_terrains=(), trigger=None,
                          legacy_details=None, known_effects=None):
@@ -1578,7 +1623,7 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
     main_effects = set(re.split(r"[/／]", str(parsed.get("効果", ""))))
     effect_tokens = (main_effects | set(re.split(r"[/／]", _clean_text(row.get(9))))) - {""}
     try:
-        check_surprise_effects(action, effect_tokens, main_effects)
+        check_surprise_effects("A" if action == "Q" and name in ("死角接続", "転移空間接続（アークデヴィル）") else action, effect_tokens, main_effects)
     except ValueError as exc:
         return partial_placeholder(row_no, row, str(exc))
     if REVENANT_IMMORTALITY in effect_tokens and (trigger or parsed.get("効果") != REVENANT_IMMORTALITY):
@@ -1619,6 +1664,10 @@ def partial_row_to_skill(row_no, row, effects, design_effects, power_table, *,
                         and not (action == "Q" and (preparation_attack_effect(effect)
                                  or effect in PREPARATION_LOSS_EFFECTS and effect == parsed.get("効果")))}
     # 対応済みの効果は既存JSONに同名のスキルがない初回変換でも残す。
+    if name in CLASS_EFFECTS:
+        if parsed.get("効果") != CLASS_EFFECTS[name] or _clean_text(row.get(9)):
+            return partial_placeholder(row_no, row, "固有効果の変更を確認")
+        unsupported.difference_update(main_effects)
     unsupported.difference_update({"不意打ち", "不意打ち無効"})
     # 魔眼など別の記法は検証が済むまで保留。変換済みJSONの有無に依存させない。
     unsupported.update(effect_tokens & {"自動攻撃", "魅了"})
@@ -1872,7 +1921,14 @@ def convert(
                     _clean_text(row.get(terrain_col)) for number, row in xlsx.sheet_rows("地形")
                     if number > terrain_header and _clean_text(row.get(terrain_col))
                 )
+        common_magic = set()
+        in_magic = False
         for row_no, row in xlsx.sheet_rows(cs_sheet):
+            heading = _clean_text(row.get(3)).strip("= ")
+            if not row.get(2) and "====" in _clean_text(row.get(3)):
+                in_magic = heading == "魔法一覧"
+            if in_magic and row.get(2):
+                common_magic.add(_clean_text(row[2]))
             if row_no <= max(3, output_check_header_row):
                 continue
 
@@ -1935,6 +1991,15 @@ def convert(
                 continue
             by_name[rec["名前"]].append((row_no, rec))
 
+    # Only the common magic section can supply a temporary wish. Exclude private and held definitions.
+    for _, wish in by_name.get("限られた願い", []):
+        if wish.get("効果") == "限られた願い":
+            wish["選択魔法"] = [n for n, items in by_name.items() if n in common_magic
+                for spell in [items[0][1]] if spell.get("行動") == "A" and 1 <= (spell.get("Rank") or 0) <= 5
+                and "魔法" in attack_methods(spell.get("攻撃手段"))
+                and not re.search("個体固有|専用", str(spell.get("取得条件", "")))]
+            if not wish["選択魔法"]:
+                raise ValueError("限られた願い: 魔法一覧を確認してください")
     duplicates_report: List[Dict[str, Any]] = []
     for name, items in by_name.items():
         if len(items) == 1:

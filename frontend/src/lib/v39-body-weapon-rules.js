@@ -59,7 +59,7 @@ export function resolveV39AttackCooldownDeadline(cooldowns,row) {
   if(row?.範囲検証)return 0;
   const part = bodyAttackCooldownPart(row);
   const name=String(row?.名前 ?? "").trim();
-  return Math.max(Number(cooldowns?.[name]) || 0,Number(cooldowns?.[row?.無刀元||name+"（無刀）"])||0,
+  return Math.max(Number(cooldowns?.[row?.wishSource?"限られた願い":name]) || 0,Number(cooldowns?.[row?.無刀元||name+"（無刀）"])||0,
     part ? Number(cooldowns?.[`肉体:${part}`]) || 0 : 0);
 }
 
@@ -88,7 +88,7 @@ export function resolveV39BodyWeaponBase(unit,value) {
 }
 
 export function resolveV39BodyWeaponAttackRows(unit) {
-  return [...bodyWeaponsByName.values()].filter(row => row.装備名 !== "翼" && bodyWeaponLevel(unit,row.装備名) > 0).map(row => {
+  return [...bodyWeaponsByName.values()].filter(row => (row.装備名 !== "翼" || unit.hasWingAttack) && bodyWeaponLevel(unit,row.装備名) > 0).map(row => {
     const level = bodyWeaponLevel(unit,row.装備名);
     const multiplier = resolveV39BodyWeaponMultiplier(level);
     const quality = qualities.filter(value => Number(value.品質倍率) <= multiplier).at(-1) || qualities[0];

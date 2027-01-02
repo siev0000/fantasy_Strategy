@@ -12,7 +12,7 @@ BASE = {}
 for fields, values in (
     ("HP MP ST 攻撃 防御 魔力 精神 速度 命中 SIZ APP", (10, 15, 20, 25)),
     (SKILL_FIELDS, (20, 30, 40, 50)),
-    ("物理軽減 魔法軽減 遠隔軽減 切断耐性 貫通耐性 打撃耐性 炎耐性 氷耐性 雷耐性 毒耐性 光耐性 闇耐性 音耐性 精神耐性 盲目耐性 怯み耐性 出血耐性 拘束耐性 幻覚耐性 体幹耐性", (10, 15, 20, 25)),
+    ("物理軽減 魔法軽減 遠隔軽減 切断耐性 貫通耐性 打撃耐性 炎耐性 氷耐性 雷耐性 毒耐性 光耐性 闇耐性 音耐性 石化耐性 混乱耐性 時空耐性 精神耐性 盲目耐性 怯み耐性 出血耐性 拘束耐性 幻覚耐性 体幹耐性", (10, 15, 20, 25)),
     ("再生", (15, 30, 45, 60)),
     ("装甲", (20, 30, 40, 50)),
     ("威力 ガード 回復", (2, 3, 4, 5)),
@@ -43,7 +43,7 @@ PREPARATION_BASES = {
     "回復量低下": (20, 30, 40, 50),
 }
 PREPARATION_FIELDS = (PREPARATION_GRANTS | set(SKILL_FIELDS.split()) | set(PREPARATION_BASES)
-                      | set("威力 全威力 命中 Cr率 Cr威力 攻撃 防御 魔力 精神 速度 物理軽減 装甲 回復 耐性貫通 射程補正".split()))
+                      | set("SIZ 威力 全威力 命中 Cr率 Cr威力 攻撃 防御 魔力 精神 速度 物理軽減 装甲 回復 耐性貫通 射程補正".split()))
 DEFENSE_FIELDS = frozenset(k for k in BASE if k.endswith(("耐性", "軽減"))) | {"防御", "装甲"}
 
 
@@ -157,7 +157,7 @@ def condition_multiplier(parsed, known_conditions=(), *, known_terrains=(), acti
                     scoped = Decimal(1)
             elif name in ("杖使用時", "斧槍使用時"):
                 scoped = Decimal("2.5")
-            elif name in STATES:
+            elif name in STATES or name in ("影化中", "空間接続中", "天界の領域展開中"):
                 scoped = Decimal(2)
             elif name in known_terrains:
                 scoped = Decimal("2.5")
@@ -451,7 +451,7 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
             pass
         elif field in GRANT_FIELDS:
             method = parsed.get("攻撃手段")
-            if action != "P" or (method != "肉体" and method not in GRANT_PARTS):
+            if action != "P" or (parsed.get("条件") != "悪魔の槍" and system != "変身" and method != "肉体" and method not in GRANT_PARTS):
                 raise ValueError(f"属性・状態付与Pは単一の対応部位または肉体限定: {raw}")
             grant_scope = "body" if method == "肉体" else "part"
         elif action == "Q" and field in PREPARATION_BASES:
@@ -495,7 +495,11 @@ def calculate_passive_design(parsed, known_conditions=(), *, known_terrains=(), 
     positive_budget = sum(positive.values())
     count = len(positive)
     label = "Q" if action == "Q" else "A/P"
-    if not 1 <= count <= MAX_COUNTED_FIELDS or any(abs(value) < MIN_COUNTED_ALLOCATION for value in parts.values()):
+    special_form = action == "A" and (
+        parts == {"物理軽減":60, "闇耐性":35, "隠密":35, "炎耐性":-5, "雷耐性":-5, "光耐性":-20}
+        or any(parts == {"攻撃":25, "防御":20, "魔力":20, "精神":15, element+"耐性":20}
+               for element in "炎氷雷"))
+    if not 1 <= count <= MAX_COUNTED_FIELDS or (not special_form and any(abs(value) < MIN_COUNTED_ALLOCATION for value in parts.values())):
         raise ValueError(f"{label}配分: 強化1〜5項目、各配分の絶対値20以上")
     if penalty_total > MAX_PENALTY_ALLOCATION:
         raise ValueError(f"{label}ペナルティ配分の合計は最大50")

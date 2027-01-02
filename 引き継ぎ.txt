@@ -1,3 +1,6 @@
+【2027-01-02　悪魔・天使のクラス技】
+CSからスキル一覧.jsonの62枠を更新。44クラス440枠は通常327・未完成7（コントラクターのみ仕様保留）・定義なし56・習得名なし50。docs/ALL_TASKS_UNIFIED_CS.md 冒頭を参照。戦闘テストは node scripts/check-v39-class-effects.mjs。限られた願いは使用時に選択、MP150%は消費データのみ。画面操作は未検証。
+
 【2027-01-02 21:56 JST　siev0000/fantasy_Strategy ui/mobile-responsive-port-20260912】
 CS確定済み悪魔9技を既存の条件判定・肉体強化・Qに接続。scripts/cs_passive_design.py、frontend/src/lib/v39-{attack-preparation,body-enhancements,passive-rules}.js を修正。元配分維持、速度低下を伴う攻撃＋耐性貫通Qは既存の75%実値上限を適用。JSON 8a8653f、Actions 53300251109成功。44クラス再照合で265通常・69未完成・56定義なし・50習得名なし。詳細はdocs/ALL_TASKS_UNIFIED_CS.md。条件・対象外・期限の単体試験済み、実戦未確認。次は天使の守護領域と時空・変身処理。設計確定を維持し効果を削らず実装する。
 
