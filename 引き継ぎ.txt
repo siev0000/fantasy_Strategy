@@ -1,3 +1,6 @@
+【2027-01-02 21:56 JST　siev0000/fantasy_Strategy ui/mobile-responsive-port-20260912】
+CS確定済み悪魔9技を既存の条件判定・肉体強化・Qに接続。scripts/cs_passive_design.py、frontend/src/lib/v39-{attack-preparation,body-enhancements,passive-rules}.js を修正。元配分維持、速度低下を伴う攻撃＋耐性貫通Qは既存の75%実値上限を適用。JSON 8a8653f、Actions 53300251109成功。44クラス再照合で265通常・69未完成・56定義なし・50習得名なし。詳細はdocs/ALL_TASKS_UNIFIED_CS.md。条件・対象外・期限の単体試験済み、実戦未確認。次は天使の守護領域と時空・変身処理。設計確定を維持し効果を削らず実装する。
+
 【2027-01-02 21:03 JST　siev0000/fantasy_Strategy ui/mobile-responsive-port-20260912】
 悪魔・天使44クラスを照合。クラス別・Lv別の残件は docs/ALL_TASKS_UNIFIED_CS.md 冒頭「悪魔・天使の習得枠監査」参照（c2641a5）。440枠中254通常登録、80未完成、56定義なし、50習得名なし。一般用ゲイザーを含む。別枠のソウルブラスフィーマーはクラス812の合計0、CS10件中5件通常登録。
 CS61件の未確定記号を削除。scripts/cs_skill_json_converter.py 78113a8 固定APPと耐性貫通配分。frontend/src/lib/skill-power.js、v39-combat-engine.js で巨腕SIZ判定と闇の刃装備制限を単体確認。JSON adc66e5・c5d62daで計6件通常登録を読み戻し。CS11846効果重複修正、11857刺突→貫通。戦闘実機は未確認。次は効果を取りこぼす7件、時空、守護領域、旧書式の移行。確定設計を再確認しない。
