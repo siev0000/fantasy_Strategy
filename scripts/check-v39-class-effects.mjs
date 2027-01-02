@@ -99,6 +99,40 @@ try {
     assert.ok(effects.ally?.length&&!effects.a?.length,row.名前);
   }
   const engine=await load('v39-combat-engine');
+  for(const name of ['不能の凝視','重圧の凝視','分解の凝視']){
+    const match=setup(name);
+    const action=match.actions(0).find(cmd=>cmd.名前===name);
+    assert.ok(match.attack(0,action,6),name);
+    const target=match.active(1);
+
+    if(name==='不能の凝視'){
+      assert.equal(target.hp,5000);
+      assert.ok(target.ap<100&&!target.stunnedUntil&&!target.mindControl&&!target.numericStatuses?.疲労);
+    }else if(name==='重圧の凝視'){
+      assert.equal(action.系統,'重力');
+      assert.ok(target.hp<5000&&target.restraint);
+    }else{
+      assert.equal(action.効果,'分解');
+      const damage=(props,row=action)=>engine.computeAttackDamage({attacker:match.active(0),
+        target:{...target,...props},skillRow:row,state:match.state,mapData:match.map}).total;
+      const plain=damage({});
+      assert.ok(plain>0);
+      for(const props of [{bodyType:'人造'},{golemBuild:{}},{race:'ウッドゴーレム'},{structureKind:'壁'},{structureKind:'岩壁'}]){
+        assert.equal(damage(props),plain*2);
+        assert.equal(damage(props,{...action,効果:''}),plain);
+      }
+      assert.equal(damage({structureKind:'結界'}),plain);
+    }
+  }
+  for(const kind of ['壁','岩壁']){
+    const match=setup('分解の凝視');
+    const action=match.actions(0).find(cmd=>cmd.名前==='分解の凝視');
+    const wall={id:'test-wall',kind,x:6,y:0,hp:5000,maxHp:5000,tiles:[{x:6,y:0}]};
+    match.map.defenseStructures.push(wall);
+    match.active(1).x=10;
+    assert.ok(match.attack(0,action,6));
+    assert.ok(wall.hp<5000,kind);
+  }
   const fx=await load('v39-class-effects');
   const {wishChoices}=engine;
   const m=setup('限られた願い');

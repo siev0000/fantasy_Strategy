@@ -458,12 +458,12 @@ function damagePlacedWalls(map, area, attacker, row, log) {
   const pairById=new Map(collectV39JoinedWallPairs(map.defenseStructures||[]).flatMap(pair=>pair.map(w=>[w.id,pair.map(p=>p.id).sort().join('|')])));
   const rolls=new Map();
   for (const wall of map.defenseStructures || []) {
-    if (wall.hp <= 0 || (wall.kind !== "壁" && !area.blockingStructures?.has(wall.id))) continue;
+    if (wall.hp <= 0 || (wall.kind !== "壁" && wall.kind !== "岩壁" && !area.blockingStructures?.has(wall.id))) continue;
     const scale=scales.get(wall.id)||0;
     if (!scale) continue;
     const rollKey=pairById.get(wall.id)||wall.id;
     let damage = rolls.get(rollKey)||computeAttackDamage({ attacker:terrainAdjusted(attacker),
-      target:{ level:1, status:{ 防御:0, 精神:0, 速度:1 } }, skillRow:row, scale,
+      target:{ level:1, structureKind:wall.kind, status:{ 防御:0, 精神:0, 速度:1 } }, skillRow:row, scale,
       state:window.getV39GameState?.({includeWorlds:false}),mapData:map });
     rolls.set(rollKey,damage);
     if (wall.kind==="結界") {

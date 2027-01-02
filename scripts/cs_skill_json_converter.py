@@ -1560,6 +1560,7 @@ def counter_events():
 
 # Only these reviewed class effects may cross the partial-publication gate.
 CLASS_EFFECTS = {
+    "分解の凝視": "分解", "不能の凝視": "APダメージ",
     "限られた願い": "限られた願い", "呪言・従え": "精神支配", "天上なる言葉": "支配/朦朧化",
     "守護の光輪": "守護領域", "天国の帳": "守護領域", "天界の領域": "守護領域/敵転移禁止",
     "天上の場": "守護領域/致死ダメージ保護", "天界の裁き": "領域内必中", "天国への門": "昇天",

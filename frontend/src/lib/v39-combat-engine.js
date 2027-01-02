@@ -16,6 +16,7 @@ import {isV39SquadAction,scaleV39SquadSupport} from "./v39-squad-passive-context
 import {hasV39CityAuraSources} from './v39-city-aura.js';
 import {applyV39TerrainModifiers} from './v39-terrain-modifiers.js';
 import { computeSkillScaledTriplet, resolveSkillAllPowerMultiplier, resolveSkillBasePower, resolveSkillBaseState, resolveScaleStatValue, DAMAGE_SUM_KEYS, SKILL_STATE_KEYS, toSafeNumber } from "./skill-power.js";
+import {resolveV39UnitBaseBodyType} from './v39-body-types.js';
 import { findGameDataRow, getGameDataRows } from "./game-data-registry.js";
 import { getV39UnitTestSkillRows } from "./v39-test-skill-rules.js";
 import { isV39LineWall, isV39PlacedDefense, resolveV39DefenseKind, resolveV39DefenseReducedPower } from "./v39-defense-rules.js";
@@ -1090,6 +1091,13 @@ function resolveSurpriseAttack(attacker,target,passives,random) {
   return {deception,defense,chance,success:chance===1||(chance>0&&random()<chance)};
 }
 
+const golemRaces=new Set(getGameDataRows('ゴーレム作成レシピ').map(row=>row.ゴーレム名).filter(Boolean));
+function isDisassemblyTarget(target){
+  if(target.structureKind)return ['壁','岩壁'].includes(target.structureKind);
+  return !!target.golemBuild||golemRaces.has(target.race??target.種族)
+    ||(target.bodyType??resolveV39UnitBaseBodyType(target))==='人造';
+}
+
 export function computeAttackDamage({ attacker, target, skillRow, scale = 1, powerScale = 1, friendly = false, random = Math.random, isCounter = false, damageType = '', onlyDamageType = '', gameSettings, state, mapData, deferRounding = false, landedAttack, applyPowerGuard = true }) {
   if (onlyDamageType) damageType = onlyDamageType;
   const settings = gameSettings ?? (state === undefined ? undefined : state?.gameSettings ?? {});
@@ -1204,6 +1212,9 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
     (['ブレス','吐息'].some(part=>hasAttackMethod(skillRow,part))&&v39BiteTarget(attacker,skillRow,state,fieldMap)?.id===target.id);
   const hitRate = guaranteedHit ? 1 : Math.max(V39_HIT_RATE_MIN, Math.min(V39_HIT_RATE_MAX, (accuracy / evasion) * 0.75));
   const hits = [];
+  const disassemble=hasClassEffect(skillRow,'分解')&&isDisassemblyTarget(target);
+  // Double the final integer loss, after resistance, guard and defense.
+  const finalDamage=value=>disassemble?2*Math.round(value):deferRounding?value:Math.round(value);
   const hitResults = [];
   let barrierRemaining = Math.max(0, number(target?.barrier?.remaining));
   const barrierBefore = barrierRemaining;
@@ -1241,11 +1252,11 @@ export function computeAttackDamage({ attacker, target, skillRow, scale = 1, pow
     ));
     const rawDamage=damageAtPower(hitPower);
     const unguarded=damageAtPower(afterShield);
-    const damage = deferRounding?rawDamage:Math.round(rawDamage);
+    const damage = finalDamage(rawDamage);
     hits.push(damage);
     hitResults.push({ hit:true, damage, hitRoll, randomRate, barrierAbsorbed,shieldAbsorbed,guardAbsorbed,
       ...(resolvedGrants?{grants:hitGrantAmounts(resolvedGrants,resistedPower,rawDamage)}:{}),
-      damageBeforeGuard:deferRounding?unguarded:Math.round(unguarded),critical });
+      damageBeforeGuard:finalDamage(unguarded),critical });
   }
   return {
     total:hits.reduce((sum, value) => sum + value, 0),
