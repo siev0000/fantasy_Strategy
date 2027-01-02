@@ -146,6 +146,10 @@ export function resolveV39EquipmentActionRows(unit, learnedNames = new Set()) {
 }
 
 export function hasV39SkillWeapon(unit, row) {
+  if (row?.条件 === "悪魔の刃装備中") {
+    return getV39EffectiveEquipment(unit).some(item => item?.generated &&
+      ["武器1","武器2"].includes(item.slot) && ["悪魔の刃","悪魔の刃（アークデヴィル）"].includes(item.name));
+  }
   if(row?.無刀元)return getV39PassiveRows(unit).some(p=>p.名前==="無刀");
   const method = weaponMethod(row?.攻撃手段,unit);
   if (row?.獲得元装備) {
