@@ -65,7 +65,7 @@ export function getV39PassiveRows(unit) {
 }
 
 export function isV39ConditionalPassive(row) {
-  return !!text(row.発動)||isV39SquadPassive(row)||!!(text(row.条件)||text(row.条件系統)||text(row.攻撃手段)
+  return !!text(row.発動)||isV39SquadPassive(row)||!!(text(row.条件属性)||text(row.条件)||text(row.条件系統)||text(row.攻撃手段)
     ||text(row.対象)&&text(row.対象)!=='自身');
 }
 
@@ -82,6 +82,12 @@ export function matchV39PassiveCondition(row,unit,action,{isCounter=false,mapDat
   if(condition==='搭乗')return {matches:!!unit?.boardingPilot&&matchesSystem};
   if(condition==='変身中')return {matches:!!text(unit?.activeTransformationSystem)&&(!system||system===text(unit.activeTransformationSystem))};
   if (!matchesSystem) return {matches:false};
+  if (row.条件属性 && !(Number(action?.[row.条件属性])>0)) return {matches:false};
+  if (condition==="杖使用時"||condition==="斧槍使用時"){
+    const type=condition.slice(0,-3);
+    const item=action?.装備元;
+    return {matches:!!item && [item.name,item.source?.装備名,item.source?.武器分類].includes(type)};
+  }
   if (!condition) return {matches:true};
   const period=periodCondition(condition);
   if(period)return {matches:(mapData?v39PeriodAt(mapData,unit):unit?.currentPeriod)===period};
