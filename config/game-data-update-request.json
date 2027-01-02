@@ -1,8 +1,7 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
     "CS"
   ],
-  "request_id": "dev-angel-audit-20270102-publish-01",
-  "review_digest": "741d762179de36cdf200f231455a77fc786e3726f7d9330a3444e4691dbf07a6"
+  "request_id": "dev-angel-audit2-20270102-preview-01"
 }
