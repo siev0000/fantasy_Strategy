@@ -1,7 +1,8 @@
 {
-  "mode": "preview",
+  "mode": "publish",
   "sheets": [
     "CS"
   ],
-  "request_id": "dev-runtime-20270102-preview-01"
+  "request_id": "dev-runtime-20270102-publish-01",
+  "review_digest": "9360e05e34e7d8bb8e31bc03a387c4e91be64ad3dda70aaab18f43be74029bae"
 }
