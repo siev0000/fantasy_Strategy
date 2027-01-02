@@ -8,7 +8,7 @@ import {resolveV39ChargeSpec} from "./v39-charge-rules.js";
 
 const grants=[...DAMAGE_TYPE_FIELDS,...SKILL_STATE_KEYS.filter(key=>key!=="精神"),"燃焼","体幹","呪い","威力","全威力"];
 const modifiers=["命中","Cr率","Cr威力"];
-const attackStats=["攻撃","精神","耐性貫通"];
+const attackStats=["攻撃","精神","耐性貫通","速度"];
 const lossKeys=new Set(["攻撃","防御","魔力","精神","速度","命中","再生","移動","装甲","物理軽減","魔法軽減","遠隔軽減","Cr率耐性","Cr威力耐性",...SKILL_LEVEL_FIELDS]);
 const lossEffects=new Set(["腐敗促進","凍える指先","壊死の傷痕","魂魄侵食","毒血付与"]);
 const fields=[...grants,...modifiers,...attackStats,"射程補正","回復量低下",...[...lossKeys].map(key=>key+"ダメージ")];
@@ -101,7 +101,7 @@ export function matchingPreparations(unit,action,base,weapon){
   return unit.attackPreparations.filter(q=>
     (q.効果!=="毒血付与"||action.装備元?.generated&&action.装備元.系統==="血")
     &&(!q.攻撃手段||matchesAttackMethod(q.攻撃手段,action)||hasAttackMethod(q,"武器")&&weapon)
-    &&(!q.条件||q.条件===action.名前)
+    &&(!q.条件||q.条件===action.名前||q.条件==="物理攻撃"&&["物理","打撃","切断","貫通","射撃"].some(hasAttribute))
     &&(!q.条件系統||systems.includes(q.条件系統)||hasAttribute(q.条件系統)
       ||q.条件系統==="貫通"&&isV39Shot(action))
     &&(!q.条件範囲||q.条件範囲===originalArea)
