@@ -353,6 +353,7 @@ export function buildWeaponAttackRow(item,{melee=false}={}) {
     光:number(enchantAttack.光),
     闇:number(enchantAttack.闇),
     音:number(enchantAttack.音),
+    ...(item?.generated && enchantAttack.疲労 ? {疲労:number(enchantAttack.疲労)} : {}),
     出血:number(enchantAttack.出血),
     怯み:number(enchantAttack.怯み),
     呪い:number(enchantAttack.呪い),
