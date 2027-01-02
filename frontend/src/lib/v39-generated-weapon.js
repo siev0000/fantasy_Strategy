@@ -10,7 +10,7 @@ export const usesV39GeneratedWeaponFollowUp = row => includesEffect(row,"生成�
 export function normalizeV39WeaponGenerationSkill(row) {
   if (!isV39WeaponGeneration(row)) return row;
   const legacy = row.名前 === "魔力の剣" && row.行動 === "S";
-  return {...row,行動:"A",攻撃手段:"魔法",対象:"自身",効果時間:"持続",判定:row.判定 || "魔力",
+  return {...row,行動:"A",攻撃手段:"魔法",対象:"自身",効果時間:row.武器配置==="手持ち" && /^\d+t$/.test(row.効果時間) ? row.効果時間 : "持続",判定:row.判定 || "魔力",
     AP消費:legacy || row.AP消費 == null ? 20 : row.AP消費};
 }
 
