@@ -757,8 +757,8 @@ def calculate_design_power(parsed, detail, effect_name, effect_rates, *, hp_cost
     else:
         raise ValueError(f"unknown attack type: {mode!r}")
     fields = DESIGN_FIELDS
-    # 天火だけが耐性貫通を配分に移行済み。水晶槍などの固定実値は保持する。
-    penetration_share = skill_name == "天火" and mode == "魔法" and "耐性貫通" in out
+    # 耐性貫通を配分指定した技のみ換算。水晶槍などの固定実値は保持する。
+    penetration_share = (skill_name, mode) in {("天火", "魔法"), ("闇の刃", "加算")} and "耐性貫通" in out
     if penetration_share:
         fields = fields | {"耐性貫通"}
     # A curse supplies the power once, while the effect names its recipient stat.
@@ -1330,6 +1330,10 @@ def row_to_skill(
             partial_body = (action == "A" and row.get(4) == "変身" and parsed.get("対象") == "自身"
                             and part in ("尾", "翼") and part in parsed)
             budget_data = parsed
+            # 確定した外見補正は強化配分に含めず、元の固定値を保持する。
+            fixed_app = {"渦巻く混沌": -100, "混沌の化身": -100, "魂への冒涜者": -50}.get(name)
+            if action == "P" and fixed_app is not None and parsed.get("APP") == fixed_app:
+                budget_data = {key: value for key, value in parsed.items() if key != "APP"}
             if partial_body:
                 if type(parsed[part]) is not int or parsed[part] <= 0:
                     raise ValueError("変身の身体武器値は正の整数で指定してください")
@@ -1346,6 +1350,9 @@ def row_to_skill(
                 action=action, hp_cost=hp_cost, ap=_json_scalar(row.get(7)) if preparation else None,
                 allow_unresolved_buff_scope=allow_unresolved_buff_scope,
             )
+            if action == "P" and "APP" in parsed and "APP" not in budget_data:
+                calculated["APP"] = parsed["APP"]
+                audit["fixed_modifiers"] = {"APP": parsed["APP"]}
             if partial_body:
                 calculated = {**parsed, **calculated}
                 audit["fixed_body"] = {part: parsed[part]}
