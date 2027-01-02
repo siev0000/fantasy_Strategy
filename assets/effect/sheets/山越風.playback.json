@@ -1,0 +1,38 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-463",
+  "file": "sheets/山越風.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 17,
+  "columns": 17,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.2052,
+  "end": 0.7948,
+  "planes": [
+    "beam/山越風.launch.webp",
+    "beam/山越風.body.webp",
+    "beam/山越風.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.3,
+    "arrival": 0.64,
+    "launchSize": 2.8,
+    "hitSize": 4.8
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.28,
+      "strength": 2.6,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 11
+    }
+  ]
+}

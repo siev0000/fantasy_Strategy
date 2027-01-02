@@ -1,0 +1,38 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-452",
+  "file": "sheets/風前線.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 12,
+  "columns": 12,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.18319999999999997,
+  "end": 0.8168,
+  "planes": [
+    "beam/風前線.launch.webp",
+    "beam/風前線.body.webp",
+    "beam/風前線.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.32,
+    "arrival": 0.86,
+    "launchSize": 2.6,
+    "hitSize": 2.8
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.28,
+      "strength": 1.8,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 7
+    }
+  ]
+}

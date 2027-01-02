@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-474",
+  "file": "sheets/地割れ.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 17,
+  "columns": 17,
+  "fps": 12,
+  "side": "combined",
+  "placement": "ground",
+  "anchorY": 0.6584,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.36,
+      "strength": 2.7,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 6
+    }
+  ]
+}

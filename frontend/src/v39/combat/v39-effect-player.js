@@ -255,6 +255,9 @@ const pillarInk={
   "magic-cs-258":[.84,.69],"magic-cs-259":[.84,.73],"magic-cs-260":[.72,.76],"magic-cs-262":[.74,.72]
 };
 // Height from the contact line to the crest, in fractions of a frame.
+// Frame heights in tiles. Ground waves keep their contact line at the feet.
+const groundWaveHeight={"magic-cs-474":1.75,"magic-cs-501":2.65,"magic-cs-502":2.75,
+  "magic-cs-507":2.45,"magic-cs-510":2.95,"magic-cs-516":3.35};
 const frontInk={"magic-cs-305":.70,"magic-cs-309":.73,"magic-cs-310":.82,
   "magic-cs-453":.65,"magic-cs-499":.71,"magic-cs-506":.30,"magic-cs-513":.57};
 function directionalTransform(resolve,origin,target,position,mirror){
@@ -338,8 +341,9 @@ export async function playV39MapEffect(request = {}, context) {
   const bite=fighter&&(method==="牙"||sheet?.placement==="bite")&&!area&&!(request.skillRow.射程>0||request.skillRow.射程補正>0)
     &&!support;
   const attackMagic=magic&&!support;
-  // Fireball follows a path but bursts only once at the selected point.
-  const burstShot=sheet?.beam?.projectileSize&&request.skillRow?.範囲==="炸裂";
+  // Both the thrown projectile and the descending gust have one burst centre.
+  const descendingGust=sheet?.id==="magic-cs-463"&&sheet.beam;
+  const burstShot=(sheet?.beam?.projectileSize||descendingGust)&&request.skillRow?.範囲==="炸裂";
   const spellBeam=attackMagic&&sheet?.placement==="extend"&&origin&&(!request.radialArea||burstShot);
   const segment=spellBeam&&resolveV39GachaAreaType(request.skillRow)==="segment"&&visualTiles.length>0;
   const directed=spellBeam||!spit&&(breathAttack||attackMagic)&&playbackSettings.placementMode!=="target";
@@ -397,6 +401,12 @@ export async function playV39MapEffect(request = {}, context) {
     surface.height=(area.rise+pad)/.68;
     surface.y=foot-(sheet.anchorY-.5)*surface.height;
   }
+  const wave=surface&&area&&groundWaveHeight[sheet?.id];
+  if(wave){
+    const tile=HEX_TILE_CONFIG.width;
+    surface.height=wave*tile;
+    surface.y=gachaEffectCenter({x:0,z:0}).y+tile/2-(sheet.anchorY-.5)*surface.height;
+  }
   const crest=surface&&area&&frontInk[sheet?.id];
   if(crest&&request.skillRow?.範囲==="前方"&&request.skillRow.高さ>0){
     surface.height=area.rise/crest;
@@ -439,6 +449,10 @@ export async function playV39MapEffect(request = {}, context) {
     beamOrigin=resolveV39BreathOrigin(origin,endpoint,HEX_TILE_CONFIG.width,frontTile);
   }
   // Ground streams and their contact marks run below the torso.
+  if(spellBeam&&descendingGust&&fighter){
+    const rise=2*HEX_TILE_CONFIG.width;
+    beamOrigin={x:endpoint.x-Math.sign(endpoint.x-origin.x||1)*rise,y:endpoint.y-rise};
+  }
   const floorPath=spellBeam&&fighter&&request.skillRow?.高度==="地上"&&request.skillRow.範囲==="直線";
   const floorY=floorPath?gachaEffectCenter({x:0,z:0}).y+HEX_TILE_CONFIG.width*.22:0;
   if(floorPath){
@@ -855,7 +869,7 @@ export async function playV39MapEffect(request = {}, context) {
       areaDelayMs:playbackSettings.areaDelayMs,
       x:transform.x,
       y:transform.y-(fitGrid&&airOnly?pad/2:0),
-      sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional||touchSpell||fireFront)?mirrorSource(source):source),
+      sequenceSources:playbackSequence.map(({source})=>mirror&&(beam||directional||touchSpell||fireFront||wave)?mirrorSource(source):source),
       scalePercent,
       powerScale:surface||fitGrid||fittedBeam||breathFit?.diameter?1:powerScale,
       powerScaleAxis:requestValue(request,'powerScaleAxis',playbackSettings.powerScaleAxis),
@@ -881,7 +895,7 @@ export async function playV39MapEffect(request = {}, context) {
       grayscaleBase:requestValue(request,"grayscaleBase",playbackSettings.grayscaleBase) === true,
       brightnessPercent:requestValue(request,"brightnessPercent",playbackSettings.brightnessPercent),
       renderStyle:text(request.renderStyle, "soft"),
-      showPreviousFrameGhost:!flight&&!travel&&!["magic-cs-271","magic-cs-293","magic-cs-295","magic-cs-489","magic-cs-490"].includes(sheet?.id)&&request.showPreviousFrameGhost !== false,
+      showPreviousFrameGhost:!flight&&!travel&&!["magic-cs-271","magic-cs-293","magic-cs-295","magic-cs-448","magic-cs-475","magic-cs-478","magic-cs-486","magic-cs-489","magic-cs-490"].includes(sheet?.id)&&request.showPreviousFrameGhost !== false,
       totalDurationMs:hitDurationMs,
       shortEffectSpeedPercent:speedPercent,
       sequenceGapMs:number(request.sequenceGapMs,attackSequence?0:10),

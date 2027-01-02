@@ -1,0 +1,48 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-486",
+  "file": "sheets/水晶槍.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 23,
+  "columns": 23,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.20079999999999998,
+  "end": 0.7992,
+  "planes": [
+    "beam/水晶槍.launch.webp",
+    "beam/水晶槍.body.webp",
+    "beam/水晶槍.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.3,
+    "arrival": 0.44,
+    "launchSize": 2.6,
+    "hitSize": 2.8,
+    "projectileSize": 4.1
+  },
+  "screenEffects": [
+    {
+      "type": "flash",
+      "seconds": 0.14,
+      "strength": 12.8,
+      "color": "#d3faff",
+      "fadeOut": 0.14,
+      "count": 1,
+      "frame": 11
+    },
+    {
+      "type": "shake",
+      "seconds": 0.22,
+      "strength": 1.6,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 11
+    }
+  ]
+}

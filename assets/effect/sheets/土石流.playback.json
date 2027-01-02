@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-516",
+  "file": "sheets/土石流.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 47,
+  "columns": 47,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.7485999999999999,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.32,
+      "strength": 6.5,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 33
+    }
+  ]
+}

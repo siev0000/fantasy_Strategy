@@ -333,6 +333,49 @@ try{
   assert.ok(Math.abs(jet.fitDiameterPx*.704-(Math.min(4,5-z)+.5)*62)<.001);
   assert.equal(cells.length,3);
  }
+ // One fixed-size projectile, with a separate contact at each hit.
+ for(const name of ["突風","円盤石","水晶片","水晶槍"]){
+  const row=skillData.find(r=>r.名前===name);
+  let diameter;
+  for(const distance of [1,-4]){
+   const from={x:5,y:0,z:0},to={...from,x:5+distance};
+   const end=gachaEffectCenter(to);
+   const shot=await placement("魔法",gachaEffectCenter(from),end,row,
+    {inspect:true,hitPoint:()=>end},{attackerTile:from,aimedTile:to,hitEntries:[{...to,total:1}]});
+   const layers=beamPlanes(shot,key=>key);
+   assert.equal(layers.length,3,name);
+   const [body,,impact]=layers;
+   diameter??=body.fitDiameterPx;
+   assert.equal(body.fitDiameterPx,diameter);
+   assert.equal(body.stretchLengthPx,undefined);
+   assert.equal(shot.showPreviousFrameGhost,false);
+   assert.ok(Math.abs(body.x+body.frameOffsets.at(-1).x-end.x)<.001);
+   assert.equal(impact.x,end.x);
+  }
+ }
+ for(const facing of [-1,1]){
+  const caster={x:5,y:0,z:0},target={...caster,x:5+facing*4};
+  const cells=Array.from({length:4},(_,i)=>({...caster,x:5+facing*(i+1)}));
+  const end=gachaEffectCenter(target);
+  for(const name of ["地割れ","溶岩の波","土波","火山泥流","濁流","土石流","山越風","風前線"]){
+   const row=skillData.find(r=>r.名前===name);
+   const radial=name==="山越風";
+   const cast=await placement("魔法",gachaEffectCenter(caster),end,row,{inspect:true},
+    {attackArea:true,attackerTile:caster,aimedTile:target,effectAreaTiles:cells,radialArea:radial});
+   const source=cast.sequenceSources[0];
+   assert.equal(!!source.stepTransform?.flipX,facing<0,name);
+   if(radial){
+    const [,start,hit]=beamPlanes(cast,key=>key);
+    assert.ok(cast.stretchLengthPx>0&&start.y<end.y&&facing*(end.x-start.x)>0);
+    assert.deepEqual([hit.x,hit.y],[end.x,end.y]);
+   }else if(name==="風前線"){
+    assert.ok(cast.stretchLengthPx>4*62);
+   }else{
+    assert.ok(Math.abs(cast.y+(source.sheet.anchorY-.5)*cast.fitDiameterPx-68)<.001,name);
+    assert.equal(cast.stretchLengthPx,5*62);
+   }
+  }
+ }
  // Fire front is a single travelling strip in either direction. Both
  // passes use the same scale and the floor covers -0.5 to +1 tile.
  const frontRow=skillData.find(r=>r.名前==="火勢前線");

@@ -1,0 +1,39 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-478",
+  "file": "sheets/水晶片.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 16,
+  "columns": 16,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.20079999999999998,
+  "end": 0.7992,
+  "planes": [
+    "beam/水晶片.launch.webp",
+    "beam/水晶片.body.webp",
+    "beam/水晶片.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.1,
+    "arrival": 0.39,
+    "launchSize": 1.8,
+    "hitSize": 2.4,
+    "projectileSize": 2.85
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.13,
+      "strength": 1,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 8
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-507",
+  "file": "sheets/火山泥流.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 38,
+  "columns": 38,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.7485999999999999,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.32,
+      "strength": 5.4,
+      "axis": "y",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 24
+    }
+  ]
+}

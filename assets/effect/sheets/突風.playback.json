@@ -1,0 +1,39 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-448",
+  "file": "sheets/突風.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 4,
+  "columns": 4,
+  "fps": 12,
+  "side": "combined",
+  "placement": "extend",
+  "start": 0.20079999999999998,
+  "end": 0.7992,
+  "planes": [
+    "beam/突風.launch.webp",
+    "beam/突風.body.webp",
+    "beam/突風.hit.webp"
+  ],
+  "beam": {
+    "launch": 0.12,
+    "arrival": 0.65,
+    "launchSize": 2,
+    "hitSize": 2.6,
+    "projectileSize": 2.95
+  },
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.28,
+      "strength": 1.1,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 4
+    }
+  ]
+}

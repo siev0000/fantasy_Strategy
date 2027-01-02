@@ -1,0 +1,26 @@
+{
+  "format": "battle-effect",
+  "version": 1,
+  "id": "magic-cs-501",
+  "file": "sheets/溶岩の波.webp",
+  "width": 128,
+  "height": 128,
+  "frames": 37,
+  "columns": 37,
+  "fps": 12,
+  "side": "combined",
+  "placement": "column",
+  "anchorY": 0.7178,
+  "screenEffects": [
+    {
+      "type": "shake",
+      "seconds": 0.33,
+      "strength": 3.6,
+      "axis": "x",
+      "hz": 9,
+      "decay": true,
+      "count": 1,
+      "frame": 16
+    }
+  ]
+}
