@@ -1,8 +1,9 @@
 {
-  "mode": "preview",
+  "mode": "publish",
   "sheets": [
     "CS",
     "クラス"
   ],
-  "request_id": "angel-ref-20270102-preview-01"
+  "request_id": "angel-ref-20270102-publish-01",
+  "review_digest": "234fe39d1198f6b401a5537068f72136d7cb0b9cd915c63d0e3bf764ed2b220d"
 }
