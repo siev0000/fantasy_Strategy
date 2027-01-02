@@ -1,7 +1,8 @@
 {
-  "mode": "preview",
+  "mode": "publish",
   "sheets": [
     "CS"
   ],
-  "request_id": "angel-ready83-20270102-preview-01"
+  "request_id": "angel-ready83-20270102-publish-01",
+  "review_digest": "2978099422af127bef2a79bf73496dbf5a9fd4932e6a88d546dfbfa33b83a9ab"
 }
