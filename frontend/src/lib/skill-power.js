@@ -118,7 +118,10 @@ export function formatV39SkillCombatValues({power,guard,state,healing}) {
 }
 
 export function resolveSkillPowerScale(row, statusSource = null) {
-  const judgeValue = resolveScaleStatValue(row?.判定, statusSource);
+  const baseJudge = resolveScaleStatValue(row?.判定, statusSource);
+  // 巨腕の補正はこの判定のみに適用し、本人のSIZや追加威力は変更しない。
+  const judgeValue = row?.名前 === "悪魔の諸相:豪魔の巨腕" && row?.判定 === "SIZ" && statusSource
+    ? (baseJudge + 150) * 1.25 : baseJudge;
   const bonusValue = resolveScaleStatValue(row?.追加威力, statusSource);
   const bonusMultiplier = 1 + bonusValue / 500;
   const multiplier = (1 + judgeValue / 100) * bonusMultiplier;
