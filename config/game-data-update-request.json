@@ -1,8 +1,7 @@
 {
-  "mode": "publish",
+  "mode": "preview",
   "sheets": [
     "CS"
   ],
-  "request_id": "weapon-gen5-20270102-publish-01",
-  "review_digest": "55dc4c9433f1f3e89bade8696d84f1d3a5a55e0c05561c3d73e27c7b7ce3a38a"
+  "request_id": "dev-angel-audit-20270102-preview-01"
 }
