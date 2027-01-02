@@ -1,9 +1,8 @@
 {
   "mode": "publish",
   "sheets": [
-    "クラス",
-    "出現敵"
+    "CS"
   ],
-  "request_id": "body-shapes-20261228-052046-publish",
-  "review_digest": "5a9c768a39ee29357b7ddb0259ff293c1800bea5d0eb0dc185d3249323b4b7dc"
+  "request_id": "weapon-gen5-20270102-publish-01",
+  "review_digest": "55dc4c9433f1f3e89bade8696d84f1d3a5a55e0c05561c3d73e27c7b7ce3a38a"
 }
