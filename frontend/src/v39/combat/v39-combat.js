@@ -1546,7 +1546,9 @@ function updateGeneratedWeapon(state, player, unit, weapon, ap = currentAp(unit)
   const updates = row ? {lastActionTurn:turn,lastUsedAttack:row.名前} : {};
   const next = {
     ...(row ? spendSupportSkillCounters(unit,unit,row,turn) : unit),...updates,
-    generatedWeapon:weapon,ap,currentAp:ap,actionPoint:ap
+    generatedWeapon:row && weapon?.type && /^\d+t$/.test(row.効果時間)
+      ? {...weapon,expiresAtTurn:resolveV39DeadlineTurn(turn,parseV39TurnCount(row.効果時間,0))} : weapon,
+    ap,currentAp:ap,actionPoint:ap
   };
   const cooldown = row && cooldownDurationTurns(row);
   const combatRuntime = cooldown > 0 ? {...runtime,cooldownsByUnitId:{...runtime.cooldownsByUnitId,
@@ -3287,11 +3289,18 @@ function pruneCombatRuntime(turnNumber = currentV39TurnNumber(),ownerId) {
       if (active.length) activeEffectsByUnitId[unitId] = active;
       if (active.length !== (Array.isArray(effects) ? effects.length : 0)) changed = true;
     }
+    const units=player.factionState.units.map(unit=>{
+      const next=expiredTransformationByUnitId[unit.id]
+        ?scaleV39TransformationHp(unit,expiredTransformationByUnitId[unit.id].baseMaxHp):unit;
+      if(next.generatedWeapon?.expiresAtTurn!=null && next.generatedWeapon.expiresAtTurn<=turnNumber){
+        changed=true;
+        return {...next,generatedWeapon:null};
+      }
+      return next;
+    });
     return changed ? {
       ...player,
-      factionState:{ ...player.factionState,
-        units:player.factionState.units.map(unit=>expiredTransformationByUnitId[unit.id]
-          ?scaleV39TransformationHp(unit,expiredTransformationByUnitId[unit.id].baseMaxHp):unit),
+      factionState:{ ...player.factionState,units,
         combatRuntime:{ ...runtime, cooldownsByUnitId, activeEffectsByUnitId } }
     } : player;
   });
